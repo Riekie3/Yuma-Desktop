@@ -52,9 +52,10 @@ Rules: `/CLAUDE.md`. Why each choice was made: `DESKTOP-PLAN.md`.
   Pick the smaller one that passes everything. Default expectation: libmpv.
   **Done check:** table in `DECISIONS.md` "0.6" with both results and the choice; the spike folder is deleted or git-ignored after.
 
-- [ ] **0.7 JS engine check for stream deciphering** [Opus]
+- [x] **0.7 JS engine check for stream deciphering** [Opus]
   `morideobfuscator` already uses **Rhino** (pure Java). Confirm it runs on desktop by calling its decipher entry point from a unit test with a saved player-JS fixture (look at `morideobfuscator/src/test`). Only if Rhino fails or is too slow (>1 s per decipher), check `quickjs-kt` JVM Windows support.
   **Done check:** test passes; decision noted in `DECISIONS.md` "0.7".
+  ↳ 2026-11-29: Rhino runs on desktop (100 calls 58 ms); keep Rhino. Live check: Mori + NewPipe 0.26.3 can't decipher signatures for YouTube player b485e332 (upstream pattern gap, same on Android). See DECISIONS.md "0.7"; affects 2.2.
 
 - [ ] **0.8 Login web view check** [Opus]
   Spike KCEF: download on demand into `%APPDATA%\YumaDesktop\kcef`, open `https://accounts.google.com/ServiceLogin?continue=https://music.youtube.com`, and read cookies via the CEF cookie manager (including HttpOnly). Record download size and whether cookies are readable. Fallback plan: manual "paste cookie" field (upstream key `InnerTubeCookie`).
@@ -83,7 +84,7 @@ Rules: `/CLAUDE.md`. Why each choice was made: `DESKTOP-PLAN.md`.
 
 - [ ] **2.1 PlayerEngine interface + implementation** [Opus] — `player/PlayerEngine.kt` (load(url, headers), play, pause, seek, position/duration flows, volume, speed, audio filters, ended/error events). Implement with the 0.6 winner. Bundle the native DLL under `desktop/app/resources/windows-x64/`.
   **Done check:** unit test plays a local test file (checked into `desktop/app/src/test/resources`, a few seconds of generated tone) and reaches "ended".
-- [ ] **2.2 Stream URL resolver** [Opus] — port `A/utils/YTPlayerUtils.kt` and `A/playback/resolvers/YtPlaybackResolver.kt` + `StreamUrlCache.kt` into `stream/`, using `morideobfuscator`/`cipher-api`/`moriextractor`. **Remove** every lossless/flaccore path. Pick the best audio-only format by the quality setting. Cache URLs until they expire.
+- [ ] **2.2 Stream URL resolver** [Opus] — ⚠️ Read DECISIONS.md "0.7" first (signature deciphering currently broken upstream; use direct-URL clients first and merge upstream before starting). port `A/utils/YTPlayerUtils.kt` and `A/playback/resolvers/YtPlaybackResolver.kt` + `StreamUrlCache.kt` into `stream/`, using `morideobfuscator`/`cipher-api`/`moriextractor`. **Remove** every lossless/flaccore path. Pick the best audio-only format by the quality setting. Cache URLs until they expire.
   **Done check:** test resolves a playable audio URL for 3 different public music videos; the URL plays in `PlayerEngine`.
 - [ ] **2.3 Queue manager** — `player/QueueManager.kt`: add/next/previous, play-next, reorder, remove, shuffle (keeps the current song), repeat off/all/one. Pure Kotlin, fully unit-tested.
   **Done check:** unit tests cover every operation.

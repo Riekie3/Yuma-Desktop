@@ -48,3 +48,22 @@ Kotlin stays at upstream's **2.4.0**; the Compose compiler is the Kotlin plugin 
 - KCEF pulls JOGL from the **JogAmp Maven repo**; added to `desktop/settings.gradle.kts` as `exclusiveContent` for `org.jogamp` only.
 - **Screenshots:** the app's `-PsmokeShot=<png>` renders the window content **off-screen** (`ImageComposeScene`). A first attempt used a screen capture and picked up other windows on the owner's screen; that file was deleted immediately and screen capture is not used.
 - **Done check passed:** `.\gradlew.bat :app:run -PsmokeTest=1 -PsmokeShot=...` → window "Yuma Desktop" shown at 1200×780 and closed itself.
+
+## 0.7 — JS engine for stream deciphering (2026-11-29)
+Test: `desktop/app/src/test/kotlin/app/yumadesktop/stream/CipherNetworkTest.kt`, run with `.\gradlew.bat :app:networkTest` (needs internet; downloads YouTube's public player script only, no media). Upstream `morideobfuscator` has no tests or saved fixture, so the check is live.
+
+| Check | Result |
+|---|---|
+| Rhino engine on desktop (`rhinoEngineRunsFast`, a cipher-style fixture) | ✅ compile 141 ms, 100 calls in 58 ms total, max 37 ms |
+| Mori runtime refresh (`MoriCipherRuntime`, current player **b485e332**) | ✅ READY in 2.2–3.7 s (download + compile) |
+| Mori n-parameter transform | ✅ 0–1 ms per call; leaves `n` unchanged because the compiler judged it **not required** for this player |
+| Mori signature decipher | ❌ "Signature transform is unavailable": the compiler's patterns don't find the routine in this player |
+| NewPipe 0.26.3 fallback: signature timestamp | ✅ 20779 (0.7 s incl. download) |
+| NewPipe 0.26.3 fallback: signature decipher | ❌ "Could not parse deobfuscation function" |
+
+**Decision: keep Rhino; quickjs-kt is not needed.** The engine works and is fast. The two ❌ rows are **pattern-matching gaps in the upstream modules against YouTube's current player**, not a desktop or engine problem. The same code fails the same way on Android.
+
+**Risk carried into task 2.2:** ciphered formats can't be deciphered right now. Upstream's default path (`ANDROID_VR` client, direct URLs, no signature) avoids this, so 2.2 must:
+1. use direct-URL clients first, like upstream (`YTPlayerUtils`, `preferredStreamClient = ANDROID_VR`);
+2. treat signature deciphering as a fallback that may be unavailable;
+3. before 2.2, `git fetch upstream` and merge: upstream (or a newer NewPipe Extractor) may have fixed the patterns by then.

@@ -18,9 +18,30 @@ dependencies {
 
     implementation(project(":core"))
     implementation(project(":core:innertube"))
+    implementation(project(":cipher-api"))
+    implementation(project(":morideobfuscator"))
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.newpipe.extractor) // for the 0.7 fallback check
+    testImplementation(libs.rhino) // 0.7: direct engine check
+}
+
+// Tests that need the internet are named *NetworkTest and run only with `networkTest`,
+// so a normal `build` works offline.
+tasks.test {
+    useJUnit()
+    exclude("**/*NetworkTest*")
+    failOnNoDiscoveredTests = false // only network tests exist so far (Phase 0)
+}
+tasks.register<Test>("networkTest") {
+    description = "Runs tests that talk to real services (YouTube etc.)."
+    group = "verification"
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
+    useJUnit()
+    include("**/*NetworkTest*")
+    testLogging { events("passed", "failed"); showStandardStreams = true }
 }
 
 compose.desktop {
