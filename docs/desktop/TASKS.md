@@ -42,7 +42,7 @@ Rules: `/CLAUDE.md`. Why each choice was made: `DESKTOP-PLAN.md`.
   **Done check:** `DECISIONS.md` "0.5" lists every chosen version; `.\gradlew.bat :app:run` opens an empty window titled "Yuma Desktop".
   ↳ 2026-11-29: CMP 1.12.2, Material3 1.9.0, Room 2.8.5 + KSP 2.3.14, Koin 4.2.2 etc. all run on Kotlin 2.4.0 (libcheck spike); empty window opens at 1200×780. Details: DECISIONS.md "0.5".
 
-- [ ] **0.6 Player spike: libmpv vs vlcj** [Opus]
+- [x] **0.6 Player spike: libmpv vs vlcj** [Opus]
   In a throwaway `desktop/spikes/player/`:
   - **(a) libmpv:** a minimal JNA binding (`mpv_create`, `mpv_initialize`, `mpv_command`, `mpv_set_property_string`, `mpv_get_property`, `mpv_observe_property`, `mpv_wait_event`) loading `libmpv-2.dll`.
   - **(b) vlcj 4** with libVLC, plugins trimmed to audio + http + demux only.
@@ -51,6 +51,7 @@ Rules: `/CLAUDE.md`. Why each choice was made: `DESKTOP-PLAN.md`.
   Measure: DLL/plugins size (raw + zipped), RAM, CPU while playing.
   Pick the smaller one that passes everything. Default expectation: libmpv.
   **Done check:** table in `DECISIONS.md` "0.6" with both results and the choice; the spike folder is deleted or git-ignored after.
+  ↳ 2026-11-29: libmpv chosen (passed 14/14; +28 MB RAM; 45 MB zipped). vlcj failed M4A speed and can't switch filters live. Size risk: installer may reach ~100–110 MB; audio-only libmpv build planned in 8.2. Spike git-ignored. See DECISIONS.md "0.6".
 
 - [x] **0.7 JS engine check for stream deciphering** [Opus]
   `morideobfuscator` already uses **Rhino** (pure Java). Confirm it runs on desktop by calling its decipher entry point from a unit test with a saved player-JS fixture (look at `morideobfuscator/src/test`). Only if Rhino fails or is too slow (>1 s per decipher), check `quickjs-kt` JVM Windows support.
@@ -214,7 +215,7 @@ General rule for every screen: copy the composable from `A/ui/screens/<name>/`, 
 
 - [ ] **8.1 App icon + branding** — own Yuma Desktop icon (`.ico`, multiple sizes), window icon, installer icon. Not the upstream logo [Owner: approve icon].
   **Done check:** icon shows in taskbar and Start menu.
-- [ ] **8.2 Slim runtime** [Opus] — `jlink` with only the needed Java modules (`suggestRuntimeModules`), ProGuard for release, AppCDS archive.
+- [ ] **8.2 Slim runtime** [Opus] — Also build an **audio-only libmpv** (see DECISIONS.md "0.6" size risk). `jlink` with only the needed Java modules (`suggestRuntimeModules`), ProGuard for release, AppCDS archive.
   **Done check:** installed size and startup recorded; startup ≤ 2 s.
 - [ ] **8.3 Installer** — `packageMsi` + `packageExe` (per-user install, Start-menu shortcut, upgrade UUID fixed), data stays in `%APPDATA%\YumaDesktop` on uninstall unless the user chooses.
   **Done check:** install → run → uninstall → reinstall on this PC works; installer ≤ 90 MB.
