@@ -1,0 +1,39 @@
+/*
+ * Yuma Desktop: unofficial desktop port of YumaPlayer.
+ * GPL-3.0 License | Contributors: see git history
+ */
+package app.yumadesktop.platform
+
+import java.io.File
+
+/**
+ * Every file the app writes lives under [root], normally `%APPDATA%\YumaDesktop`.
+ * `-Dyuma.dataDir=<folder>` overrides it (tests and check runs).
+ */
+class AppPaths(val root: File) {
+    val db = File(root, "db")
+    val cache = File(root, "cache")
+    val logs = File(root, "logs")
+    val kcef = File(root, "kcef")
+    val settingsFile = File(root, "settings.preferences_pb")
+
+    fun createDirectories() {
+        listOf(root, db, cache, logs, kcef).forEach { dir ->
+            if (!dir.isDirectory && !dir.mkdirs()) error("Could not create folder: $dir")
+        }
+    }
+
+    companion object {
+        const val DIR_NAME = "YumaDesktop"
+
+        fun resolve(
+            override: String? = System.getProperty("yuma.dataDir"),
+            appData: String? = System.getenv("APPDATA"),
+            userHome: String = System.getProperty("user.home"),
+        ): AppPaths {
+            if (!override.isNullOrBlank()) return AppPaths(File(override))
+            val base = appData?.takeIf { it.isNotBlank() }?.let(::File) ?: File(userHome, "AppData/Roaming")
+            return AppPaths(File(base, DIR_NAME))
+        }
+    }
+}

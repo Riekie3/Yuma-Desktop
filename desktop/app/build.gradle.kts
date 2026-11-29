@@ -15,6 +15,8 @@ dependencies {
     implementation(compose.desktop.currentOs)
     implementation(dlibs.material3)
     implementation(dlibs.coroutines.swing)
+    implementation(dlibs.koin.core)
+    implementation(dlibs.koin.compose)
 
     implementation(project(":core"))
     implementation(project(":core:innertube"))
@@ -32,7 +34,6 @@ dependencies {
 tasks.test {
     useJUnit()
     exclude("**/*NetworkTest*")
-    failOnNoDiscoveredTests = false // only network tests exist so far (Phase 0)
 }
 tasks.register<Test>("networkTest") {
     description = "Runs tests that talk to real services (YouTube etc.)."

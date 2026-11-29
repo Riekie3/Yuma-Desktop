@@ -12,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
@@ -21,9 +22,16 @@ import androidx.compose.ui.use
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import app.yumadesktop.di.appModules
+import app.yumadesktop.platform.AppPaths
+import app.yumadesktop.platform.Log
+import app.yumadesktop.platform.RotatingFileLog
 import kotlinx.coroutines.delay
 import org.jetbrains.skia.EncodedImageFormat
+import org.koin.core.context.startKoin
+import org.koin.core.context.stopKoin
 import java.io.File
+import kotlin.system.exitProcess
 
 const val APP_NAME = "Yuma Desktop"
 
@@ -57,23 +65,43 @@ fun renderToPng(path: String, width: Int = 1200, height: Int = 780, content: @Co
     }
 }
 
-fun main() = application {
-    val state = rememberWindowState(size = DpSize(1200.dp, 780.dp))
-    Window(onCloseRequest = ::exitApplication, title = APP_NAME, state = state) {
-        window.minimumSize = java.awt.Dimension(900, 600)
-        AppContent()
-        LaunchedEffect(Unit) {
-            delay(1500) // let the first frames render
-            println("YUMA: window shown: '${window.title}' ${window.width}x${window.height}")
-            smokeShotPath?.let { path ->
-                runCatching { renderToPng(path) { AppContent() } }
-                    .onSuccess { println("YUMA: screenshot saved: $path") }
-                    .onFailure { println("YUMA: screenshot failed: $it") }
-            }
-            smokeTestSeconds?.let {
-                delay(it * 1000)
-                exitApplication()
+fun main() {
+    val startNanos = System.nanoTime()
+    val paths = AppPaths.resolve().also { it.createDirectories() }
+    Log.install(RotatingFileLog(paths.logs))
+    Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+        Log.e("crash", "Uncaught error on thread ${thread.name}", error)
+        Log.flush()
+    }
+    Log.i("app", "$APP_NAME starting (Java ${System.getProperty("java.version")}), data folder ${paths.root}")
+    startKoin { modules(appModules(paths)) }
+
+    application(exitProcessOnExit = false) {
+        val state = rememberWindowState(size = DpSize(1200.dp, 780.dp))
+        Window(onCloseRequest = ::exitApplication, title = APP_NAME, state = state) {
+            window.minimumSize = java.awt.Dimension(900, 600)
+            AppContent()
+            LaunchedEffect(Unit) {
+                withFrameNanos {} // first frame drawn
+                val ms = (System.nanoTime() - startNanos) / 1_000_000
+                delay(300) // the window applies its size just after the first frame
+                Log.i("app", "Window '${window.title}' ready after $ms ms, size ${window.width}x${window.height}")
+                smokeShotPath?.let { path ->
+                    delay(500)
+                    runCatching { renderToPng(path) { AppContent() } }
+                        .onSuccess { Log.i("app", "Screenshot saved: $path") }
+                        .onFailure { Log.e("app", "Screenshot failed", it) }
+                }
+                smokeTestSeconds?.let {
+                    delay(it * 1000)
+                    exitApplication()
+                }
             }
         }
     }
+
+    Log.i("app", "$APP_NAME closed")
+    stopKoin()
+    Log.close()
+    exitProcess(0)
 }
