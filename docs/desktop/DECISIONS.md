@@ -131,3 +131,11 @@ Gotchas for tasks 4.1/4.2:
 - Font: `poppins.ttf` copied from upstream (Poppins, SIL Open Font License 1.1; the licence and copyright are inside the font file).
 - ⚠️ **Not shipped: upstream's lyrics font `sfprodisplaybold.ttf`.** It is Apple's SF Pro, which Apple does not allow to be redistributed or used on Windows. Lyrics will use another font (task 6.1). The file still sits in the upstream Android folder of this fork, which we don't edit.
 - Not ported: Android's "expressive" motion and per-album colours (later tasks), custom fonts (v1.x).
+
+## 1.4 to 1.6 — Layout, YouTube Music, search (2026-11-29)
+- Network tests are plain JUnit4 classes named `*NetworkTest` (JUnit4 has no `@Tag`). `gradlew build` and CI skip them; run them with `gradlew :app:networkTest`.
+- The Playlists tab shows YouTube Music's featured playlists first, then community ones, as one list.
+- Search results are not filtered for explicit content yet; the "hide explicit" setting comes with Settings (task 5.12).
+- Clicking a result does nothing yet: playing is Phase 2, artist and album pages come later.
+- Image cache: 64 MB in memory, 256 MB on disk in `%APPDATA%\YumaDesktop\cache\images`.
+- Coil 3.6.3 raises `kotlin-stdlib` to 2.4.10 (a patch release; build and tests pass). So the 1.3 reason to stay on material-color-utilities 5.0.0 no longer holds on its own; revisit at the next upstream merge.

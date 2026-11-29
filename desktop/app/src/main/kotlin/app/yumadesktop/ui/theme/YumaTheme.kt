@@ -7,6 +7,7 @@
  */
 package app.yumadesktop.ui.theme
 
+import androidx.compose.foundation.LocalScrollbarStyle
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +45,16 @@ fun YumaTheme(
     val yumaColors = remember(colors, dark) { if (dark) darkYumaColorScheme(colors) else lightYumaColorScheme(colors) }
 
     MaterialTheme(colorScheme = colors, typography = yumaTypography(), shapes = YumaShapes) {
-        CompositionLocalProvider(LocalYumaColors provides yumaColors, content = content)
+        // Desktop scroll bars default to black, which disappears on dark backgrounds.
+        val scrollbar =
+            LocalScrollbarStyle.current.copy(
+                unhoverColor = colors.onSurface.copy(alpha = 0.18f),
+                hoverColor = colors.onSurface.copy(alpha = 0.45f),
+            )
+        CompositionLocalProvider(
+            LocalYumaColors provides yumaColors,
+            LocalScrollbarStyle provides scrollbar,
+            content = content,
+        )
     }
 }

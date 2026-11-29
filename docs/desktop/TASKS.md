@@ -85,8 +85,9 @@ Rules: `/CLAUDE.md`. Why each choice was made: `DESKTOP-PLAN.md`.
 - [x] **1.5 InnerTube on desktop** — create the `YouTube`/`InnerTube` client from `core/innertube` with visitor data (no login), content language/country from settings, and OkHttp for HTTP.
   **Done check:** unit/integration test fetches search results for "Adele" (mark it `@Tag("network")`).
   ↳ youtube/YouTubeSession (language/country from settings or Windows, anonymous visitor data, OkHttp from core/innertube). Done check passed: InnerTubeNetworkTest fetched Adele songs (+ next page), albums, artists, playlists and suggestions signed out (locale MY/en). Network tests are named *NetworkTest and run with :app:networkTest (JUnit4 has no @Tag).
-- [ ] **1.6 Search screen** — search box (Ctrl+F focuses it), suggestions, results tabs (Songs, Albums, Artists, Playlists), search history (stored in settings for now), lazy list, thumbnails via Coil 3 with a memory-cache limit of 64 MB.
+- [x] **1.6 Search screen** — search box (Ctrl+F focuses it), suggestions, results tabs (Songs, Albums, Artists, Playlists), search history (stored in settings for now), lazy list, thumbnails via Coil 3 with a memory-cache limit of 64 MB.
   **Done check:** type "Adele" → songs/albums/artists show with covers; scrolling is smooth.
+  ↳ Search page: Ctrl+F, suggestions, Songs/Albums/Artists/Playlists tabs with next-page loading, history in settings, Coil covers (64 MB memory limit). Done check passed: SearchUiNetworkTest typed Adele on the real service, all four tabs showed covers (119 loaded, 0 failed); scroll frames median 2.6 ms, none over 16.7 ms (off-screen; real window not hand-scrolled). Screenshots build/screenshots/search-*.png. Window ready 3.2 s in a dev run (target 2 s).
 
 ## Phase 2 — Playback core
 

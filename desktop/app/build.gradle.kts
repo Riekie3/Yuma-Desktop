@@ -20,6 +20,9 @@ dependencies {
     implementation(dlibs.koin.core)
     implementation(dlibs.koin.compose)
     implementation(dlibs.datastore.preferences.core)
+    implementation(dlibs.coil.compose)
+    implementation(dlibs.coil.network.okhttp)
+    implementation(libs.kotlinx.serialization.json)
 
     implementation(project(":core"))
     implementation(project(":core:innertube"))

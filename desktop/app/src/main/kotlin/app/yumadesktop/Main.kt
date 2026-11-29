@@ -21,14 +21,20 @@ import app.yumadesktop.di.appModules
 import app.yumadesktop.platform.AppPaths
 import app.yumadesktop.platform.Log
 import app.yumadesktop.platform.RotatingFileLog
+import app.yumadesktop.search.SearchController
+import app.yumadesktop.search.SearchScreen
 import app.yumadesktop.settings.SettingsStore
 import app.yumadesktop.ui.shell.AppShell
 import app.yumadesktop.ui.shell.Navigator
+import app.yumadesktop.ui.shell.PlaceholderScreen
+import app.yumadesktop.ui.shell.Screen
 import app.yumadesktop.ui.shell.handleShortcut
 import app.yumadesktop.ui.theme.ThemeSettings
 import app.yumadesktop.ui.theme.YumaTheme
 import app.yumadesktop.ui.theme.themeSettings
 import app.yumadesktop.youtube.YouTubeSession
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -57,9 +63,12 @@ private val smokeShotPath: String? = System.getProperty("yuma.smokeShot")
 fun AppContent(
     theme: ThemeSettings = ThemeSettings(),
     navigator: Navigator = remember { Navigator() },
+    search: SearchController? = null,
 ) {
     YumaTheme(theme) {
-        AppShell(navigator)
+        AppShell(navigator) { screen ->
+            if (screen == Screen.Search && search != null) SearchScreen(search) else PlaceholderScreen(screen)
+        }
     }
 }
 
@@ -86,6 +95,8 @@ fun main() {
     val settings = koin.get<SettingsStore>()
     // Read before the window opens (a tiny file), so the first frame already has the right theme.
     val initialTheme = runBlocking { settings.themeSettings.first() }
+    SingletonImageLoader.setSafe { koin.get<ImageLoader>() }
+    val search = koin.get<SearchController>()
     // Connect to YouTube Music in the background so the first search is quick.
     CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
         runCatching { koin.get<YouTubeSession>().prepare() }
@@ -99,11 +110,11 @@ fun main() {
             onCloseRequest = ::exitApplication,
             title = APP_NAME,
             state = state,
-            onPreviewKeyEvent = { handleShortcut(it, navigator) },
+            onPreviewKeyEvent = { handleShortcut(it, navigator, search::requestFocus) },
         ) {
             window.minimumSize = java.awt.Dimension(900, 600)
             val theme by remember { settings.themeSettings }.collectAsState(initialTheme)
-            AppContent(theme, navigator)
+            AppContent(theme, navigator, search)
             LaunchedEffect(Unit) {
                 withFrameNanos {} // first frame drawn
                 val ms = (System.nanoTime() - startNanos) / 1_000_000

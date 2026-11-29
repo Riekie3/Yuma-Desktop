@@ -28,6 +28,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
@@ -48,14 +49,23 @@ import org.jetbrains.compose.resources.stringResource
 /** The sidebar shows only icons when the window is narrower than this. */
 val SidebarCollapseBelow = 1000.dp
 
-/** Window-wide keyboard shortcuts. Returns true when the key was used. */
+/**
+ * Window-wide keyboard shortcuts. Returns true when the key was used.
+ * [onSearch] runs after Ctrl+F has opened the search page.
+ */
 fun handleShortcut(
     event: KeyEvent,
     navigator: Navigator,
+    onSearch: () -> Unit = {},
 ): Boolean {
     if (event.type != KeyEventType.KeyDown) return false
     return when {
         event.isAltPressed && event.key == Key.DirectionLeft -> navigator.back()
+        event.isCtrlPressed && !event.isAltPressed && event.key == Key.F -> {
+            navigator.navigate(Screen.Search)
+            onSearch()
+            true
+        }
         else -> false
     }
 }
