@@ -49,9 +49,11 @@ jobs:
             desktop/gradle/**
             gradle/libs.versions.toml
 
+      # No daemons: a running Gradle or Kotlin daemon keeps cache files locked on Windows,
+      # which makes the cache save at the end of the job fail.
       - name: Build and test
         working-directory: desktop
-        run: .\gradlew.bat build --console=plain
+        run: .\gradlew.bat build --console=plain --no-daemon "-Pkotlin.compiler.execution.strategy=in-process"
 
       - name: Upload test reports
         if: failure()
