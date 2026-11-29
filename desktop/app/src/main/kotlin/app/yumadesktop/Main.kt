@@ -20,6 +20,7 @@ import androidx.compose.ui.window.rememberWindowState
 import app.yumadesktop.di.appModules
 import app.yumadesktop.media.MediaSession
 import app.yumadesktop.media.systemMediaControls
+import app.yumadesktop.notice.Notices
 import app.yumadesktop.platform.AppPaths
 import app.yumadesktop.platform.Log
 import app.yumadesktop.platform.RotatingFileLog
@@ -29,6 +30,8 @@ import app.yumadesktop.player.toTrack
 import app.yumadesktop.search.SearchController
 import app.yumadesktop.search.SearchScreen
 import app.yumadesktop.settings.SettingsStore
+import app.yumadesktop.sponsorblock.SponsorBlockSkipper
+import app.yumadesktop.ui.settings.SettingsScreen
 import app.yumadesktop.ui.shell.AppShell
 import app.yumadesktop.ui.shell.Navigator
 import app.yumadesktop.ui.shell.PlaceholderScreen
@@ -85,13 +88,15 @@ fun AppContent(
     search: SearchController? = null,
     player: PlayerController? = null,
     shell: ShellState = remember { ShellState() },
+    settings: SettingsStore? = null,
+    notices: Notices? = null,
 ) {
     YumaTheme(theme) {
-        AppShell(navigator, player = player, shell = shell) { screen ->
-            if (screen == Screen.Search && search != null) {
-                SearchPage(search, player)
-            } else {
-                PlaceholderScreen(screen)
+        AppShell(navigator, player = player, shell = shell, notices = notices) { screen ->
+            when {
+                screen == Screen.Search && search != null -> SearchPage(search, player)
+                screen == Screen.Settings && settings != null -> SettingsScreen(settings)
+                else -> PlaceholderScreen(screen)
             }
         }
     }
@@ -142,6 +147,8 @@ fun main() {
     val search = koin.get<SearchController>()
     val player = koin.get<PlayerController>()
     val media = MediaSession(player)
+    val notices = koin.get<Notices>()
+    koin.get<SponsorBlockSkipper>() // watches the player from now on
     // Connect to YouTube Music in the background so the first search is quick.
     CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
         runCatching { koin.get<YouTubeSession>().prepare() }
@@ -160,7 +167,7 @@ fun main() {
         ) {
             window.minimumSize = java.awt.Dimension(900, 600)
             val theme by remember { settings.themeSettings }.collectAsState(initialTheme)
-            AppContent(theme, navigator, search, player, shell)
+            AppContent(theme, navigator, search, player, shell, settings, notices)
             LaunchedEffect(Unit) {
                 withFrameNanos {} // first frame drawn
                 val ms = (System.nanoTime() - startNanos) / 1_000_000

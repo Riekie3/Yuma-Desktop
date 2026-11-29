@@ -46,6 +46,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import app.yumadesktop.notice.Notices
 import app.yumadesktop.player.PlayerController
 import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.arrow_back
@@ -58,6 +59,7 @@ import app.yumadesktop.resources.desktop_playlist_empty
 import app.yumadesktop.resources.home
 import app.yumadesktop.resources.lyrics
 import app.yumadesktop.resources.search
+import app.yumadesktop.resources.settings
 import app.yumadesktop.ui.queue.QueuePanel
 import app.yumadesktop.ui.theme.LocalYumaColors
 import org.jetbrains.compose.resources.painterResource
@@ -183,6 +185,7 @@ fun AppShell(
     pinned: List<Screen.Playlist> = emptyList(),
     player: PlayerController? = null,
     shell: ShellState = remember { ShellState() },
+    notices: Notices? = null,
     screenContent: @Composable (Screen) -> Unit = { PlaceholderScreen(it) },
 ) {
     val focusManager = LocalFocusManager.current
@@ -199,7 +202,10 @@ fun AppShell(
                         pinned = pinned,
                         onSelect = navigator::navigate,
                     )
-                    ContentArea(navigator, Modifier.weight(1f), screenContent)
+                    Box(Modifier.weight(1f)) {
+                        ContentArea(navigator, Modifier, screenContent)
+                        if (notices != null) NoticePopup(notices, Modifier.align(Alignment.BottomCenter))
+                    }
                     if (shell.queueOpen && player != null) QueuePanel(player, onClose = { shell.queueOpen = false })
                 }
                 NowPlayingBar(player, queueOpen = shell.queueOpen, onToggleQueue = shell::toggleQueue)
@@ -251,6 +257,7 @@ private fun screenTitle(screen: Screen): String =
         Screen.Search -> stringResource(Res.string.search)
         Screen.Library -> stringResource(Res.string.desktop_library)
         Screen.Lyrics -> stringResource(Res.string.lyrics)
+        Screen.Settings -> stringResource(Res.string.settings)
         is Screen.Playlist -> screen.title
     }
 
@@ -260,7 +267,7 @@ fun PlaceholderScreen(screen: Screen) {
     val message =
         when (screen) {
             Screen.Home -> stringResource(Res.string.desktop_home_empty)
-            Screen.Search -> ""
+            Screen.Search, Screen.Settings -> ""
             Screen.Library -> stringResource(Res.string.desktop_library_empty)
             Screen.Lyrics -> stringResource(Res.string.desktop_lyrics_empty)
             is Screen.Playlist -> stringResource(Res.string.desktop_playlist_empty)

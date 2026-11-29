@@ -29,6 +29,10 @@ sealed interface Screen {
         override val key = "lyrics"
     }
 
+    data object Settings : Screen {
+        override val key = "settings"
+    }
+
     data class Playlist(
         val id: String,
         val title: String,

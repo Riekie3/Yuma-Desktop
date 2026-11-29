@@ -77,6 +77,7 @@ class PlayerController(
     private var volumeChosen = false
     private var volumeBeforeMute = 1f
     private var saveVolumeJob: Job? = null
+    private var userSeeks = 0
 
     private val mutableState = MutableStateFlow(PlayerState())
     private val mutablePosition = MutableStateFlow(0L)
@@ -91,6 +92,12 @@ class PlayerController(
 
     /** 0.0 (silent) to 1.0 (full). */
     val volume: StateFlow<Float> = mutableVolume.asStateFlow()
+
+    /** Goes up every time a song is started (also the same one again). */
+    val loadNumber: Int get() = synchronized(lock) { generation }
+
+    /** Goes up every time the user moves to another place in the song. */
+    val userSeekCount: Int get() = synchronized(lock) { userSeeks }
 
     init {
         settings?.let { store ->
@@ -186,12 +193,36 @@ class PlayerController(
             val target = positionMs.coerceAtLeast(0)
             val current = engine
             val status = mutableState.value.status
+            userSeeks++
             if (current == null || status == PlaybackStatus.IDLE || status == PlaybackStatus.ENDED) {
                 loadCurrent(startMs = target)
             } else {
                 mutablePosition.value = target
                 current.seekTo(target)
             }
+        }
+
+    /**
+     * Jumps over the part of [videoId] from [startMs] to [endMs], but only if that song is
+     * playing inside it right now. Checked here, so a jump can never land in another song.
+     * Not counted as a user seek. Returns true when it jumped.
+     */
+    fun skipPart(
+        videoId: String,
+        startMs: Long,
+        endMs: Long,
+    ): Boolean =
+        synchronized(lock) {
+            val current = engine ?: return@synchronized false
+            if (resolving || queue.state.value.current?.track?.id != videoId) return@synchronized false
+            if (current.status.value != PlaybackStatus.PLAYING) return@synchronized false
+            val position = mutablePosition.value
+            val target = mutableDuration.value?.let { minOf(endMs, it) } ?: endMs
+            // Not worth a jump when almost past it.
+            if (position < startMs || target - position < MIN_SKIP_MS) return@synchronized false
+            mutablePosition.value = target
+            current.seekTo(target)
+            true
         }
 
     /** Moves forward or (negative) back in the song. */
@@ -392,5 +423,6 @@ class PlayerController(
         /** "Previous" restarts the song once it has played this long. */
         const val RESTART_AFTER_MS = 3_000L
         private const val SAVE_VOLUME_AFTER_MS = 500L
+        private const val MIN_SKIP_MS = 100L
     }
 }

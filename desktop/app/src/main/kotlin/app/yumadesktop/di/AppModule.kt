@@ -4,6 +4,7 @@
  */
 package app.yumadesktop.di
 
+import app.yumadesktop.notice.Notices
 import app.yumadesktop.platform.AppPaths
 import app.yumadesktop.player.MpvPlayerEngine
 import app.yumadesktop.player.PlayerController
@@ -14,11 +15,16 @@ import app.yumadesktop.search.SearchHistory
 import app.yumadesktop.search.SearchSource
 import app.yumadesktop.search.YouTubeSearchSource
 import app.yumadesktop.settings.SettingsStore
+import app.yumadesktop.sponsorblock.SponsorBlockRepository
+import app.yumadesktop.sponsorblock.SponsorBlockSkipper
+import app.yumadesktop.sponsorblock.segmentsToSkip
+import app.yumadesktop.sponsorblock.sponsorBlockSettings
 import app.yumadesktop.stream.AudioQuality
 import app.yumadesktop.stream.AudioQualityKey
 import app.yumadesktop.stream.StreamResolver
 import app.yumadesktop.ui.images.createImageLoader
 import app.yumadesktop.youtube.YouTubeSession
+import okhttp3.OkHttpClient
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.onClose
 import org.koin.core.module.dsl.withOptions
@@ -32,6 +38,7 @@ fun appModules(paths: AppPaths): List<Module> =
         searchModule(),
         playerModule(),
         streamModule(),
+        sponsorBlockModule(),
     )
 
 private fun platformModule(paths: AppPaths) =
@@ -39,6 +46,7 @@ private fun platformModule(paths: AppPaths) =
         single { paths }
         single { SettingsStore(get<AppPaths>().settingsFile) }
         single { createImageLoader(get<AppPaths>().cache) }
+        single { Notices() }
     }
 
 private fun youTubeModule() =
@@ -79,6 +87,20 @@ private fun streamSource(
     val quality = AudioQuality.entries.firstOrNull { it.name == saved } ?: AudioQuality.AUTO
     resolver.resolve(videoId, quality)
 }
+
+private fun sponsorBlockModule() =
+    module {
+        single { SponsorBlockRepository(OkHttpClient()) }
+        single {
+            val repository = get<SponsorBlockRepository>()
+            SponsorBlockSkipper(
+                player = get(),
+                lookup = repository::segmentsToSkip,
+                settings = get<SettingsStore>().sponsorBlockSettings(),
+                notices = get(),
+            )
+        } withOptions { onClose { it?.close() } }
+    }
 
 private fun streamModule() =
     module {

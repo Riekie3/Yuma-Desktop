@@ -112,8 +112,9 @@ Rules: `/CLAUDE.md`. Why each choice was made: `DESKTOP-PLAN.md`.
 - [x] **2.7 Keyboard shortcuts** — table in plan §8 (Space, ←/→, Ctrl+←/→, ↑/↓, Ctrl+F, Ctrl+L, Ctrl+Q). Ignore them while a text field is focused.
   **Done check:** each shortcut works (manually check every row).
   ↳ 2026-11-30: all shortcuts from plan section 8 work (checked row by row in the real window and in ShortcutTest); plain keys are ignored while typing, Ctrl+F/L/Q stay on. Ctrl+L shows a placeholder until Phase 6.
-- [ ] **2.8 SponsorBlock** — copy `A/sponsorblock/` models/repository/use-cases; rewrite the playback controller against `PlayerEngine` (plan §8). Default: `music_offtopic` on. Show a "Skipped non-music section" toast.
+- [x] **2.8 SponsorBlock** — copy `A/sponsorblock/` models/repository/use-cases; rewrite the playback controller against `PlayerEngine` (plan §8). Default: `music_offtopic` on. Show a "Skipped non-music section" toast.
   **Done check:** a music video known to have a non-music segment skips it (record which video in the note).
+  ↳ Done check passed on real services: Thriller (`sOnqjkJTMaA`) jumped over its 0–253 s film opening. Switch in the new Settings page; pop-up "Skipped non-music section".
 - [ ] **2.9 Sleep timer + playback speed** — timer: 15/30/45/60 min or "end of song", fade out the last 10 s. Speed: 0.5–2.0×.
   **Done check:** a 1-minute timer stops playback; speed audibly changes.
 - [ ] **2.10 Normalization + skip silence** — settings toggles mapped to player audio filters.

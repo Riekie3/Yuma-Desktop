@@ -1,0 +1,29 @@
+/*
+ * Yuma Desktop: unofficial desktop port of YumaPlayer.
+ * GPL-3.0 License | Contributors: see git history
+ */
+package app.yumadesktop.notice
+
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+
+/** A short message that pops up above the player bar and goes away by itself. */
+sealed interface Notice {
+    /** SponsorBlock jumped over part of the song. */
+    data class SkippedPart(
+        val nonMusicOnly: Boolean,
+    ) : Notice
+}
+
+/** Where the app's parts send [Notice]s; the window shows them. Safe from any thread. */
+class Notices {
+    private val mutable = MutableSharedFlow<Notice>(extraBufferCapacity = 8, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    val messages: SharedFlow<Notice> = mutable.asSharedFlow()
+
+    fun show(notice: Notice) {
+        mutable.tryEmit(notice)
+    }
+}

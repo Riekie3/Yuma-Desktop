@@ -13,6 +13,7 @@ package app.yumadesktop.settings
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 
 /** Stored value meaning "follow the system". */
 const val SYSTEM_DEFAULT = "SYSTEM_DEFAULT"
@@ -30,6 +31,9 @@ val ContentCountryKey = stringPreferencesKey("contentCountry")
 val VisitorDataKey = stringPreferencesKey("visitorData")
 val PauseSearchHistoryKey = booleanPreferencesKey("pauseSearchHistory")
 val PlayerVolumeKey = floatPreferencesKey("playerVolume")
+val SponsorBlockEnabledKey = booleanPreferencesKey("sponsorBlockEnabled")
+val SponsorBlockCategoriesKey = stringSetPreferencesKey("sponsorBlockCategories")
+val SponsorBlockApiUrlKey = stringPreferencesKey("sponsorBlockApiUrl")
 
 /** Desktop only (Android keeps search history in its database): JSON list, newest first. */
 val DesktopSearchHistoryKey = stringPreferencesKey("desktopSearchHistory")

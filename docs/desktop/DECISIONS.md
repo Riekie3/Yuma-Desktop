@@ -196,3 +196,10 @@ Gotchas for tasks 4.1/4.2:
 - Holding Space toggles once. Ctrl+L opens an empty Lyrics page (again: back); the lyrics come in Phase 6.
 - **Done check passed:** every row pressed in the real app window (`-PsmokeKeys=true` with `smokePlay`; events go only to the app window) and logged the expected change, including the ignored keys while typing; `ShortcutTest` covers each row.
 - Note: `SearchUiNetworkTest` failed once with "performMeasureAndLayout called during measure layout" in its off-screen scroll timing; it passed 3 more runs with this change and 3 without, so it looks like an occasional test-harness fault. Watch it.
+
+## 2.8 — SponsorBlock (2026-11-30)
+- Models, lookup and segment filtering are copied from Android into `desktop/.../sponsorblock/`. The lookup uses plain OkHttp, so the proxy settings (2.12) can apply to it. Only the first 4 characters of a hash of the video id are sent. User-Agent: `YumaDesktop`.
+- The playback controller is new: it reacts to the player's position reports (nothing runs while paused) and jumps with `PlayerController.skipPart`, which checks under the player's lock that the right song is playing, so a jump cannot land in another song. After the user seeks, it waits 1.5 s (as Android does).
+- **On by default, with only "non-music" parts** (plan §8; Android ships it off with every category). The other categories can be chosen on the full settings page (task 5.12).
+- A small pop-up above the player bar says "Skipped non-music section". A first **Settings** page (sidebar) holds the on/off switch; later tasks add to it.
+- **Done check passed** (`SponsorBlockNetworkTest`, real SponsorBlock and YouTube, silent output): Michael Jackson "Thriller" (`sOnqjkJTMaA`), marked 0–253.2 s, 481.8–508.2 s and 650.3–726.5 s. The player jumped from 0 to 253.2 s 1.6 s after pressing play and played on.

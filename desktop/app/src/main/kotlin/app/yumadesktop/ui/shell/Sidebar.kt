@@ -51,8 +51,11 @@ import app.yumadesktop.resources.ic_home_outline
 import app.yumadesktop.resources.ic_library
 import app.yumadesktop.resources.ic_library_outline
 import app.yumadesktop.resources.ic_search
+import app.yumadesktop.resources.ic_settings
+import app.yumadesktop.resources.ic_settings_outline
 import app.yumadesktop.resources.queue_music
 import app.yumadesktop.resources.search
+import app.yumadesktop.resources.settings
 import app.yumadesktop.ui.theme.LocalYumaColors
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -101,6 +104,14 @@ fun Sidebar(
                 collapsed = collapsed,
                 testTag = "nav-library",
                 onClick = { onSelect(Screen.Library) },
+            )
+            SidebarItem(
+                label = stringResource(Res.string.settings),
+                icon = if (current == Screen.Settings) Res.drawable.ic_settings else Res.drawable.ic_settings_outline,
+                selected = current == Screen.Settings,
+                collapsed = collapsed,
+                testTag = "nav-settings",
+                onClick = { onSelect(Screen.Settings) },
             )
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
