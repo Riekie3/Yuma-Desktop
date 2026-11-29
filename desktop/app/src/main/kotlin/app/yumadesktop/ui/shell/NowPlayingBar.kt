@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -68,6 +69,8 @@ import app.yumadesktop.resources.desktop_unmute
 import app.yumadesktop.resources.next
 import app.yumadesktop.resources.pause
 import app.yumadesktop.resources.play
+import app.yumadesktop.resources.queue
+import app.yumadesktop.resources.queue_music
 import app.yumadesktop.resources.repeat
 import app.yumadesktop.resources.repeat_mode_all
 import app.yumadesktop.resources.repeat_mode_off
@@ -97,6 +100,8 @@ private const val PositionStepMs = 250L
 fun NowPlayingBar(
     player: PlayerController?,
     modifier: Modifier = Modifier,
+    queueOpen: Boolean = false,
+    onToggleQueue: () -> Unit = {},
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -108,7 +113,7 @@ fun NowPlayingBar(
                 if (player == null) {
                     SongInfo(null, null, Modifier.weight(1f))
                 } else {
-                    PlayerControls(player)
+                    PlayerControls(player, queueOpen, onToggleQueue)
                 }
             }
         }
@@ -116,7 +121,11 @@ fun NowPlayingBar(
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.RowScope.PlayerControls(player: PlayerController) {
+private fun RowScope.PlayerControls(
+    player: PlayerController,
+    queueOpen: Boolean,
+    onToggleQueue: () -> Unit,
+) {
     val state by player.state.collectAsState()
     val songs by player.queue.state.collectAsState()
     val current = songs.current
@@ -161,6 +170,13 @@ private fun androidx.compose.foundation.layout.RowScope.PlayerControls(player: P
     }
 
     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+        ToggleButton(
+            icon = Res.drawable.queue_music,
+            label = Res.string.queue,
+            active = queueOpen,
+            testTag = "queue-toggle",
+            onClick = onToggleQueue,
+        )
         VolumeControl(player)
     }
 }
@@ -275,7 +291,7 @@ private fun BarButton(
 
 /** A button that is lit while its setting is on. */
 @Composable
-internal fun ToggleButton(
+private fun ToggleButton(
     icon: DrawableResource,
     label: StringResource,
     active: Boolean,

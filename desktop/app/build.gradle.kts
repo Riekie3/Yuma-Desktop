@@ -29,6 +29,7 @@ dependencies {
     implementation(dlibs.coil.compose)
     implementation(dlibs.coil.network.okhttp)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.compose.reorderable) // drag to reorder the queue (task 2.5)
     implementation(dlibs.jna)
 
     implementation(project(":core"))

@@ -4,7 +4,11 @@
  */
 package app.yumadesktop.player
 
+import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
@@ -14,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runDesktopComposeUiTest
@@ -26,6 +31,8 @@ import app.yumadesktop.settings.DarkMode
 import app.yumadesktop.settings.SettingsStore
 import app.yumadesktop.ui.shell.Navigator
 import app.yumadesktop.ui.shell.Screen
+import app.yumadesktop.ui.shell.ShellState
+import app.yumadesktop.ui.shell.handleShortcut
 import app.yumadesktop.ui.theme.ThemeSettings
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
@@ -46,7 +53,7 @@ import javax.imageio.ImageIO
  * resolver and libmpv on the real audio device, with the volume at zero so nothing is heard.
  * Screenshots go to build/screenshots (rendered off-screen). Run with `gradlew :app:networkTest`.
  */
-@OptIn(ExperimentalTestApi::class, DelicateCoilApi::class)
+@OptIn(ExperimentalTestApi::class, DelicateCoilApi::class, InternalComposeUiApi::class)
 class PlaybackUiNetworkTest {
     @get:Rule
     val temp = TemporaryFolder()
@@ -64,7 +71,8 @@ class PlaybackUiNetworkTest {
         try {
             runDesktopComposeUiTest(width = 1200, height = 780) {
                 val navigator = Navigator().apply { navigate(Screen.Search) }
-                setContent { AppContent(ThemeSettings(DarkMode.ON), navigator, search, player) }
+                val shell = ShellState()
+                setContent { AppContent(ThemeSettings(DarkMode.ON), navigator, search, player, shell) }
 
                 onNodeWithTag("search-box").performTextInput("Adele")
                 onNodeWithTag("search-box").performKeyInput { pressKey(Key.Enter) }
@@ -99,6 +107,27 @@ class PlaybackUiNetworkTest {
                 assertTrue("not moving while paused", kotlin.math.abs(player.positionMs.value - at) < 100)
                 onNodeWithTag("play-pause").performClick()
                 waitUntil("playing again", 5_000) { player.positionMs.value > at + 500 }
+
+                // Task 2.5: open the queue with Ctrl+Q and drag a song up so it plays next.
+                val ctrlQ = KeyEvent(key = Key.Q, type = KeyEventType.KeyDown, isCtrlPressed = true)
+                runOnIdle { handleShortcut(ctrlQ, navigator, onQueue = shell::toggleQueue) }
+                waitUntil("queue rows", 5_000) { onAllNodesWithTag("queue-row").fetchSemanticsNodes().size >= 4 }
+                val before = player.queue.state.value.entries.map { it.track.title }
+                val current = player.queue.state.value.currentIndex
+                // The list opens at the playing song: row 2 on screen is two places after it.
+                dragRow(from = 2, to = 1)
+                val after = player.queue.state.value.entries.map { it.track.title }
+                println("queue before: ${before.drop(current).take(4)}")
+                println("queue after:  ${after.drop(current).take(4)}")
+                assertEquals("the dragged song is next", before[current + 2], after[current + 1])
+                assertEquals(before[current + 1], after[current + 2])
+                waitForCovers()
+                save(screenshots, "queue-panel")
+
+                onNodeWithTag("next").performClick()
+                val third = playsFor(player, 3_000)
+                println("next after the drag: ${third.title}")
+                assertEquals(before[current + 2], third.title)
             }
         } finally {
             player.close()
@@ -118,6 +147,25 @@ class PlaybackUiNetworkTest {
             player.state.value.status == PlaybackStatus.PLAYING && player.positionMs.value >= ms
         }
         return player.queue.state.value.current!!.track
+    }
+
+    /** Drags a queue row onto another with the mouse, in small steps. Rows count from the top. */
+    private fun ComposeUiTest.dragRow(
+        from: Int,
+        to: Int,
+    ) {
+        val rows = onAllNodesWithTag("queue-row").fetchSemanticsNodes().map { it.boundsInRoot }.sortedBy { it.top }
+        val distance = rows[to].center.y - rows[from].center.y
+        onRoot().performMouseInput {
+            moveTo(Offset(rows[from].left + 20f, rows[from].center.y))
+            press()
+        }
+        repeat(16) {
+            onRoot().performMouseInput { moveBy(Offset(0f, distance / 16), delayMillis = 20) }
+            waitForIdle()
+        }
+        onRoot().performMouseInput { release() }
+        waitForIdle()
     }
 
     private fun ComposeUiTest.textOf(tag: String): String =

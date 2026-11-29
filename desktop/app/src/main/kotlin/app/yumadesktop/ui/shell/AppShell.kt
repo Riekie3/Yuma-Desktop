@@ -21,6 +21,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +48,7 @@ import app.yumadesktop.resources.desktop_library_empty
 import app.yumadesktop.resources.desktop_playlist_empty
 import app.yumadesktop.resources.home
 import app.yumadesktop.resources.search
+import app.yumadesktop.ui.queue.QueuePanel
 import app.yumadesktop.ui.theme.LocalYumaColors
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -50,14 +56,25 @@ import org.jetbrains.compose.resources.stringResource
 /** The sidebar shows only icons when the window is narrower than this. */
 val SidebarCollapseBelow = 1000.dp
 
+/** What is open around the pages. */
+@Stable
+class ShellState {
+    var queueOpen by mutableStateOf(false)
+
+    fun toggleQueue() {
+        queueOpen = !queueOpen
+    }
+}
+
 /**
  * Window-wide keyboard shortcuts. Returns true when the key was used.
- * [onSearch] runs after Ctrl+F has opened the search page.
+ * [onSearch] runs after Ctrl+F has opened the search page; [onQueue] opens or closes the queue (Ctrl+Q).
  */
 fun handleShortcut(
     event: KeyEvent,
     navigator: Navigator,
     onSearch: () -> Unit = {},
+    onQueue: () -> Unit = {},
 ): Boolean {
     if (event.type != KeyEventType.KeyDown) return false
     return when {
@@ -65,6 +82,10 @@ fun handleShortcut(
         event.isCtrlPressed && !event.isAltPressed && event.key == Key.F -> {
             navigator.navigate(Screen.Search)
             onSearch()
+            true
+        }
+        event.isCtrlPressed && !event.isAltPressed && event.key == Key.Q -> {
+            onQueue()
             true
         }
         else -> false
@@ -81,6 +102,7 @@ fun AppShell(
     modifier: Modifier = Modifier,
     pinned: List<Screen.Playlist> = emptyList(),
     player: PlayerController? = null,
+    shell: ShellState = remember { ShellState() },
     screenContent: @Composable (Screen) -> Unit = { PlaceholderScreen(it) },
 ) {
     Surface(modifier.fillMaxSize()) {
@@ -95,8 +117,9 @@ fun AppShell(
                         onSelect = navigator::navigate,
                     )
                     ContentArea(navigator, Modifier.weight(1f), screenContent)
+                    if (shell.queueOpen && player != null) QueuePanel(player, onClose = { shell.queueOpen = false })
                 }
-                NowPlayingBar(player)
+                NowPlayingBar(player, queueOpen = shell.queueOpen, onToggleQueue = shell::toggleQueue)
             }
         }
     }

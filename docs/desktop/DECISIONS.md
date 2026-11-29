@@ -171,3 +171,10 @@ Gotchas for tasks 4.1/4.2:
 - A song that fails shows the reason in the bar; Play tries again. Automatic retry and skip come in task 2.11.
 - Fixed in `MpvPlayerEngine`: `load()` straight after `stop()` could leave the engine in the wrong state, and the replaced song's "stopped" notice could cancel the new song's loading state.
 - **Done check passed** (`PlaybackUiNetworkTest`, real YouTube Music + libmpv on the real audio device with the volume at 0, so nothing was heard): search "Adele" → click the first song → it played, the bar showed cover, title, times; seeking, Next, pause and resume worked. Screenshot `desktop/app/build/screenshots/now-playing.png` (rendered off-screen).
+
+## 2.5 — Queue panel (2026-11-29)
+- `ui/queue/QueuePanel.kt`: a 340 px panel to the right of the page, opened with **Ctrl+Q** or the new queue button in the bar. The playing song is highlighted.
+- Drag to reorder uses `sh.calvin.reorderable` **3.1.0** (the version upstream already uses, 300 KB). The whole row can be dragged; a click without moving plays that song.
+- Right-click menu: "Play next" (not shown on the playing song) and "Remove from queue". Removing the playing song starts the following one. The menu uses Compose's desktop context menu, coloured from the theme; task 5.7 will do the fuller right-click menus.
+- Dragging while shuffled changes the shuffled order only; turning shuffle off restores the normal order.
+- **Done check passed:** offline (`QueuePanelTest`, 7 tests, real mouse drag) and with real YouTube (`PlaybackUiNetworkTest`): the second upcoming song was dragged above the first and Next played it. Screenshots `build/screenshots/queue-panel.png` and `queue-900.png` (smallest window).

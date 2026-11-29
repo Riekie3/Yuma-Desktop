@@ -103,8 +103,9 @@ Rules: `/CLAUDE.md`. Why each choice was made: `DESKTOP-PLAN.md`.
 - [x] **2.4 Now-playing bar** — cover, title/artist, play/pause, previous/next, seek slider, time, volume, shuffle/repeat. Click a search result → it plays.
   **Done check:** search → click → music plays, bar updates; screenshot.
   ↳ 2026-11-29: PlayerController + new bar (cover, title/artist, play/pause, previous/next, seek, times, volume/mute, shuffle, repeat); clicking a search song plays it and queues the other results. Done check passed against real YouTube Music (volume 0): played, seek/next/pause work; screenshot taken.
-- [ ] **2.5 Queue panel** — side panel (Ctrl+Q), drag to reorder, right-click: play next / remove.
+- [x] **2.5 Queue panel** — side panel (Ctrl+Q), drag to reorder, right-click: play next / remove.
   **Done check:** reorder by drag changes the play order.
+  ↳ 2026-11-29: queue panel beside the page (Ctrl+Q or the bar button), drag to reorder, right-click play next / remove, click to play. Done check passed offline and with real YouTube: after dragging a song up, Next played it.
 - [ ] **2.6 Media keys + Windows media overlay** [Opus] — Windows SMTC (System Media Transport Controls) via JNA/WinRT or a small helper. Fallback: global media-key hook. Show title, artist and cover in the Windows volume overlay.
   **Done check:** keyboard Play/Pause/Next keys work while the app is minimised.
 - [ ] **2.7 Keyboard shortcuts** — table in plan §8 (Space, ←/→, Ctrl+←/→, ↑/↓, Ctrl+F, Ctrl+L, Ctrl+Q). Ignore them while a text field is focused.

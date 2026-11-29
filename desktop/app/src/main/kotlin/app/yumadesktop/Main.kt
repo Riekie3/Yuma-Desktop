@@ -30,6 +30,7 @@ import app.yumadesktop.ui.shell.AppShell
 import app.yumadesktop.ui.shell.Navigator
 import app.yumadesktop.ui.shell.PlaceholderScreen
 import app.yumadesktop.ui.shell.Screen
+import app.yumadesktop.ui.shell.ShellState
 import app.yumadesktop.ui.shell.handleShortcut
 import app.yumadesktop.ui.theme.ThemeSettings
 import app.yumadesktop.ui.theme.YumaTheme
@@ -69,9 +70,10 @@ fun AppContent(
     navigator: Navigator = remember { Navigator() },
     search: SearchController? = null,
     player: PlayerController? = null,
+    shell: ShellState = remember { ShellState() },
 ) {
     YumaTheme(theme) {
-        AppShell(navigator, player = player) { screen ->
+        AppShell(navigator, player = player, shell = shell) { screen ->
             if (screen == Screen.Search && search != null) {
                 SearchPage(search, player)
             } else {
@@ -134,15 +136,16 @@ fun main() {
     application(exitProcessOnExit = false) {
         val state = rememberWindowState(size = DpSize(1200.dp, 780.dp))
         val navigator = remember { Navigator() }
+        val shell = remember { ShellState() }
         Window(
             onCloseRequest = ::exitApplication,
             title = APP_NAME,
             state = state,
-            onPreviewKeyEvent = { handleShortcut(it, navigator, search::requestFocus) },
+            onPreviewKeyEvent = { handleShortcut(it, navigator, search::requestFocus, shell::toggleQueue) },
         ) {
             window.minimumSize = java.awt.Dimension(900, 600)
             val theme by remember { settings.themeSettings }.collectAsState(initialTheme)
-            AppContent(theme, navigator, search, player)
+            AppContent(theme, navigator, search, player, shell)
             LaunchedEffect(Unit) {
                 withFrameNanos {} // first frame drawn
                 val ms = (System.nanoTime() - startNanos) / 1_000_000
