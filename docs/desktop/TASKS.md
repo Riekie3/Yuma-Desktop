@@ -63,9 +63,10 @@ Rules: `/CLAUDE.md`. Why each choice was made: `DESKTOP-PLAN.md`.
   **Done check:** `DECISIONS.md` "0.8" says what works; do not keep any real cookie anywhere in the repo.
   ↳ 2026-11-29: KCEF works: on-demand install ~22 s / 562 MB on disk (JBR + Chromium 147), HttpOnly cookies readable, Google sign-in page loads (no sign-in). Helper paths must be set explicitly. Spike cache deleted. See DECISIONS.md "0.8".
 
-- [ ] **0.9 CI build**
+- [x] **0.9 CI build**
   `.github/workflows/desktop.yml` on `windows-latest`: JDK 21, `cd desktop`, `.\gradlew.bat build`. Trigger on pushes touching `desktop/**` or `docs/desktop/**`. Don't touch upstream workflows (but disable their *runs* on our fork via the GitHub Actions settings page, which needs the owner [Owner]).
   **Done check:** green run on GitHub.
+  ↳ 2026-11-29: `desktop.yml` green on GitHub (run 46272115764, 2m50s). Actions enabled; all 6 upstream workflows disabled. See DECISIONS.md "0.9".
 
 ## Phase 1 — Shell + search
 

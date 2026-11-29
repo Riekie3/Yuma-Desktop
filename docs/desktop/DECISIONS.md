@@ -116,3 +116,11 @@ Gotchas for tasks 4.1/4.2:
 - JOGL comes from the JogAmp Maven repo (added in 0.5).
 - **Size to tell users before downloading:** ~560 MB on disk (the download itself was quick here; show progress and size first, as task 4.1 says).
 - Privacy: the spike's browser cache (which held one Google pre-login cookie) was deleted right after the run. Nothing from it is in git.
+
+## 0.9 — CI build (2026-11-29)
+- `.github/workflows/desktop.yml`: `windows-latest`, JDK 21 (Temurin), `desktop\gradlew.bat build`. Triggers on pushes to `main` and pull requests touching `desktop/**`, `docs/desktop/**`, the workflow itself, **and the upstream modules the desktop build compiles** (so upstream merges are checked too), plus manual runs. Read-only token, no secrets.
+- **Repo settings:** GitHub Actions is **enabled**. The six upstream workflows (`build`, `build_pull_request`, `header`, `notify_user`, `release`, `update-contributors`) were **disabled** before Actions was switched on, so none has ever run on this fork.
+- ⚠️ After `git merge upstream/main`, upstream may have **added** a workflow file. Check `gh workflow list --all` and disable anything that isn't `Desktop build`.
+- The Gradle and Kotlin daemons are turned off in CI: left running, they locked cache files and the cache save failed on the first run.
+- Dependency caching uses `actions/setup-java`'s built-in Gradle cache (no third-party actions).
+- **Done check passed:** [run 46272115764](https://github.com/Riekie3/Yuma-Desktop/actions/runs/46272115764) green (build 2 m 50 s, no warnings); first run 46271735574 also green.
