@@ -1,0 +1,230 @@
+# Yuma Desktop — task list
+
+Rules: `/CLAUDE.md`. Why each choice was made: `DESKTOP-PLAN.md`.
+
+- Do tasks **in order**, one per session if they're big. Tick `[x]` only after the **Done check** passes, then add a `↳` note line (what you did, any numbers).
+- **[Opus]** = hard task; use Opus or high effort. Everything else is fine on Sonnet (medium).
+- **[Owner]** = needs the owner's yes or action before or during the task.
+- `A/` below means `app/src/main/kotlin/moe/rukamori/archivetune/` (upstream Android app, **read-only**; copy from it, never edit).
+- Desktop code goes in `desktop/app/src/main/kotlin/app/yumadesktop/<area>/`. Tests go in `desktop/app/src/test/kotlin/...`.
+
+---
+
+## Phase 0 — Setup & spikes
+
+- [ ] **0.1 Create the public GitHub repo** [Owner]
+  Ask the owner to confirm first (it is public immediately). Then: `gh repo create Riekie3/Yuma-Desktop --public --description "Unofficial Windows desktop port of YumaPlayer (GPL-3.0)"`, `git remote add origin https://github.com/Riekie3/Yuma-Desktop.git`, commit `CLAUDE.md` + `docs/desktop/`, `git push -u origin main`.
+  **Done check:** `git remote -v` shows `origin` + `upstream`; the GitHub page shows `CLAUDE.md`.
+
+- [ ] **0.2 Install JDK 21**
+  `winget install EclipseAdoptium.Temurin.21.JDK`, then open a new terminal.
+  **Done check:** `java -version` prints 21.x.
+
+- [ ] **0.3 Check the upstream JVM modules build on Windows**
+  Without Android SDK this may fail at root configuration. That's expected and is why 0.4 exists. Record the result.
+  **Done check:** result (pass/fail + error line) noted in `docs/desktop/DECISIONS.md` under "0.3".
+
+- [ ] **0.4 Create the standalone desktop build** [Opus]
+  Create `desktop/settings.gradle.kts`, `desktop/build.gradle.kts`, `desktop/gradle.properties`, and a Gradle wrapper (copy `gradlew`, `gradlew.bat`, `gradle/wrapper/` from root).
+  - Version catalog: `dependencyResolutionManagement { versionCatalogs { create("libs") { from(files("../gradle/libs.versions.toml")) } } }`, plus the same repositories as root (`google()`, `mavenCentral()`, JitPack for `com.github.TeamNewPipe`).
+  - Include these by path (`include(":innertube"); project(":innertube").projectDir = file("../core/innertube")` …): `core`, `core/innertube`, `cipher-api`, `morideobfuscator`, `moriextractor`, `lyrics/kugou`, `lyrics/lrclib`, `lyrics/simpmusic`, `lyrics/betterlyrics`, `lyrics/unison`, `lyrics/youlyplus`, `lastfm`, `spotifycore`, `canvas`, `shazamkit`. **Not** `flaccore`.
+  - Watch out: upstream modules reference each other as `project(":core:innertube")` / `projects.*`. Keep the **same project paths** as upstream (`:core`, `:core:innertube`, `:lyrics:kugou`, …) so their build files work unchanged.
+  - The `:app` module of the desktop build is `desktop/app/` (Compose Multiplatform `jvm` plugin), `mainClass = "app.yumadesktop.MainKt"`.
+  **Done check:** `cd desktop; .\gradlew.bat :core:innertube:build` passes with **no Android SDK installed**.
+
+- [ ] **0.5 Version compatibility check** [Opus]
+  Find versions that work with Kotlin **2.4.0** (from the catalog): Compose Multiplatform + its compiler plugin, Room KMP (`androidx.room` 2.8.x `room-runtime` JVM + `sqlite-bundled`), DataStore KMP, Koin, Coil 3 desktop, Haze, kmpalette, Compottie, KCEF. Put desktop-only versions in `desktop/gradle/desktop.versions.toml` (second catalog `dlibs`). **Don't** edit the root catalog.
+  If Compose Multiplatform doesn't support Kotlin 2.4 yet, write the problem in `DECISIONS.md` with options (e.g. pin the desktop build to the newest supported Kotlin with `-Xskip-metadata-version-check` for upstream modules) and ask the owner.
+  **Done check:** `DECISIONS.md` "0.5" lists every chosen version; `.\gradlew.bat :app:run` opens an empty window titled "Yuma Desktop".
+
+- [ ] **0.6 Player spike: libmpv vs vlcj** [Opus]
+  In a throwaway `desktop/spikes/player/`:
+  - **(a) libmpv:** a minimal JNA binding (`mpv_create`, `mpv_initialize`, `mpv_command`, `mpv_set_property_string`, `mpv_get_property`, `mpv_observe_property`, `mpv_wait_event`) loading `libmpv-2.dll`.
+  - **(b) vlcj 4** with libVLC, plugins trimmed to audio + http + demux only.
+
+  Play a public test stream URL (e.g. an Opus/WebM and an M4A/AAC file you host or pick from a public-domain source). Then test seek, speed 1.25×, `af=dynaudnorm`, and volume.
+  Measure: DLL/plugins size (raw + zipped), RAM, CPU while playing.
+  Pick the smaller one that passes everything. Default expectation: libmpv.
+  **Done check:** table in `DECISIONS.md` "0.6" with both results and the choice; the spike folder is deleted or git-ignored after.
+
+- [ ] **0.7 JS engine check for stream deciphering** [Opus]
+  `morideobfuscator` already uses **Rhino** (pure Java). Confirm it runs on desktop by calling its decipher entry point from a unit test with a saved player-JS fixture (look at `morideobfuscator/src/test`). Only if Rhino fails or is too slow (>1 s per decipher), check `quickjs-kt` JVM Windows support.
+  **Done check:** test passes; decision noted in `DECISIONS.md` "0.7".
+
+- [ ] **0.8 Login web view check** [Opus]
+  Spike KCEF: download on demand into `%APPDATA%\YumaDesktop\kcef`, open `https://accounts.google.com/ServiceLogin?continue=https://music.youtube.com`, and read cookies via the CEF cookie manager (including HttpOnly). Record download size and whether cookies are readable. Fallback plan: manual "paste cookie" field (upstream key `InnerTubeCookie`).
+  **Done check:** `DECISIONS.md` "0.8" says what works; do not keep any real cookie anywhere in the repo.
+
+- [ ] **0.9 CI build**
+  `.github/workflows/desktop.yml` on `windows-latest`: JDK 21, `cd desktop`, `.\gradlew.bat build`. Trigger on pushes touching `desktop/**` or `docs/desktop/**`. Don't touch upstream workflows (but disable their *runs* on our fork via the GitHub Actions settings page, which needs the owner [Owner]).
+  **Done check:** green run on GitHub.
+
+## Phase 1 — Shell + search
+
+- [ ] **1.1 App skeleton + DI** — `Main.kt` (window 1200×780, min 900×600, title "Yuma Desktop"), Koin modules (`di/`), `AppPaths` (`%APPDATA%\YumaDesktop\{db,cache,logs,kcef}`), file logger (`logs/yuma.log`, rotate at 5 MB).
+  **Done check:** app opens; log file is created.
+- [ ] **1.2 Settings store** — DataStore Preferences at `%APPDATA%\YumaDesktop\settings.preferences_pb`. Reuse key **names** from `A/constants/PreferenceKeys.kt` (copy only the keys we use) so Android backup settings can map later.
+  **Done check:** unit test writes, reads and restarts a value.
+- [ ] **1.3 Basic theme** — copy the YDS colour tokens and typography from `designsystem/` into `ui/theme/` (Material3 `ColorScheme`, dark + light, pure-black option). No Android imports.
+  **Done check:** screenshot of a test screen in dark and light.
+- [ ] **1.4 Layout shell** — sidebar (Home, Search, Library, pinned playlists; collapses to icons below 1000 px), content area with simple back-stack navigation, empty now-playing bar placeholder (plan §8).
+  **Done check:** clicking sidebar items switches screens; screenshot at 900 px and 1400 px wide.
+- [ ] **1.5 InnerTube on desktop** — create the `YouTube`/`InnerTube` client from `core/innertube` with visitor data (no login), content language/country from settings, and OkHttp for HTTP.
+  **Done check:** unit/integration test fetches search results for "Adele" (mark it `@Tag("network")`).
+- [ ] **1.6 Search screen** — search box (Ctrl+F focuses it), suggestions, results tabs (Songs, Albums, Artists, Playlists), search history (stored in settings for now), lazy list, thumbnails via Coil 3 with a memory-cache limit of 64 MB.
+  **Done check:** type "Adele" → songs/albums/artists show with covers; scrolling is smooth.
+
+## Phase 2 — Playback core
+
+- [ ] **2.1 PlayerEngine interface + implementation** [Opus] — `player/PlayerEngine.kt` (load(url, headers), play, pause, seek, position/duration flows, volume, speed, audio filters, ended/error events). Implement with the 0.6 winner. Bundle the native DLL under `desktop/app/resources/windows-x64/`.
+  **Done check:** unit test plays a local test file (checked into `desktop/app/src/test/resources`, a few seconds of generated tone) and reaches "ended".
+- [ ] **2.2 Stream URL resolver** [Opus] — port `A/utils/YTPlayerUtils.kt` and `A/playback/resolvers/YtPlaybackResolver.kt` + `StreamUrlCache.kt` into `stream/`, using `morideobfuscator`/`cipher-api`/`moriextractor`. **Remove** every lossless/flaccore path. Pick the best audio-only format by the quality setting. Cache URLs until they expire.
+  **Done check:** test resolves a playable audio URL for 3 different public music videos; the URL plays in `PlayerEngine`.
+- [ ] **2.3 Queue manager** — `player/QueueManager.kt`: add/next/previous, play-next, reorder, remove, shuffle (keeps the current song), repeat off/all/one. Pure Kotlin, fully unit-tested.
+  **Done check:** unit tests cover every operation.
+- [ ] **2.4 Now-playing bar** — cover, title/artist, play/pause, previous/next, seek slider, time, volume, shuffle/repeat. Click a search result → it plays.
+  **Done check:** search → click → music plays, bar updates; screenshot.
+- [ ] **2.5 Queue panel** — side panel (Ctrl+Q), drag to reorder, right-click: play next / remove.
+  **Done check:** reorder by drag changes the play order.
+- [ ] **2.6 Media keys + Windows media overlay** [Opus] — Windows SMTC (System Media Transport Controls) via JNA/WinRT or a small helper. Fallback: global media-key hook. Show title, artist and cover in the Windows volume overlay.
+  **Done check:** keyboard Play/Pause/Next keys work while the app is minimised.
+- [ ] **2.7 Keyboard shortcuts** — table in plan §8 (Space, ←/→, Ctrl+←/→, ↑/↓, Ctrl+F, Ctrl+L, Ctrl+Q). Ignore them while a text field is focused.
+  **Done check:** each shortcut works (manually check every row).
+- [ ] **2.8 SponsorBlock** — copy `A/sponsorblock/` models/repository/use-cases; rewrite the playback controller against `PlayerEngine` (plan §8). Default: `music_offtopic` on. Show a "Skipped non-music section" toast.
+  **Done check:** a music video known to have a non-music segment skips it (record which video in the note).
+- [ ] **2.9 Sleep timer + playback speed** — timer: 15/30/45/60 min or "end of song", fade out the last 10 s. Speed: 0.5–2.0×.
+  **Done check:** a 1-minute timer stops playback; speed audibly changes.
+- [ ] **2.10 Normalization + skip silence** — settings toggles mapped to player audio filters.
+  **Done check:** toggling on/off works without a playback restart glitch longer than 0.5 s.
+- [ ] **2.11 Auto-skip on error + audio quality / low-data mode** — on stream error, retry once with a fresh URL, then skip to next with a toast. Quality: Auto / High / Low; low-data forces Low.
+  **Done check:** a forced bad URL skips to next; quality setting changes the chosen format (log it).
+- [ ] **2.12 Proxy + DNS-over-HTTPS** — settings for HTTP/SOCKS proxy (host, port, optional user/password) and DoH provider; applied to the shared OkHttp client used by innertube, lyrics and the player (pass the proxy to the player too). **No IP rotation.**
+  **Done check:** with a local test proxy (or an invalid one) requests go through it / fail as expected.
+- [ ] **2.13 v0.1 preview build** — temporary `packageDistributionForCurrentOS` zip uploaded to a GitHub **pre-release** `v0.1.0` with a clear "preview" note [Owner: approve publishing].
+  **Done check:** downloading the zip on this PC and running it plays music.
+- [ ] **2.14 Performance check #1** — measure RAM while playing, startup time and idle CPU; write `docs/desktop/PERFORMANCE.md`. If over target, list the top 3 causes.
+  **Done check:** file exists with real numbers.
+
+## Phase 3 — Local data
+
+- [ ] **3.1 Room KMP database** [Opus] — copy entities + DAOs from `database/src/main/kotlin/.../db/` into `data/db/`, **keeping table names, columns and the schema version identical** (needed so Android backups import directly, see 4.7). Use the bundled SQLite driver; file at `%APPDATA%\YumaDesktop\db\song.db` (check the upstream DB name in `MusicDatabase.kt`). Drop Android-only converters and replace them.
+  **Done check:** test creates the DB, inserts a song and reads it back; schema JSON exported to `desktop/app/schemas/`.
+- [ ] **3.2 Likes + history** — like button in bar/rows; play history recorded after 30 s; History screen (basic list).
+  **Done check:** like a song, restart, still liked; history shows plays.
+- [ ] **3.3 Local playlists** — create/rename/delete, add/remove songs, reorder.
+  **Done check:** a playlist survives restart.
+- [ ] **3.4 Persistent queue** — save queue + position on change (debounced); restore on start (paused).
+  **Done check:** close mid-song, reopen → same song and position.
+- [ ] **3.5 Library screen (basic)** — tabs: Songs, Albums, Artists, Playlists; sort + filter options (reuse `DatabaseSortTypes`).
+  **Done check:** liked songs and playlists appear; sort changes order.
+- [ ] **3.6 Artist blocking + hide explicit/videos** — port `A/artist/ArtistBlock*`; filter search, home and radio results.
+  **Done check:** blocked artist never appears in search results.
+- [ ] **3.7 Playlist tags + speed dial** — port `A/playlisttags/` and the speed-dial feature (`SpeedDialSongIds`).
+  **Done check:** tag a playlist and filter by it; pin a song to speed dial.
+- [ ] **3.8 v0.2 preview** — as in 2.13 [Owner].
+  **Done check:** as in 2.13.
+
+## Phase 4 — Accounts & sync
+
+- [ ] **4.1 YouTube Music login** [Opus] — "Sign in" opens KCEF (downloaded on first use, with a progress bar and size shown first) at the Google sign-in page. After sign-in, read the `music.youtube.com` cookies, store them encrypted with Windows DPAPI in `%APPDATA%\YumaDesktop\accounts`. Advanced option: paste cookie. Never log cookies.
+  **Done check:** after sign-in the account name/avatar shows; restart keeps you signed in.
+- [ ] **4.2 PoToken** [Opus] — port `A/utils/potoken/` + `app/src/main/assets/po_token.html`, running BotGuard in the KCEF page. Respect the upstream settings (`WebClientPoTokenEnabled`, `UseVisitorData`).
+  **Done check:** signed-in playback works for 5 songs in a row without 403 errors.
+- [ ] **4.3 Multiple accounts** — account switcher (upstream `SavedAccounts`), per-account cookies.
+  **Done check:** switch between 2 accounts and the library changes.
+- [ ] **4.4 YouTube Music library sync** — liked songs, saved albums/artists, playlists (`YtmSync`, `SelectedYtmPlaylists`); manual "Sync now" + on login.
+  **Done check:** your real YTM playlists show in Library.
+- [ ] **4.5 Like/add sync back to YTM** — liking or adding to a synced playlist updates YouTube Music.
+  **Done check:** like on desktop → appears liked on the YTM website.
+- [ ] **4.6 Spotify login** [Opus] — port the `spotifycore` session flow (`sp_dc` cookie) via KCEF; show the Spotify account in Settings.
+  **Done check:** Spotify account name shows; Spotify playlists list loads.
+- [ ] **4.7 Import Android backup** [Opus] — the Android backup is a zip with `settings.xml` + DB files (`A/storage/BackupRestoreViewModel.kt`). Import: copy the DB in (same schema, 3.1; run Room migrations if the version is older), map settings by key name, skip keys for dropped features and **never import tokens/cookies we don't use**. Make a backup of the current desktop DB first.
+  **Done check:** a real Android backup (from the owner [Owner]) imports; songs, playlists and likes appear.
+
+## Phase 5 — Full UI port
+
+General rule for every screen: copy the composable from `A/ui/screens/<name>/`, replace Android APIs (`Context`, `R.*`, `LocalContext`, activities, Hilt view models → Koin + plain view models with `StateFlow`), adapt to the desktop layout (hover, right-click, wide window).
+
+- [ ] **5.1 Design system port** — `designsystem/` → `desktop/.../ui/yds/`: shapes, cover border, glass/blur (Haze), shimmer, palette from artwork (kmpalette), animations (Compottie). Option "Disable blur" and "Disable animations" (lightweight mode).
+  **Done check:** gallery test screen shows every YDS component; screenshot.
+- [ ] **5.2 Resources** — strings → Compose Multiplatform resources, starting with English + the languages upstream has, plus icons/fonts. App language setting.
+  **Done check:** switching app language changes the UI text.
+- [ ] **5.3 Home** — `A/ui/screens/home/` (quick picks, mixes, sections, chips).
+  **Done check:** home loads real sections; screenshot.
+- [ ] **5.4 Album + Artist** — `album/`, `artist/`.
+  **Done check:** open an album and an artist from search; play all.
+- [ ] **5.5 Playlist** — `playlist/` (YTM + local + Spotify playlists; edit for own playlists).
+  **Done check:** open, play, edit an own playlist.
+- [ ] **5.6 Full player** — opens from the bar: big cover/blur background, controls, and **lyrics + queue side by side** on wide windows.
+  **Done check:** screenshot at 1400 px; Esc closes it.
+- [ ] **5.7 Right-click menus** — on every song/album/artist/playlist row: play next, add to queue, add to playlist, like, go to artist/album, share link (copy), block artist.
+  **Done check:** menu works on search, library and playlist rows.
+- [ ] **5.8 Library (full)** — `library/` port replacing 3.5's basic version, including YTM + Spotify sections and tags.
+  **Done check:** all tabs and filters work.
+- [ ] **5.9 Charts, Mood & genres, New releases, Browse** — `charts/`, `moodandgenres/`, `newrelease/`, `browse/`.
+  **Done check:** each opens with real data.
+- [ ] **5.10 News** — `news/` (upstream announcements feed).
+  **Done check:** loads, shows an unread badge.
+- [ ] **5.11 Stats + Year in Music** — `stats/`, `yearinmusic/` from the local history DB.
+  **Done check:** stats show top songs/artists from your history.
+- [ ] **5.12 Settings** — `settings/` port, desktop-relevant sections only: Appearance, Content (language/country, hide explicit/videos), Player (quality, normalization, skip silence, SponsorBlock categories), Lyrics, Network (proxy/DoH), Accounts, Storage (cache sizes), Integrations, About. Leave out dropped features.
+  **Done check:** every setting changes behaviour or is removed.
+- [ ] **5.13 Onboarding** — first-run: language, theme, optional sign-in.
+  **Done check:** fresh `%APPDATA%\YumaDesktop` shows onboarding once.
+- [ ] **5.14 About + credits** — app version, GPL-3.0 notice, links to source, credits to YumaPlayer, ArchiveTune, Metrolist, SimpMusic and contributors, "unofficial, not affiliated with YouTube, Google or Spotify".
+  **Done check:** screenshot.
+- [ ] **5.15 v0.3 preview** — as in 2.13 [Owner].
+  **Done check:** as in 2.13.
+- [ ] **5.16 Performance check #2** — as in 2.14, plus check scrolling at 60 fps on Home and a 500-song playlist. Fix anything over target before Phase 6.
+  **Done check:** `PERFORMANCE.md` updated; targets met or issues listed with the owner told.
+
+## Phase 6 — Lyrics
+
+- [ ] **6.1 Lyrics engine** — port `A/lyrics/` (`LyricsHelper`, `LyricsProvider`, providers, `LrcParser`, `LyricsCandidatesManager`) using the `lyrics/*` modules; provider enable + order settings.
+  **Done check:** test fetches synced lyrics for a well-known song from at least 2 providers.
+- [ ] **6.2 Lyrics screen** — synced scrolling, click a line to seek, auto-scroll that pauses when the user scrolls, Ctrl+L toggle.
+  **Done check:** lines highlight in time; click-to-seek works.
+- [ ] **6.3 Lyrics preloading** — `LyricsPreloadManager` for the next N queue songs (`QueueLyricsPreloadCount`).
+  **Done check:** the next song's lyrics appear instantly on skip.
+- [ ] **6.4 Romanization** — port `A/lyrics/language/Romanizer.kt` (kuromoji for Japanese, Korean, Chinese, Hindi), per-language toggles.
+  **Done check:** a Japanese song shows romaji under each line.
+- [ ] **6.5 Built-in translator** — port `LyricsTranslator`/`LyricsTranslationUseCase` (non-AI translator only), target language setting.
+  **Done check:** a non-English song shows translated lines.
+
+## Phase 7 — Integrations
+
+- [ ] **7.1 Last.fm** — port `A/scrobbling/` with the `lastfm` module. The user enters **their own API key + secret** in Settings (nothing bundled). Scrobble rules from upstream keys (`ScrobbleDelayPercent`, `ScrobbleMinSongDuration`).
+  **Done check:** a play appears on the user's Last.fm profile [Owner: provide test account/key locally, never committed].
+- [ ] **7.2 ListenBrainz** — user token in Settings; submit listens.
+  **Done check:** a play appears on ListenBrainz.
+- [ ] **7.3 Playlist copy Spotify ↔ YTM** — port `A/playlistcopy/` (most files have no Android imports).
+  **Done check:** copy a small Spotify playlist to YTM; match report shown.
+- [ ] **7.4 Quick picks** — `QuickPicks` + display mode on Home.
+  **Done check:** quick picks change after listening history grows.
+- [ ] **7.5 Update check** — on start (max once a day) query GitHub Releases for `Riekie3/Yuma-Desktop`; show "Update available" with a link (no silent install in v1).
+  **Done check:** with a fake higher version tag in a test, the banner shows.
+
+## Phase 8 — Package & release v1.0
+
+- [ ] **8.1 App icon + branding** — own Yuma Desktop icon (`.ico`, multiple sizes), window icon, installer icon. Not the upstream logo [Owner: approve icon].
+  **Done check:** icon shows in taskbar and Start menu.
+- [ ] **8.2 Slim runtime** [Opus] — `jlink` with only the needed Java modules (`suggestRuntimeModules`), ProGuard for release, AppCDS archive.
+  **Done check:** installed size and startup recorded; startup ≤ 2 s.
+- [ ] **8.3 Installer** — `packageMsi` + `packageExe` (per-user install, Start-menu shortcut, upgrade UUID fixed), data stays in `%APPDATA%\YumaDesktop` on uninstall unless the user chooses.
+  **Done check:** install → run → uninstall → reinstall on this PC works; installer ≤ 90 MB.
+- [ ] **8.4 Release workflow** — GitHub Actions builds the installer on a `v*` tag and attaches it to a draft release.
+  **Done check:** a test tag produces a draft release with the `.msi`/`.exe`.
+- [ ] **8.5 README + docs** — repo `README.md` section for desktop (or `desktop/README.md`): what it is, unofficial notice, download, SmartScreen "More info → Run anyway", building from source, credits, GPL-3.0.
+  **Done check:** owner reads and approves [Owner].
+- [ ] **8.6 Final checks** — performance check #3 (all §7 targets), fresh-install test, sign-in test, 1-hour playback soak (no memory growth > 50 MB).
+  **Done check:** `PERFORMANCE.md` final table; all targets met or the owner accepts exceptions.
+- [ ] **8.7 Publish v1.0** [Owner] — the owner approves, then publish the release.
+  **Done check:** public release page live with installer + source link.
+
+---
+
+## After v1.0 (not started — do not begin without the owner)
+- v1.1: downloads, local files incl. FLAC, desktop backup & restore
+- v1.2: Discord status, crossfade + gapless, mini-player + tray, deep links
+- v1.3: appearance extras, lyrics styles
+- Later: automix + C++ analyzer, Audio Lab/EQ, Spotify Canvas, Music Together, song recognition, AI features
