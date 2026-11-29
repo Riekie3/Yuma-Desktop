@@ -97,8 +97,9 @@ Rules: `/CLAUDE.md`. Why each choice was made: `DESKTOP-PLAN.md`.
 - [x] **2.2 Stream URL resolver** [Opus] — ⚠️ Read DECISIONS.md "0.7" first (signature deciphering currently broken upstream; use direct-URL clients first and merge upstream before starting). port `A/utils/YTPlayerUtils.kt` and `A/playback/resolvers/YtPlaybackResolver.kt` + `StreamUrlCache.kt` into `stream/`, using `morideobfuscator`/`cipher-api`/`moriextractor`. **Remove** every lossless/flaccore path. Pick the best audio-only format by the quality setting. Cache URLs until they expire.
   **Done check:** test resolves a playable audio URL for 3 different public music videos; the URL plays in `PlayerEngine`.
   ↳ 2026-11-29: resolver in stream/ (VISIONOS direct URLs first, then upstream's fallback list); 3 songs resolved in 106-183 ms and played in libmpv; cached until URL expiry (~6 h). Signed out only VISIONOS works today; fallbacks need sign-in (4.1) or a decipher fix. See DECISIONS.md "2.2".
-- [ ] **2.3 Queue manager** — `player/QueueManager.kt`: add/next/previous, play-next, reorder, remove, shuffle (keeps the current song), repeat off/all/one. Pure Kotlin, fully unit-tested.
+- [x] **2.3 Queue manager** — `player/QueueManager.kt`: add/next/previous, play-next, reorder, remove, shuffle (keeps the current song), repeat off/all/one. Pure Kotlin, fully unit-tested.
   **Done check:** unit tests cover every operation.
+  ↳ 2026-11-29: player/QueueManager (add, play next, move to next, reorder, remove, select, next/previous, track ended, shuffle with current song kept first, repeat off/all/one), behaving like Android. QueueManagerTest: 21 tests pass, covering every operation.
 - [ ] **2.4 Now-playing bar** — cover, title/artist, play/pause, previous/next, seek slider, time, volume, shuffle/repeat. Click a search result → it plays.
   **Done check:** search → click → music plays, bar updates; screenshot.
 - [ ] **2.5 Queue panel** — side panel (Ctrl+Q), drag to reorder, right-click: play next / remove.
