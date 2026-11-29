@@ -25,6 +25,9 @@
 
     <string name="settings">Settings</string>
     <string name="sponsor_block_use">Use SponsorBlock</string>
+    <string name="sleep_timer">Sleep timer</string>
+    <string name="end_of_song">End of song</string>
+    <string name="playback_speed_label">Playback Speed</string>
     <string name="lyrics">Lyrics</string>
     <string name="queue">Queue</string>
     <string name="play_next">Play next</string>
@@ -73,4 +76,8 @@
     <string name="desktop_sponsorblock_description">Skips the parts of music videos that are not music, as marked by other listeners.</string>
     <string name="desktop_skipped_non_music">Skipped non-music section</string>
     <string name="desktop_skipped_part">Skipped a marked section</string>
+    <string name="desktop_minutes">%1$d minutes</string>
+    <string name="desktop_sleep_in">Stops in %1$s</string>
+    <string name="desktop_sleep_at_song_end">Stops when this song ends</string>
+    <string name="desktop_turn_off">Turn off</string>
 </resources>

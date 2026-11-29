@@ -51,6 +51,7 @@ import app.yumadesktop.player.PlaybackStatus
 import app.yumadesktop.player.PlayerController
 import app.yumadesktop.player.QueueState
 import app.yumadesktop.player.RepeatMode
+import app.yumadesktop.player.SleepTimer
 import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.desktop_error_bot_check
 import app.yumadesktop.resources.desktop_error_network
@@ -102,6 +103,7 @@ fun NowPlayingBar(
     modifier: Modifier = Modifier,
     queueOpen: Boolean = false,
     onToggleQueue: () -> Unit = {},
+    sleepTimer: SleepTimer? = null,
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -113,7 +115,7 @@ fun NowPlayingBar(
                 if (player == null) {
                     SongInfo(null, null, Modifier.weight(1f))
                 } else {
-                    PlayerControls(player, queueOpen, onToggleQueue)
+                    PlayerControls(player, queueOpen, onToggleQueue, sleepTimer)
                 }
             }
         }
@@ -125,6 +127,7 @@ private fun RowScope.PlayerControls(
     player: PlayerController,
     queueOpen: Boolean,
     onToggleQueue: () -> Unit,
+    sleepTimer: SleepTimer?,
 ) {
     val state by player.state.collectAsState()
     val songs by player.queue.state.collectAsState()
@@ -170,6 +173,8 @@ private fun RowScope.PlayerControls(
     }
 
     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+        SpeedButton(player)
+        if (sleepTimer != null) SleepButton(sleepTimer)
         ToggleButton(
             icon = Res.drawable.queue_music,
             label = Res.string.queue,
@@ -357,7 +362,7 @@ private fun TimeLabel(
 }
 
 @Composable
-private fun VolumeControl(player: PlayerController) {
+private fun RowScope.VolumeControl(player: PlayerController) {
     val volume by player.volume.collectAsState()
     val muted = volume <= 0f
     IconButton(
@@ -376,7 +381,8 @@ private fun VolumeControl(player: PlayerController) {
         enabled = true,
         label = stringResource(Res.string.volume),
         onValueChange = { player.setVolume(it) },
-        modifier = Modifier.width(110.dp).testTag("volume-slider"),
+        // Shorter in a narrow window, so the buttons always fit.
+        modifier = Modifier.weight(1f, fill = false).widthIn(max = 110.dp).testTag("volume-slider"),
     )
 }
 

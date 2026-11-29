@@ -78,11 +78,14 @@ class PlayerController(
     private var volumeBeforeMute = 1f
     private var saveVolumeJob: Job? = null
     private var userSeeks = 0
+    private var fade = 1f
+    private var onSongEndPause: (() -> Unit)? = null
 
     private val mutableState = MutableStateFlow(PlayerState())
     private val mutablePosition = MutableStateFlow(0L)
     private val mutableDuration = MutableStateFlow<Long?>(null)
     private val mutableVolume = MutableStateFlow(1f)
+    private val mutableSpeed = MutableStateFlow(1f)
 
     val state: StateFlow<PlayerState> = mutableState.asStateFlow()
     val positionMs: StateFlow<Long> = mutablePosition.asStateFlow()
@@ -92,6 +95,9 @@ class PlayerController(
 
     /** 0.0 (silent) to 1.0 (full). */
     val volume: StateFlow<Float> = mutableVolume.asStateFlow()
+
+    /** 1.0 is normal; kept from song to song until the app is closed. */
+    val speed: StateFlow<Float> = mutableSpeed.asStateFlow()
 
     /** Goes up every time a song is started (also the same one again). */
     val loadNumber: Int get() = synchronized(lock) { generation }
@@ -239,6 +245,30 @@ class PlayerController(
             setVolume((((mutableVolume.value + delta) * 100).roundToInt() / 100f))
         }
 
+    /** Plays faster or slower, between [MIN_SPEED] and [MAX_SPEED]; the pitch stays the same. */
+    fun setSpeed(speed: Float) =
+        synchronized(lock) {
+            val value = speed.coerceIn(MIN_SPEED, MAX_SPEED)
+            mutableSpeed.value = value
+            engine?.setSpeed(value)
+        }
+
+    /** Turns the sound down for a while (the sleep timer) without changing the chosen volume. 1 = not at all. */
+    fun setFade(factor: Float) =
+        synchronized(lock) {
+            fade = factor.coerceIn(0f, 1f)
+            engine?.setVolume(mutableVolume.value * fade)
+        }
+
+    /**
+     * Makes the end of the playing song pause: the following song is loaded but not started.
+     * [onPaused] is called when that happens (once; it must return at once). Null cancels.
+     */
+    fun pauseWhenSongEnds(onPaused: (() -> Unit)?) =
+        synchronized(lock) {
+            onSongEndPause = onPaused
+        }
+
     fun setVolume(volume: Float) =
         synchronized(lock) {
             volumeChosen = true
@@ -266,7 +296,7 @@ class PlayerController(
     private fun applyVolume(volume: Float) {
         val value = volume.coerceIn(0f, 1f)
         mutableVolume.value = value
-        engine?.setVolume(value)
+        engine?.setVolume(value * fade)
     }
 
     /** Saves the volume once it has stopped changing (a drag changes it many times a second). */
@@ -352,7 +382,8 @@ class PlayerController(
     private fun attach(created: PlayerEngine) {
         synchronized(lock) {
             engine = created
-            created.setVolume(mutableVolume.value)
+            created.setVolume(mutableVolume.value * fade)
+            created.setSpeed(mutableSpeed.value)
         }
         // Subscribes before returning, so no event of the first song is missed.
         scope.launch(start = CoroutineStart.UNDISPATCHED) { created.events.collect(::onEvent) }
@@ -373,13 +404,17 @@ class PlayerController(
         synchronized(lock) {
             if (resolving) return@synchronized // about a song that has been replaced
             when (event) {
-                PlayerEvent.Ended ->
+                PlayerEvent.Ended -> {
+                    val sleeping = onSongEndPause
+                    onSongEndPause = null
                     if (queue.onTrackEnded() != null) {
-                        loadCurrent()
+                        loadCurrent(play = sleeping == null)
                     } else {
                         playRequested = false
                         publish()
                     }
+                    sleeping?.invoke()
+                }
                 is PlayerEvent.Error ->
                     if (event.trackFailed) {
                         // Retrying and skipping on errors is task 2.11.
@@ -424,5 +459,7 @@ class PlayerController(
         const val RESTART_AFTER_MS = 3_000L
         private const val SAVE_VOLUME_AFTER_MS = 500L
         private const val MIN_SKIP_MS = 100L
+        const val MIN_SPEED = 0.5f
+        const val MAX_SPEED = 2f
     }
 }

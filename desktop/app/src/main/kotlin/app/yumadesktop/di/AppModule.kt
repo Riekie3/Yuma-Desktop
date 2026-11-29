@@ -9,6 +9,7 @@ import app.yumadesktop.platform.AppPaths
 import app.yumadesktop.player.MpvPlayerEngine
 import app.yumadesktop.player.PlayerController
 import app.yumadesktop.player.PlayerEngine
+import app.yumadesktop.player.SleepTimer
 import app.yumadesktop.player.StreamSource
 import app.yumadesktop.search.SearchController
 import app.yumadesktop.search.SearchHistory
@@ -76,6 +77,7 @@ private fun playerModule() =
                 settings = get(),
             )
         } withOptions { onClose { it?.close() } }
+        single { SleepTimer(get()) } withOptions { onClose { it?.close() } }
     }
 
 /** Streams at the quality chosen in settings. */

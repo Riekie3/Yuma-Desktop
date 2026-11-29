@@ -203,3 +203,10 @@ Gotchas for tasks 4.1/4.2:
 - **On by default, with only "non-music" parts** (plan §8; Android ships it off with every category). The other categories can be chosen on the full settings page (task 5.12).
 - A small pop-up above the player bar says "Skipped non-music section". A first **Settings** page (sidebar) holds the on/off switch; later tasks add to it.
 - **Done check passed** (`SponsorBlockNetworkTest`, real SponsorBlock and YouTube, silent output): Michael Jackson "Thriller" (`sOnqjkJTMaA`), marked 0–253.2 s, 481.8–508.2 s and 650.3–726.5 s. The player jumped from 0 to 253.2 s 1.6 s after pressing play and played on.
+
+## 2.9 — Sleep timer + playback speed (2026-11-30)
+- Two new buttons in the player bar. Sleep: 15 / 30 / 45 / 60 min or "End of song", with the time left shown at the top of its menu. Speed: 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2× (the button shows the number when it is not 1×). In a narrow window the volume slider gets shorter so everything fits at 900 px.
+- The sound fades out over the last 10 s (a separate multiplier, so the saved volume is not changed) and is back at full for the next play.
+- "End of song" fades the end of the playing song, then loads the next song **paused** (Android pauses at the change too). If you skip by hand while it is on, it applies to the new song.
+- Speed keeps the pitch (mpv does that) and lasts until the app is closed; it is not saved.
+- **Done check passed** (`SleepAndSpeedNetworkTest`, real song, silent output): the song position moved 1.00 / 1.99 / 0.50 / 1.01 s per second at 1× / 2× / 0.5× / 1×; a 1-minute timer faded the player volume from 100 to 19 over the last 10 s and paused after 60.2 s, with the volume back at 100. (Speed was measured, not listened to.)

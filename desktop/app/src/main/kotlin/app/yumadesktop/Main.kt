@@ -26,6 +26,7 @@ import app.yumadesktop.platform.Log
 import app.yumadesktop.platform.RotatingFileLog
 import app.yumadesktop.player.MpvLibrary
 import app.yumadesktop.player.PlayerController
+import app.yumadesktop.player.SleepTimer
 import app.yumadesktop.player.toTrack
 import app.yumadesktop.search.SearchController
 import app.yumadesktop.search.SearchScreen
@@ -90,9 +91,10 @@ fun AppContent(
     shell: ShellState = remember { ShellState() },
     settings: SettingsStore? = null,
     notices: Notices? = null,
+    sleepTimer: SleepTimer? = null,
 ) {
     YumaTheme(theme) {
-        AppShell(navigator, player = player, shell = shell, notices = notices) { screen ->
+        AppShell(navigator, player = player, shell = shell, notices = notices, sleepTimer = sleepTimer) { screen ->
             when {
                 screen == Screen.Search && search != null -> SearchPage(search, player)
                 screen == Screen.Settings && settings != null -> SettingsScreen(settings)
@@ -149,6 +151,7 @@ fun main() {
     val media = MediaSession(player)
     val notices = koin.get<Notices>()
     koin.get<SponsorBlockSkipper>() // watches the player from now on
+    val sleepTimer = koin.get<SleepTimer>()
     // Connect to YouTube Music in the background so the first search is quick.
     CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
         runCatching { koin.get<YouTubeSession>().prepare() }
@@ -167,7 +170,7 @@ fun main() {
         ) {
             window.minimumSize = java.awt.Dimension(900, 600)
             val theme by remember { settings.themeSettings }.collectAsState(initialTheme)
-            AppContent(theme, navigator, search, player, shell, settings, notices)
+            AppContent(theme, navigator, search, player, shell, settings, notices, sleepTimer)
             LaunchedEffect(Unit) {
                 withFrameNanos {} // first frame drawn
                 val ms = (System.nanoTime() - startNanos) / 1_000_000

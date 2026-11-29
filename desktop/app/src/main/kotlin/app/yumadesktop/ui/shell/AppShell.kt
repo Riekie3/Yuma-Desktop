@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import app.yumadesktop.notice.Notices
 import app.yumadesktop.player.PlayerController
+import app.yumadesktop.player.SleepTimer
 import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.arrow_back
 import app.yumadesktop.resources.desktop_back
@@ -186,6 +187,7 @@ fun AppShell(
     player: PlayerController? = null,
     shell: ShellState = remember { ShellState() },
     notices: Notices? = null,
+    sleepTimer: SleepTimer? = null,
     screenContent: @Composable (Screen) -> Unit = { PlaceholderScreen(it) },
 ) {
     val focusManager = LocalFocusManager.current
@@ -208,7 +210,12 @@ fun AppShell(
                     }
                     if (shell.queueOpen && player != null) QueuePanel(player, onClose = { shell.queueOpen = false })
                 }
-                NowPlayingBar(player, queueOpen = shell.queueOpen, onToggleQueue = shell::toggleQueue)
+                NowPlayingBar(
+                    player,
+                    queueOpen = shell.queueOpen,
+                    onToggleQueue = shell::toggleQueue,
+                    sleepTimer = sleepTimer,
+                )
             }
         }
         }
