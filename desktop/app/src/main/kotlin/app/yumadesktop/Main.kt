@@ -18,11 +18,14 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import app.yumadesktop.di.appModules
+import app.yumadesktop.media.MediaSession
+import app.yumadesktop.media.systemMediaControls
 import app.yumadesktop.platform.AppPaths
 import app.yumadesktop.platform.Log
 import app.yumadesktop.platform.RotatingFileLog
 import app.yumadesktop.player.MpvLibrary
 import app.yumadesktop.player.PlayerController
+import app.yumadesktop.player.toTrack
 import app.yumadesktop.search.SearchController
 import app.yumadesktop.search.SearchScreen
 import app.yumadesktop.settings.SettingsStore
@@ -38,6 +41,10 @@ import app.yumadesktop.ui.theme.themeSettings
 import app.yumadesktop.youtube.YouTubeSession
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
+import com.sun.jna.Native
+import moe.rukamori.archivetune.innertube.SearchFilter
+import moe.rukamori.archivetune.innertube.YouTube
+import moe.rukamori.archivetune.innertube.models.SongItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -46,6 +53,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.skia.EncodedImageFormat
 import org.koin.core.context.startKoin
@@ -63,6 +71,12 @@ private val smokeTestSeconds: Long? = System.getProperty("yuma.smokeTest")?.toLo
  * Off-screen on purpose: a screen capture could include whatever else is on the user's screen.
  */
 private val smokeShotPath: String? = System.getProperty("yuma.smokeShot")
+
+/**
+ * `-Dyuma.smokePlay=<search>` plays the first song found with the volume at 0, then minimises
+ * the window (the media-key check of task 2.6). Use it with `-Dyuma.dataDir`, as the volume is saved.
+ */
+private val smokePlayQuery: String? = System.getProperty("yuma.smokePlay")
 
 @Composable
 fun AppContent(
@@ -127,6 +141,7 @@ fun main() {
     SingletonImageLoader.setSafe { koin.get<ImageLoader>() }
     val search = koin.get<SearchController>()
     val player = koin.get<PlayerController>()
+    val media = MediaSession(player)
     // Connect to YouTube Music in the background so the first search is quick.
     CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
         runCatching { koin.get<YouTubeSession>().prepare() }
@@ -151,6 +166,26 @@ fun main() {
                 val ms = (System.nanoTime() - startNanos) / 1_000_000
                 delay(300) // the window applies its size just after the first frame
                 Log.i("app", "Window '${window.title}' ready after $ms ms, size ${window.width}x${window.height}")
+                // Media keys and the Windows volume overlay; connecting takes a moment, so not on the UI thread.
+                val hwnd = runCatching { Native.getWindowPointer(window) }.getOrNull()
+                withContext(Dispatchers.IO) { systemMediaControls(hwnd, media::onButton) }?.let(media::attach)
+                smokePlayQuery?.let { query ->
+                    player.setVolume(0f)
+                    val songs =
+                        withContext(Dispatchers.IO) {
+                            koin.get<YouTubeSession>().prepare()
+                            YouTube.search(query, SearchFilter.FILTER_SONG).getOrNull()?.items?.filterIsInstance<SongItem>()
+                        }
+                    if (songs.isNullOrEmpty()) {
+                        Log.w("app", "Smoke play: nothing found for '$query'")
+                    } else {
+                        player.play(songs.map { it.toTrack() })
+                        Log.i("app", "Smoke play: '${songs.first().title}', ${songs.size} songs queued, volume 0")
+                        delay(1_500)
+                        state.isMinimized = true
+                        Log.i("app", "Smoke play: window minimised")
+                    }
+                }
                 smokeShotPath?.let { path ->
                     delay(500)
                     runCatching { renderToPng(path) { AppContent(theme) } }
@@ -165,6 +200,7 @@ fun main() {
         }
     }
 
+    media.close()
     Log.i("app", "$APP_NAME closed")
     stopKoin()
     Log.close()

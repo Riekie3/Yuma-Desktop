@@ -178,3 +178,13 @@ Gotchas for tasks 4.1/4.2:
 - Right-click menu: "Play next" (not shown on the playing song) and "Remove from queue". Removing the playing song starts the following one. The menu uses Compose's desktop context menu, coloured from the theme; task 5.7 will do the fuller right-click menus.
 - Dragging while shuffled changes the shuffled order only; turning shuffle off restores the normal order.
 - **Done check passed:** offline (`QueuePanelTest`, 7 tests, real mouse drag) and with real YouTube (`PlaybackUiNetworkTest`): the second upcoming song was dragged above the first and Next played it. Screenshots `build/screenshots/queue-panel.png` and `queue-900.png` (smallest window).
+
+## 2.6 — Media keys + Windows media overlay (2026-11-30)
+- **Windows' System Media Transport Controls (SMTC)**, reached directly through JNA (`media/WinRt.kt`, `media/WindowsMediaControls.kt`): no new library. Interface ids and method positions were read from the Windows SDK 10.0.26100 headers on this PC (`windows.media.h`, `SystemMediaTransportControlsInterop.h`). All Windows calls run on one thread of their own.
+- Windows shows title, artist and cover in the volume overlay and on the lock screen. The cover is a 300 px link to Google's image server; Windows downloads it itself.
+- Gotcha: the display type must be set to "music" **before** asking for the music details, otherwise Windows answers `0x80070032` (not supported).
+- **Fallback:** if SMTC fails, the app claims the four media keys directly (`RegisterHotKey`, `media/MediaHotkeys.kt`). That takes the keys from every other app and shows nothing in the overlay, so it is only a fallback. `-Dyuma.mediaKeys=hotkeys` forces it. It was tested by accident on the first run (before the fix above): Play/Pause and Next reached the minimised app.
+- The overlay's seek bar (timeline) and shuffle/repeat buttons are not sent yet; the overlay shows play/pause, previous and next.
+- Running from Gradle, Windows names the app "java.exe". The installer (Phase 8) gives it its own name and icon.
+- New check hooks: `-PsmokePlay="<search>"` plays the first song found at volume 0 and minimises the window; `-PdataDir=<folder>` keeps a check run's settings and logs separate. `desktop/checks/media-keys.ps1` presses the real media keys and reads back what Windows shows; it stops first if another app is playing.
+- **Done check passed** (real app, minimised, real YouTube Music, volume 0): Windows showed "Hello" by Adele as playing with its cover (19,774 bytes); the Play/Pause key paused and resumed, Next moved to "When We Were Young", Previous went back. Run twice; the app closed cleanly and its Windows session went away.

@@ -134,6 +134,18 @@ class PlayerController(
             publish()
         }
 
+    /** Plays if paused; does nothing when already playing. */
+    fun resume() =
+        synchronized(lock) {
+            if (!mutableState.value.showsPause) togglePlayPause()
+        }
+
+    /** Pauses if playing (or about to play). */
+    fun pause() =
+        synchronized(lock) {
+            if (mutableState.value.showsPause) togglePlayPause()
+        }
+
     fun next() =
         synchronized(lock) {
             if (queue.next() != null) loadCurrent()

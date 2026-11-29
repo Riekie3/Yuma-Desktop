@@ -106,8 +106,9 @@ Rules: `/CLAUDE.md`. Why each choice was made: `DESKTOP-PLAN.md`.
 - [x] **2.5 Queue panel** — side panel (Ctrl+Q), drag to reorder, right-click: play next / remove.
   **Done check:** reorder by drag changes the play order.
   ↳ 2026-11-29: queue panel beside the page (Ctrl+Q or the bar button), drag to reorder, right-click play next / remove, click to play. Done check passed offline and with real YouTube: after dragging a song up, Next played it.
-- [ ] **2.6 Media keys + Windows media overlay** [Opus] — Windows SMTC (System Media Transport Controls) via JNA/WinRT or a small helper. Fallback: global media-key hook. Show title, artist and cover in the Windows volume overlay.
+- [x] **2.6 Media keys + Windows media overlay** [Opus] — Windows SMTC (System Media Transport Controls) via JNA/WinRT or a small helper. Fallback: global media-key hook. Show title, artist and cover in the Windows volume overlay.
   **Done check:** keyboard Play/Pause/Next keys work while the app is minimised.
+  ↳ 2026-11-30: Windows media controls (SMTC) through JNA, plus a direct media-key fallback. Done check passed with the real app minimised: Play/Pause, Next and Previous keys work, and Windows shows title, artist and cover. Repeatable with desktop/checks/media-keys.ps1. See DECISIONS.md "2.6".
 - [ ] **2.7 Keyboard shortcuts** — table in plan §8 (Space, ←/→, Ctrl+←/→, ↑/↓, Ctrl+F, Ctrl+L, Ctrl+Q). Ignore them while a text field is focused.
   **Done check:** each shortcut works (manually check every row).
 - [ ] **2.8 SponsorBlock** — copy `A/sponsorblock/` models/repository/use-cases; rewrite the playback controller against `PlayerEngine` (plan §8). Default: `music_offtopic` on. Show a "Skipped non-music section" toast.

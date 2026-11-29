@@ -155,6 +155,10 @@ compose.desktop {
         // `./gradlew :app:run -PsmokeTest=8` opens the window and closes it after 8 s.
         providers.gradleProperty("smokeTest").orNull?.let { jvmArgs += "-Dyuma.smokeTest=$it" }
         providers.gradleProperty("smokeShot").orNull?.let { jvmArgs += "-Dyuma.smokeShot=$it" }
+        // `-PsmokePlay="Adele Hello"` plays the first song found, silently, then minimises (task 2.6 check).
+        providers.gradleProperty("smokePlay").orNull?.let { jvmArgs += "-Dyuma.smokePlay=$it" }
+        // `-PdataDir=<folder>` keeps a check run's settings and logs away from the real ones.
+        providers.gradleProperty("dataDir").orNull?.let { jvmArgs += "-Dyuma.dataDir=$it" }
         nativeDistributions {
             // Files in resources/windows-x64 (libmpv) ship next to the app.
             appResourcesRootDir = nativeResources
