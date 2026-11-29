@@ -67,3 +67,31 @@ Test: `desktop/app/src/test/kotlin/app/yumadesktop/stream/CipherNetworkTest.kt`,
 1. use direct-URL clients first, like upstream (`YTPlayerUtils`, `preferredStreamClient = ANDROID_VR`);
 2. treat signature deciphering as a fallback that may be unavailable;
 3. before 2.2, `git fetch upstream` and merge: upstream (or a newer NewPipe Extractor) may have fixed the patterns by then.
+
+## 0.6 — Player engine: libmpv vs vlcj (2026-11-29)
+Spike: `desktop/spikes/player` (git-ignored). Both engines played the same two 20-second test files over a local HTTP server with Range support: a generated tone, made into **Opus/WebM** and **AAC/M4A** (YouTube's two audio formats) with VLC. The tone file has a loud first half and a quiet second half. The audio device was opened at volume 0, so nothing played aloud. Downloads (checksums verified): `mpv-dev-x86_64-20261111-git-bcde6b93cc.7z` (shinchiro, 30 MB) and `vlc-3.0.24-win64.zip` (VideoLAN, 79 MB), both kept only in `.local/downloads/`.
+
+| Check (×2 formats) | libmpv 2026-11-11 via JNA (own ~40-line binding) | vlcj 4.12.1 + VLC 3.0.24 (full) | vlcj + trimmed VLC |
+|---|---|---|---|
+| Play over HTTP | ✅ ✅ | ✅ ✅ | ✅ ❌ M4A |
+| Duration 19.9–20.0 s | ✅ ✅ | ✅ ✅ | ✅ ✅ |
+| Seek to 12 s | ✅ ✅ | ✅ ✅ | ✅ ✅ |
+| Speed 1.25× (expect 2.5 s per 2 s) | ✅ 2.49 / ✅ 2.50 | ⚠️ 2.24 / ❌ 0.25 | ⚠️ 2.24 / ❌ |
+| Volume levelling (`dynaudnorm`) **switched live** | ✅ ✅ | ⚠️ only at startup (`normvol`) | ⚠️ |
+| Volume set/read | ✅ ✅ | ✅ ✅ | ✅ ✅ |
+| Detects end of track | ✅ ✅ (`idle-active`) | ✅ ✅ | ✅ ❌ |
+| **Extra memory while playing** | **+28 MB** | +59 MB | +19 MB |
+| CPU while playing | 0.3–1.6 % | 1.6 % | 1.9 % |
+| Native size raw | 116 MB (one `libmpv-2.dll`) | 142 MB (dlls + 362 plugins) | 11 MB (27 dlls) |
+| Native size zipped | **45 MB** (30 MB as .7z) | 79 MB | 6 MB |
+
+(The memory baseline was a 620 MB JVM with no heap cap, so only the **delta** is meaningful. The app's own heap is capped later, per plan §7.)
+
+**Decision: libmpv via JNA.** It is the only engine that passed every check. It also switches volume levelling and speed live, which tasks 2.9/2.10 need. VLC got the speed wrong on M4A, can't switch filters while playing, and the trimmed build broke M4A.
+
+**Size risk (owner to know):** libmpv adds ~45 MB to the installer (zip-level compression). With a trimmed Java runtime (~40 MB) and Compose/Skia (~20 MB), the installer is likely **~100–110 MB, over the 90 MB target**. Mitigation in task 8.2: build an **audio-only libmpv** (FFmpeg with only the Opus/AAC/WebM/MP4/HTTPS parts, no video), expected ~15–25 MB. If that isn't feasible, the owner decides between a ~105 MB installer and going back to trimmed VLC. Logged here under the CLAUDE.md rule for dependencies over 5 MB.
+
+Gotchas found for task 2.1:
+- Use `idle=yes` plus `idle-active` to detect the end of a track. With `keep-open` the player stays paused, and the next `loadfile` starts paused; set `pause=no` after each load.
+- `jna.library.path` must point at the folder holding `libmpv-2.dll`; ship it under the app's resources.
+- Paths with spaces ("Yuma Desktop") must never be split on spaces when passed through Gradle.
