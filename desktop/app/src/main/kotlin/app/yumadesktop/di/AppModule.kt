@@ -6,6 +6,7 @@ package app.yumadesktop.di
 
 import app.yumadesktop.platform.AppPaths
 import app.yumadesktop.settings.SettingsStore
+import app.yumadesktop.youtube.YouTubeSession
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
@@ -13,10 +14,16 @@ import org.koin.dsl.module
 fun appModules(paths: AppPaths): List<Module> =
     listOf(
         platformModule(paths),
+        youTubeModule(),
     )
 
 private fun platformModule(paths: AppPaths) =
     module {
         single { paths }
         single { SettingsStore(get<AppPaths>().settingsFile) }
+    }
+
+private fun youTubeModule() =
+    module {
+        single { YouTubeSession(get()) }
     }

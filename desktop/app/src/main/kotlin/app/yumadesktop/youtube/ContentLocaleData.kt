@@ -1,0 +1,93 @@
+/*
+ * YumaPlayer (2026) | Modified work by MuwMix
+ * ArchiveTune (2026) | Original work by © Rukamori
+ * GPL-3.0 License | Contributors: see git history
+ *
+ * Ported from app/src/main/kotlin/moe/rukamori/archivetune/constants/PreferenceKeys.kt @ 525b6cf
+ * (the language and country lists YouTube Music accepts).
+ */
+package app.yumadesktop.youtube
+
+val LanguageCodeToName =
+    mapOf(
+        "en" to "English (US)",
+        "en-GB" to "English (UK)",
+        "en-NG" to "English (Nigeria)",
+        "ja" to "日本語",
+        "ko" to "한국어",
+        "vi" to "Tiếng Việt",
+        "zh" to "中文",
+        "zh-CN" to "简体中文",
+        "zh-TW" to "繁體中文",
+        "fr" to "Français",
+        "de" to "Deutsch",
+        "es" to "Español",
+        "pt" to "Português",
+        "pt-BR" to "Português (Brasil)",
+        "ru" to "Русский",
+        "it" to "Italiano",
+        "nl" to "Nederlands",
+        "pl" to "Polski",
+        "tr" to "Türkçe",
+        "ar" to "العربية",
+        "hi" to "हिन्दी",
+        "th" to "ไทย",
+        "id" to "Bahasa Indonesia",
+        "ms" to "Bahasa Melayu",
+        "uk" to "Українська",
+        "cs" to "Čeština",
+        "el" to "Ελληνικά",
+        "he" to "עברית",
+        "hu" to "Magyar",
+        "ro" to "Română",
+        "fi" to "Suomi",
+        "da" to "Dansk",
+        "no" to "Norsk",
+        "sv" to "Svenska",
+        "sk" to "Slovenčina",
+        "bg" to "Български",
+        "hr" to "Hrvatski",
+        "sr" to "Српски",
+        "lt" to "Lietuvių",
+        "lv" to "Latviešu",
+        "et" to "Eesti",
+    )
+
+val CountryCodeToName =
+    mapOf(
+        "JP" to "Japan",
+        "KR" to "South Korea",
+        "US" to "United States",
+        "GB" to "United Kingdom",
+        "CN" to "China",
+        "TW" to "Taiwan",
+        "HK" to "Hong Kong",
+        "FR" to "France",
+        "DE" to "Germany",
+        "ES" to "Spain",
+        "MX" to "Mexico",
+        "BR" to "Brazil",
+        "RU" to "Russia",
+        "IT" to "Italy",
+        "NL" to "Netherlands",
+        "PL" to "Poland",
+        "TR" to "Turkey",
+        "AU" to "Australia",
+        "CA" to "Canada",
+        "IN" to "India",
+        "ID" to "Indonesia",
+        "TH" to "Thailand",
+        "VN" to "Vietnam",
+        "NG" to "Nigeria",
+        "PH" to "Philippines",
+        "MY" to "Malaysia",
+        "SG" to "Singapore",
+        "AR" to "Argentina",
+        "CL" to "Chile",
+        "CO" to "Colombia",
+        "PE" to "Peru",
+        "ZA" to "South Africa",
+        "EG" to "Egypt",
+        "SA" to "Saudi Arabia",
+        "AE" to "United Arab Emirates",
+    )

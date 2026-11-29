@@ -28,8 +28,13 @@ import app.yumadesktop.ui.shell.handleShortcut
 import app.yumadesktop.ui.theme.ThemeSettings
 import app.yumadesktop.ui.theme.YumaTheme
 import app.yumadesktop.ui.theme.themeSettings
+import app.yumadesktop.youtube.YouTubeSession
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.skia.EncodedImageFormat
 import org.koin.core.context.startKoin
@@ -81,6 +86,11 @@ fun main() {
     val settings = koin.get<SettingsStore>()
     // Read before the window opens (a tiny file), so the first frame already has the right theme.
     val initialTheme = runBlocking { settings.themeSettings.first() }
+    // Connect to YouTube Music in the background so the first search is quick.
+    CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+        runCatching { koin.get<YouTubeSession>().prepare() }
+            .onFailure { Log.w("youtube", "Could not prepare the YouTube session", it) }
+    }
 
     application(exitProcessOnExit = false) {
         val state = rememberWindowState(size = DpSize(1200.dp, 780.dp))
