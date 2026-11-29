@@ -188,3 +188,11 @@ Gotchas for tasks 4.1/4.2:
 - Running from Gradle, Windows names the app "java.exe". The installer (Phase 8) gives it its own name and icon.
 - New check hooks: `-PsmokePlay="<search>"` plays the first song found at volume 0 and minimises the window; `-PdataDir=<folder>` keeps a check run's settings and logs separate. `desktop/checks/media-keys.ps1` presses the real media keys and reads back what Windows shows; it stops first if another app is playing.
 - **Done check passed** (real app, minimised, real YouTube Music, volume 0): Windows showed "Hello" by Adele as playing with its cover (19,774 bytes); the Play/Pause key paused and resumed, Next moved to "When We Were Young", Previous went back. Run twice; the app closed cleanly and its Windows session went away.
+
+## 2.7 — Keyboard shortcuts (2026-11-30)
+- Space, Left/Right (5 s), Up/Down (volume, 5% steps), Ctrl+Left/Right (previous/next), Ctrl+F, Ctrl+L, Ctrl+Q. Alt+Left (back) still works.
+- While a text box has the focus, Space, the arrows and Ctrl+arrows are left to the box. **Ctrl+F, Ctrl+L and Ctrl+Q still work there** (they mean nothing in a text box, and the search page focuses its box itself). Say if every shortcut should be off while typing.
+- The search box gives up the focus after Enter, after clicking a result, on Escape in an empty box, and on a click on empty space, so the keys control the player again. New text boxes must use `Modifier.reportsTextFocus()`.
+- Holding Space toggles once. Ctrl+L opens an empty Lyrics page (again: back); the lyrics come in Phase 6.
+- **Done check passed:** every row pressed in the real app window (`-PsmokeKeys=true` with `smokePlay`; events go only to the app window) and logged the expected change, including the ignored keys while typing; `ShortcutTest` covers each row.
+- Note: `SearchUiNetworkTest` failed once with "performMeasureAndLayout called during measure layout" in its off-screen scroll timing; it passed 3 more runs with this change and 3 without, so it looks like an occasional test-harness fault. Watch it.

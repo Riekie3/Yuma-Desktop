@@ -156,7 +156,7 @@ fun main() {
             onCloseRequest = ::exitApplication,
             title = APP_NAME,
             state = state,
-            onPreviewKeyEvent = { handleShortcut(it, navigator, search::requestFocus, shell::toggleQueue) },
+            onPreviewKeyEvent = { handleShortcut(it, navigator, search::requestFocus, shell::toggleQueue, player, shell) },
         ) {
             window.minimumSize = java.awt.Dimension(900, 600)
             val theme by remember { settings.themeSettings }.collectAsState(initialTheme)
@@ -182,8 +182,12 @@ fun main() {
                         player.play(songs.map { it.toTrack() })
                         Log.i("app", "Smoke play: '${songs.first().title}', ${songs.size} songs queued, volume 0")
                         delay(1_500)
-                        state.isMinimized = true
-                        Log.i("app", "Smoke play: window minimised")
+                        if (System.getProperty("yuma.smokeKeys") != null) {
+                            smokeKeys(window, player, navigator, shell)
+                        } else {
+                            state.isMinimized = true
+                            Log.i("app", "Smoke play: window minimised")
+                        }
                     }
                 }
                 smokeShotPath?.let { path ->

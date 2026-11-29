@@ -157,6 +157,8 @@ compose.desktop {
         providers.gradleProperty("smokeShot").orNull?.let { jvmArgs += "-Dyuma.smokeShot=$it" }
         // `-PsmokePlay="Adele Hello"` plays the first song found, silently, then minimises (task 2.6 check).
         providers.gradleProperty("smokePlay").orNull?.let { jvmArgs += "-Dyuma.smokePlay=$it" }
+        // `-PsmokeKeys=true` (with smokePlay) presses every shortcut in the window (task 2.7 check).
+        providers.gradleProperty("smokeKeys").orNull?.let { jvmArgs += "-Dyuma.smokeKeys=$it" }
         // `-PdataDir=<folder>` keeps a check run's settings and logs away from the real ones.
         providers.gradleProperty("dataDir").orNull?.let { jvmArgs += "-Dyuma.dataDir=$it" }
         nativeDistributions {

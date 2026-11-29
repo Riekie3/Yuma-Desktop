@@ -4,6 +4,7 @@
  */
 package app.yumadesktop.ui.shell
 
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -20,6 +21,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -29,13 +32,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import app.yumadesktop.player.PlayerController
@@ -45,8 +53,10 @@ import app.yumadesktop.resources.desktop_back
 import app.yumadesktop.resources.desktop_home_empty
 import app.yumadesktop.resources.desktop_library
 import app.yumadesktop.resources.desktop_library_empty
+import app.yumadesktop.resources.desktop_lyrics_empty
 import app.yumadesktop.resources.desktop_playlist_empty
 import app.yumadesktop.resources.home
+import app.yumadesktop.resources.lyrics
 import app.yumadesktop.resources.search
 import app.yumadesktop.ui.queue.QueuePanel
 import app.yumadesktop.ui.theme.LocalYumaColors
@@ -56,36 +66,106 @@ import org.jetbrains.compose.resources.stringResource
 /** The sidebar shows only icons when the window is narrower than this. */
 val SidebarCollapseBelow = 1000.dp
 
-/** What is open around the pages. */
+/** What is open around the pages, and what the keyboard shortcuts need to know. */
 @Stable
 class ShellState {
     var queueOpen by mutableStateOf(false)
+
+    /** While someone is typing, the plain keys belong to the text box. */
+    var textFieldFocused by mutableStateOf(false)
+
+    /** Space is held down: its auto-repeat must not toggle again. */
+    internal var spaceHeld = false
 
     fun toggleQueue() {
         queueOpen = !queueOpen
     }
 }
 
+/** Set by [AppShell], so that text boxes can report their focus. */
+val LocalShellState = staticCompositionLocalOf<ShellState?> { null }
+
+/** Put on every text box: while it has the focus, Space and the arrows type instead of controlling the player. */
+@Composable
+fun Modifier.reportsTextFocus(): Modifier {
+    val shell = LocalShellState.current ?: return this
+    DisposableEffect(shell) { onDispose { shell.textFieldFocused = false } }
+    return onFocusChanged { shell.textFieldFocused = it.isFocused }
+}
+
+const val SeekStepMs = 5_000L
+const val VolumeStep = 0.05f
+
 /**
- * Window-wide keyboard shortcuts. Returns true when the key was used.
- * [onSearch] runs after Ctrl+F has opened the search page; [onQueue] opens or closes the queue (Ctrl+Q).
+ * Window-wide keyboard shortcuts (plan section 8). Returns true when the key was used.
+ * [onSearch] runs after Ctrl+F has opened the search page; [onQueue] opens or closes the queue.
+ * Space and the arrows are left alone while [ShellState.textFieldFocused]; Ctrl+F, Ctrl+L and
+ * Ctrl+Q mean nothing in a text box, so they always work.
  */
 fun handleShortcut(
     event: KeyEvent,
     navigator: Navigator,
     onSearch: () -> Unit = {},
     onQueue: () -> Unit = {},
+    player: PlayerController? = null,
+    shell: ShellState? = null,
 ): Boolean {
+    val typing = shell?.textFieldFocused == true
+    val ctrlOnly = event.isCtrlPressed && !event.isAltPressed && !event.isShiftPressed && !event.isMetaPressed
+    val plain = !event.isCtrlPressed && !event.isAltPressed && !event.isShiftPressed && !event.isMetaPressed
+
+    if (event.key == Key.Spacebar) {
+        if (event.type == KeyEventType.KeyUp) {
+            // Swallow the release too, or a focused button would also be "clicked" by it.
+            val used = shell?.spaceHeld == true
+            shell?.spaceHeld = false
+            return used
+        }
+        if (event.type != KeyEventType.KeyDown || !plain || typing || player == null) return false
+        if (shell?.spaceHeld != true) player.togglePlayPause()
+        shell?.spaceHeld = true
+        return true
+    }
     if (event.type != KeyEventType.KeyDown) return false
+
     return when {
         event.isAltPressed && event.key == Key.DirectionLeft -> navigator.back()
-        event.isCtrlPressed && !event.isAltPressed && event.key == Key.F -> {
+        ctrlOnly && event.key == Key.F -> {
             navigator.navigate(Screen.Search)
             onSearch()
             true
         }
-        event.isCtrlPressed && !event.isAltPressed && event.key == Key.Q -> {
+        ctrlOnly && event.key == Key.Q -> {
             onQueue()
+            true
+        }
+        ctrlOnly && event.key == Key.L -> {
+            if (navigator.current == Screen.Lyrics) navigator.back() else navigator.navigate(Screen.Lyrics)
+            true
+        }
+        player == null || typing -> false
+        ctrlOnly && event.key == Key.DirectionLeft -> {
+            player.previous()
+            true
+        }
+        ctrlOnly && event.key == Key.DirectionRight -> {
+            player.next()
+            true
+        }
+        plain && event.key == Key.DirectionLeft -> {
+            player.seekBy(-SeekStepMs)
+            true
+        }
+        plain && event.key == Key.DirectionRight -> {
+            player.seekBy(SeekStepMs)
+            true
+        }
+        plain && event.key == Key.DirectionUp -> {
+            player.changeVolume(VolumeStep)
+            true
+        }
+        plain && event.key == Key.DirectionDown -> {
+            player.changeVolume(-VolumeStep)
             true
         }
         else -> false
@@ -105,7 +185,10 @@ fun AppShell(
     shell: ShellState = remember { ShellState() },
     screenContent: @Composable (Screen) -> Unit = { PlaceholderScreen(it) },
 ) {
-    Surface(modifier.fillMaxSize()) {
+    val focusManager = LocalFocusManager.current
+    CompositionLocalProvider(LocalShellState provides shell) {
+        // A click on empty space leaves the text box, so the keys control the player again.
+        Surface(modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } }) {
         BoxWithConstraints {
             val collapsed = maxWidth < SidebarCollapseBelow
             Column {
@@ -121,6 +204,7 @@ fun AppShell(
                 }
                 NowPlayingBar(player, queueOpen = shell.queueOpen, onToggleQueue = shell::toggleQueue)
             }
+        }
         }
     }
 }
@@ -166,6 +250,7 @@ private fun screenTitle(screen: Screen): String =
         Screen.Home -> stringResource(Res.string.home)
         Screen.Search -> stringResource(Res.string.search)
         Screen.Library -> stringResource(Res.string.desktop_library)
+        Screen.Lyrics -> stringResource(Res.string.lyrics)
         is Screen.Playlist -> screen.title
     }
 
@@ -177,6 +262,7 @@ fun PlaceholderScreen(screen: Screen) {
             Screen.Home -> stringResource(Res.string.desktop_home_empty)
             Screen.Search -> ""
             Screen.Library -> stringResource(Res.string.desktop_library_empty)
+            Screen.Lyrics -> stringResource(Res.string.desktop_lyrics_empty)
             is Screen.Playlist -> stringResource(Res.string.desktop_playlist_empty)
         }
     Column(

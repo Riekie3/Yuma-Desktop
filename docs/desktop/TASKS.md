@@ -109,8 +109,9 @@ Rules: `/CLAUDE.md`. Why each choice was made: `DESKTOP-PLAN.md`.
 - [x] **2.6 Media keys + Windows media overlay** [Opus] — Windows SMTC (System Media Transport Controls) via JNA/WinRT or a small helper. Fallback: global media-key hook. Show title, artist and cover in the Windows volume overlay.
   **Done check:** keyboard Play/Pause/Next keys work while the app is minimised.
   ↳ 2026-11-30: Windows media controls (SMTC) through JNA, plus a direct media-key fallback. Done check passed with the real app minimised: Play/Pause, Next and Previous keys work, and Windows shows title, artist and cover. Repeatable with desktop/checks/media-keys.ps1. See DECISIONS.md "2.6".
-- [ ] **2.7 Keyboard shortcuts** — table in plan §8 (Space, ←/→, Ctrl+←/→, ↑/↓, Ctrl+F, Ctrl+L, Ctrl+Q). Ignore them while a text field is focused.
+- [x] **2.7 Keyboard shortcuts** — table in plan §8 (Space, ←/→, Ctrl+←/→, ↑/↓, Ctrl+F, Ctrl+L, Ctrl+Q). Ignore them while a text field is focused.
   **Done check:** each shortcut works (manually check every row).
+  ↳ 2026-11-30: all shortcuts from plan section 8 work (checked row by row in the real window and in ShortcutTest); plain keys are ignored while typing, Ctrl+F/L/Q stay on. Ctrl+L shows a placeholder until Phase 6.
 - [ ] **2.8 SponsorBlock** — copy `A/sponsorblock/` models/repository/use-cases; rewrite the playback controller against `PlayerEngine` (plan §8). Default: `music_offtopic` on. Show a "Skipped non-music section" toast.
   **Done check:** a music video known to have a non-music segment skips it (record which video in the note).
 - [ ] **2.9 Sleep timer + playback speed** — timer: 15/30/45/60 min or "end of song", fade out the last 10 s. Speed: 0.5–2.0×.

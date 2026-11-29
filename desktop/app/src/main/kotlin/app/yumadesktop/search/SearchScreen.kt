@@ -60,6 +60,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
@@ -88,6 +89,7 @@ import app.yumadesktop.resources.search
 import app.yumadesktop.resources.search_history
 import app.yumadesktop.resources.search_off
 import app.yumadesktop.resources.search_yt_music
+import app.yumadesktop.ui.shell.reportsTextFocus
 import app.yumadesktop.ui.theme.LocalYumaColors
 import moe.rukamori.archivetune.innertube.models.SongItem
 import org.jetbrains.compose.resources.DrawableResource
@@ -133,6 +135,7 @@ private fun SearchBox(
     }
 
     val focus = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
     val focusPending by controller.focusPending.collectAsState()
     LaunchedEffect(Unit) {
         if (!controller.state.value.showResults) focus.requestFocus()
@@ -149,6 +152,12 @@ private fun SearchBox(
         val edited = value.text != text.text
         text = value
         if (edited) controller.onInput(value.text)
+    }
+
+    // After searching, the keys should control the player again.
+    fun submit() {
+        controller.submit(text.text)
+        focusManager.clearFocus()
     }
 
     TextField(
@@ -179,22 +188,24 @@ private fun SearchBox(
             }
         },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { controller.submit(text.text) }),
+        keyboardActions = KeyboardActions(onSearch = { submit() }),
         modifier =
             Modifier
                 .widthIn(max = 640.dp)
                 .fillMaxWidth()
                 .focusRequester(focus)
+                .reportsTextFocus()
                 .testTag("search-box")
                 .onPreviewKeyEvent { event ->
                     if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                     when (event.key) {
                         Key.Enter, Key.NumPadEnter -> {
-                            controller.submit(text.text)
+                            submit()
                             true
                         }
+                        // Escape empties the box; on an empty box it leaves it.
                         Key.Escape -> {
-                            change(TextFieldValue(""))
+                            if (text.text.isEmpty()) focusManager.clearFocus() else change(TextFieldValue(""))
                             true
                         }
                         else -> false
@@ -350,6 +361,7 @@ private fun ResultList(
     onPlay: ((List<Track>, Int) -> Unit)?,
 ) {
     val songs = remember(page) { page.items.filterIsInstance<SongItem>() }
+    val focusManager = LocalFocusManager.current
     // One scroll position per search and tab, kept while the user visits other pages.
     val listState =
         rememberSaveable(state.query, state.tab, key = "results-${state.tab}-${state.query}", saver = LazyListState.Saver) {
@@ -369,7 +381,10 @@ private fun ResultList(
             items(page.items, key = { it.id }, contentType = { it::class }) { item ->
                 val click: (() -> Unit)? =
                     if (item is SongItem && onPlay != null) {
-                        { onPlay(songs.map { it.toTrack() }, songs.indexOf(item)) }
+                        {
+                            focusManager.clearFocus()
+                            onPlay(songs.map { it.toTrack() }, songs.indexOf(item))
+                        }
                     } else {
                         null
                     }

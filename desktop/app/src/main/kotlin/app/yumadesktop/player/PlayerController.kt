@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 /** Turns a song's YouTube id into something the engine can play. */
 fun interface StreamSource {
@@ -191,6 +192,20 @@ class PlayerController(
                 mutablePosition.value = target
                 current.seekTo(target)
             }
+        }
+
+    /** Moves forward or (negative) back in the song. */
+    fun seekBy(deltaMs: Long) =
+        synchronized(lock) {
+            val end = mutableDuration.value ?: Long.MAX_VALUE
+            seekTo((mutablePosition.value + deltaMs).coerceIn(0, end))
+        }
+
+    /** Turns the volume up or (negative) down. */
+    fun changeVolume(delta: Float) =
+        synchronized(lock) {
+            // Rounded to whole percents, so repeated steps reach exactly 0 and 100.
+            setVolume((((mutableVolume.value + delta) * 100).roundToInt() / 100f))
         }
 
     fun setVolume(volume: Float) =

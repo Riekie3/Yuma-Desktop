@@ -24,6 +24,11 @@ sealed interface Screen {
         override val key = "library"
     }
 
+    /** Opened with Ctrl+L; the words come in Phase 6. */
+    data object Lyrics : Screen {
+        override val key = "lyrics"
+    }
+
     data class Playlist(
         val id: String,
         val title: String,
