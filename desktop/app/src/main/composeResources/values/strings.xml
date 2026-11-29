@@ -34,6 +34,18 @@
     <string name="audio_quality">Audio quality</string>
     <string name="audio_quality_auto">Auto</string>
     <string name="low_data_mode_title">Low Data Mode</string>
+    <string name="enable_proxy">Enable proxy</string>
+    <string name="proxy_type">Proxy type</string>
+    <string name="proxy_host">Proxy host (IP)</string>
+    <string name="proxy_port">Proxy port</string>
+    <string name="proxy_username">Username</string>
+    <string name="proxy_password">Password</string>
+    <string name="proxy_auth">Proxy Authorization (optional)</string>
+    <string name="internet_warning_proxy">Please only use Proxies that you are sure are safe. Free Proxies are convenient but not always safe, so be careful. You have been warned, and we are not responsible for your security.</string>
+    <string name="dns_over_https">DNS over HTTPS</string>
+    <string name="dns_over_https_desc">Use DNS over HTTPS (DoH) to resolve hostnames</string>
+    <string name="dns_provider">DNS Provider</string>
+    <string name="dns_custom_url">Custom DNS DoH URL</string>
     <string name="lyrics">Lyrics</string>
     <string name="queue">Queue</string>
     <string name="play_next">Play next</string>
@@ -95,4 +107,12 @@
     <string name="desktop_quality_description">Auto uses the best available. A change applies from the next song.</string>
     <string name="desktop_quality_low_data">Low Data Mode is on, so songs play at low quality.</string>
     <string name="desktop_low_data_description">Always streams at low quality to use less internet data.</string>
+    <string name="desktop_network">Network</string>
+    <string name="desktop_apply">Apply</string>
+    <string name="desktop_dns_custom">Custom</string>
+    <string name="desktop_network_saved">Saved. Connections use these settings from now on.</string>
+    <string name="desktop_proxy_incomplete">The proxy is not used yet: enter a host and a port from 1 to 65535.</string>
+    <string name="desktop_dns_incomplete">DNS over HTTPS is not used yet: the address must start with https://</string>
+    <string name="desktop_dns_with_proxy">While a proxy is on, the proxy looks up names, so this is not used.</string>
+    <string name="desktop_proxy_note">The password is saved on this computer without encryption.</string>
 </resources>

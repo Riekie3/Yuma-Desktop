@@ -4,7 +4,26 @@
  */
 package app.yumadesktop.ui.settings
 
+import androidx.compose.ui.graphics.asSkiaBitmap
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.datastore.preferences.core.Preferences
+import app.yumadesktop.settings.AudioNormalizationKey
+import app.yumadesktop.settings.AutoSkipNextOnErrorKey
+import app.yumadesktop.settings.LowDataModeKey
+import app.yumadesktop.settings.SkipSilenceKey
+import app.yumadesktop.stream.AudioQualityKey
+import kotlinx.coroutines.flow.first
+import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.Image
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
@@ -48,6 +67,16 @@ class SettingsUiTest {
 
     private fun saved() = runBlocking { settings.get(SponsorBlockEnabledKey) }
 
+    private fun <T> saved(read: (Preferences) -> T): T = runBlocking { read(settings.data.first()) }
+
+    @OptIn(ExperimentalTestApi::class)
+    private fun ComposeUiTest.captureToImage(file: File) {
+        waitForIdle()
+        val image = onRoot().captureToImage().asSkiaBitmap()
+        val data = Image.makeFromBitmap(image).encodeToData(EncodedImageFormat.PNG)!!
+        file.writeBytes(data.bytes)
+    }
+
     @Test
     fun theSidebarOpensSettingsAndSwitchesAreSaved() =
         runDesktopComposeUiTest(width = 1100, height = 700) {
@@ -59,6 +88,66 @@ class SettingsUiTest {
             waitForIdle()
             onNodeWithTag("setting-sponsorblock").assertIsOn().performClick()
             waitUntil("saved") { saved() == false }
+        }
+
+    private fun ComposeUiTest.tap(tag: String) = onNodeWithTag(tag).performScrollTo().performClick()
+
+    @Test
+    fun theNetworkSettingsAreSavedOnlyOnApply() =
+        runDesktopComposeUiTest(width = 900, height = 600) {
+            navigator.navigate(Screen.Settings)
+            setContent { AppContent(ThemeSettings(), navigator, settings = settings, notices = notices) }
+            waitUntil("read") { onAllNodesWithTag("setting-proxy").fetchSemanticsNodes().isNotEmpty() }
+            tap("setting-proxy")
+            tap("proxy-type-SOCKS")
+            onNodeWithTag("proxy-host").performScrollTo().performTextInput("10.0.0.1")
+            onNodeWithTag("network-status").assertTextContains("not used yet", substring = true)
+            onNodeWithTag("proxy-port").performScrollTo().performTextInput("10x80")
+            onNodeWithTag("proxy-password").performScrollTo().performTextInput("secret")
+            val onScreen = onNodeWithTag("proxy-password").fetchSemanticsNode().config[SemanticsProperties.EditableText]
+            assertEquals("the password is hidden", "•".repeat(6), onScreen.text)
+            tap("setting-dns")
+            tap("dns-provider-Quad9")
+            assertEquals("nothing saved yet", NetworkForm(), saved(NetworkForm::from))
+            tap("network-apply")
+            val expected =
+                NetworkForm(
+                    proxyOn = true,
+                    type = "SOCKS",
+                    host = "10.0.0.1",
+                    port = "1080",
+                    password = "secret",
+                    dnsOn = true,
+                    provider = "Quad9",
+                )
+            waitUntil("saved") { saved(NetworkForm::from) == expected }
+            waitUntil("said so") { onAllNodes(hasText("Saved.", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+
+            // Space typed into a box is text, not play/pause.
+            val shot = File("build/screenshots/settings-900.png").apply { parentFile.mkdirs() }
+            captureToImage(shot)
+        }
+
+    @Test
+    fun theOtherSwitchesAndQualityAreSaved() =
+        runDesktopComposeUiTest(width = 1100, height = 700) {
+            navigator.navigate(Screen.Settings)
+            setContent { AppContent(ThemeSettings(), navigator, settings = settings, notices = notices) }
+            waitUntil("read") { onAllNodesWithTag("setting-quality-HIGH").fetchSemanticsNodes().isNotEmpty() }
+            waitForIdle()
+            tap("setting-normalization")
+            tap("setting-skip-silence")
+            tap("setting-auto-skip")
+            tap("setting-quality-HIGH")
+            tap("setting-low-data")
+            waitUntil("saved") {
+                saved { p ->
+                    p[AudioNormalizationKey] == false && p[SkipSilenceKey] == true && p[AutoSkipNextOnErrorKey] == false &&
+                        p[AudioQualityKey] == "HIGH" && p[LowDataModeKey] == true
+                }
+            }
+            waitUntil("greyed out") { onAllNodes(hasText("so songs play at low quality", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithTag("setting-quality-LOW").assertIsNotEnabled()
         }
 
     @Test

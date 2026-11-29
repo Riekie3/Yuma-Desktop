@@ -192,6 +192,16 @@ class PlayerController(
             if (mutableState.value.showsPause) togglePlayPause()
         }
 
+    /** Opens the playing (or paused) song again where it is, after the network settings changed. */
+    fun reload() =
+        synchronized(lock) {
+            val status = mutableState.value.status
+            val open = resolving || (status != PlaybackStatus.IDLE && status != PlaybackStatus.ENDED)
+            if (queue.state.value.current == null || !open) return@synchronized
+            songsSkippedInRow = 0
+            loadCurrent(startMs = lastPlayedMs, play = playRequested)
+        }
+
     fun next() =
         synchronized(lock) {
             if (queue.next() != null) {

@@ -36,8 +36,19 @@ private class NewPipeDownloaderImpl(
     private val client =
         OkHttpClient
             .Builder()
-            .proxy(proxy ?: Proxy.NO_PROXY)
-            .retryOnConnectionFailure(true)
+            // YUMA-DESKTOP: ask for the proxy at each connection, so a changed setting applies
+            // without a restart (the upstream line was: .proxy(proxy ?: Proxy.NO_PROXY)).
+            .proxySelector(
+                object : java.net.ProxySelector() {
+                    override fun select(uri: java.net.URI?): List<Proxy> = listOf(YouTube.streamProxy ?: Proxy.NO_PROXY)
+
+                    override fun connectFailed(
+                        uri: java.net.URI?,
+                        sa: java.net.SocketAddress?,
+                        ioe: IOException?,
+                    ) = Unit
+                },
+            ).retryOnConnectionFailure(true)
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .writeTimeout(30, TimeUnit.SECONDS)

@@ -119,6 +119,9 @@ class StreamResolver(
     /** Forget a stream whose address stopped working (e.g. the player got HTTP 403). */
     fun invalidate(videoId: String) = cache.invalidate(videoId)
 
+    /** Forget every stream, after the network settings changed. */
+    fun clear() = cache.clear()
+
     private suspend fun resolveNow(
         videoId: String,
         quality: AudioQuality,

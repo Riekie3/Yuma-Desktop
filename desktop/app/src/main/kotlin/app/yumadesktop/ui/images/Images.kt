@@ -12,6 +12,7 @@ import coil3.PlatformContext
 import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import okhttp3.Call
 import okio.Path.Companion.toOkioPath
 import java.io.File
 
@@ -21,7 +22,11 @@ const val IMAGE_MEMORY_CACHE_BYTES = 64L * 1024 * 1024
 /** Downloaded covers kept on disk, under the app's cache folder. */
 const val IMAGE_DISK_CACHE_BYTES = 256L * 1024 * 1024
 
-fun createImageLoader(cacheFolder: File): ImageLoader =
+fun createImageLoader(
+    cacheFolder: File,
+    /** The app's network, so that pictures follow the proxy settings. */
+    calls: Call.Factory? = null,
+): ImageLoader =
     ImageLoader
         .Builder(PlatformContext.INSTANCE)
         .memoryCache { MemoryCache.Builder().maxSizeBytes(IMAGE_MEMORY_CACHE_BYTES).build() }
@@ -31,7 +36,9 @@ fun createImageLoader(cacheFolder: File): ImageLoader =
                 .directory(File(cacheFolder, "images").toOkioPath())
                 .maxSizeBytes(IMAGE_DISK_CACHE_BYTES)
                 .build()
-        }.components { add(OkHttpNetworkFetcherFactory()) }
+        }.components {
+            add(if (calls == null) OkHttpNetworkFetcherFactory() else OkHttpNetworkFetcherFactory(callFactory = { calls }))
+        }
         .build()
 
 private val pathSize = Regex("w\\d+-h\\d+")

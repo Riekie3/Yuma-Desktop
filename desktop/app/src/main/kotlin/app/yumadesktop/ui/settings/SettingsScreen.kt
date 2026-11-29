@@ -88,6 +88,7 @@ fun SettingsScreen(settings: SettingsStore) {
                 testTag = "setting-auto-skip",
             )
             QualitySettings(settings)
+            NetworkSettings(settings)
         }
     }
 }

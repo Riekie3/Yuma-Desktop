@@ -162,6 +162,8 @@ compose.desktop {
         // `-PdataDir=<folder>` keeps a check run's settings and logs away from the real ones.
         providers.gradleProperty("dataDir").orNull?.let { jvmArgs += "-Dyuma.dataDir=$it" }
         nativeDistributions {
+            // The stream relay (proxy support) uses the JDK's small web server.
+            modules("jdk.httpserver")
             // Files in resources/windows-x64 (libmpv) ship next to the app.
             appResourcesRootDir = nativeResources
             targetFormats(TargetFormat.Msi, TargetFormat.Exe)

@@ -4,6 +4,9 @@
  */
 package app.yumadesktop.di
 
+import app.yumadesktop.network.AppNetwork
+import app.yumadesktop.network.NetworkWatcher
+import app.yumadesktop.network.StreamRelay
 import app.yumadesktop.notice.Notices
 import app.yumadesktop.platform.AppPaths
 import app.yumadesktop.player.MpvPlayerEngine
@@ -19,11 +22,11 @@ import app.yumadesktop.sponsorblock.SponsorBlockRepository
 import app.yumadesktop.sponsorblock.SponsorBlockSkipper
 import app.yumadesktop.sponsorblock.segmentsToSkip
 import app.yumadesktop.sponsorblock.sponsorBlockSettings
+import app.yumadesktop.stream.OkHttpStreamProbe
 import app.yumadesktop.stream.SettingsStreamSource
 import app.yumadesktop.stream.StreamResolver
 import app.yumadesktop.ui.images.createImageLoader
 import app.yumadesktop.youtube.YouTubeSession
-import okhttp3.OkHttpClient
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.onClose
 import org.koin.core.module.dsl.withOptions
@@ -44,7 +47,17 @@ private fun platformModule(paths: AppPaths) =
     module {
         single { paths }
         single { SettingsStore(get<AppPaths>().settingsFile) }
-        single { createImageLoader(get<AppPaths>().cache) }
+        single { AppNetwork() }
+        single { StreamRelay(get<AppNetwork>().calls) } withOptions { onClose { it?.close() } }
+        single {
+            val resolver = get<StreamResolver>()
+            val player = get<PlayerController>()
+            NetworkWatcher(get(), get()) {
+                resolver.clear() // stream addresses only work for the connection that asked
+                player.reload()
+            }
+        } withOptions { onClose { it?.close() } }
+        single { createImageLoader(get<AppPaths>().cache, get<AppNetwork>().calls) }
         single { Notices() }
     }
 
@@ -70,7 +83,7 @@ private fun playerModule() =
         single {
             val koin = this
             PlayerController(
-                streams = SettingsStreamSource(get(), get()),
+                streams = SettingsStreamSource(get(), get(), get(), get()),
                 engineFactory = { koin.get<PlayerEngine>() },
                 settings = get(),
                 notices = get(),
@@ -81,7 +94,7 @@ private fun playerModule() =
 
 private fun sponsorBlockModule() =
     module {
-        single { SponsorBlockRepository(OkHttpClient()) }
+        single { SponsorBlockRepository(get<AppNetwork>().calls) }
         single {
             val repository = get<SponsorBlockRepository>()
             SponsorBlockSkipper(
@@ -95,5 +108,8 @@ private fun sponsorBlockModule() =
 
 private fun streamModule() =
     module {
-        single { StreamResolver(get(), get<AppPaths>().cache) }
+        single {
+            val network = get<AppNetwork>()
+            StreamResolver(get(), get<AppPaths>().cache, probe = OkHttpStreamProbe { network.client })
+        }
     }

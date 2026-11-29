@@ -12,6 +12,7 @@ package app.yumadesktop.settings
 
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 
@@ -37,6 +38,15 @@ val AutoSkipNextOnErrorKey = booleanPreferencesKey("autoSkipNextOnError")
 
 /** Android calls this "low data mode"; the saved name is the old one. */
 val LowDataModeKey = booleanPreferencesKey("networkMetered")
+val ProxyEnabledKey = booleanPreferencesKey("proxyEnabled")
+val ProxyTypeKey = stringPreferencesKey("proxyType")
+val ProxyHostKey = stringPreferencesKey("proxyHost")
+val ProxyPortKey = intPreferencesKey("proxyPort")
+val ProxyUsernameKey = stringPreferencesKey("proxyUsername")
+val ProxyPasswordKey = stringPreferencesKey("proxyPassword")
+val EnableDnsOverHttpsKey = booleanPreferencesKey("enableDnsOverHttps")
+val DnsOverHttpsProviderKey = stringPreferencesKey("dnsOverHttpsProvider")
+val CustomDnsUrlKey = stringPreferencesKey("customDnsUrl")
 val SponsorBlockEnabledKey = booleanPreferencesKey("sponsorBlockEnabled")
 val SponsorBlockCategoriesKey = stringSetPreferencesKey("sponsorBlockCategories")
 val SponsorBlockApiUrlKey = stringPreferencesKey("sponsorBlockApiUrl")

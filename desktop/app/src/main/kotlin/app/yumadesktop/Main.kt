@@ -20,6 +20,7 @@ import androidx.compose.ui.window.rememberWindowState
 import app.yumadesktop.di.appModules
 import app.yumadesktop.media.MediaSession
 import app.yumadesktop.media.systemMediaControls
+import app.yumadesktop.network.NetworkWatcher
 import app.yumadesktop.notice.Notices
 import app.yumadesktop.platform.AppPaths
 import app.yumadesktop.platform.Log
@@ -145,6 +146,8 @@ fun main() {
     val settings = koin.get<SettingsStore>()
     // Read before the window opens (a tiny file), so the first frame already has the right theme.
     val initialTheme = runBlocking { settings.themeSettings.first() }
+    // The proxy and DNS settings come first: nothing may connect before they apply.
+    koin.get<NetworkWatcher>()
     SingletonImageLoader.setSafe { koin.get<ImageLoader>() }
     val search = koin.get<SearchController>()
     val player = koin.get<PlayerController>()

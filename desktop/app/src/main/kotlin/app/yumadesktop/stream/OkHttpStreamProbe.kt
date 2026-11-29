@@ -15,15 +15,12 @@ import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
+private val plainClient by lazy { OkHttpClient() }
+
 /** Asks for the first two bytes of the stream with the player's headers. */
 class OkHttpStreamProbe(
-    private val client: OkHttpClient =
-        OkHttpClient
-            .Builder()
-            .connectTimeout(4, TimeUnit.SECONDS)
-            .readTimeout(4, TimeUnit.SECONDS)
-            .callTimeout(6, TimeUnit.SECONDS)
-            .build(),
+    /** The app's current network client (it changes with the proxy settings). */
+    private val network: () -> OkHttpClient = { plainClient },
 ) : StreamProbe {
     override suspend fun check(
         url: String,
@@ -36,6 +33,13 @@ class OkHttpStreamProbe(
                     .url(url)
                     .header("Range", "bytes=0-1")
                     .apply { headers.forEach { (name, value) -> header(name, value) } }
+                    .build()
+            val client =
+                network()
+                    .newBuilder()
+                    .connectTimeout(4, TimeUnit.SECONDS)
+                    .readTimeout(4, TimeUnit.SECONDS)
+                    .callTimeout(6, TimeUnit.SECONDS)
                     .build()
             try {
                 client.newCall(request).execute().use { response ->
