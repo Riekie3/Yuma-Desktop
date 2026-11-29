@@ -22,9 +22,10 @@ Rules: `/CLAUDE.md`. Why each choice was made: `DESKTOP-PLAN.md`.
   **Done check:** `java -version` prints 21.x.
   ↳ 2026-11-29: installed Eclipse Temurin 21.0.13.1+2 via winget; `java -version` prints 21.0.13.1; JAVA_HOME set machine-wide (open a new terminal to pick it up).
 
-- [ ] **0.3 Check the upstream JVM modules build on Windows**
+- [x] **0.3 Check the upstream JVM modules build on Windows**
   Without Android SDK this may fail at root configuration. That's expected and is why 0.4 exists. Record the result.
   **Done check:** result (pass/fail + error line) noted in `docs/desktop/DECISIONS.md` under "0.3".
+  ↳ 2026-11-29: FAIL as expected: root build stops configuring `:app` with "SDK location not found". Recorded in DECISIONS.md "0.3"; 0.4 solves it.
 
 - [ ] **0.4 Create the standalone desktop build** [Opus]
   Create `desktop/settings.gradle.kts`, `desktop/build.gradle.kts`, `desktop/gradle.properties`, and a Gradle wrapper (copy `gradlew`, `gradlew.bat`, `gradle/wrapper/` from root).
