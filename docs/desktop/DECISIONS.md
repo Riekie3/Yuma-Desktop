@@ -124,3 +124,10 @@ Gotchas for tasks 4.1/4.2:
 - The Gradle and Kotlin daemons are turned off in CI: left running, they locked cache files and the cache save failed on the first run.
 - Dependency caching uses `actions/setup-java`'s built-in Gradle cache (no third-party actions).
 - **Done check passed:** [run 46272115764](https://github.com/Riekie3/Yuma-Desktop/actions/runs/46272115764) green (build 2 m 50 s, no warnings); first run 46271735574 also green.
+
+## 1.3 — Theme (2026-11-29)
+- Colours: upstream builds them with Google's Material colour utilities inside an Android library. The desktop uses `com.materialkolor:material-color-utilities` **5.0.0** (pure JVM copy, 265 KB), with the 2021 colour rules, from the same default seed `#ED5564`. 5.0.1 and newer would pull a newer Kotlin than the project's 2.4.0, so stay on 5.0.0 until upstream moves.
+- Strings, icons and fonts use **Compose Multiplatform resources** (`desktop/app/src/main/composeResources`, plan §8).
+- Font: `poppins.ttf` copied from upstream (Poppins, SIL Open Font License 1.1; the licence and copyright are inside the font file).
+- ⚠️ **Not shipped: upstream's lyrics font `sfprodisplaybold.ttf`.** It is Apple's SF Pro, which Apple does not allow to be redistributed or used on Windows. Lyrics will use another font (task 6.1). The file still sits in the upstream Android folder of this fork, which we don't edit.
+- Not ported: Android's "expressive" motion and per-album colours (later tasks), custom fonts (v1.x).

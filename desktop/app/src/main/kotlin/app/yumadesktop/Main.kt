@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ImageComposeScene
@@ -26,7 +28,13 @@ import app.yumadesktop.di.appModules
 import app.yumadesktop.platform.AppPaths
 import app.yumadesktop.platform.Log
 import app.yumadesktop.platform.RotatingFileLog
+import app.yumadesktop.settings.SettingsStore
+import app.yumadesktop.ui.theme.ThemeSettings
+import app.yumadesktop.ui.theme.YumaTheme
+import app.yumadesktop.ui.theme.themeSettings
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.jetbrains.skia.EncodedImageFormat
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
@@ -45,8 +53,8 @@ private val smokeTestSeconds: Long? = System.getProperty("yuma.smokeTest")?.toLo
 private val smokeShotPath: String? = System.getProperty("yuma.smokeShot")
 
 @Composable
-fun AppContent() {
-    MaterialTheme(colorScheme = darkColorScheme()) {
+fun AppContent(theme: ThemeSettings = ThemeSettings()) {
+    YumaTheme(theme) {
         Surface(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(APP_NAME, style = MaterialTheme.typography.headlineMedium)
@@ -74,13 +82,17 @@ fun main() {
         Log.flush()
     }
     Log.i("app", "$APP_NAME starting (Java ${System.getProperty("java.version")}), data folder ${paths.root}")
-    startKoin { modules(appModules(paths)) }
+    val koin = startKoin { modules(appModules(paths)) }.koin
+    val settings = koin.get<SettingsStore>()
+    // Read before the window opens (a tiny file), so the first frame already has the right theme.
+    val initialTheme = runBlocking { settings.themeSettings.first() }
 
     application(exitProcessOnExit = false) {
         val state = rememberWindowState(size = DpSize(1200.dp, 780.dp))
         Window(onCloseRequest = ::exitApplication, title = APP_NAME, state = state) {
             window.minimumSize = java.awt.Dimension(900, 600)
-            AppContent()
+            val theme by remember { settings.themeSettings }.collectAsState(initialTheme)
+            AppContent(theme)
             LaunchedEffect(Unit) {
                 withFrameNanos {} // first frame drawn
                 val ms = (System.nanoTime() - startNanos) / 1_000_000
@@ -88,7 +100,7 @@ fun main() {
                 Log.i("app", "Window '${window.title}' ready after $ms ms, size ${window.width}x${window.height}")
                 smokeShotPath?.let { path ->
                     delay(500)
-                    runCatching { renderToPng(path) { AppContent() } }
+                    runCatching { renderToPng(path) { AppContent(theme) } }
                         .onSuccess { Log.i("app", "Screenshot saved: $path") }
                         .onFailure { Log.e("app", "Screenshot failed", it) }
                 }

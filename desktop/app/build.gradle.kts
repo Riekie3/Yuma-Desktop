@@ -14,6 +14,8 @@ kotlin {
 dependencies {
     implementation(compose.desktop.currentOs)
     implementation(dlibs.material3)
+    implementation(dlibs.compose.resources)
+    implementation(dlibs.material.color.utilities)
     implementation(dlibs.coroutines.swing)
     implementation(dlibs.koin.core)
     implementation(dlibs.koin.compose)
@@ -44,6 +46,11 @@ tasks.register<Test>("networkTest") {
     useJUnit()
     include("**/*NetworkTest*")
     testLogging { events("passed", "failed"); showStandardStreams = true }
+}
+
+// Strings, icons and fonts live in src/main/composeResources (generated class: Res).
+compose.resources {
+    packageOfResClass = "app.yumadesktop.resources"
 }
 
 compose.desktop {

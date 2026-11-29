@@ -17,6 +17,7 @@ kcef = "2025.03.23"
 jna = "5.19.1"
 vlcj = "4.12.1"
 coroutines = "1.11.0"
+materialColorUtilities = "5.0.0"  # newer releases pull a newer Kotlin than upstream's 2.4.0
 
 [libraries]
 material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "material3" }
@@ -38,6 +39,9 @@ kcef = { module = "dev.datlag:kcef", version.ref = "kcef" }
 jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
 jna-platform = { module = "net.java.dev.jna:jna-platform", version.ref = "jna" }
 vlcj = { module = "uk.co.caprica:vlcj", version.ref = "vlcj" }
+
+compose-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "composeMultiplatform" }
+material-color-utilities = { module = "com.materialkolor:material-color-utilities", version.ref = "materialColorUtilities" }
 
 [plugins]
 compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "composeMultiplatform" }

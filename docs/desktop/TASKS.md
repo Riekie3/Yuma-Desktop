@@ -76,8 +76,9 @@ Rules: `/CLAUDE.md`. Why each choice was made: `DESKTOP-PLAN.md`.
 - [x] **1.2 Settings store** — DataStore Preferences at `%APPDATA%\YumaDesktop\settings.preferences_pb`. Reuse key **names** from `A/constants/PreferenceKeys.kt` (copy only the keys we use) so Android backup settings can map later.
   **Done check:** unit test writes, reads and restarts a value.
   ↳ DataStore store in settings/ (copied key names). Done check passed: unit test writes a value, closes, reopens and reads it back (3 tests).
-- [ ] **1.3 Basic theme** — copy the YDS colour tokens and typography from `designsystem/` into `ui/theme/` (Material3 `ColorScheme`, dark + light, pure-black option). No Android imports.
+- [x] **1.3 Basic theme** — copy the YDS colour tokens and typography from `designsystem/` into `ui/theme/` (Material3 `ColorScheme`, dark + light, pure-black option). No Android imports.
   **Done check:** screenshot of a test screen in dark and light.
+  ↳ ui/theme/ (colours, Poppins typography, shapes, glass tokens). Done check passed: test screen rendered off-screen in dark, light and pure black (desktop/app/build/screenshots/theme-*.png). Apple's lyrics font is not shipped (DECISIONS 1.3).
 - [ ] **1.4 Layout shell** — sidebar (Home, Search, Library, pinned playlists; collapses to icons below 1000 px), content area with simple back-stack navigation, empty now-playing bar placeholder (plan §8).
   **Done check:** clicking sidebar items switches screens; screenshot at 900 px and 1400 px wide.
 - [ ] **1.5 InnerTube on desktop** — create the `YouTube`/`InnerTube` client from `core/innertube` with visitor data (no login), content language/country from settings, and OkHttp for HTTP.
