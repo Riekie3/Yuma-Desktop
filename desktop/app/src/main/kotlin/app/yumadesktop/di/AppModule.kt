@@ -6,12 +6,16 @@ package app.yumadesktop.di
 
 import app.yumadesktop.platform.AppPaths
 import app.yumadesktop.player.MpvPlayerEngine
+import app.yumadesktop.player.PlayerController
 import app.yumadesktop.player.PlayerEngine
+import app.yumadesktop.player.StreamSource
 import app.yumadesktop.search.SearchController
 import app.yumadesktop.search.SearchHistory
 import app.yumadesktop.search.SearchSource
 import app.yumadesktop.search.YouTubeSearchSource
 import app.yumadesktop.settings.SettingsStore
+import app.yumadesktop.stream.AudioQuality
+import app.yumadesktop.stream.AudioQualityKey
 import app.yumadesktop.stream.StreamResolver
 import app.yumadesktop.ui.images.createImageLoader
 import app.yumadesktop.youtube.YouTubeSession
@@ -49,11 +53,32 @@ private fun searchModule() =
         single { SearchController(get(), get()) }
     }
 
-/** Created on first use (loading libmpv takes a moment); closed when Koin stops. */
+/**
+ * The engine is created on the first song (loading libmpv takes a moment, so the controller
+ * does it off the UI thread); both are closed when Koin stops.
+ */
 private fun playerModule() =
     module {
         single<PlayerEngine> { MpvPlayerEngine.create() } withOptions { onClose { it?.close() } }
+        single {
+            val koin = this
+            PlayerController(
+                streams = streamSource(get(), get()),
+                engineFactory = { koin.get<PlayerEngine>() },
+                settings = get(),
+            )
+        } withOptions { onClose { it?.close() } }
     }
+
+/** Streams at the quality chosen in settings. */
+private fun streamSource(
+    resolver: StreamResolver,
+    settings: SettingsStore,
+) = StreamSource { videoId ->
+    val saved = settings.get(AudioQualityKey)
+    val quality = AudioQuality.entries.firstOrNull { it.name == saved } ?: AudioQuality.AUTO
+    resolver.resolve(videoId, quality)
+}
 
 private fun streamModule() =
     module {

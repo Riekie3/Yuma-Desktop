@@ -33,6 +33,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import app.yumadesktop.player.PlayerController
 import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.arrow_back
 import app.yumadesktop.resources.desktop_back
@@ -79,6 +80,7 @@ fun AppShell(
     navigator: Navigator,
     modifier: Modifier = Modifier,
     pinned: List<Screen.Playlist> = emptyList(),
+    player: PlayerController? = null,
     screenContent: @Composable (Screen) -> Unit = { PlaceholderScreen(it) },
 ) {
     Surface(modifier.fillMaxSize()) {
@@ -94,7 +96,7 @@ fun AppShell(
                     )
                     ContentArea(navigator, Modifier.weight(1f), screenContent)
                 }
-                NowPlayingBar()
+                NowPlayingBar(player)
             }
         }
     }

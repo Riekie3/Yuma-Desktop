@@ -70,6 +70,10 @@ class MpvPlayerEngine private constructor(
     private var idle = true
     private var paused = false
     private var waitingForData = false
+
+    /** Set by [stop] until the next [load]: late reports about the old song are ignored. */
+    @Volatile
+    private var stopped = false
     private var lastTrack: Pair<String, Map<String, String>>? = null
 
     /** Last warning from mpv for the current track, added to error messages. */
@@ -104,6 +108,7 @@ class MpvPlayerEngine private constructor(
         synchronized(lock) {
             loading = true
             ended = false
+            stopped = false
             lastTrack = url to headers
             updateStatus()
         }
@@ -139,18 +144,19 @@ class MpvPlayerEngine private constructor(
 
     override fun pause() = send { setProperty(PROP_PAUSE, "yes") }
 
-    override fun stop() =
-        send {
-            command("stop")
-            synchronized(lock) {
-                loading = false
-                ended = false
-                lastTrack = null
-                updateStatus()
-            }
-            mutablePosition.value = 0
-            mutableDuration.value = null
+    override fun stop() {
+        // Reset here, not on the command thread: a load() right after stop() must not be undone.
+        synchronized(lock) {
+            loading = false
+            ended = false
+            stopped = true
+            lastTrack = null
+            updateStatus()
         }
+        mutablePosition.value = 0
+        mutableDuration.value = null
+        send { command("stop") }
+    }
 
     override fun seekTo(positionMs: Long) {
         val target = positionMs.coerceAtLeast(0)
@@ -176,7 +182,8 @@ class MpvPlayerEngine private constructor(
             val result = if (chain.isEmpty()) command("af", "clr", "") else command("af", "set", chain)
             if (result < 0) {
                 Log.w(TAG, "Audio filters refused: $chain (${mpv.mpv_error_string(result)})")
-                mutableEvents.tryEmit(PlayerEvent.Error("Audio filter not accepted: ${mpv.mpv_error_string(result)}"))
+                val message = "Audio filter not accepted: ${mpv.mpv_error_string(result)}"
+                mutableEvents.tryEmit(PlayerEvent.Error(message, trackFailed = false))
             }
         }
     }
@@ -268,8 +275,9 @@ class MpvPlayerEngine private constructor(
         val double = if (format == FORMAT_DOUBLE && data != null) data.getDouble(0) else null
         val flag = if (format == FORMAT_FLAG && data != null) data.getInt(0) != 0 else null
         when (name) {
-            PROP_TIME_POS -> if (double != null) mutablePosition.value = (double * 1000).toLong().coerceAtLeast(0)
-            PROP_DURATION -> mutableDuration.value = double?.let { (it * 1000).toLong() }
+            PROP_TIME_POS ->
+                if (double != null && !stopped) mutablePosition.value = (double * 1000).toLong().coerceAtLeast(0)
+            PROP_DURATION -> mutableDuration.value = double?.takeUnless { stopped }?.let { (it * 1000).toLong() }
             PROP_VOLUME -> if (double != null) mutableVolume.value = (double / 100).toFloat()
             PROP_SPEED -> if (double != null) mutableSpeed.value = double.toFloat()
             PROP_PAUSE, PROP_IDLE, PROP_PAUSED_FOR_CACHE ->
@@ -287,7 +295,8 @@ class MpvPlayerEngine private constructor(
     private fun onEndFile(endFile: Pointer) {
         val reason = endFile.getInt(END_FILE_REASON_OFFSET)
         synchronized(lock) {
-            loading = false
+            // A "stopped" end belongs to the song being replaced; the new one is still loading.
+            if (reason == END_REASON_EOF || reason == END_REASON_ERROR) loading = false
             ended = reason == END_REASON_EOF
             updateStatus()
         }
@@ -321,6 +330,7 @@ class MpvPlayerEngine private constructor(
         mutableStatus.value =
             when {
                 loading -> PlaybackStatus.LOADING
+                stopped -> PlaybackStatus.IDLE
                 ended -> PlaybackStatus.ENDED
                 idle -> PlaybackStatus.IDLE
                 paused -> PlaybackStatus.PAUSED

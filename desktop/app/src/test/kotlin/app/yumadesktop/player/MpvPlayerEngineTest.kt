@@ -109,6 +109,23 @@ class MpvPlayerEngineTest {
             assertTrue("stop is not an ending or an error", events.tryReceive().isFailure)
         }
 
+    /** The player controller silences the old song and loads the next one straight away. */
+    @Test
+    fun loadRightAfterStopPlays() =
+        withEvents { events ->
+            engine.load(tone.absolutePath)
+            awaitStatus(PlaybackStatus.PLAYING)
+            engine.stop()
+            engine.load(tone.absolutePath)
+            assertEquals(PlaybackStatus.LOADING, engine.status.value)
+            awaitStatus(PlaybackStatus.PLAYING)
+            withTimeout(5_000) { engine.positionMs.first { it >= 500 } }
+            delay(300)
+            assertEquals("stays playing", PlaybackStatus.PLAYING, engine.status.value)
+            assertTrue("no events yet", events.tryReceive().isFailure)
+            assertEquals(PlayerEvent.Ended, withTimeout(10_000) { events.receive() })
+        }
+
     @Test
     fun startPositionAndPlayAgainAfterTheEnd() =
         withEvents { events ->

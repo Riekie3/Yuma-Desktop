@@ -161,3 +161,13 @@ Gotchas for tasks 4.1/4.2:
 - **Done check passed** (`gradlew :app:networkTest`, signed out): "Someone Like You", "Bohemian Rhapsody" and "Get Lucky" each resolved in 106–183 ms via `VISIONOS@0.1` (itag 251, 146–151 kbps, expires in 358 min) and played 3 s in `MpvPlayerEngine` with the right length; a second request came from the cache.
 - ⚠️ **Signed out, only `VISIONOS` works today.** With it blocked on purpose (`fallsBackWhenTheFirstClientFails`), every other client failed: `ANDROID_VR` (3 versions) "Sign in to confirm you're not a bot"; `IOS`, `IPADOS`, `ANDROID_CREATOR` HTTP 400 `FAILED_PRECONDITION`; `MOBILE`, `WEB` no audio formats; `ANDROID_MUSIC`, `IOS_MUSIC`, `ANDROID_UNPLUGGED` "Please sign in"; `ANDROID_TESTSUITE` "not available"; `WEB_REMIX` ciphered only, and deciphering fails (0.7). The resolver then gives up in ~7.5 s with a clear "bot check" error, which the test accepts. If YouTube closes the `VISIONOS` path, signed-out playback stops until either sign-in (task 4.1: most fallbacks accept a signed-in user) or an upstream/NewPipe decipher fix lands. Re-run the network tests after each upstream merge.
 - `NewPipeUtils` (upstream, not edited) prints stack traces to stderr when deciphering fails. Harmless; only visible on the fallback path.
+
+## 2.4 — Now-playing bar (2026-11-29)
+- `player/PlayerController.kt` joins the queue, the stream resolver and the engine. The engine (libmpv) is created on the first song, off the UI thread, so it adds nothing to start-up.
+- Clicking a song in search results queues **all the song results loaded so far** and starts at the clicked one. Android instead starts a "radio" of related songs (`YouTubeQueue.radio`); radio is not ported yet, so say if you want it that way.
+- Only songs are clickable. Album, artist and playlist pages come later (Phase 5).
+- Previous restarts the song if it has played more than 3 s, otherwise goes back one. Pressing Next with repeat-one moves on (as on Android).
+- The volume is saved (`playerVolume`, same key as Android). Shuffle, repeat and the queue itself are not saved yet (task 3.4).
+- A song that fails shows the reason in the bar; Play tries again. Automatic retry and skip come in task 2.11.
+- Fixed in `MpvPlayerEngine`: `load()` straight after `stop()` could leave the engine in the wrong state, and the replaced song's "stopped" notice could cancel the new song's loading state.
+- **Done check passed** (`PlaybackUiNetworkTest`, real YouTube Music + libmpv on the real audio device with the volume at 0, so nothing was heard): search "Adele" → click the first song → it played, the bar showed cover, title, times; seeking, Next, pause and resume worked. Screenshot `desktop/app/build/screenshots/now-playing.png` (rendered off-screen).

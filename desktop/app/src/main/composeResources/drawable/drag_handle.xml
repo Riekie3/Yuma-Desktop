@@ -1,0 +1,12 @@
+<!-- Ported from app/src/main/res/drawable/drag_handle.xml @ 525b6cf (GPL-3.0) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960.0"
+    android:viewportHeight="960.0">
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="80.0"
+        android:strokeLineCap="round"
+        android:pathData="M200,560L760,560 M200,400L760,400" />
+</vector>

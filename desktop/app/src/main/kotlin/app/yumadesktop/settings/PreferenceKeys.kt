@@ -11,6 +11,7 @@
 package app.yumadesktop.settings
 
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 
 /** Stored value meaning "follow the system". */
@@ -28,6 +29,7 @@ val ContentLanguageKey = stringPreferencesKey("contentLanguage")
 val ContentCountryKey = stringPreferencesKey("contentCountry")
 val VisitorDataKey = stringPreferencesKey("visitorData")
 val PauseSearchHistoryKey = booleanPreferencesKey("pauseSearchHistory")
+val PlayerVolumeKey = floatPreferencesKey("playerVolume")
 
 /** Desktop only (Android keeps search history in its database): JSON list, newest first. */
 val DesktopSearchHistoryKey = stringPreferencesKey("desktopSearchHistory")

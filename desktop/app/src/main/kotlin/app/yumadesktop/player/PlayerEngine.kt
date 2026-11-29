@@ -30,6 +30,8 @@ sealed interface PlayerEvent {
     /** Loading or playing failed, or a setting was refused. Safe to show; holds no addresses. */
     data class Error(
         val message: String,
+        /** False when only a setting was refused and the track keeps playing. */
+        val trackFailed: Boolean = true,
     ) : PlayerEvent
 }
 

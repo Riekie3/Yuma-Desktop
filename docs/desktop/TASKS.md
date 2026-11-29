@@ -100,8 +100,9 @@ Rules: `/CLAUDE.md`. Why each choice was made: `DESKTOP-PLAN.md`.
 - [x] **2.3 Queue manager** — `player/QueueManager.kt`: add/next/previous, play-next, reorder, remove, shuffle (keeps the current song), repeat off/all/one. Pure Kotlin, fully unit-tested.
   **Done check:** unit tests cover every operation.
   ↳ 2026-11-29: player/QueueManager (add, play next, move to next, reorder, remove, select, next/previous, track ended, shuffle with current song kept first, repeat off/all/one), behaving like Android. QueueManagerTest: 21 tests pass, covering every operation.
-- [ ] **2.4 Now-playing bar** — cover, title/artist, play/pause, previous/next, seek slider, time, volume, shuffle/repeat. Click a search result → it plays.
+- [x] **2.4 Now-playing bar** — cover, title/artist, play/pause, previous/next, seek slider, time, volume, shuffle/repeat. Click a search result → it plays.
   **Done check:** search → click → music plays, bar updates; screenshot.
+  ↳ 2026-11-29: PlayerController + new bar (cover, title/artist, play/pause, previous/next, seek, times, volume/mute, shuffle, repeat); clicking a search song plays it and queues the other results. Done check passed against real YouTube Music (volume 0): played, seek/next/pause work; screenshot taken.
 - [ ] **2.5 Queue panel** — side panel (Ctrl+Q), drag to reorder, right-click: play next / remove.
   **Done check:** reorder by drag changes the play order.
 - [ ] **2.6 Media keys + Windows media overlay** [Opus] — Windows SMTC (System Media Transport Controls) via JNA/WinRT or a small helper. Fallback: global media-key hook. Show title, artist and cover in the Windows volume overlay.

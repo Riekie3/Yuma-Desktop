@@ -22,6 +22,7 @@ import app.yumadesktop.platform.AppPaths
 import app.yumadesktop.platform.Log
 import app.yumadesktop.platform.RotatingFileLog
 import app.yumadesktop.player.MpvLibrary
+import app.yumadesktop.player.PlayerController
 import app.yumadesktop.search.SearchController
 import app.yumadesktop.search.SearchScreen
 import app.yumadesktop.settings.SettingsStore
@@ -40,7 +41,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.skia.EncodedImageFormat
@@ -65,12 +68,33 @@ fun AppContent(
     theme: ThemeSettings = ThemeSettings(),
     navigator: Navigator = remember { Navigator() },
     search: SearchController? = null,
+    player: PlayerController? = null,
 ) {
     YumaTheme(theme) {
-        AppShell(navigator) { screen ->
-            if (screen == Screen.Search && search != null) SearchScreen(search) else PlaceholderScreen(screen)
+        AppShell(navigator, player = player) { screen ->
+            if (screen == Screen.Search && search != null) {
+                SearchPage(search, player)
+            } else {
+                PlaceholderScreen(screen)
+            }
         }
     }
+}
+
+/** The search screen, with song clicks connected to the player. */
+@Composable
+private fun SearchPage(
+    search: SearchController,
+    player: PlayerController?,
+) {
+    if (player == null) {
+        SearchScreen(search)
+        return
+    }
+    // Only the song's id, so the list is not redrawn by every other queue change.
+    val playingId by
+        remember(player) { player.queue.state.map { it.current?.track?.id }.distinctUntilChanged() }.collectAsState(null)
+    SearchScreen(search, playingId) { tracks, index -> player.play(tracks, index) }
 }
 
 /** Renders [content] off-screen at [width]x[height] px and saves it as a PNG. */
@@ -100,6 +124,7 @@ fun main() {
     val initialTheme = runBlocking { settings.themeSettings.first() }
     SingletonImageLoader.setSafe { koin.get<ImageLoader>() }
     val search = koin.get<SearchController>()
+    val player = koin.get<PlayerController>()
     // Connect to YouTube Music in the background so the first search is quick.
     CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
         runCatching { koin.get<YouTubeSession>().prepare() }
@@ -117,7 +142,7 @@ fun main() {
         ) {
             window.minimumSize = java.awt.Dimension(900, 600)
             val theme by remember { settings.themeSettings }.collectAsState(initialTheme)
-            AppContent(theme, navigator, search)
+            AppContent(theme, navigator, search, player)
             LaunchedEffect(Unit) {
                 withFrameNanos {} // first frame drawn
                 val ms = (System.nanoTime() - startNanos) / 1_000_000

@@ -66,6 +66,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.yumadesktop.player.Track
+import app.yumadesktop.player.toTrack
 import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.arrow_top_left
 import app.yumadesktop.resources.clear_search_history
@@ -87,6 +89,7 @@ import app.yumadesktop.resources.search_history
 import app.yumadesktop.resources.search_off
 import app.yumadesktop.resources.search_yt_music
 import app.yumadesktop.ui.theme.LocalYumaColors
+import moe.rukamori.archivetune.innertube.models.SongItem
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
@@ -95,14 +98,22 @@ import org.jetbrains.compose.resources.stringResource
 /** How close to the end of the list (in rows) the next page is requested. */
 private const val LoadMoreDistance = 6
 
+/**
+ * @param nowPlayingId the song in the player, which is highlighted.
+ * @param onPlay plays the songs of the results list, starting with the clicked one.
+ */
 @Composable
-fun SearchScreen(controller: SearchController) {
+fun SearchScreen(
+    controller: SearchController,
+    nowPlayingId: String? = null,
+    onPlay: ((List<Track>, Int) -> Unit)? = null,
+) {
     val state by controller.state.collectAsState()
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         SearchBox(controller, state)
         Spacer(Modifier.height(8.dp))
         if (state.showResults) {
-            Results(controller, state)
+            Results(controller, state, nowPlayingId, onPlay)
         } else {
             Suggestions(controller, state)
         }
@@ -296,6 +307,8 @@ private fun RowIcon(
 private fun Results(
     controller: SearchController,
     state: SearchState,
+    nowPlayingId: String?,
+    onPlay: ((List<Track>, Int) -> Unit)?,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (tab in SearchTab.entries) {
@@ -315,7 +328,7 @@ private fun Results(
         page == null && tab.failed -> Message(Res.drawable.error, Res.string.desktop_search_error, controller::retry)
         page == null -> Centered { CircularProgressIndicator(Modifier.testTag("search-loading")) }
         page.items.isEmpty() -> Message(Res.drawable.search_off, Res.string.no_results_found)
-        else -> ResultList(controller, state, page)
+        else -> ResultList(controller, state, page, nowPlayingId, onPlay)
     }
 }
 
@@ -333,7 +346,10 @@ private fun ResultList(
     controller: SearchController,
     state: SearchState,
     page: ResultPage,
+    nowPlayingId: String?,
+    onPlay: ((List<Track>, Int) -> Unit)?,
 ) {
+    val songs = remember(page) { page.items.filterIsInstance<SongItem>() }
     // One scroll position per search and tab, kept while the user visits other pages.
     val listState =
         rememberSaveable(state.query, state.tab, key = "results-${state.tab}-${state.query}", saver = LazyListState.Saver) {
@@ -350,7 +366,15 @@ private fun ResultList(
             modifier = Modifier.fillMaxSize().padding(end = 12.dp).testTag("results-list"),
             contentPadding = PaddingValues(bottom = 16.dp),
         ) {
-            items(page.items, key = { it.id }, contentType = { it::class }) { ResultRow(it) }
+            items(page.items, key = { it.id }, contentType = { it::class }) { item ->
+                val click: (() -> Unit)? =
+                    if (item is SongItem && onPlay != null) {
+                        { onPlay(songs.map { it.toTrack() }, songs.indexOf(item)) }
+                    } else {
+                        null
+                    }
+                ResultRow(item, click, playing = item.id == nowPlayingId)
+            }
             if (state.current.loadingMore) {
                 item(key = "loading-more") {
                     Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {

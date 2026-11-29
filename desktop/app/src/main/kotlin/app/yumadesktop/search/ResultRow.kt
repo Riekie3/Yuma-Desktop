@@ -5,6 +5,7 @@
 package app.yumadesktop.search
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -29,6 +30,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,9 +68,16 @@ fun formatDuration(seconds: Int): String {
     return if (hours > 0) "%d:%02d:%02d".format(hours, minutes, rest) else "%d:%02d".format(minutes, rest)
 }
 
-/** One search result. Clicking does nothing yet: playing and detail pages come later. */
+/**
+ * One search result. [onClick] is null for results that cannot be opened yet (album, artist and
+ * playlist pages come later). [playing] marks the song in the player.
+ */
 @Composable
-fun ResultRow(item: YTItem) {
+fun ResultRow(
+    item: YTItem,
+    onClick: (() -> Unit)? = null,
+    playing: Boolean = false,
+) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val secondary = LocalYumaColors.current.textSecondary
@@ -80,14 +90,22 @@ fun ResultRow(item: YTItem) {
                 .clip(MaterialTheme.shapes.small)
                 .background(if (hovered) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f) else Color.Transparent)
                 .hoverable(interaction)
-                .testTag("result-row")
+                .then(
+                    if (onClick == null) Modifier else Modifier.pointerHoverIcon(PointerIcon.Hand).clickable(onClick = onClick),
+                ).testTag("result-row")
                 .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Cover(item)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(item.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                item.title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (playing) MaterialTheme.colorScheme.primary else Color.Unspecified,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (item.explicit) {
                     Icon(

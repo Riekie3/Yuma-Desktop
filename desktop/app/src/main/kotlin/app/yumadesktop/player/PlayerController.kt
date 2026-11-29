@@ -1,0 +1,369 @@
+/*
+ * Yuma Desktop: unofficial desktop port of YumaPlayer.
+ * GPL-3.0 License | Contributors: see git history
+ */
+package app.yumadesktop.player
+
+import app.yumadesktop.platform.Log
+import app.yumadesktop.settings.PlayerVolumeKey
+import app.yumadesktop.settings.SettingsStore
+import app.yumadesktop.stream.ResolvedStream
+import app.yumadesktop.stream.StreamResolveException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+/** Turns a song's YouTube id into something the engine can play. */
+fun interface StreamSource {
+    suspend fun resolve(videoId: String): ResolvedStream
+}
+
+/** Why a song could not be played, for the message on screen. */
+enum class PlaybackProblem { BOT_CHECK, SIGN_IN_REQUIRED, UNAVAILABLE, NETWORK, NO_STREAM, PLAYER }
+
+data class PlayerState(
+    /** [PlaybackStatus.LOADING] also covers finding the song's stream. */
+    val status: PlaybackStatus = PlaybackStatus.IDLE,
+    /** Whether the user wants sound: true while a song loads, unless they pressed pause. */
+    val playRequested: Boolean = false,
+    val problem: PlaybackProblem? = null,
+) {
+    /** True when the main button should offer "pause" rather than "play". */
+    val showsPause: Boolean
+        get() = playRequested && status != PlaybackStatus.IDLE && status != PlaybackStatus.ENDED
+}
+
+/**
+ * Connects the [queue] to the player: finds the current song's stream, plays it, and moves on
+ * when it ends. Every action returns at once, so it is safe to call from the UI thread.
+ *
+ * The engine is only created (loading libmpv) when the first song is played.
+ * Reorder, shuffle and repeat can be changed on [queue] directly; actions that change which
+ * song is playing go through this class.
+ */
+class PlayerController(
+    private val streams: StreamSource,
+    private val engineFactory: () -> PlayerEngine,
+    private val settings: SettingsStore? = null,
+    val queue: QueueManager = QueueManager(),
+    dispatcher: CoroutineDispatcher = Dispatchers.Default,
+) : AutoCloseable {
+    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
+    private val engineMutex = Mutex()
+    private val lock = Any()
+
+    // Guarded by [lock].
+    private var engine: PlayerEngine? = null
+    private var loadJob: Job? = null
+    private var generation = 0
+    private var resolving = false
+    private var playRequested = false
+    private var problem: PlaybackProblem? = null
+    private var volumeChosen = false
+    private var volumeBeforeMute = 1f
+    private var saveVolumeJob: Job? = null
+
+    private val mutableState = MutableStateFlow(PlayerState())
+    private val mutablePosition = MutableStateFlow(0L)
+    private val mutableDuration = MutableStateFlow<Long?>(null)
+    private val mutableVolume = MutableStateFlow(1f)
+
+    val state: StateFlow<PlayerState> = mutableState.asStateFlow()
+    val positionMs: StateFlow<Long> = mutablePosition.asStateFlow()
+
+    /** Length of the current song, or null while unknown. */
+    val durationMs: StateFlow<Long?> = mutableDuration.asStateFlow()
+
+    /** 0.0 (silent) to 1.0 (full). */
+    val volume: StateFlow<Float> = mutableVolume.asStateFlow()
+
+    init {
+        settings?.let { store ->
+            scope.launch {
+                val saved = store.get(PlayerVolumeKey) ?: return@launch
+                synchronized(lock) {
+                    if (!volumeChosen) applyVolume(saved)
+                }
+            }
+        }
+    }
+
+    /** Replaces the queue with [tracks] and plays the one at [startIndex]. */
+    fun play(
+        tracks: List<Track>,
+        startIndex: Int = 0,
+    ) = synchronized(lock) {
+        queue.setQueue(tracks, startIndex)
+        loadCurrent()
+    }
+
+    fun togglePlayPause() =
+        synchronized(lock) {
+            if (queue.state.value.current == null) return@synchronized
+            val status = mutableState.value.status
+            when {
+                resolving -> playRequested = !playRequested
+                // Stopped, finished or failed: start the current song (again).
+                status == PlaybackStatus.IDLE || status == PlaybackStatus.ENDED -> {
+                    loadCurrent()
+                    return@synchronized
+                }
+                playRequested -> {
+                    playRequested = false
+                    engine?.pause()
+                }
+                else -> {
+                    playRequested = true
+                    engine?.play()
+                }
+            }
+            publish()
+        }
+
+    fun next() =
+        synchronized(lock) {
+            if (queue.next() != null) loadCurrent()
+        }
+
+    /** Goes back to the start of the song, or to the previous song when it has only just begun. */
+    fun previous() =
+        synchronized(lock) {
+            val songs = queue.state.value
+            if (songs.current == null) return@synchronized
+            if (mutablePosition.value > RESTART_AFTER_MS || !songs.hasPrevious) {
+                seekTo(0)
+            } else {
+                queue.previous()
+                loadCurrent()
+            }
+        }
+
+    /** Plays a song that is already in the queue. */
+    fun select(key: Long) =
+        synchronized(lock) {
+            if (queue.select(key) != null) loadCurrent()
+        }
+
+    /** Takes a song out of the queue. Removing the playing song moves on to the following one. */
+    fun remove(key: Long) =
+        synchronized(lock) {
+            val wasCurrent = queue.state.value.current?.key == key
+            val following = queue.remove(key)
+            if (!wasCurrent) return@synchronized
+            if (following != null) loadCurrent(play = playRequested) else stopPlayback()
+        }
+
+    fun seekTo(positionMs: Long) =
+        synchronized(lock) {
+            if (queue.state.value.current == null || resolving) return@synchronized
+            val target = positionMs.coerceAtLeast(0)
+            val current = engine
+            val status = mutableState.value.status
+            if (current == null || status == PlaybackStatus.IDLE || status == PlaybackStatus.ENDED) {
+                loadCurrent(startMs = target)
+            } else {
+                mutablePosition.value = target
+                current.seekTo(target)
+            }
+        }
+
+    fun setVolume(volume: Float) =
+        synchronized(lock) {
+            volumeChosen = true
+            applyVolume(volume)
+            saveVolume()
+        }
+
+    /** Silences the player, or brings back the volume it had before. */
+    fun toggleMute() =
+        synchronized(lock) {
+            val now = mutableVolume.value
+            if (now > 0f) {
+                volumeBeforeMute = now
+                setVolume(0f)
+            } else {
+                setVolume(volumeBeforeMute)
+            }
+        }
+
+    override fun close() {
+        scope.cancel()
+        synchronized(lock) { engine }?.close()
+    }
+
+    private fun applyVolume(volume: Float) {
+        val value = volume.coerceIn(0f, 1f)
+        mutableVolume.value = value
+        engine?.setVolume(value)
+    }
+
+    /** Saves the volume once it has stopped changing (a drag changes it many times a second). */
+    private fun saveVolume() {
+        val store = settings ?: return
+        saveVolumeJob?.cancel()
+        saveVolumeJob =
+            scope.launch {
+                delay(SAVE_VOLUME_AFTER_MS)
+                store.set(PlayerVolumeKey, mutableVolume.value)
+            }
+    }
+
+    /** Must be called holding [lock]. */
+    private fun loadCurrent(
+        startMs: Long = 0,
+        play: Boolean = true,
+    ) {
+        val entry = queue.state.value.current ?: return
+        val mine = ++generation
+        loadJob?.cancel()
+        resolving = true
+        playRequested = play
+        problem = null
+        engine?.stop() // the previous song goes quiet at once
+        mutablePosition.value = startMs
+        mutableDuration.value = knownDuration()
+        publish()
+        loadJob =
+            scope.launch {
+                try {
+                    val player = engine()
+                    val stream = streams.resolve(entry.track.id)
+                    synchronized(lock) {
+                        if (mine != generation) return@launch
+                        resolving = false
+                        player.load(stream.url, stream.headers, startMs, playRequested)
+                        publish()
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    Log.w(TAG, "${entry.track.id}: could not start: ${error.message}")
+                    fail(mine, problemFor(error))
+                }
+            }
+    }
+
+    /** Must be called holding [lock]. */
+    private fun stopPlayback() {
+        generation++
+        loadJob?.cancel()
+        resolving = false
+        playRequested = false
+        problem = null
+        engine?.stop()
+        mutablePosition.value = 0
+        mutableDuration.value = knownDuration()
+        publish()
+    }
+
+    private fun fail(
+        loadGeneration: Int,
+        why: PlaybackProblem,
+    ) = synchronized(lock) {
+        if (loadGeneration != generation) return@synchronized
+        resolving = false
+        playRequested = false
+        problem = why
+        publish()
+    }
+
+    private suspend fun engine(): PlayerEngine =
+        engineMutex.withLock {
+            synchronized(lock) { engine } ?: run {
+                // Not cancellable: a half-made engine would be lost.
+                val created = withContext(NonCancellable + Dispatchers.IO) { engineFactory() }
+                attach(created)
+                created
+            }
+        }
+
+    private fun attach(created: PlayerEngine) {
+        synchronized(lock) {
+            engine = created
+            created.setVolume(mutableVolume.value)
+        }
+        // Subscribes before returning, so no event of the first song is missed.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { created.events.collect(::onEvent) }
+        scope.launch { created.status.collect { synchronized(lock) { publish() } } }
+        scope.launch {
+            created.positionMs.collect { position ->
+                synchronized(lock) { if (!resolving && problem == null) mutablePosition.value = position }
+            }
+        }
+        scope.launch {
+            created.durationMs.collect { duration ->
+                synchronized(lock) { if (!resolving) mutableDuration.value = duration ?: knownDuration() }
+            }
+        }
+    }
+
+    private fun onEvent(event: PlayerEvent) =
+        synchronized(lock) {
+            if (resolving) return@synchronized // about a song that has been replaced
+            when (event) {
+                PlayerEvent.Ended ->
+                    if (queue.onTrackEnded() != null) {
+                        loadCurrent()
+                    } else {
+                        playRequested = false
+                        publish()
+                    }
+                is PlayerEvent.Error ->
+                    if (event.trackFailed) {
+                        // Retrying and skipping on errors is task 2.11.
+                        playRequested = false
+                        problem = PlaybackProblem.PLAYER
+                        publish()
+                    }
+            }
+        }
+
+    /** Must be called holding [lock]. */
+    private fun publish() {
+        val status =
+            when {
+                resolving -> PlaybackStatus.LOADING
+                problem != null -> PlaybackStatus.IDLE
+                else -> engine?.status?.value ?: PlaybackStatus.IDLE
+            }
+        mutableState.value = PlayerState(status, playRequested, problem)
+    }
+
+    private fun knownDuration(): Long? =
+        queue.state.value.current
+            ?.track
+            ?.durationSeconds
+            ?.times(1000L)
+
+    private fun problemFor(error: Exception): PlaybackProblem =
+        when ((error as? StreamResolveException)?.reason) {
+            StreamResolveException.Reason.BOT_CHECK -> PlaybackProblem.BOT_CHECK
+            StreamResolveException.Reason.SIGN_IN_REQUIRED -> PlaybackProblem.SIGN_IN_REQUIRED
+            StreamResolveException.Reason.UNAVAILABLE -> PlaybackProblem.UNAVAILABLE
+            StreamResolveException.Reason.NETWORK -> PlaybackProblem.NETWORK
+            StreamResolveException.Reason.NO_STREAM -> PlaybackProblem.NO_STREAM
+            null -> PlaybackProblem.PLAYER
+        }
+
+    companion object {
+        private const val TAG = "playback"
+
+        /** "Previous" restarts the song once it has played this long. */
+        const val RESTART_AFTER_MS = 3_000L
+        private const val SAVE_VOLUME_AFTER_MS = 500L
+    }
+}

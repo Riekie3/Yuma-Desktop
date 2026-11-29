@@ -15,79 +15,384 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.yumadesktop.player.PlaybackProblem
+import app.yumadesktop.player.PlaybackStatus
+import app.yumadesktop.player.PlayerController
+import app.yumadesktop.player.QueueState
+import app.yumadesktop.player.RepeatMode
 import app.yumadesktop.resources.Res
+import app.yumadesktop.resources.desktop_error_bot_check
+import app.yumadesktop.resources.desktop_error_network
+import app.yumadesktop.resources.desktop_error_no_stream
+import app.yumadesktop.resources.desktop_error_player
+import app.yumadesktop.resources.desktop_error_sign_in
+import app.yumadesktop.resources.desktop_error_unavailable
+import app.yumadesktop.resources.desktop_loading_song
+import app.yumadesktop.resources.desktop_mute
 import app.yumadesktop.resources.desktop_nothing_playing
+import app.yumadesktop.resources.desktop_pause
 import app.yumadesktop.resources.desktop_previous
-import app.yumadesktop.resources.music_note
+import app.yumadesktop.resources.desktop_seek
+import app.yumadesktop.resources.desktop_shuffle_on
+import app.yumadesktop.resources.desktop_unmute
 import app.yumadesktop.resources.next
+import app.yumadesktop.resources.pause
 import app.yumadesktop.resources.play
+import app.yumadesktop.resources.repeat
+import app.yumadesktop.resources.repeat_mode_all
+import app.yumadesktop.resources.repeat_mode_off
+import app.yumadesktop.resources.repeat_mode_one
+import app.yumadesktop.resources.repeat_one
+import app.yumadesktop.resources.shuffle
 import app.yumadesktop.resources.skip_next
 import app.yumadesktop.resources.skip_previous
+import app.yumadesktop.resources.volume
+import app.yumadesktop.resources.volume_off
+import app.yumadesktop.resources.volume_up
+import app.yumadesktop.search.formatDuration
+import app.yumadesktop.ui.images.SongArtwork
 import app.yumadesktop.ui.theme.LocalYumaColors
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
-/** Empty placeholder; the player (Phase 2) fills it in. */
+/** How often the time and seek bar move (finer updates would only cost CPU). */
+private const val PositionStepMs = 250L
+
+/** The bar along the bottom: what is playing, the controls, the seek bar and the volume. */
 @Composable
-fun NowPlayingBar(modifier: Modifier = Modifier) {
-    val secondary = LocalYumaColors.current.textSecondary
+fun NowPlayingBar(
+    player: PlayerController?,
+    modifier: Modifier = Modifier,
+) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = modifier.fillMaxWidth().testTag("now-playing-bar"),
     ) {
         Column {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Row(Modifier.height(80.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier
-                            .size(52.dp)
-                            .clip(MaterialTheme.shapes.extraSmall)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(painterResource(Res.drawable.music_note), null, tint = secondary)
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Text(
-                        stringResource(Res.string.desktop_nothing_playing),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = secondary,
-                        maxLines = 1,
-                    )
+            Row(Modifier.height(88.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (player == null) {
+                    SongInfo(null, null, Modifier.weight(1f))
+                } else {
+                    PlayerControls(player)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DisabledControl(Res.drawable.skip_previous, Res.string.desktop_previous)
-                    DisabledControl(Res.drawable.play, Res.string.play)
-                    DisabledControl(Res.drawable.skip_next, Res.string.next)
-                }
-                // Keeps the controls centred; seek and volume go here later.
-                Spacer(Modifier.weight(1f))
             }
         }
     }
 }
 
 @Composable
-private fun DisabledControl(
+private fun androidx.compose.foundation.layout.RowScope.PlayerControls(player: PlayerController) {
+    val state by player.state.collectAsState()
+    val songs by player.queue.state.collectAsState()
+    val current = songs.current
+
+    SongInfo(songs, state.problem, Modifier.weight(1f))
+
+    Box(Modifier.weight(1.6f).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+        Column(Modifier.widthIn(max = 640.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                ToggleButton(
+                    icon = Res.drawable.shuffle,
+                    label = if (songs.shuffled) Res.string.desktop_shuffle_on else Res.string.shuffle,
+                    active = songs.shuffled,
+                    testTag = "shuffle",
+                    onClick = player.queue::toggleShuffle,
+                )
+                BarButton(Res.drawable.skip_previous, Res.string.desktop_previous, "previous", current != null) {
+                    player.previous()
+                }
+                PlayButton(
+                    showsPause = state.showsPause,
+                    loading = state.status == PlaybackStatus.LOADING || state.status == PlaybackStatus.BUFFERING,
+                    enabled = current != null,
+                    onClick = { player.togglePlayPause() },
+                )
+                BarButton(Res.drawable.skip_next, Res.string.next, "next", songs.hasNext) { player.next() }
+                ToggleButton(
+                    icon = if (songs.repeat == RepeatMode.ONE) Res.drawable.repeat_one else Res.drawable.repeat,
+                    label =
+                        when (songs.repeat) {
+                            RepeatMode.OFF -> Res.string.repeat_mode_off
+                            RepeatMode.ALL -> Res.string.repeat_mode_all
+                            RepeatMode.ONE -> Res.string.repeat_mode_one
+                        },
+                    active = songs.repeat != RepeatMode.OFF,
+                    testTag = "repeat",
+                    onClick = player.queue::cycleRepeat,
+                )
+            }
+            SeekRow(player, enabled = current != null && state.status != PlaybackStatus.LOADING)
+        }
+    }
+
+    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+        VolumeControl(player)
+    }
+}
+
+@Composable
+private fun SongInfo(
+    songs: QueueState?,
+    problem: PlaybackProblem?,
+    modifier: Modifier,
+) {
+    val secondary = LocalYumaColors.current.textSecondary
+    val track = songs?.current?.track
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        SongArtwork(track?.thumbnailUrl, 56.dp)
+        Spacer(Modifier.width(12.dp))
+        if (track == null) {
+            Text(
+                stringResource(Res.string.desktop_nothing_playing),
+                style = MaterialTheme.typography.bodyMedium,
+                color = secondary,
+                maxLines = 1,
+            )
+        } else {
+            Column {
+                Text(
+                    track.title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("playing-title"),
+                )
+                if (problem == null) {
+                    Text(
+                        track.artists,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = secondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag("playing-artist"),
+                    )
+                } else {
+                    Text(
+                        stringResource(problem.message),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag("playback-error"),
+                    )
+                }
+            }
+        }
+    }
+}
+
+private val PlaybackProblem.message: StringResource
+    get() =
+        when (this) {
+            PlaybackProblem.BOT_CHECK -> Res.string.desktop_error_bot_check
+            PlaybackProblem.SIGN_IN_REQUIRED -> Res.string.desktop_error_sign_in
+            PlaybackProblem.UNAVAILABLE -> Res.string.desktop_error_unavailable
+            PlaybackProblem.NETWORK -> Res.string.desktop_error_network
+            PlaybackProblem.NO_STREAM -> Res.string.desktop_error_no_stream
+            PlaybackProblem.PLAYER -> Res.string.desktop_error_player
+        }
+
+@Composable
+private fun PlayButton(
+    showsPause: Boolean,
+    loading: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val loadingLabel = stringResource(Res.string.desktop_loading_song)
+    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+        FilledIconButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = Modifier.size(40.dp).pointerHoverIcon(PointerIcon.Hand).testTag("play-pause"),
+        ) {
+            Icon(
+                painterResource(if (showsPause) Res.drawable.pause else Res.drawable.play),
+                contentDescription = stringResource(if (showsPause) Res.string.desktop_pause else Res.string.play),
+                modifier = Modifier.size(24.dp),
+            )
+        }
+        if (loading) {
+            CircularProgressIndicator(
+                strokeWidth = 2.dp,
+                modifier = Modifier.size(48.dp).testTag("playback-loading").semantics { contentDescription = loadingLabel },
+            )
+        }
+    }
+}
+
+@Composable
+private fun BarButton(
     icon: DrawableResource,
     label: StringResource,
+    testTag: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
 ) {
-    IconButton(onClick = {}, enabled = false) {
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.size(36.dp).pointerHoverIcon(PointerIcon.Hand).testTag(testTag),
+    ) {
         Icon(painterResource(icon), contentDescription = stringResource(label), modifier = Modifier.size(24.dp))
     }
+}
+
+/** A button that is lit while its setting is on. */
+@Composable
+internal fun ToggleButton(
+    icon: DrawableResource,
+    label: StringResource,
+    active: Boolean,
+    testTag: String,
+    onClick: () -> Unit,
+) {
+    IconButton(onClick = onClick, modifier = Modifier.size(36.dp).pointerHoverIcon(PointerIcon.Hand).testTag(testTag)) {
+        Icon(
+            painterResource(icon),
+            contentDescription = stringResource(label),
+            tint = if (active) MaterialTheme.colorScheme.primary else LocalYumaColors.current.textSecondary,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+@Composable
+private fun SeekRow(
+    player: PlayerController,
+    enabled: Boolean,
+) {
+    val position by
+        remember(player) { player.positionMs.map { it - it % PositionStepMs }.distinctUntilChanged() }
+            .collectAsState(0L)
+    val duration by player.durationMs.collectAsState()
+    // While the user drags, the bar follows the mouse; the song jumps when they let go.
+    var drag by remember { mutableStateOf<Float?>(null) }
+    val length = duration ?: 0L
+    val fraction = drag ?: if (length > 0) (position.toFloat() / length).coerceIn(0f, 1f) else 0f
+    val shown = drag?.let { (it * length).toLong() } ?: position
+
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        TimeLabel(shown, "position", TextAlign.End)
+        CompactSlider(
+            value = fraction,
+            enabled = enabled && length > 0,
+            label = stringResource(Res.string.desktop_seek),
+            onValueChange = { drag = it },
+            onValueChangeFinished = {
+                drag?.let { player.seekTo((it * length).toLong()) }
+                drag = null
+            },
+            modifier = Modifier.weight(1f).padding(horizontal = 8.dp).testTag("seek-slider"),
+        )
+        TimeLabel(length, "duration", TextAlign.Start)
+    }
+}
+
+@Composable
+private fun TimeLabel(
+    ms: Long,
+    testTag: String,
+    align: TextAlign,
+) {
+    Text(
+        formatDuration((ms / 1000).toInt()),
+        style = MaterialTheme.typography.labelSmall,
+        color = LocalYumaColors.current.textSecondary,
+        textAlign = align,
+        maxLines = 1,
+        modifier = Modifier.width(48.dp).testTag(testTag),
+    )
+}
+
+@Composable
+private fun VolumeControl(player: PlayerController) {
+    val volume by player.volume.collectAsState()
+    val muted = volume <= 0f
+    IconButton(
+        onClick = { player.toggleMute() },
+        modifier = Modifier.size(36.dp).pointerHoverIcon(PointerIcon.Hand).testTag("mute"),
+    ) {
+        Icon(
+            painterResource(if (muted) Res.drawable.volume_off else Res.drawable.volume_up),
+            contentDescription = stringResource(if (muted) Res.string.desktop_unmute else Res.string.desktop_mute),
+            tint = LocalYumaColors.current.textSecondary,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+    CompactSlider(
+        value = volume,
+        enabled = true,
+        label = stringResource(Res.string.volume),
+        onValueChange = { player.setVolume(it) },
+        modifier = Modifier.width(110.dp).testTag("volume-slider"),
+    )
+}
+
+/** A thinner Material slider with a small round thumb, to fit the bar. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CompactSlider(
+    value: Float,
+    enabled: Boolean,
+    label: String,
+    onValueChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+    onValueChangeFinished: (() -> Unit)? = null,
+) {
+    val thumbColor =
+        if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+    Slider(
+        value = value,
+        enabled = enabled,
+        onValueChange = onValueChange,
+        onValueChangeFinished = onValueChangeFinished,
+        thumb = { Box(Modifier.size(12.dp).clip(CircleShape).background(thumbColor)) },
+        track = { sliderState ->
+            SliderDefaults.Track(
+                sliderState = sliderState,
+                enabled = enabled,
+                thumbTrackGapSize = 0.dp,
+                trackInsideCornerSize = 0.dp,
+                drawStopIndicator = null,
+                modifier = Modifier.height(4.dp),
+            )
+        },
+        modifier = modifier.height(20.dp).semantics { contentDescription = label },
+    )
 }
