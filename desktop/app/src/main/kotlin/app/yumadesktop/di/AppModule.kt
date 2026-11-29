@@ -12,6 +12,7 @@ import app.yumadesktop.search.SearchHistory
 import app.yumadesktop.search.SearchSource
 import app.yumadesktop.search.YouTubeSearchSource
 import app.yumadesktop.settings.SettingsStore
+import app.yumadesktop.stream.StreamResolver
 import app.yumadesktop.ui.images.createImageLoader
 import app.yumadesktop.youtube.YouTubeSession
 import org.koin.core.module.Module
@@ -26,6 +27,7 @@ fun appModules(paths: AppPaths): List<Module> =
         youTubeModule(),
         searchModule(),
         playerModule(),
+        streamModule(),
     )
 
 private fun platformModule(paths: AppPaths) =
@@ -51,4 +53,9 @@ private fun searchModule() =
 private fun playerModule() =
     module {
         single<PlayerEngine> { MpvPlayerEngine.create() } withOptions { onClose { it?.close() } }
+    }
+
+private fun streamModule() =
+    module {
+        single { StreamResolver(get(), get<AppPaths>().cache) }
     }
