@@ -17,9 +17,10 @@ Rules: `/CLAUDE.md`. Why each choice was made: `DESKTOP-PLAN.md`.
   **Done check:** `git remote -v` shows `origin` + `upstream`; the GitHub page shows `CLAUDE.md`.
   ↳ 2026-11-29: created https://github.com/Riekie3/Yuma-Desktop (public), Actions disabled until 0.9, commits use the GitHub noreply address. Upstream history fetched in full (1,935 commits). Done check passed: origin + upstream set, CLAUDE.md visible on GitHub.
 
-- [ ] **0.2 Install JDK 21**
+- [x] **0.2 Install JDK 21**
   `winget install EclipseAdoptium.Temurin.21.JDK`, then open a new terminal.
   **Done check:** `java -version` prints 21.x.
+  ↳ 2026-11-29: installed Eclipse Temurin 21.0.13.1+2 via winget; `java -version` prints 21.0.13.1; JAVA_HOME set machine-wide (open a new terminal to pick it up).
 
 - [ ] **0.3 Check the upstream JVM modules build on Windows**
   Without Android SDK this may fail at root configuration. That's expected and is why 0.4 exists. Record the result.
