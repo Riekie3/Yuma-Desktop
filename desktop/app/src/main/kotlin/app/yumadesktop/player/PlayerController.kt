@@ -22,6 +22,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -80,6 +82,9 @@ class PlayerController(
     private var userSeeks = 0
     private var fade = 1f
     private var onSongEndPause: (() -> Unit)? = null
+    private var audioOptions = AudioOptions()
+    private var loudnessDb: Double? = null
+    private var appliedFilters: List<String> = emptyList()
 
     private val mutableState = MutableStateFlow(PlayerState())
     private val mutablePosition = MutableStateFlow(0L)
@@ -107,6 +112,15 @@ class PlayerController(
 
     init {
         settings?.let { store ->
+            // A changed sound setting applies to the playing song at once.
+            scope.launch {
+                store.data.map(AudioOptions::from).distinctUntilChanged().collect { chosen ->
+                    synchronized(lock) {
+                        audioOptions = chosen
+                        applyFilters()
+                    }
+                }
+            }
             scope.launch {
                 val saved = store.get(PlayerVolumeKey) ?: return@launch
                 synchronized(lock) {
@@ -293,6 +307,16 @@ class PlayerController(
         synchronized(lock) { engine }?.close()
     }
 
+    /** Must be called holding [lock]. Only tells the player when something changed. */
+    private fun applyFilters() {
+        val player = engine ?: return
+        val filters = audioFilters(audioOptions, loudnessDb)
+        if (filters == appliedFilters) return
+        appliedFilters = filters
+        Log.i(TAG, "Sound filters: ${filters.ifEmpty { listOf("none") }.joinToString()}")
+        player.setAudioFilters(filters)
+    }
+
     private fun applyVolume(volume: Float) {
         val value = volume.coerceIn(0f, 1f)
         mutableVolume.value = value
@@ -333,6 +357,8 @@ class PlayerController(
                     synchronized(lock) {
                         if (mine != generation) return@launch
                         resolving = false
+                        loudnessDb = stream.loudnessDb
+                        applyFilters() // set before loading, so the song starts at its level
                         player.load(stream.url, stream.headers, startMs, playRequested)
                         publish()
                     }

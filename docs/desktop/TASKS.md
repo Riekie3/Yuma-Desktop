@@ -118,8 +118,9 @@ Rules: `/CLAUDE.md`. Why each choice was made: `DESKTOP-PLAN.md`.
 - [x] **2.9 Sleep timer + playback speed** — timer: 15/30/45/60 min or "end of song", fade out the last 10 s. Speed: 0.5–2.0×.
   **Done check:** a 1-minute timer stops playback; speed audibly changes.
   ↳ Done check passed with a real song (silent output): measured 2× and 0.5× speed; a 1-minute timer faded out and paused after 60.2 s.
-- [ ] **2.10 Normalization + skip silence** — settings toggles mapped to player audio filters.
+- [x] **2.10 Normalization + skip silence** — settings toggles mapped to player audio filters.
   **Done check:** toggling on/off works without a playback restart glitch longer than 0.5 s.
+  ↳ Done check passed on a real song and sound device (volume 0): 7 on/off switches, no pause longer than 74 ms and no restart.
 - [ ] **2.11 Auto-skip on error + audio quality / low-data mode** — on stream error, retry once with a fresh URL, then skip to next with a toast. Quality: Auto / High / Low; low-data forces Low.
   **Done check:** a forced bad URL skips to next; quality setting changes the chosen format (log it).
 - [ ] **2.12 Proxy + DNS-over-HTTPS** — settings for HTTP/SOCKS proxy (host, port, optional user/password) and DoH provider; applied to the shared OkHttp client used by innertube, lyrics and the player (pass the proxy to the player too). **No IP rotation.**

@@ -40,7 +40,7 @@ data class ResolvedStream(
     val mimeType: String,
     val bitrate: Int,
     val durationMs: Long?,
-    /** For volume levelling (task 2.10). */
+    /** How much louder than YouTube's reference level the song is, for volume levelling. */
     val loudnessDb: Double?,
     val expiresAtMs: Long,
     val client: String,
@@ -252,7 +252,7 @@ class StreamResolver(
                 mimeType = format.mimeType,
                 bitrate = format.bitrate,
                 durationMs = durationMs,
-                loudnessDb = response.playerConfig?.audioConfig?.loudnessDb,
+                loudnessDb = loudnessDb(format.loudnessDb, response.playerConfig?.audioConfig),
                 expiresAtMs = cache.expiresAtMs(response.streamingData?.expiresInSeconds, url),
                 client = describe(client),
                 authFingerprint = auth.fingerprint,
@@ -291,6 +291,21 @@ class StreamResolver(
     companion object {
         private const val TAG = "stream"
         private const val SIGNATURE_TIMESTAMP_TIMEOUT_MS = 10_000L
+
+        /** YouTube's reference level: `perceptualLoudnessDb` is absolute, `loudnessDb` is compared with this. */
+        private const val REFERENCE_LOUDNESS_DB = -14.0
+
+        /**
+         * The relative loudness from whichever field the client sent (visionOS only fills the
+         * format's own field and the absolute one).
+         */
+        internal fun loudnessDb(
+            formatLoudnessDb: Double?,
+            audio: PlayerResponse.PlayerConfig.AudioConfig?,
+        ): Double? =
+            formatLoudnessDb
+                ?: audio?.loudnessDb
+                ?: audio?.perceptualLoudnessDb?.minus(REFERENCE_LOUDNESS_DB)
 
         /** Upstream's STREAM_FALLBACK_CLIENTS, same order. */
         val FALLBACK_CLIENTS: List<YouTubeClient> =

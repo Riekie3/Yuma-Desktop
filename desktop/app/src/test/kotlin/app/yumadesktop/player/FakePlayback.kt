@@ -36,6 +36,9 @@ class FakeEngine : PlayerEngine {
     @Volatile
     var closed = false
 
+    @Volatile
+    var filters: List<String> = emptyList()
+
     override fun load(
         url: String,
         headers: Map<String, String>,
@@ -87,7 +90,9 @@ class FakeEngine : PlayerEngine {
         this.speed.value = speed
     }
 
-    override fun setAudioFilters(filters: List<String>) = Unit
+    override fun setAudioFilters(filters: List<String>) {
+        this.filters = filters
+    }
 
     override fun close() {
         closed = true

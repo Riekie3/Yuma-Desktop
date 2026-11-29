@@ -28,6 +28,8 @@
     <string name="sleep_timer">Sleep timer</string>
     <string name="end_of_song">End of song</string>
     <string name="playback_speed_label">Playback Speed</string>
+    <string name="audio_normalization">Audio normalization</string>
+    <string name="skip_silence">Skip silence</string>
     <string name="lyrics">Lyrics</string>
     <string name="queue">Queue</string>
     <string name="play_next">Play next</string>
@@ -80,4 +82,6 @@
     <string name="desktop_sleep_in">Stops in %1$s</string>
     <string name="desktop_sleep_at_song_end">Stops when this song ends</string>
     <string name="desktop_turn_off">Turn off</string>
+    <string name="desktop_normalization_description">Plays all songs at about the same loudness.</string>
+    <string name="desktop_skip_silence_description">Jumps over quiet gaps in songs.</string>
 </resources>

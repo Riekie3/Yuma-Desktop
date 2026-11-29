@@ -210,3 +210,10 @@ Gotchas for tasks 4.1/4.2:
 - "End of song" fades the end of the playing song, then loads the next song **paused** (Android pauses at the change too). If you skip by hand while it is on, it applies to the new song.
 - Speed keeps the pitch (mpv does that) and lasts until the app is closed; it is not saved.
 - **Done check passed** (`SleepAndSpeedNetworkTest`, real song, silent output): the song position moved 1.00 / 1.99 / 0.50 / 1.01 s per second at 1× / 2× / 0.5× / 1×; a 1-minute timer faded the player volume from 100 to 19 over the last 10 s and paused after 60.2 s, with the volume back at 100. (Speed was measured, not listened to.)
+
+## 2.10 — Normalization + skip silence (2026-11-30)
+- Two switches in Settings: **Audio normalization** (on by default, as on Android) and **Skip silence** (off by default). Both are FFmpeg filters set on the playing player, so they apply at once.
+- Skip silence: `silenceremove` (gaps over 0.5 s below -50 dB) with `timestamp=copy`, so the shown time stays true to the song (SponsorBlock and later lyrics depend on that). With a made 12 s test file holding two 3 s gaps, playing took 6.7 s instead of 11.7 s and ended at 12.0 s.
+- Normalization: a `volume` filter from YouTube's loudness figure, limited to -12 dB … +3 dB as on Android, plus a limiter when turning a song up. Not `loudnorm`/`dynaudnorm` (plan §9 named them): those hold back seconds of audio and change the level while the song plays.
+- **Found:** the visionOS client leaves `audioConfig.loudnessDb` empty and sends the loudness on each format (and an absolute `perceptualLoudnessDb`, relative = absolute + 14). Android's code prefers the absolute value, which looks like it would turn every song up by the +3 dB limit; the desktop uses the relative one (checked on 4 songs: +9.3, +4.1, +2.1, -3.6 dB).
+- **Done check passed** (`SoundToggleNetworkTest`, real song on the real sound device at volume 0): 7 switches of both settings; the longest pause between position reports was 68–74 ms (71 ms without switching), and the song was loaded once.

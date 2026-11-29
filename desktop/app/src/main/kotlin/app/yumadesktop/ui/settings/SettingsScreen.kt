@@ -14,11 +14,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import app.yumadesktop.player.AudioOptions
 import app.yumadesktop.resources.Res
+import app.yumadesktop.resources.audio_normalization
+import app.yumadesktop.resources.desktop_normalization_description
+import app.yumadesktop.resources.desktop_skip_silence_description
+import app.yumadesktop.resources.skip_silence
 import app.yumadesktop.resources.desktop_playback
 import app.yumadesktop.resources.desktop_sponsorblock_description
 import app.yumadesktop.resources.sponsor_block_use
+import app.yumadesktop.settings.AudioNormalizationKey
 import app.yumadesktop.settings.SettingsStore
+import app.yumadesktop.settings.SkipSilenceKey
 import app.yumadesktop.settings.SponsorBlockEnabledKey
 import app.yumadesktop.sponsorblock.SponsorBlockSettings
 import org.jetbrains.compose.resources.stringResource
@@ -34,6 +41,22 @@ fun SettingsScreen(settings: SettingsStore) {
     ) {
         Column(Modifier.widthIn(max = 640.dp)) {
             SettingsSection(stringResource(Res.string.desktop_playback))
+            SwitchSetting(
+                settings = settings,
+                key = AudioNormalizationKey,
+                default = AudioOptions().normalize,
+                title = stringResource(Res.string.audio_normalization),
+                description = stringResource(Res.string.desktop_normalization_description),
+                testTag = "setting-normalization",
+            )
+            SwitchSetting(
+                settings = settings,
+                key = SkipSilenceKey,
+                default = AudioOptions().skipSilence,
+                title = stringResource(Res.string.skip_silence),
+                description = stringResource(Res.string.desktop_skip_silence_description),
+                testTag = "setting-skip-silence",
+            )
             SwitchSetting(
                 settings = settings,
                 key = SponsorBlockEnabledKey,
