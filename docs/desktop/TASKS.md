@@ -73,8 +73,9 @@ Rules: `/CLAUDE.md`. Why each choice was made: `DESKTOP-PLAN.md`.
 - [x] **1.1 App skeleton + DI** — `Main.kt` (window 1200×780, min 900×600, title "Yuma Desktop"), Koin modules (`di/`), `AppPaths` (`%APPDATA%\YumaDesktop\{db,cache,logs,kcef}`), file logger (`logs/yuma.log`, rotate at 5 MB).
   **Done check:** app opens; log file is created.
   ↳ 2026-11-29: AppPaths (%APPDATA%\YumaDesktop, -Dyuma.dataDir override), rotating file log (5 MB, yuma.log.1), crash handler, Koin. 5 unit tests pass; app window 1200×780 ready in ~2.2 s (first dev run) and logs/yuma.log created.
-- [ ] **1.2 Settings store** — DataStore Preferences at `%APPDATA%\YumaDesktop\settings.preferences_pb`. Reuse key **names** from `A/constants/PreferenceKeys.kt` (copy only the keys we use) so Android backup settings can map later.
+- [x] **1.2 Settings store** — DataStore Preferences at `%APPDATA%\YumaDesktop\settings.preferences_pb`. Reuse key **names** from `A/constants/PreferenceKeys.kt` (copy only the keys we use) so Android backup settings can map later.
   **Done check:** unit test writes, reads and restarts a value.
+  ↳ DataStore store in settings/ (copied key names). Done check passed: unit test writes a value, closes, reopens and reads it back (3 tests).
 - [ ] **1.3 Basic theme** — copy the YDS colour tokens and typography from `designsystem/` into `ui/theme/` (Material3 `ColorScheme`, dark + light, pure-black option). No Android imports.
   **Done check:** screenshot of a test screen in dark and light.
 - [ ] **1.4 Layout shell** — sidebar (Home, Search, Library, pinned playlists; collapses to icons below 1000 px), content area with simple back-stack navigation, empty now-playing bar placeholder (plan §8).

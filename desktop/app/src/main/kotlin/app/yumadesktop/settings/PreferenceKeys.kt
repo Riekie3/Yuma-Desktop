@@ -1,0 +1,33 @@
+/*
+ * YumaPlayer (2026) | Modified work by MuwMix
+ * ArchiveTune (2026) | Original work by © Rukamori
+ * GPL-3.0 License | Contributors: see git history
+ *
+ * Ported from app/src/main/kotlin/moe/rukamori/archivetune/constants/PreferenceKeys.kt @ 525b6cf
+ * (and DarkMode from ui/screens/settings/appearance/AppearanceContract.kt).
+ * Only the keys the desktop app uses. Key NAMES must stay identical to Android, so that an
+ * Android backup's settings can be imported later (task 4.7).
+ */
+package app.yumadesktop.settings
+
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+
+/** Stored value meaning "follow the system". */
+const val SYSTEM_DEFAULT = "SYSTEM_DEFAULT"
+
+enum class DarkMode {
+    ON,
+    OFF,
+    AUTO,
+}
+
+val DarkModeKey = stringPreferencesKey("darkMode")
+val PureBlackKey = booleanPreferencesKey("pureBlack")
+val ContentLanguageKey = stringPreferencesKey("contentLanguage")
+val ContentCountryKey = stringPreferencesKey("contentCountry")
+val VisitorDataKey = stringPreferencesKey("visitorData")
+val PauseSearchHistoryKey = booleanPreferencesKey("pauseSearchHistory")
+
+/** Desktop only (Android keeps search history in its database): JSON list, newest first. */
+val DesktopSearchHistoryKey = stringPreferencesKey("desktopSearchHistory")

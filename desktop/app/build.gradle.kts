@@ -17,6 +17,7 @@ dependencies {
     implementation(dlibs.coroutines.swing)
     implementation(dlibs.koin.core)
     implementation(dlibs.koin.compose)
+    implementation(dlibs.datastore.preferences.core)
 
     implementation(project(":core"))
     implementation(project(":core:innertube"))

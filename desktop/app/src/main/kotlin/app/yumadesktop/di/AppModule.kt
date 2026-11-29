@@ -5,6 +5,7 @@
 package app.yumadesktop.di
 
 import app.yumadesktop.platform.AppPaths
+import app.yumadesktop.settings.SettingsStore
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
@@ -17,4 +18,5 @@ fun appModules(paths: AppPaths): List<Module> =
 private fun platformModule(paths: AppPaths) =
     module {
         single { paths }
+        single { SettingsStore(get<AppPaths>().settingsFile) }
     }
