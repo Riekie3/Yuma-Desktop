@@ -2,3 +2,5 @@ spikes/
 .gradle/
 build/
 .kotlin/
+# Downloaded by the fetchLibmpv task (too big for git)
+app/resources/windows-x64/libmpv-2.dll

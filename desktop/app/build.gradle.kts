@@ -1,4 +1,10 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import java.io.ByteArrayOutputStream
+import java.net.URI
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
+import javax.inject.Inject
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
@@ -23,6 +29,7 @@ dependencies {
     implementation(dlibs.coil.compose)
     implementation(dlibs.coil.network.okhttp)
     implementation(libs.kotlinx.serialization.json)
+    implementation(dlibs.jna)
 
     implementation(project(":core"))
     implementation(project(":core:innertube"))
@@ -35,6 +42,90 @@ dependencies {
     testImplementation(libs.newpipe.extractor) // for the 0.7 fallback check
     testImplementation(libs.rhino) // 0.7: direct engine check
 }
+
+// ---- libmpv (player engine, task 0.6/2.1) ----
+// libmpv-2.dll is 116 MB, over GitHub's 100 MB file limit, so it is not in git. This task
+// downloads the pinned build once (checked against its SHA-256, kept in the Gradle cache folder)
+// and unpacks the DLL to app/resources/windows-x64/, which the app installer bundles.
+// The archive uses 7-Zip's BCJ2 filter, which Java libraries can't unpack, so 7-Zip is needed.
+abstract class FetchLibmpv : DefaultTask() {
+    @get:Input abstract val url: Property<String>
+
+    @get:Input abstract val sha256: Property<String>
+
+    @get:Internal abstract val cacheDir: DirectoryProperty
+
+    @get:OutputFile abstract val dll: RegularFileProperty
+
+    @get:Inject abstract val exec: ExecOperations
+
+    @TaskAction
+    fun fetch() {
+        val archive = cacheDir.get().file(url.get().substringAfterLast('/')).asFile
+        if (!archive.isFile || sha256Of(archive) != sha256.get()) {
+            archive.parentFile.mkdirs()
+            logger.lifecycle("Downloading libmpv (about 31 MB) from ${url.get()}")
+            val part = File(archive.path + ".part")
+            URI(url.get()).toURL().openStream().use { input -> part.outputStream().use { input.copyTo(it) } }
+            val actual = sha256Of(part)
+            if (actual != sha256.get()) {
+                part.delete()
+                throw GradleException("libmpv download has the wrong checksum ($actual); refusing to use it")
+            }
+            Files.move(part.toPath(), archive.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
+        val sevenZip =
+            listOfNotNull(System.getenv("ProgramFiles"), "C:/Program Files")
+                .map { File(it, "7-Zip/7z.exe") }
+                .firstOrNull { it.isFile }
+                ?.path ?: "7z"
+        val out = temporaryDir.apply { listFiles()?.forEach { it.delete() } }
+        val result =
+            exec.exec {
+                commandLine(sevenZip, "e", archive.absolutePath, "-o${out.absolutePath}", "libmpv-2.dll", "-y")
+                standardOutput = ByteArrayOutputStream()
+                isIgnoreExitValue = true
+            }
+        val unpacked = File(out, "libmpv-2.dll")
+        if (result.exitValue != 0 || !unpacked.isFile) {
+            throw GradleException("Could not unpack libmpv. Install 7-Zip (https://www.7-zip.org) and build again.")
+        }
+        val target = dll.get().asFile
+        target.parentFile.mkdirs()
+        Files.move(unpacked.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+    }
+
+    private fun sha256Of(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(1 shl 16)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+}
+
+val nativeResources = layout.projectDirectory.dir("resources")
+val libmpvDir = nativeResources.dir("windows-x64")
+val fetchLibmpv =
+    tasks.register<FetchLibmpv>("fetchLibmpv") {
+        description = "Downloads and unpacks libmpv-2.dll for the player."
+        // shinchiro's mpv-winbuild-cmake, build 2026-11-11 (the one checked in task 0.6).
+        url = "https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/20261111/mpv-dev-x86_64-20261111-git-bcde6b93cc.7z"
+        sha256 = "273c079b11ea5575822f972756f4c9a71149a5c10130353abeb8586738938452"
+        cacheDir = File(gradle.gradleUserHomeDir, "caches/yuma-desktop/libmpv")
+        dll = libmpvDir.file("libmpv-2.dll")
+    }
+
+tasks.withType<Test>().configureEach {
+    dependsOn(fetchLibmpv)
+    systemProperty("yuma.libmpvDir", libmpvDir.asFile.absolutePath)
+}
+tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(fetchLibmpv) }
 
 // Tests that need the internet are named *NetworkTest and run only with `networkTest`,
 // so a normal `build` works offline.
@@ -64,6 +155,8 @@ compose.desktop {
         providers.gradleProperty("smokeTest").orNull?.let { jvmArgs += "-Dyuma.smokeTest=$it" }
         providers.gradleProperty("smokeShot").orNull?.let { jvmArgs += "-Dyuma.smokeShot=$it" }
         nativeDistributions {
+            // Files in resources/windows-x64 (libmpv) ship next to the app.
+            appResourcesRootDir = nativeResources
             targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             packageName = "Yuma Desktop"
             packageVersion = "0.0.1"

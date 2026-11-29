@@ -5,6 +5,8 @@
 package app.yumadesktop.di
 
 import app.yumadesktop.platform.AppPaths
+import app.yumadesktop.player.MpvPlayerEngine
+import app.yumadesktop.player.PlayerEngine
 import app.yumadesktop.search.SearchController
 import app.yumadesktop.search.SearchHistory
 import app.yumadesktop.search.SearchSource
@@ -13,6 +15,8 @@ import app.yumadesktop.settings.SettingsStore
 import app.yumadesktop.ui.images.createImageLoader
 import app.yumadesktop.youtube.YouTubeSession
 import org.koin.core.module.Module
+import org.koin.core.module.dsl.onClose
+import org.koin.core.module.dsl.withOptions
 import org.koin.dsl.module
 
 /** All Koin modules of the app. Later tasks add their own modules here. */
@@ -21,6 +25,7 @@ fun appModules(paths: AppPaths): List<Module> =
         platformModule(paths),
         youTubeModule(),
         searchModule(),
+        playerModule(),
     )
 
 private fun platformModule(paths: AppPaths) =
@@ -40,4 +45,10 @@ private fun searchModule() =
         single<SearchSource> { YouTubeSearchSource(get()) }
         single { SearchHistory(get()) }
         single { SearchController(get(), get()) }
+    }
+
+/** Created on first use (loading libmpv takes a moment); closed when Koin stops. */
+private fun playerModule() =
+    module {
+        single<PlayerEngine> { MpvPlayerEngine.create() } withOptions { onClose { it?.close() } }
     }

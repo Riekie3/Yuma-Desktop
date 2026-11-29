@@ -139,3 +139,13 @@ Gotchas for tasks 4.1/4.2:
 - Clicking a result does nothing yet: playing is Phase 2, artist and album pages come later.
 - Image cache: 64 MB in memory, 256 MB on disk in `%APPDATA%\YumaDesktop\cache\images`.
 - Coil 3.6.3 raises `kotlin-stdlib` to 2.4.10 (a patch release; build and tests pass). So the 1.3 reason to stay on material-color-utilities 5.0.0 no longer holds on its own; revisit at the next upstream merge.
+
+## 2.1 — Player engine (2026-11-29)
+- `player/PlayerEngine.kt` is the interface; `MpvPlayerEngine` implements it on libmpv through a small JNA binding (`MpvLibrary.kt`). One thread waits for mpv's events (no polling, so ~0% CPU when paused), and a second thread sends commands in order, so calls from the UI never wait.
+- **libmpv is not in git.** `libmpv-2.dll` is 116 MB, over GitHub's 100 MB file limit. The `fetchLibmpv` Gradle task downloads the build checked in 0.6 (shinchiro, 2026-11-11, 31 MB `.7z`), checks its SHA-256, keeps it in `~/.gradle/caches/yuma-desktop/` and unpacks the DLL to `desktop/app/resources/windows-x64/` (git-ignored), which the installer bundles. Tests and `:app:run` depend on it. Unpacking needs **7-Zip** (the archive uses a filter Java libraries can't read); GitHub's Windows runners have it.
+- ⚠️ If shinchiro removes that release, fresh clones can't build. Options when that happens (or in task 8.2, which replaces it with an audio-only libmpv anyway): host our own copy as a release file on this repo, or switch to a newer pinned build.
+- The shinchiro build is GPL-3.0 (it includes GPL FFmpeg parts), which matches this project. Its licence and credits go in the About screen and installer (Phase 8).
+- Stream memory: mpv's read-ahead is capped at 24 MB (default 150 MB) for the RAM target.
+- Headers are added one by one with `change-list http-header-fields append`, so values with commas (cookies) are safe; they are never logged. Query strings (signatures, IP) are cut from mpv's log lines.
+- Audio filters use mpv's `af` **command**, not the property: with the property, a broken filter ended the song; the command refuses it and keeps the old filters.
+- With the silent test output (`ao=null`) a 3.0 s tone reports its end after ~2.6 s (mpv drops the last buffer). Real speaker output was checked in 0.6, not again here.

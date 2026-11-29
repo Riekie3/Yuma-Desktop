@@ -21,6 +21,7 @@ import app.yumadesktop.di.appModules
 import app.yumadesktop.platform.AppPaths
 import app.yumadesktop.platform.Log
 import app.yumadesktop.platform.RotatingFileLog
+import app.yumadesktop.player.MpvLibrary
 import app.yumadesktop.search.SearchController
 import app.yumadesktop.search.SearchScreen
 import app.yumadesktop.settings.SettingsStore
@@ -91,6 +92,8 @@ fun main() {
         Log.flush()
     }
     Log.i("app", "$APP_NAME starting (Java ${System.getProperty("java.version")}), data folder ${paths.root}")
+    val playerDll = MpvLibrary.folder()?.resolve(MpvLibrary.DLL_NAME)
+    Log.i("app", "Player library: ${playerDll ?: "system search path"} (found: ${playerDll?.isFile})")
     val koin = startKoin { modules(appModules(paths)) }.koin
     val settings = koin.get<SettingsStore>()
     // Read before the window opens (a tiny file), so the first frame already has the right theme.
