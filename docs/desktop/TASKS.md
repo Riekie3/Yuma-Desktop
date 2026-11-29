@@ -12,9 +12,10 @@ Rules: `/CLAUDE.md`. Why each choice was made: `DESKTOP-PLAN.md`.
 
 ## Phase 0 — Setup & spikes
 
-- [ ] **0.1 Create the public GitHub repo** [Owner]
+- [x] **0.1 Create the public GitHub repo** [Owner]
   Ask the owner to confirm first (it is public immediately). Then: `gh repo create Riekie3/Yuma-Desktop --public --description "Unofficial Windows desktop port of YumaPlayer (GPL-3.0)"`, `git remote add origin https://github.com/Riekie3/Yuma-Desktop.git`, commit `CLAUDE.md` + `docs/desktop/`, `git push -u origin main`.
   **Done check:** `git remote -v` shows `origin` + `upstream`; the GitHub page shows `CLAUDE.md`.
+  ↳ 2026-11-29: created https://github.com/Riekie3/Yuma-Desktop (public), Actions disabled until 0.9, commits use the GitHub noreply address. Upstream history fetched in full (1,935 commits). Done check passed: origin + upstream set, CLAUDE.md visible on GitHub.
 
 - [ ] **0.2 Install JDK 21**
   `winget install EclipseAdoptium.Temurin.21.JDK`, then open a new terminal.
