@@ -1,0 +1,4 @@
+spikes/
+.gradle/
+build/
+.kotlin/

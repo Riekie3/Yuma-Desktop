@@ -27,18 +27,20 @@ Rules: `/CLAUDE.md`. Why each choice was made: `DESKTOP-PLAN.md`.
   **Done check:** result (pass/fail + error line) noted in `docs/desktop/DECISIONS.md` under "0.3".
   ↳ 2026-11-29: FAIL as expected: root build stops configuring `:app` with "SDK location not found". Recorded in DECISIONS.md "0.3"; 0.4 solves it.
 
-- [ ] **0.4 Create the standalone desktop build** [Opus]
+- [x] **0.4 Create the standalone desktop build** [Opus]
   Create `desktop/settings.gradle.kts`, `desktop/build.gradle.kts`, `desktop/gradle.properties`, and a Gradle wrapper (copy `gradlew`, `gradlew.bat`, `gradle/wrapper/` from root).
   - Version catalog: `dependencyResolutionManagement { versionCatalogs { create("libs") { from(files("../gradle/libs.versions.toml")) } } }`, plus the same repositories as root (`google()`, `mavenCentral()`, JitPack for `com.github.TeamNewPipe`).
   - Include these by path (`include(":innertube"); project(":innertube").projectDir = file("../core/innertube")` …): `core`, `core/innertube`, `cipher-api`, `morideobfuscator`, `moriextractor`, `lyrics/kugou`, `lyrics/lrclib`, `lyrics/simpmusic`, `lyrics/betterlyrics`, `lyrics/unison`, `lyrics/youlyplus`, `lastfm`, `spotifycore`, `canvas`, `shazamkit`. **Not** `flaccore`.
   - Watch out: upstream modules reference each other as `project(":core:innertube")` / `projects.*`. Keep the **same project paths** as upstream (`:core`, `:core:innertube`, `:lyrics:kugou`, …) so their build files work unchanged.
   - The `:app` module of the desktop build is `desktop/app/` (Compose Multiplatform `jvm` plugin), `mainClass = "app.yumadesktop.MainKt"`.
   **Done check:** `cd desktop; .\gradlew.bat :core:innertube:build` passes with **no Android SDK installed**.
+  ↳ 2026-11-29: `desktop/` standalone build with 16 upstream JVM modules; `:core:innertube:build` and full `build` pass without Android SDK. Details: DECISIONS.md "0.4".
 
-- [ ] **0.5 Version compatibility check** [Opus]
+- [x] **0.5 Version compatibility check** [Opus]
   Find versions that work with Kotlin **2.4.0** (from the catalog): Compose Multiplatform + its compiler plugin, Room KMP (`androidx.room` 2.8.x `room-runtime` JVM + `sqlite-bundled`), DataStore KMP, Koin, Coil 3 desktop, Haze, kmpalette, Compottie, KCEF. Put desktop-only versions in `desktop/gradle/desktop.versions.toml` (second catalog `dlibs`). **Don't** edit the root catalog.
   If Compose Multiplatform doesn't support Kotlin 2.4 yet, write the problem in `DECISIONS.md` with options (e.g. pin the desktop build to the newest supported Kotlin with `-Xskip-metadata-version-check` for upstream modules) and ask the owner.
   **Done check:** `DECISIONS.md` "0.5" lists every chosen version; `.\gradlew.bat :app:run` opens an empty window titled "Yuma Desktop".
+  ↳ 2026-11-29: CMP 1.12.2, Material3 1.9.0, Room 2.8.5 + KSP 2.3.14, Koin 4.2.2 etc. all run on Kotlin 2.4.0 (libcheck spike); empty window opens at 1200×780. Details: DECISIONS.md "0.5".
 
 - [ ] **0.6 Player spike: libmpv vs vlcj** [Opus]
   In a throwaway `desktop/spikes/player/`:
