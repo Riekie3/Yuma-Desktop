@@ -217,3 +217,10 @@ Gotchas for tasks 4.1/4.2:
 - Normalization: a `volume` filter from YouTube's loudness figure, limited to -12 dB … +3 dB as on Android, plus a limiter when turning a song up. Not `loudnorm`/`dynaudnorm` (plan §9 named them): those hold back seconds of audio and change the level while the song plays.
 - **Found:** the visionOS client leaves `audioConfig.loudnessDb` empty and sends the loudness on each format (and an absolute `perceptualLoudnessDb`, relative = absolute + 14). Android's code prefers the absolute value, which looks like it would turn every song up by the +3 dB limit; the desktop uses the relative one (checked on 4 songs: +9.3, +4.1, +2.1, -3.6 dB).
 - **Done check passed** (`SoundToggleNetworkTest`, real song on the real sound device at volume 0): 7 switches of both settings; the longest pause between position reports was 68–74 ms (71 ms without switching), and the song was loaded once.
+
+## 2.11 — Auto-skip on error + audio quality / low-data mode (2026-11-30)
+- A song that fails (no stream, network, or the player reports an error) is tried **once** more with a fresh address, from where it stopped. Then it is skipped, with a pop-up naming it. Removed or sign-in-only songs are skipped without the second try.
+- It does **not** skip on a bot check (every song would fail), when the user has paused, or after 3 skips in a row; then the reason is shown under the title. A song that plays 5 s counts as working again.
+- Setting "Auto skip to next song when error occurs" is **on** by default (Android: off), because the task asks for this behaviour.
+- Audio quality: Auto (best) / High (up to 160 kbps) / Low (up to 70 kbps). **Low Data Mode** (off by default) forces Low and greys out the choice. A change applies from the next song loaded.
+- **Done check passed** (`SkipAndQualityNetworkTest`): a forced refusing address was asked twice by the real player, then the next real song played after 2.7 s; on Debussy "Clair de lune" Auto chose itag 251 (163 kbps), High 140 (131 kbps), Low and Low Data Mode 249 (64 kbps), all in the log.

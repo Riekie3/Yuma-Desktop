@@ -162,7 +162,8 @@ class PlayerUiTest {
     @Test
     fun aSongThatCannotPlayShowsTheReason() =
         searchAndOpen {
-            streams.failures["Adele-SONGS-2"] = StreamResolveException.Reason.NETWORK
+            // This song and the ones after it: it skips a few times, then says why.
+            (2..9).forEach { streams.failures["Adele-SONGS-$it"] = StreamResolveException.Reason.NETWORK }
             onNodeWithText("Adele songs 2").performClick()
             waitUntil("error", 5_000) { onAllNodesWithTag("playback-error").fetchSemanticsNodes().isNotEmpty() }
             onNodeWithTag("playback-error")

@@ -121,8 +121,9 @@ Rules: `/CLAUDE.md`. Why each choice was made: `DESKTOP-PLAN.md`.
 - [x] **2.10 Normalization + skip silence** — settings toggles mapped to player audio filters.
   **Done check:** toggling on/off works without a playback restart glitch longer than 0.5 s.
   ↳ Done check passed on a real song and sound device (volume 0): 7 on/off switches, no pause longer than 74 ms and no restart.
-- [ ] **2.11 Auto-skip on error + audio quality / low-data mode** — on stream error, retry once with a fresh URL, then skip to next with a toast. Quality: Auto / High / Low; low-data forces Low.
+- [x] **2.11 Auto-skip on error + audio quality / low-data mode** — on stream error, retry once with a fresh URL, then skip to next with a toast. Quality: Auto / High / Low; low-data forces Low.
   **Done check:** a forced bad URL skips to next; quality setting changes the chosen format (log it).
+  ↳ Done check passed: a forced bad address was retried once then skipped to the next song; Auto/High/Low chose 163/131/64 kbps formats (logged).
 - [ ] **2.12 Proxy + DNS-over-HTTPS** — settings for HTTP/SOCKS proxy (host, port, optional user/password) and DoH provider; applied to the shared OkHttp client used by innertube, lyrics and the player (pass the proxy to the player too). **No IP rotation.**
   **Done check:** with a local test proxy (or an invalid one) requests go through it / fail as expected.
 - [ ] **2.13 v0.1 preview build** — temporary `packageDistributionForCurrentOS` zip uploaded to a GitHub **pre-release** `v0.1.0` with a clear "preview" note [Owner: approve publishing].

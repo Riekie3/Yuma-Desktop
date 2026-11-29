@@ -15,6 +15,11 @@ sealed interface Notice {
     data class SkippedPart(
         val nonMusicOnly: Boolean,
     ) : Notice
+
+    /** A song could not be played, so the next one was started. */
+    data class SongSkipped(
+        val title: String,
+    ) : Notice
 }
 
 /** Where the app's parts send [Notice]s; the window shows them. Safe from any thread. */

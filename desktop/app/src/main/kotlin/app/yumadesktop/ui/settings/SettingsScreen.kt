@@ -17,6 +17,16 @@ import androidx.compose.ui.unit.dp
 import app.yumadesktop.player.AudioOptions
 import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.audio_normalization
+import app.yumadesktop.resources.audio_quality
+import app.yumadesktop.resources.audio_quality_auto
+import app.yumadesktop.resources.auto_skip_next_on_error
+import app.yumadesktop.resources.desktop_auto_skip_description
+import app.yumadesktop.resources.desktop_low_data_description
+import app.yumadesktop.resources.desktop_quality_description
+import app.yumadesktop.resources.desktop_quality_high
+import app.yumadesktop.resources.desktop_quality_low
+import app.yumadesktop.resources.desktop_quality_low_data
+import app.yumadesktop.resources.low_data_mode_title
 import app.yumadesktop.resources.desktop_normalization_description
 import app.yumadesktop.resources.desktop_skip_silence_description
 import app.yumadesktop.resources.skip_silence
@@ -24,10 +34,14 @@ import app.yumadesktop.resources.desktop_playback
 import app.yumadesktop.resources.desktop_sponsorblock_description
 import app.yumadesktop.resources.sponsor_block_use
 import app.yumadesktop.settings.AudioNormalizationKey
+import app.yumadesktop.settings.AutoSkipNextOnErrorKey
+import app.yumadesktop.settings.LowDataModeKey
 import app.yumadesktop.settings.SettingsStore
 import app.yumadesktop.settings.SkipSilenceKey
 import app.yumadesktop.settings.SponsorBlockEnabledKey
 import app.yumadesktop.sponsorblock.SponsorBlockSettings
+import app.yumadesktop.stream.AudioQuality
+import app.yumadesktop.stream.AudioQualityKey
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -65,6 +79,46 @@ fun SettingsScreen(settings: SettingsStore) {
                 description = stringResource(Res.string.desktop_sponsorblock_description),
                 testTag = "setting-sponsorblock",
             )
+            SwitchSetting(
+                settings = settings,
+                key = AutoSkipNextOnErrorKey,
+                default = true,
+                title = stringResource(Res.string.auto_skip_next_on_error),
+                description = stringResource(Res.string.desktop_auto_skip_description),
+                testTag = "setting-auto-skip",
+            )
+            QualitySettings(settings)
         }
     }
+}
+
+@Composable
+private fun QualitySettings(settings: SettingsStore) {
+    val lowData = settings.savedValue(LowDataModeKey, false) == true
+    ChoiceSetting(
+        settings = settings,
+        key = AudioQualityKey,
+        default = AudioQuality.AUTO.name,
+        choices =
+            listOf(
+                AudioQuality.AUTO.name to stringResource(Res.string.audio_quality_auto),
+                AudioQuality.HIGH.name to stringResource(Res.string.desktop_quality_high),
+                AudioQuality.LOW.name to stringResource(Res.string.desktop_quality_low),
+            ),
+        title = stringResource(Res.string.audio_quality),
+        description =
+            stringResource(
+                if (lowData) Res.string.desktop_quality_low_data else Res.string.desktop_quality_description,
+            ),
+        testTag = "setting-quality",
+        enabled = !lowData,
+    )
+    SwitchSetting(
+        settings = settings,
+        key = LowDataModeKey,
+        default = false,
+        title = stringResource(Res.string.low_data_mode_title),
+        description = stringResource(Res.string.desktop_low_data_description),
+        testTag = "setting-low-data",
+    )
 }

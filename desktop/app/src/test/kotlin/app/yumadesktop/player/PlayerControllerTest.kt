@@ -196,6 +196,15 @@ class PlayerControllerTest {
         assertNull(controller.state.value.problem)
         assertEquals(PlaybackStatus.PLAYING, controller.state.value.status)
 
+        engine.fail() // tried once more first
+        awaitLoads(2)
+        awaitStatus(PlaybackStatus.PLAYING)
+        controller.select(controller.queue.state.value.entries.last().key) // nothing to skip to
+        awaitLoads(3)
+        awaitStatus(PlaybackStatus.PLAYING)
+        engine.fail()
+        awaitLoads(4)
+        awaitStatus(PlaybackStatus.PLAYING)
         engine.fail()
         waitFor("problem") { controller.state.value.problem == PlaybackProblem.PLAYER }
         assertFalse(controller.state.value.showsPause)

@@ -10,7 +10,6 @@ import app.yumadesktop.player.MpvPlayerEngine
 import app.yumadesktop.player.PlayerController
 import app.yumadesktop.player.PlayerEngine
 import app.yumadesktop.player.SleepTimer
-import app.yumadesktop.player.StreamSource
 import app.yumadesktop.search.SearchController
 import app.yumadesktop.search.SearchHistory
 import app.yumadesktop.search.SearchSource
@@ -20,8 +19,7 @@ import app.yumadesktop.sponsorblock.SponsorBlockRepository
 import app.yumadesktop.sponsorblock.SponsorBlockSkipper
 import app.yumadesktop.sponsorblock.segmentsToSkip
 import app.yumadesktop.sponsorblock.sponsorBlockSettings
-import app.yumadesktop.stream.AudioQuality
-import app.yumadesktop.stream.AudioQualityKey
+import app.yumadesktop.stream.SettingsStreamSource
 import app.yumadesktop.stream.StreamResolver
 import app.yumadesktop.ui.images.createImageLoader
 import app.yumadesktop.youtube.YouTubeSession
@@ -72,23 +70,14 @@ private fun playerModule() =
         single {
             val koin = this
             PlayerController(
-                streams = streamSource(get(), get()),
+                streams = SettingsStreamSource(get(), get()),
                 engineFactory = { koin.get<PlayerEngine>() },
                 settings = get(),
+                notices = get(),
             )
         } withOptions { onClose { it?.close() } }
         single { SleepTimer(get()) } withOptions { onClose { it?.close() } }
     }
-
-/** Streams at the quality chosen in settings. */
-private fun streamSource(
-    resolver: StreamResolver,
-    settings: SettingsStore,
-) = StreamSource { videoId ->
-    val saved = settings.get(AudioQualityKey)
-    val quality = AudioQuality.entries.firstOrNull { it.name == saved } ?: AudioQuality.AUTO
-    resolver.resolve(videoId, quality)
-}
 
 private fun sponsorBlockModule() =
     module {

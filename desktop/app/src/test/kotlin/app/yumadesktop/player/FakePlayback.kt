@@ -103,6 +103,7 @@ class FakeEngine : PlayerEngine {
 class FakeStreams : StreamSource {
     val requests = CopyOnWriteArrayList<String>()
     val failures = ConcurrentHashMap<String, StreamResolveException.Reason>()
+    val invalidated = CopyOnWriteArrayList<String>()
     private val gates = ConcurrentHashMap<String, CompletableDeferred<Unit>>()
 
     /** Makes resolving [id] wait until [release]. */
@@ -112,6 +113,10 @@ class FakeStreams : StreamSource {
 
     fun release(id: String) {
         gates.remove(id)?.complete(Unit)
+    }
+
+    override fun invalidate(videoId: String) {
+        invalidated += videoId
     }
 
     override suspend fun resolve(videoId: String): ResolvedStream {

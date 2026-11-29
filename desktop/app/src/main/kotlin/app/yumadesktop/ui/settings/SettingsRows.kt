@@ -6,10 +6,13 @@ package app.yumadesktop.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -60,6 +63,37 @@ internal fun SettingTexts(
         Text(title, style = MaterialTheme.typography.bodyLarge)
         if (description != null) {
             Text(description, style = MaterialTheme.typography.bodySmall, color = LocalYumaColors.current.textSecondary)
+        }
+    }
+}
+
+/** One of a few [choices] (saved value to shown name), as a row of chips. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ChoiceSetting(
+    settings: SettingsStore,
+    key: Preferences.Key<String>,
+    default: String,
+    choices: List<Pair<String, String>>,
+    title: String,
+    description: String?,
+    testTag: String,
+    enabled: Boolean = true,
+) {
+    val saved = settings.savedValue(key, default)
+    val scope = rememberCoroutineScope()
+    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp).testTag(testTag)) {
+        SettingTexts(title, description)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+            for ((value, name) in choices) {
+                FilterChip(
+                    selected = value == saved,
+                    enabled = enabled && saved != null,
+                    onClick = { scope.launch { settings.set(key, value) } },
+                    label = { Text(name) },
+                    modifier = Modifier.pointerHoverIcon(PointerIcon.Hand).testTag("$testTag-$value"),
+                )
+            }
         }
     }
 }

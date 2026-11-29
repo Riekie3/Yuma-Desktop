@@ -4,7 +4,10 @@
  */
 package app.yumadesktop.player
 
+import app.yumadesktop.notice.Notice
+import app.yumadesktop.notice.Notices
 import app.yumadesktop.platform.Log
+import app.yumadesktop.settings.AutoSkipNextOnErrorKey
 import app.yumadesktop.settings.PlayerVolumeKey
 import app.yumadesktop.settings.SettingsStore
 import app.yumadesktop.stream.ResolvedStream
@@ -33,6 +36,9 @@ import kotlin.math.roundToInt
 /** Turns a song's YouTube id into something the engine can play. */
 fun interface StreamSource {
     suspend fun resolve(videoId: String): ResolvedStream
+
+    /** The address given for [videoId] did not work: the next [resolve] must fetch a new one. */
+    fun invalidate(videoId: String) = Unit
 }
 
 /** Why a song could not be played, for the message on screen. */
@@ -64,6 +70,7 @@ class PlayerController(
     private val settings: SettingsStore? = null,
     val queue: QueueManager = QueueManager(),
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val notices: Notices? = null,
 ) : AutoCloseable {
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val engineMutex = Mutex()
@@ -85,6 +92,11 @@ class PlayerController(
     private var audioOptions = AudioOptions()
     private var loudnessDb: Double? = null
     private var appliedFilters: List<String> = emptyList()
+    private var skipOnError = true
+    private var retried = false
+    private var songsSkippedInRow = 0
+    private var loadStartMs = 0L
+    private var lastPlayedMs = 0L
 
     private val mutableState = MutableStateFlow(PlayerState())
     private val mutablePosition = MutableStateFlow(0L)
@@ -122,6 +134,9 @@ class PlayerController(
                 }
             }
             scope.launch {
+                store.observe(AutoSkipNextOnErrorKey, true).collect { synchronized(lock) { skipOnError = it } }
+            }
+            scope.launch {
                 val saved = store.get(PlayerVolumeKey) ?: return@launch
                 synchronized(lock) {
                     if (!volumeChosen) applyVolume(saved)
@@ -136,6 +151,7 @@ class PlayerController(
         startIndex: Int = 0,
     ) = synchronized(lock) {
         queue.setQueue(tracks, startIndex)
+        songsSkippedInRow = 0
         loadCurrent()
     }
 
@@ -147,6 +163,8 @@ class PlayerController(
                 resolving -> playRequested = !playRequested
                 // Stopped, finished or failed: start the current song (again).
                 status == PlaybackStatus.IDLE || status == PlaybackStatus.ENDED -> {
+                    if (problem != null) queue.state.value.current?.let { streams.invalidate(it.track.id) }
+                    songsSkippedInRow = 0
                     loadCurrent()
                     return@synchronized
                 }
@@ -176,7 +194,10 @@ class PlayerController(
 
     fun next() =
         synchronized(lock) {
-            if (queue.next() != null) loadCurrent()
+            if (queue.next() != null) {
+                songsSkippedInRow = 0
+                loadCurrent()
+            }
         }
 
     /** Goes back to the start of the song, or to the previous song when it has only just begun. */
@@ -188,6 +209,7 @@ class PlayerController(
                 seekTo(0)
             } else {
                 queue.previous()
+                songsSkippedInRow = 0
                 loadCurrent()
             }
         }
@@ -195,7 +217,10 @@ class PlayerController(
     /** Plays a song that is already in the queue. */
     fun select(key: Long) =
         synchronized(lock) {
-            if (queue.select(key) != null) loadCurrent()
+            if (queue.select(key) != null) {
+                songsSkippedInRow = 0
+                loadCurrent()
+            }
         }
 
     /** Takes a song out of the queue. Removing the playing song moves on to the following one. */
@@ -218,6 +243,8 @@ class PlayerController(
                 loadCurrent(startMs = target)
             } else {
                 mutablePosition.value = target
+                lastPlayedMs = target
+                loadStartMs = target
                 current.seekTo(target)
             }
         }
@@ -338,8 +365,12 @@ class PlayerController(
     private fun loadCurrent(
         startMs: Long = 0,
         play: Boolean = true,
+        retry: Boolean = false,
     ) {
         val entry = queue.state.value.current ?: return
+        retried = retry
+        loadStartMs = startMs
+        lastPlayedMs = startMs
         val mine = ++generation
         loadJob?.cancel()
         resolving = true
@@ -390,8 +421,36 @@ class PlayerController(
     ) = synchronized(lock) {
         if (loadGeneration != generation) return@synchronized
         resolving = false
+        onFailure(why)
+    }
+
+    /**
+     * The current song could not be played. Tries once more with a new address; if that fails
+     * too, goes on to the next song (when that setting is on). Must be called holding [lock].
+     */
+    private fun onFailure(why: PlaybackProblem) {
+        val track = queue.state.value.current?.track ?: return
+        if (!retried && why in WORTH_RETRYING) {
+            Log.i(TAG, "${track.id}: trying again with a new address, from ${lastPlayedMs / 1000} s")
+            streams.invalidate(track.id)
+            loadCurrent(startMs = lastPlayedMs, play = playRequested, retry = true)
+            return
+        }
+        // A bot check stops every song, and after a few failures in a row something bigger is wrong.
+        val skip =
+            skipOnError && playRequested && why != PlaybackProblem.BOT_CHECK &&
+                songsSkippedInRow < MAX_SKIPS_IN_ROW && queue.state.value.hasNext
+        if (skip && queue.next() != null) {
+            songsSkippedInRow++
+            Log.w(TAG, "${track.id}: gave up ($why), skipping to the next song")
+            notices?.show(Notice.SongSkipped(track.title))
+            loadCurrent()
+            return
+        }
+        Log.w(TAG, "${track.id}: gave up ($why)")
         playRequested = false
         problem = why
+        engine?.stop()
         publish()
     }
 
@@ -416,7 +475,17 @@ class PlayerController(
         scope.launch { created.status.collect { synchronized(lock) { publish() } } }
         scope.launch {
             created.positionMs.collect { position ->
-                synchronized(lock) { if (!resolving && problem == null) mutablePosition.value = position }
+                synchronized(lock) {
+                    if (resolving || problem != null) return@synchronized
+                    mutablePosition.value = position
+                    // A failing player reports 0: remember where the song really was.
+                    if (position > 0) lastPlayedMs = position
+                    if (position - loadStartMs >= PLAYING_WELL_MS) {
+                        // This song works: a later failure gets its own second try.
+                        retried = false
+                        songsSkippedInRow = 0
+                    }
+                }
             }
         }
         scope.launch {
@@ -442,12 +511,7 @@ class PlayerController(
                     sleeping?.invoke()
                 }
                 is PlayerEvent.Error ->
-                    if (event.trackFailed) {
-                        // Retrying and skipping on errors is task 2.11.
-                        playRequested = false
-                        problem = PlaybackProblem.PLAYER
-                        publish()
-                    }
+                    if (event.trackFailed) onFailure(PlaybackProblem.PLAYER)
             }
         }
 
@@ -485,6 +549,12 @@ class PlayerController(
         const val RESTART_AFTER_MS = 3_000L
         private const val SAVE_VOLUME_AFTER_MS = 500L
         private const val MIN_SKIP_MS = 100L
+
+        /** A song that played this long without trouble counts as working. */
+        const val PLAYING_WELL_MS = 5_000L
+        const val MAX_SKIPS_IN_ROW = 3
+        private val WORTH_RETRYING =
+            setOf(PlaybackProblem.NETWORK, PlaybackProblem.NO_STREAM, PlaybackProblem.PLAYER)
         const val MIN_SPEED = 0.5f
         const val MAX_SPEED = 2f
     }

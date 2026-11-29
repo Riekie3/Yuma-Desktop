@@ -23,6 +23,7 @@ import app.yumadesktop.notice.Notices
 import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.desktop_skipped_non_music
 import app.yumadesktop.resources.desktop_skipped_part
+import app.yumadesktop.resources.desktop_song_skipped
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import org.jetbrains.compose.resources.stringResource
@@ -66,4 +67,5 @@ private fun Notice.text(): String =
     when (this) {
         is Notice.SkippedPart ->
             stringResource(if (nonMusicOnly) Res.string.desktop_skipped_non_music else Res.string.desktop_skipped_part)
+        is Notice.SongSkipped -> stringResource(Res.string.desktop_song_skipped, title)
     }

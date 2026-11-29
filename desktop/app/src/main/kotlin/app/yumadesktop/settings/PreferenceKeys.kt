@@ -33,6 +33,10 @@ val PauseSearchHistoryKey = booleanPreferencesKey("pauseSearchHistory")
 val PlayerVolumeKey = floatPreferencesKey("playerVolume")
 val AudioNormalizationKey = booleanPreferencesKey("audioNormalization")
 val SkipSilenceKey = booleanPreferencesKey("skipSilence")
+val AutoSkipNextOnErrorKey = booleanPreferencesKey("autoSkipNextOnError")
+
+/** Android calls this "low data mode"; the saved name is the old one. */
+val LowDataModeKey = booleanPreferencesKey("networkMetered")
 val SponsorBlockEnabledKey = booleanPreferencesKey("sponsorBlockEnabled")
 val SponsorBlockCategoriesKey = stringSetPreferencesKey("sponsorBlockCategories")
 val SponsorBlockApiUrlKey = stringPreferencesKey("sponsorBlockApiUrl")

@@ -30,6 +30,10 @@
     <string name="playback_speed_label">Playback Speed</string>
     <string name="audio_normalization">Audio normalization</string>
     <string name="skip_silence">Skip silence</string>
+    <string name="auto_skip_next_on_error">Auto skip to next song when error occurs</string>
+    <string name="audio_quality">Audio quality</string>
+    <string name="audio_quality_auto">Auto</string>
+    <string name="low_data_mode_title">Low Data Mode</string>
     <string name="lyrics">Lyrics</string>
     <string name="queue">Queue</string>
     <string name="play_next">Play next</string>
@@ -84,4 +88,11 @@
     <string name="desktop_turn_off">Turn off</string>
     <string name="desktop_normalization_description">Plays all songs at about the same loudness.</string>
     <string name="desktop_skip_silence_description">Jumps over quiet gaps in songs.</string>
+    <string name="desktop_song_skipped">Could not play “%1$s”, so it was skipped.</string>
+    <string name="desktop_auto_skip_description">A song that fails is tried once more first.</string>
+    <string name="desktop_quality_high">High</string>
+    <string name="desktop_quality_low">Low</string>
+    <string name="desktop_quality_description">Auto uses the best available. A change applies from the next song.</string>
+    <string name="desktop_quality_low_data">Low Data Mode is on, so songs play at low quality.</string>
+    <string name="desktop_low_data_description">Always streams at low quality to use less internet data.</string>
 </resources>
