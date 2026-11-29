@@ -234,3 +234,7 @@ Gotchas for tasks 4.1/4.2:
 - One upstream change (`NewPipe.kt`, see UPSTREAM-CHANGES.md) so the backup decoder follows a changed proxy.
 - **Limits:** the two rarely used backup decoders (NewPipe, player-script download) follow the proxy but cannot send a proxy password and do not use DNS-over-HTTPS. The lyrics modules are not connected yet: Phase 6 must give them this network.
 - **Done check passed** (`LiveProxyNetworkTest`, real services, local test proxies): through an HTTP proxy with a password, `music.youtube.com`, `googlevideo.com` (the player), `i.ytimg.com` and `sponsor.ajay.app` were all requested from the proxy; switching to SOCKS mid-song reopened it and it played on; with a dead proxy, search failed and the song showed the network message; Cloudflare DNS-over-HTTPS played, and a dead custom DNS address made search fail. `ProxyTest` covers the same offline.
+
+## After 2.8–2.12 — steadier tests and saving (2026-11-30)
+- The GitHub build failed on the 2.8 and 2.10 commits, one test each: `MediaSessionTest` (since 2.6, ended a song that was still loading) and `SponsorBlockSkipperTest` (moved before the skipper was watching). The skipper now also waits after a move made while it is still looking up the video.
+- Repeating the tests on a busy computer showed that Windows can refuse to replace the settings file for a moment. Saving now retries and, if it still fails, logs it instead of raising an error in the app.

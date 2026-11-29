@@ -59,7 +59,7 @@ class SponsorBlockSkipperTest {
     private fun start() {
         player.play(testTracks("ab"))
         waitFor("playing") { player.state.value.status == PlaybackStatus.PLAYING }
-        waitFor("looked up") { "a" in looked }
+        waitFor("watching") { "a" in looked && skipper.watching == "a" }
     }
 
     /** The song plays on to [ms]; waits until the controller has seen it. */

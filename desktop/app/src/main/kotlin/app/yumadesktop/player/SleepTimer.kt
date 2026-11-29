@@ -73,8 +73,8 @@ class SleepTimer(
         change {
             val mine = choice
             Log.i(TAG, "Pausing at the end of this song")
-            mutableState.value = SleepState.EndOfSong
             player.pauseWhenSongEnds { scope.launch { if (mine == choice) finish() } }
+            mutableState.value = SleepState.EndOfSong // shown once it is really set
             job =
                 scope.launch {
                     combine(player.positionMs, player.durationMs) { position, duration ->

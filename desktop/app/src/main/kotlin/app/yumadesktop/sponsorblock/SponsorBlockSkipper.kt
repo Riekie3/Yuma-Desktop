@@ -41,12 +41,20 @@ class SponsorBlockSkipper(
 ) : AutoCloseable {
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
 
+    /** The song whose marked parts are being watched for (read by tests). */
+    @Volatile
+    internal var watching: String? = null
+        private set
+
     init {
         scope.launch {
             val song = player.queue.state.map { it.current?.track?.id }.distinctUntilChanged()
             // A new song or changed setting gives up on the previous one.
             combine(song, settings.distinctUntilChanged(), ::Pair).collectLatest { (videoId, chosen) ->
+                watching = null
                 if (videoId == null || !chosen.enabled) return@collectLatest
+                // Counted before the lookup, so a move made while it runs is still waited for.
+                val seeksBefore = player.userSeekCount
                 val segments =
                     try {
                         lookup(videoId, chosen)
@@ -58,7 +66,8 @@ class SponsorBlockSkipper(
                     }
                 if (segments.isEmpty()) return@collectLatest
                 Log.i(TAG, "$videoId: ${segments.size} part(s) to skip: ${segments.joinToString { it.describe() }}")
-                watch(videoId, segments, chosen.categories == setOf(SponsorBlockCategory.MUSIC_OFF_TOPIC))
+                val nonMusicOnly = chosen.categories == setOf(SponsorBlockCategory.MUSIC_OFF_TOPIC)
+                watch(videoId, segments, seeksBefore, nonMusicOnly)
             }
         }
     }
@@ -66,12 +75,14 @@ class SponsorBlockSkipper(
     private suspend fun watch(
         videoId: String,
         segments: List<SponsorBlockSegment>,
+        seeksBefore: Int,
         nonMusicOnly: Boolean,
     ) {
         var load = player.loadNumber
-        var seeks = player.userSeekCount
+        var seeks = seeksBefore
         var skippedUpTo = -1L
         var waitUntil = 0L
+        watching = videoId
         combine(player.positionMs, player.state) { position, _ -> position }.collect { position ->
             if (player.loadNumber != load) { // the song started again
                 load = player.loadNumber

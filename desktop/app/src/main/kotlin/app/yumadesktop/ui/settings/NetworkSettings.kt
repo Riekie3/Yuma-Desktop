@@ -150,9 +150,10 @@ internal fun NetworkSettings(settings: SettingsStore) {
             enabled = form != saved,
             onClick = {
                 scope.launch {
-                    settings.edit(form::writeTo)
-                    saved = form
-                    justSaved = true
+                    if (settings.edit(form::writeTo)) {
+                        saved = form
+                        justSaved = true
+                    }
                 }
             },
             modifier = Modifier.testTag("network-apply"),

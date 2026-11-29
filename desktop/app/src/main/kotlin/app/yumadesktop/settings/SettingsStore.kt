@@ -16,11 +16,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.File
+import java.io.IOException
 
 /**
  * Settings saved with DataStore in [file] (`settings.preferences_pb`). All reads and writes
@@ -48,16 +50,38 @@ class SettingsStore(file: File) {
         default: T,
     ): Flow<T> = data.map { it[key] ?: default }.distinctUntilChanged()
 
-    /** Saves [value]; `null` removes the setting. */
+    /** Saves [value]; `null` removes the setting. Returns false when it could not be saved. */
     suspend fun <T> set(
         key: Preferences.Key<T>,
         value: T?,
-    ) {
-        edit { if (value == null) it.remove(key) else it[key] = value }
+    ): Boolean = edit { if (value == null) it.remove(key) else it[key] = value }
+
+    /**
+     * Saves the changes [block] makes. Windows can refuse to replace the file for a moment (for
+     * example while a virus scanner reads it), so it is tried a few times. If it still fails,
+     * that is logged and false returned: a setting that cannot be saved must not stop the app.
+     */
+    suspend fun edit(block: (MutablePreferences) -> Unit): Boolean {
+        for (wait in RETRY_AFTER_MS) {
+            try {
+                dataStore.edit { block(it) }
+                return true
+            } catch (error: IOException) {
+                Log.w("settings", "Could not save, trying again: ${error.javaClass.simpleName}")
+                delay(wait)
+            }
+        }
+        return try {
+            dataStore.edit { block(it) }
+            true
+        } catch (error: IOException) {
+            Log.e("settings", "Could not save a setting", error)
+            false
+        }
     }
 
-    suspend fun edit(block: (MutablePreferences) -> Unit) {
-        dataStore.edit { block(it) }
+    private companion object {
+        val RETRY_AFTER_MS = listOf(50L, 200L, 600L)
     }
 
     /** Releases the file so another instance can open it. */

@@ -65,6 +65,9 @@ class MediaSessionTest {
         awaitShown { it.status == MediaStatus.PAUSED }
         player.next()
         awaitShown { it.title == "Song b" && !it.canNext && it.status == MediaStatus.PLAYING }
+        // "Playing" is also shown while the song loads; it can only end once it is loaded.
+        // (The first song may have been skipped before it loaded, so the count is not fixed.)
+        waitFor("b loaded") { engine.loads.lastOrNull()?.id == "b" }
         engine.finish()
         awaitShown { it.status == MediaStatus.STOPPED }
         player.queue.clear()
