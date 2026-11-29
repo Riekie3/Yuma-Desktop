@@ -79,8 +79,9 @@ Rules: `/CLAUDE.md`. Why each choice was made: `DESKTOP-PLAN.md`.
 - [x] **1.3 Basic theme** — copy the YDS colour tokens and typography from `designsystem/` into `ui/theme/` (Material3 `ColorScheme`, dark + light, pure-black option). No Android imports.
   **Done check:** screenshot of a test screen in dark and light.
   ↳ ui/theme/ (colours, Poppins typography, shapes, glass tokens). Done check passed: test screen rendered off-screen in dark, light and pure black (desktop/app/build/screenshots/theme-*.png). Apple's lyrics font is not shipped (DECISIONS 1.3).
-- [ ] **1.4 Layout shell** — sidebar (Home, Search, Library, pinned playlists; collapses to icons below 1000 px), content area with simple back-stack navigation, empty now-playing bar placeholder (plan §8).
+- [x] **1.4 Layout shell** — sidebar (Home, Search, Library, pinned playlists; collapses to icons below 1000 px), content area with simple back-stack navigation, empty now-playing bar placeholder (plan §8).
   **Done check:** clicking sidebar items switches screens; screenshot at 900 px and 1400 px wide.
+  ↳ Sidebar (icons only below 1000 px), back stack (back arrow, Alt+Left), now-playing placeholder. Done check passed: UI test clicks every sidebar item at 900 and 1400 px; screenshots build/screenshots/shell-900.png and shell-1400.png. Window ready 2.8 s in a dev run (target 2 s, see PERFORMANCE.md).
 - [ ] **1.5 InnerTube on desktop** — create the `YouTube`/`InnerTube` client from `core/innertube` with visitor data (no login), content language/country from settings, and OkHttp for HTTP.
   **Done check:** unit/integration test fetches search results for "Adele" (mark it `@Tag("network")`).
 - [ ] **1.6 Search screen** — search box (Ctrl+F focuses it), suggestions, results tabs (Songs, Albums, Artists, Playlists), search history (stored in settings for now), lazy list, thumbnails via Coil 3 with a memory-cache limit of 64 MB.

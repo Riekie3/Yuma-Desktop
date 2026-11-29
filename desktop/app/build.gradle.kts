@@ -27,6 +27,7 @@ dependencies {
     implementation(project(":morideobfuscator"))
 
     testImplementation(libs.junit)
+    testImplementation(dlibs.compose.ui.test.junit4)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.newpipe.extractor) // for the 0.7 fallback check
     testImplementation(libs.rhino) // 0.7: direct engine check

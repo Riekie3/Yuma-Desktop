@@ -4,20 +4,13 @@
  */
 package app.yumadesktop
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.ImageComposeScene
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.use
@@ -29,6 +22,9 @@ import app.yumadesktop.platform.AppPaths
 import app.yumadesktop.platform.Log
 import app.yumadesktop.platform.RotatingFileLog
 import app.yumadesktop.settings.SettingsStore
+import app.yumadesktop.ui.shell.AppShell
+import app.yumadesktop.ui.shell.Navigator
+import app.yumadesktop.ui.shell.handleShortcut
 import app.yumadesktop.ui.theme.ThemeSettings
 import app.yumadesktop.ui.theme.YumaTheme
 import app.yumadesktop.ui.theme.themeSettings
@@ -53,13 +49,12 @@ private val smokeTestSeconds: Long? = System.getProperty("yuma.smokeTest")?.toLo
 private val smokeShotPath: String? = System.getProperty("yuma.smokeShot")
 
 @Composable
-fun AppContent(theme: ThemeSettings = ThemeSettings()) {
+fun AppContent(
+    theme: ThemeSettings = ThemeSettings(),
+    navigator: Navigator = remember { Navigator() },
+) {
     YumaTheme(theme) {
-        Surface(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(APP_NAME, style = MaterialTheme.typography.headlineMedium)
-            }
-        }
+        AppShell(navigator)
     }
 }
 
@@ -89,10 +84,16 @@ fun main() {
 
     application(exitProcessOnExit = false) {
         val state = rememberWindowState(size = DpSize(1200.dp, 780.dp))
-        Window(onCloseRequest = ::exitApplication, title = APP_NAME, state = state) {
+        val navigator = remember { Navigator() }
+        Window(
+            onCloseRequest = ::exitApplication,
+            title = APP_NAME,
+            state = state,
+            onPreviewKeyEvent = { handleShortcut(it, navigator) },
+        ) {
             window.minimumSize = java.awt.Dimension(900, 600)
             val theme by remember { settings.themeSettings }.collectAsState(initialTheme)
-            AppContent(theme)
+            AppContent(theme, navigator)
             LaunchedEffect(Unit) {
                 withFrameNanos {} // first frame drawn
                 val ms = (System.nanoTime() - startNanos) / 1_000_000

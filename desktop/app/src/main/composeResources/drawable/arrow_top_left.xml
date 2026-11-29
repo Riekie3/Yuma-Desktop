@@ -1,0 +1,13 @@
+<!-- Ported from app/src/main/res/drawable/arrow_top_left.xml @ 525b6cf (GPL-3.0) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24.0dp"
+    android:height="24.0dp"
+    android:viewportWidth="960.0"
+    android:viewportHeight="960.0">
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="80.0"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M740,740L240,240M540,240L240,240L240,540" />
+</vector>
