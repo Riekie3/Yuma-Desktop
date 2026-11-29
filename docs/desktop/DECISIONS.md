@@ -95,3 +95,24 @@ Gotchas found for task 2.1:
 - Use `idle=yes` plus `idle-active` to detect the end of a track. With `keep-open` the player stays paused, and the next `loadfile` starts paused; set `pause=no` after each load.
 - `jna.library.path` must point at the folder holding `libmpv-2.dll`; ship it under the app's resources.
 - Paths with spaces ("Yuma Desktop") must never be split on spaces when passed through Gradle.
+
+## 0.8 — Login web view: KCEF (2026-11-29)
+Spike: `desktop/spikes/kcef` (git-ignored). KCEF 2025.03.23 was initialised with an install folder; the browser window was placed off-screen.
+
+| Check | Result |
+|---|---|
+| On-demand download + install | ✅ about **22 s** on this connection. It installs a full **JetBrains Runtime with JCEF** (Chromium **147.0.7727.118**, CEF 147.0.10): **562 MB on disk** (libcef.dll alone is 253 MB) |
+| Second start (already installed) | ✅ starts in under 1 s, no download |
+| Local test page loads | ✅ HTTP 200 |
+| Read a normal cookie from Java | ✅ `yuma_plain` |
+| Read an **HttpOnly** cookie from Java (`CefCookieManager.visitAllCookies`) | ✅ `yuma_secret`, `httponly=true` |
+| Google sign-in page (`accounts.google.com/ServiceLogin?continue=music.youtube.com`) loads | ✅ HTTP 200. **No sign-in was attempted**; cookie values were never printed |
+
+**Decision: KCEF works for login; keep it, downloaded on demand at first sign-in.** Reading HttpOnly cookies works, and those are the ones YouTube Music needs. Keep the "paste cookie" fallback for people who don't want the extra download.
+
+Gotchas for tasks 4.1/4.2:
+- **Set the helper paths explicitly.** Otherwise KCEF looks next to the running JDK and Chromium's GPU and network processes crash ("GPU process isn't usable. Goodbye."): `settings { browserSubProcessPath = <install>/jcef_helper.exe; resourcesDirPath = <install>; localesDirPath = <install>/locales }`.
+- JVM flags needed: `--add-opens java.desktop/sun.awt=ALL-UNNAMED --add-opens java.desktop/java.awt.peer=ALL-UNNAMED --add-opens java.desktop/sun.awt.windows=ALL-UNNAMED`.
+- JOGL comes from the JogAmp Maven repo (added in 0.5).
+- **Size to tell users before downloading:** ~560 MB on disk (the download itself was quick here; show progress and size first, as task 4.1 says).
+- Privacy: the spike's browser cache (which held one Google pre-login cookie) was deleted right after the run. Nothing from it is in git.

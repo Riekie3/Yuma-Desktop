@@ -58,9 +58,10 @@ Rules: `/CLAUDE.md`. Why each choice was made: `DESKTOP-PLAN.md`.
   **Done check:** test passes; decision noted in `DECISIONS.md` "0.7".
   ↳ 2026-11-29: Rhino runs on desktop (100 calls 58 ms); keep Rhino. Live check: Mori + NewPipe 0.26.3 can't decipher signatures for YouTube player b485e332 (upstream pattern gap, same on Android). See DECISIONS.md "0.7"; affects 2.2.
 
-- [ ] **0.8 Login web view check** [Opus]
+- [x] **0.8 Login web view check** [Opus]
   Spike KCEF: download on demand into `%APPDATA%\YumaDesktop\kcef`, open `https://accounts.google.com/ServiceLogin?continue=https://music.youtube.com`, and read cookies via the CEF cookie manager (including HttpOnly). Record download size and whether cookies are readable. Fallback plan: manual "paste cookie" field (upstream key `InnerTubeCookie`).
   **Done check:** `DECISIONS.md` "0.8" says what works; do not keep any real cookie anywhere in the repo.
+  ↳ 2026-11-29: KCEF works: on-demand install ~22 s / 562 MB on disk (JBR + Chromium 147), HttpOnly cookies readable, Google sign-in page loads (no sign-in). Helper paths must be set explicitly. Spike cache deleted. See DECISIONS.md "0.8".
 
 - [ ] **0.9 CI build**
   `.github/workflows/desktop.yml` on `windows-latest`: JDK 21, `cd desktop`, `.\gradlew.bat build`. Trigger on pushes touching `desktop/**` or `docs/desktop/**`. Don't touch upstream workflows (but disable their *runs* on our fork via the GitHub Actions settings page, which needs the owner [Owner]).
