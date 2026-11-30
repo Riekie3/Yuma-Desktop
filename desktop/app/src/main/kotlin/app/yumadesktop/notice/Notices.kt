@@ -30,6 +30,10 @@ sealed interface Notice {
         val playlist: String,
     ) : Notice
 
+    data class ArtistBlocked(
+        val name: String,
+    ) : Notice
+
     /** A change to the library could not be saved. */
     data object SaveFailed : Notice
 }

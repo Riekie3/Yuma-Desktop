@@ -67,6 +67,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.yumadesktop.library.ContentFilter
 import app.yumadesktop.player.Track
 import app.yumadesktop.player.toTrack
 import app.yumadesktop.resources.Res
@@ -89,9 +90,11 @@ import app.yumadesktop.resources.search
 import app.yumadesktop.resources.search_history
 import app.yumadesktop.resources.search_off
 import app.yumadesktop.resources.search_yt_music
+import app.yumadesktop.ui.library.LocalLibrary
 import app.yumadesktop.ui.shell.reportsTextFocus
 import app.yumadesktop.ui.theme.LocalYumaColors
 import moe.rukamori.archivetune.innertube.models.SongItem
+import moe.rukamori.archivetune.innertube.models.YTItem
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
@@ -335,12 +338,61 @@ private fun Results(
 
     val tab = state.current
     val page = tab.page
+    val filter = contentFilter()
     when {
         page == null && tab.failed -> Message(Res.drawable.error, Res.string.desktop_search_error, controller::retry)
-        page == null -> Centered { CircularProgressIndicator(Modifier.testTag("search-loading")) }
-        page.items.isEmpty() -> Message(Res.drawable.search_off, Res.string.no_results_found)
-        else -> ResultList(controller, state, page, nowPlayingId, onPlay)
+        page == null || filter == null -> Loading()
+        else -> {
+            val shown = remember(page, filter) { filter.apply(page.items) }
+            val barren = remember(state.query, state.tab, filter) { BarrenPages() }
+            // Another page is worth asking for, unless the last few had nothing to show.
+            val more = page.next.isNotEmpty() && barren.after(page, shown.size) < MaxBarrenPages
+            when {
+                shown.isNotEmpty() -> ResultList(controller, state, shown, more, nowPlayingId, onPlay)
+                tab.moreFailed -> Message(Res.drawable.error, Res.string.desktop_search_error, controller::retry)
+                more -> {
+                    LaunchedEffect(page) { controller.loadMore() }
+                    Loading()
+                }
+                else -> Message(Res.drawable.search_off, Res.string.no_results_found)
+            }
+        }
     }
+}
+
+/** How many pages in a row may add nothing to the list (all hidden) before the app stops asking. */
+private const val MaxBarrenPages = 4
+
+private class BarrenPages {
+    private var page: ResultPage? = null
+    private var shown = 0
+    private var count = 0
+
+    /** The number of pages in a row, up to [latest], that showed nothing new. */
+    fun after(
+        latest: ResultPage,
+        visible: Int,
+    ): Int {
+        if (latest !== page) {
+            count = if (visible > shown) 0 else count + 1
+            page = latest
+            shown = visible
+        }
+        return count
+    }
+}
+
+/** What to leave out of the results. Null while the saved choices are still being read. */
+@Composable
+private fun contentFilter(): ContentFilter? {
+    val library = LocalLibrary.current ?: return remember { ContentFilter() }
+    val filter by library.contentFilter.collectAsState()
+    return filter
+}
+
+@Composable
+private fun Loading() {
+    Centered { CircularProgressIndicator(Modifier.testTag("search-loading")) }
 }
 
 private val SearchTab.label: StringResource
@@ -356,20 +408,21 @@ private val SearchTab.label: StringResource
 private fun ResultList(
     controller: SearchController,
     state: SearchState,
-    page: ResultPage,
+    items: List<YTItem>,
+    more: Boolean,
     nowPlayingId: String?,
     onPlay: ((List<Track>, Int) -> Unit)?,
 ) {
-    val songs = remember(page) { page.items.filterIsInstance<SongItem>() }
+    val songs = remember(items) { items.filterIsInstance<SongItem>() }
     val focusManager = LocalFocusManager.current
     // One scroll position per search and tab, kept while the user visits other pages.
     val listState =
         rememberSaveable(state.query, state.tab, key = "results-${state.tab}-${state.query}", saver = LazyListState.Saver) {
             LazyListState()
         }
-    LaunchedEffect(listState, page) {
+    LaunchedEffect(listState, items, more, state.current.page) {
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
-            .collect { last -> if (last >= 0 && last >= page.items.size - LoadMoreDistance) controller.loadMore() }
+            .collect { last -> if (more && last >= 0 && last >= items.size - LoadMoreDistance) controller.loadMore() }
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -378,7 +431,7 @@ private fun ResultList(
             modifier = Modifier.fillMaxSize().padding(end = 12.dp).testTag("results-list"),
             contentPadding = PaddingValues(bottom = 16.dp),
         ) {
-            items(page.items, key = { it.id }, contentType = { it::class }) { item ->
+            items(items, key = { it.id }, contentType = { it::class }) { item ->
                 val click: (() -> Unit)? =
                     if (item is SongItem && onPlay != null) {
                         {

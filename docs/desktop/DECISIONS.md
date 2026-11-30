@@ -295,3 +295,18 @@ Gotchas for tasks 4.1/4.2:
   position back to the old place (one test failed on it now and then).
 - The smoke screenshots now draw on the UI thread; drawing on another thread raised errors
   once pages updated from the database.
+
+## 3.6 — Blocking artists, hiding explicit songs and videos (2026-11-30)
+- Block from the right-click menu of a song ("Block <artist>", only artists that have an id) or of
+  an artist result. Settings > Content lists blocked artists with "Unblock artist", and has
+  "Hide explicit content" and "Hide music videos" (Android's setting names).
+- Rules ported from upstream: results are matched by artist id or by name (artist results and
+  playlist authors by id only). Blocked artists' songs are taken out of the queue at once, also
+  when added later; the restored queue is filtered by all three choices.
+- Search, the library's song lists and History leave hidden songs out. Playlists show what the
+  user put in them. Saved songs do not record whether they are videos, so "Hide music videos"
+  covers search results and the queue only.
+- The task also names home and radio results: the desktop has neither yet. They must run through
+  `ContentFilter` when built.
+- When every result of a page is hidden, the next page is fetched; after 4 such pages in a row
+  the app stops asking and says "No results found".

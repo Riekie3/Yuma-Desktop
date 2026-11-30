@@ -22,21 +22,21 @@ import app.yumadesktop.resources.audio_quality_auto
 import app.yumadesktop.resources.auto_skip_next_on_error
 import app.yumadesktop.resources.desktop_auto_skip_description
 import app.yumadesktop.resources.desktop_low_data_description
+import app.yumadesktop.resources.desktop_normalization_description
+import app.yumadesktop.resources.desktop_pause_history_description
+import app.yumadesktop.resources.desktop_playback
 import app.yumadesktop.resources.desktop_quality_description
 import app.yumadesktop.resources.desktop_quality_high
 import app.yumadesktop.resources.desktop_quality_low
 import app.yumadesktop.resources.desktop_quality_low_data
-import app.yumadesktop.resources.desktop_pause_history_description
+import app.yumadesktop.resources.desktop_skip_silence_description
+import app.yumadesktop.resources.desktop_sponsorblock_description
 import app.yumadesktop.resources.listen_history
 import app.yumadesktop.resources.low_data_mode_title
 import app.yumadesktop.resources.pause_listen_history
 import app.yumadesktop.resources.persistent_queue
 import app.yumadesktop.resources.persistent_queue_desc
-import app.yumadesktop.resources.desktop_normalization_description
-import app.yumadesktop.resources.desktop_skip_silence_description
 import app.yumadesktop.resources.skip_silence
-import app.yumadesktop.resources.desktop_playback
-import app.yumadesktop.resources.desktop_sponsorblock_description
 import app.yumadesktop.resources.sponsor_block_use
 import app.yumadesktop.settings.AudioNormalizationKey
 import app.yumadesktop.settings.AutoSkipNextOnErrorKey
@@ -103,6 +103,7 @@ fun SettingsScreen(settings: SettingsStore) {
                 testTag = "setting-persistent-queue",
             )
             QualitySettings(settings)
+            ContentSettings(settings)
             SettingsSection(stringResource(Res.string.listen_history))
             SwitchSetting(
                 settings = settings,

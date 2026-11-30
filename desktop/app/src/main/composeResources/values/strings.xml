@@ -68,6 +68,17 @@
     <string name="clear_listen_history_confirm">Are you sure you want to clear all listen history?</string>
     <string name="cancel">Cancel</string>
     <string name="filter_liked">Liked</string>
+    <string name="block_artist">Block artist</string>
+    <string name="unblock_artist">Unblock artist</string>
+    <string name="hide_explicit">Hide explicit content</string>
+    <string name="hide_video">Hide music videos</string>
+    <string name="desktop_block_named">Block %1$s</string>
+    <string name="desktop_artist_blocked">Blocked %1$s. You can unblock them in Settings.</string>
+    <string name="desktop_content">Content</string>
+    <string name="desktop_hide_explicit_description">Leaves explicit songs out of search results and your lists.</string>
+    <string name="desktop_hide_video_description">Leaves music videos out of search results.</string>
+    <string name="desktop_blocked_artists">Blocked artists</string>
+    <string name="desktop_no_blocked_artists">No blocked artists. Right-click a song or an artist to block one.</string>
     <string name="filter_library">Library</string>
     <string name="sort_by_create_date">Date added</string>
     <string name="sort_by_name">Name</string>

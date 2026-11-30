@@ -9,12 +9,17 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import app.yumadesktop.library.Library
 import app.yumadesktop.platform.Log
 import app.yumadesktop.player.PlayerController
+import app.yumadesktop.search.SearchController
+import app.yumadesktop.search.SearchTab
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import moe.rukamori.archivetune.innertube.models.SongItem
 
 private const val TAG = "smoke"
+private const val SearchWaitMs = 20_000L
 
 /**
  * `-Dyuma.smokeData=<step>;<step>;…` checks what is saved, in the real app (Phase 3). Use it
@@ -26,12 +31,16 @@ private const val TAG = "smoke"
  * - `playlist:<name>` makes a playlist of the first three queued songs
  * - `report` writes what is saved to the log
  * - `set:<setting>=<value>` changes a setting (library tab and sorting)
+ * - `search:<words>` or `search:<words>|ALBUMS` runs a search and waits for the results
+ * - `results` logs what that search shows
+ * - `block:<artist>` blocks an artist found in the results; `unblock` unblocks everyone
  * - `shot:<page>:<file.png>` draws a page off-screen into a file ([render] does the drawing)
  */
 suspend fun smokeData(
     steps: String,
     player: PlayerController,
     library: Library,
+    search: SearchController,
     render: suspend (page: String, path: String) -> Unit,
 ) {
     for (step in steps.split(';').map { it.trim() }.filter { it.isNotEmpty() }) {
@@ -54,6 +63,11 @@ suspend fun smokeData(
                     if (id !in liked) library.likes.toggle(entry.track).join()
                 }
             "set" -> set(library, value.substringBefore('='), value.substringAfter('='))
+            "search" -> search(search, value.substringBefore('|'), value.substringAfter('|', "SONGS"))
+            "results" -> results(search, library)
+            "block" -> block(search, library, value)
+            "unblock" ->
+                for (artist in library.artistBlocks.blocked.first()) library.artistBlocks.unblock(artist).join()
             "report" -> report(player, library)
             "shot" ->
                 runCatching { render(value.substringBefore(':'), value.substringAfter(':')) }
@@ -62,6 +76,53 @@ suspend fun smokeData(
         }
     }
     Log.i(TAG, "Steps done")
+}
+
+private suspend fun search(
+    controller: SearchController,
+    words: String,
+    tab: String,
+) {
+    controller.selectTab(SearchTab.valueOf(tab))
+    controller.submit(words)
+    val done =
+        withTimeoutOrNull(SearchWaitMs) { controller.state.first { it.current.page != null || it.current.failed } }
+    if (done?.current?.page == null) Log.w(TAG, "No results for '$words'")
+}
+
+private suspend fun results(
+    controller: SearchController,
+    library: Library,
+) {
+    val state = controller.state.value
+    val all = state.current.page?.items.orEmpty()
+    val shown = library.currentFilter().apply(all)
+    Log.i(
+        TAG,
+        "Results '${state.query}' ${state.tab}: ${shown.size} of ${all.size} shown: " +
+            shown.joinToString { item ->
+                if (item is SongItem) "${item.title} / ${item.artists.joinToString("+") { it.name }}" else item.title
+            },
+    )
+}
+
+private suspend fun block(
+    controller: SearchController,
+    library: Library,
+    name: String,
+) {
+    val artist =
+        controller.state.value.current.page
+            ?.items
+            ?.filterIsInstance<SongItem>()
+            ?.flatMap { it.artists }
+            ?.firstOrNull { it.name.equals(name, ignoreCase = true) && it.id != null }
+    if (artist == null) {
+        Log.w(TAG, "No artist '$name' in the results")
+        return
+    }
+    library.artistBlocks.block(artist.id!!, artist.name).join()
+    Log.i(TAG, "Blocked ${artist.name} (${artist.id})")
 }
 
 private suspend fun set(

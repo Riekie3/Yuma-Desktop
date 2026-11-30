@@ -28,6 +28,7 @@ import app.yumadesktop.notice.Notices
 import app.yumadesktop.platform.AppPaths
 import app.yumadesktop.platform.Log
 import app.yumadesktop.platform.RotatingFileLog
+import app.yumadesktop.player.BlockedArtistEvictor
 import app.yumadesktop.player.MpvLibrary
 import app.yumadesktop.player.PlayerController
 import app.yumadesktop.player.QueuePersistence
@@ -61,9 +62,6 @@ import app.yumadesktop.youtube.YouTubeSession
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import com.sun.jna.Native
-import moe.rukamori.archivetune.innertube.SearchFilter
-import moe.rukamori.archivetune.innertube.YouTube
-import moe.rukamori.archivetune.innertube.models.SongItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -72,8 +70,11 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import moe.rukamori.archivetune.innertube.SearchFilter
+import moe.rukamori.archivetune.innertube.YouTube
+import moe.rukamori.archivetune.innertube.models.SongItem
 import org.jetbrains.skia.EncodedImageFormat
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
@@ -247,6 +248,7 @@ fun main() {
     val library = koin.get<Library>()
     val history = koin.get<HistoryRecorder>() // records what is played from now on
     val savedQueue = koin.get<QueuePersistence>() // brings the last queue back, paused
+    koin.get<BlockedArtistEvictor>() // keeps blocked artists out of the queue
     // Connect to YouTube Music in the background so the first search is quick.
     CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
         runCatching { koin.get<YouTubeSession>().prepare() }
@@ -301,7 +303,7 @@ fun main() {
                     }
                 }
                 smokeDataSteps?.let { steps ->
-                    smokeData(steps, player, library) { page, path ->
+                    smokeData(steps, player, library, search) { page, path ->
                         val target =
                             if (page == "playlist") {
                                 library.playlists.all().first().firstOrNull()?.let { Screen.Playlist(it.id, it.title) }

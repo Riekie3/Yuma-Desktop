@@ -41,6 +41,7 @@ import app.yumadesktop.player.toTrack
 import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.album
 import app.yumadesktop.resources.artist
+import app.yumadesktop.resources.block_artist
 import app.yumadesktop.resources.desktop_explicit
 import app.yumadesktop.resources.desktop_release_album
 import app.yumadesktop.resources.desktop_release_ep
@@ -50,7 +51,10 @@ import app.yumadesktop.resources.music_note
 import app.yumadesktop.resources.queue_music
 import app.yumadesktop.ui.images.resizeThumbnail
 import app.yumadesktop.ui.library.LikeButton
+import app.yumadesktop.ui.library.LocalLibrary
+import app.yumadesktop.ui.library.MenuAction
 import app.yumadesktop.ui.library.SongMenu
+import app.yumadesktop.ui.library.YumaMenu
 import app.yumadesktop.ui.theme.LocalYumaColors
 import coil3.compose.AsyncImage
 import moe.rukamori.archivetune.innertube.models.AlbumItem
@@ -83,9 +87,15 @@ fun ResultRow(
     onClick: (() -> Unit)? = null,
     playing: Boolean = false,
 ) {
+    val library = LocalLibrary.current
     if (item is SongItem) {
         val track = remember(item) { item.toTrack() }
         SongMenu(track) { ResultContent(item, onClick, playing, track) }
+    } else if (item is ArtistItem && library != null) {
+        val block = stringResource(Res.string.block_artist)
+        YumaMenu(
+            actions = { listOf(MenuAction(block) { library.artistBlocks.block(item.id, item.title, item.thumbnail) }) },
+        ) { ResultContent(item, onClick, playing, null) }
     } else {
         ResultContent(item, onClick, playing, null)
     }

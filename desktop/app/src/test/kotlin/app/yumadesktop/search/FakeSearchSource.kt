@@ -13,6 +13,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 class FakeSearchSource(
     private val pageSize: Int = 10,
     private val pages: Int = 2,
+    private val artistOf: (position: Int) -> Artist = { Artist("Test artist", null) },
 ) : SearchSource {
     @Volatile
     var offline = false
@@ -57,7 +58,7 @@ class FakeSearchSource(
                 SongItem(
                     id = "$query-${tab.name}-$position",
                     title = "$query ${tab.name.lowercase()} $position",
-                    artists = listOf(Artist("Test artist", null)),
+                    artists = listOf(artistOf(position)),
                     duration = 200,
                     thumbnail = "",
                 )

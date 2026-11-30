@@ -14,6 +14,7 @@ import app.yumadesktop.data.db.entities.LibraryAlbum
 import app.yumadesktop.data.db.entities.Song
 import app.yumadesktop.data.extensions.reversed
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -23,9 +24,10 @@ import java.util.Locale
 /** Which songs the library's Songs tab shows. The names are Android's. */
 enum class SongFilter { LIKED, LIBRARY }
 
-/** The library's lists, sorted as asked. Blocked artists are left out. */
+/** The library's lists, sorted as asked. Blocked artists and hidden songs are left out. */
 class BrowseController(
     private val database: MusicDatabase,
+    private val filters: Flow<ContentFilter>,
 ) {
     fun songs(
         filter: SongFilter,
@@ -39,7 +41,7 @@ class BrowseController(
                     SongFilter.LIBRARY -> database.songs(sortType, descending)
                 },
             )
-        }
+        }.allowed()
 
     /**
      * The albums of the library's songs. Android lists an album once its page was saved; the
@@ -68,12 +70,12 @@ class BrowseController(
     ): Flow<List<Artist>> = flow { emitAll(database.artists(sortType, descending)) }
 
     /** The library's songs of one album, in the order they were saved. */
-    fun albumSongs(albumId: String): Flow<List<Song>> =
-        database.librarySongsOfAlbum(albumId).map { songs ->
-            songs.filter { song -> song.artists.none { it.blockedAt != null } }
-        }
+    fun albumSongs(albumId: String): Flow<List<Song>> = database.librarySongsOfAlbum(albumId).allowed()
 
     /** The library's songs of one artist, newest first. */
     fun artistSongs(artistId: String): Flow<List<Song>> =
-        flow { emitAll(database.artistSongs(artistId, ArtistSongSortType.CREATE_DATE, descending = true)) }
+        flow { emitAll(database.artistSongs(artistId, ArtistSongSortType.CREATE_DATE, descending = true)) }.allowed()
+
+    private fun Flow<List<Song>>.allowed(): Flow<List<Song>> =
+        combine(filters) { songs, filter -> songs.filter { filter.allows(it) } }
 }

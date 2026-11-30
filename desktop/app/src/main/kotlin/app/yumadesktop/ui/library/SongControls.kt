@@ -30,6 +30,7 @@ import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.action_like
 import app.yumadesktop.resources.action_remove_like
 import app.yumadesktop.resources.add_to_playlist
+import app.yumadesktop.resources.desktop_block_named
 import app.yumadesktop.resources.favorite
 import app.yumadesktop.resources.favorite_border
 import app.yumadesktop.ui.theme.LocalYumaColors
@@ -37,6 +38,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+
+/** A song with a long list of artists does not fill the menu with them. */
+private const val MAX_BLOCK_ACTIONS = 3
 
 /** The saved music, for the hearts and menus. Null where there is none (some tests). */
 val LocalLibrary = staticCompositionLocalOf<Library?> { null }
@@ -86,12 +90,21 @@ fun SongMenu(
     val liked = isLiked(track.id)
     val likeLabel = stringResource(if (liked) Res.string.action_remove_like else Res.string.action_like)
     val addLabel = stringResource(Res.string.add_to_playlist)
+    // Only an artist with an id can be blocked, as on Android.
+    val blockable =
+        track.artistList
+            .filter { !it.id.isNullOrBlank() && it.name.isNotBlank() }
+            .take(MAX_BLOCK_ACTIONS)
+            .map { it to stringResource(Res.string.desktop_block_named, it.name) }
     YumaMenu(
         actions = {
             buildList {
                 add(MenuAction(likeLabel) { library.likes.toggle(track) })
                 if (dialogs != null) add(MenuAction(addLabel) { dialogs.addToPlaylist = track })
                 addAll(extra)
+                for ((artist, label) in blockable) {
+                    add(MenuAction(label) { library.artistBlocks.block(artist.id!!, artist.name) })
+                }
             }
         },
         content = content,

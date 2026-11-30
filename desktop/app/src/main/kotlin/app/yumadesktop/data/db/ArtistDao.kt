@@ -197,6 +197,10 @@ interface ArtistDao {
     @Query("SELECT * FROM artist WHERE id = :id LIMIT 1")
     suspend fun getArtistById(id: String): ArtistEntity?
 
+    // YUMA-DESKTOP: for the list in Settings.
+    @Query("SELECT * FROM artist WHERE blockedAt IS NOT NULL ORDER BY name COLLATE NOCASE")
+    fun blockedArtists(): Flow<List<ArtistEntity>>
+
     @Query("SELECT id FROM artist WHERE blockedAt IS NOT NULL")
     fun blockedArtistIds(): Flow<List<String>>
 

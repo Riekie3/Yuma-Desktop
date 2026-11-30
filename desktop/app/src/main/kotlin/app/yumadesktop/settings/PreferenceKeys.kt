@@ -46,6 +46,10 @@ val ArtistSortDescendingKey = booleanPreferencesKey("artistSortDescending")
 val PlaylistSortTypeKey = stringPreferencesKey("playlistSortType")
 val PlaylistSortDescendingKey = booleanPreferencesKey("playlistSortDescending")
 
+/** Leave explicit songs, or music videos, out of results. */
+val HideExplicitKey = booleanPreferencesKey("hideExplicit")
+val HideVideoKey = booleanPreferencesKey("hideVideo")
+
 /** Bring the queue back at the next start (on unless set off). */
 val PersistentQueueKey = booleanPreferencesKey("persistentQueue")
 

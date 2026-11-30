@@ -14,6 +14,7 @@ import app.yumadesktop.network.NetworkWatcher
 import app.yumadesktop.network.StreamRelay
 import app.yumadesktop.notice.Notices
 import app.yumadesktop.platform.AppPaths
+import app.yumadesktop.player.BlockedArtistEvictor
 import app.yumadesktop.player.MpvPlayerEngine
 import app.yumadesktop.player.PlayerController
 import app.yumadesktop.player.PlayerEngine
@@ -33,6 +34,7 @@ import app.yumadesktop.stream.SettingsStreamSource
 import app.yumadesktop.stream.StreamResolver
 import app.yumadesktop.ui.images.createImageLoader
 import app.yumadesktop.youtube.YouTubeSession
+import kotlinx.coroutines.flow.filterNotNull
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.onClose
 import org.koin.core.module.dsl.withOptions
@@ -101,7 +103,19 @@ private fun playerModule() =
         } withOptions { onClose { it?.close() } }
         single { SleepTimer(get()) } withOptions { onClose { it?.close() } }
         single {
-            QueuePersistence(get(), File(get<AppPaths>().root, "queue.json"), get())
+            val library = get<Library>()
+            QueuePersistence(
+                player = get(),
+                file = File(get<AppPaths>().root, "queue.json"),
+                settings = get(),
+                filter = { saved ->
+                    val filter = library.currentFilter()
+                    saved.filtered { filter.allows(it) }
+                },
+            )
+        } withOptions { onClose { it?.close() } }
+        single {
+            BlockedArtistEvictor(get(), get<Library>().contentFilter.filterNotNull())
         } withOptions { onClose { it?.close() } }
     }
 
