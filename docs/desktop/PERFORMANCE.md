@@ -52,3 +52,18 @@ Java's objects stay small (48 MB heap; 64 MB image cache limit, not reached). Th
 
 Raw data (CSV and jcmd reports) was kept locally, not in git.
 
+
+## Check of the 0.2.0 preview (2026-11-30, task 3.8)
+Same PC and script (`tools/measure.ps1`); playing states held 30 s, all silent.
+
+| What | Result | Target |
+|---|---|---|
+| Start to first picture, 0.2.0 (two runs of 7, median) | 4.2 s and 3.8 s | 2 s |
+| Start to first picture, 0.1.0, measured the same hour | 3.4 s | 2 s |
+| Memory while playing (private working set) | 337–350 MB | 300 MB |
+| Memory on the start page | 253 MB | – |
+| Processor while paused (share of the PC) | 0.01–0.04 % | about 0 % |
+
+0.2.0 starts about 0.4–0.8 s slower than 0.1.0 here. The likely cause, not yet confirmed: the
+database is now opened while the window is being built (restored queue, blocked artists, speed
+dial). To be looked at with the other startup work (Phase 8), or earlier if the owner wants.
