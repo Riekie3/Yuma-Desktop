@@ -64,6 +64,20 @@ Same PC and script (`tools/measure.ps1`); playing states held 30 s, all silent.
 | Memory on the start page | 253 MB | – |
 | Processor while paused (share of the PC) | 0.01–0.04 % | about 0 % |
 
-0.2.0 starts about 0.4–0.8 s slower than 0.1.0 here. The likely cause, not yet confirmed: the
-database is now opened while the window is being built (restored queue, blocked artists, speed
-dial). To be looked at with the other startup work (Phase 8), or earlier if the owner wants.
+0.2.0 started about 0.4–0.8 s slower than 0.1.0 in that check, so the owner asked for it to be
+fixed before publishing.
+
+### Fix: the database waits for the window
+The history recorder, the saved queue and the blocked-artist watcher now start once the first
+picture is up, and the database no longer reads anything just by being created. Builds were then
+started in turn, 12 rounds each time, so that the PC's ups and downs hit all of them alike
+(medians, start to first picture):
+
+| Round | 0.1.0 | 0.2.0 before the fix | 0.2.0 with the fix |
+|---|---|---|---|
+| 1 (with temporary timing lines in both 0.2.0 builds) | 3.54 s | 3.87 s | 3.61 s |
+| 2 (the final zip) | 3.14 s | – | 3.24 s |
+
+What is left over 0.1.0 is about 0.1 s. The 2 s target is still missed by both (causes above).
+Where the time goes in 0.2.0 (one timed run of 7, medians): Java and the services before the
+window about 0.85 s, creating the window about 1.6 s, the first page and picture about 0.9 s.

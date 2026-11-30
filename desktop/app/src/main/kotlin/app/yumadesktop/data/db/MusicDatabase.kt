@@ -77,13 +77,15 @@ class MusicDatabase(
     AutoCloseable {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    // YUMA-DESKTOP: read at the first question, not at once, so that making this object does
+    // not open the file while the window is being built.
     private val blockedArtistIdsCache =
-        delegate.artistDao.blockedArtistIds().stateIn(scope, SharingStarted.Eagerly, null)
+        delegate.artistDao.blockedArtistIds().stateIn(scope, SharingStarted.Lazily, null)
 
     override suspend fun getBlockedArtistIds(): List<String> = blockedArtistIdsCache.filterNotNull().first()
 
     private val blockedArtistNamesCache =
-        delegate.artistDao.blockedArtistNames().stateIn(scope, SharingStarted.Eagerly, null)
+        delegate.artistDao.blockedArtistNames().stateIn(scope, SharingStarted.Lazily, null)
 
     override suspend fun getBlockedArtistNames(): List<String> = blockedArtistNamesCache.filterNotNull().first()
 

@@ -327,4 +327,7 @@ Gotchas for tasks 4.1/4.2:
   still over the 90 MB installer target (Phase 8).
 - Before publishing: 201 tests passed; the zip, unzipped into an empty folder, played for 8 s
   with an empty data folder, and opened the data saved during tasks 3.2–3.7.
+- The owner asked for the slower start to be fixed first: the database now waits for the first
+  picture (PERFORMANCE.md). The zip was rebuilt; 201 tests passed, and the new zip played, kept
+  the queue, a like and the history over restarts, and started 0.1 s behind 0.1.0.
 - Publishing the GitHub pre-release waits for the owner's approval.

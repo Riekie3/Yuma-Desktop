@@ -272,9 +272,9 @@ fun main() {
     koin.get<SponsorBlockSkipper>() // watches the player from now on
     val sleepTimer = koin.get<SleepTimer>()
     val library = koin.get<Library>()
-    val history = koin.get<HistoryRecorder>() // records what is played from now on
-    val savedQueue = koin.get<QueuePersistence>() // brings the last queue back, paused
-    koin.get<BlockedArtistEvictor>() // keeps blocked artists out of the queue
+    // Started once the window shows (below): they open the database, which would delay it.
+    var history: HistoryRecorder? = null
+    var savedQueue: QueuePersistence? = null
     // Connect to YouTube Music in the background so the first search is quick.
     CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
         runCatching { koin.get<YouTubeSession>().prepare() }
@@ -299,6 +299,9 @@ fun main() {
                 val ms = (System.nanoTime() - startNanos) / 1_000_000
                 delay(300) // the window applies its size just after the first frame
                 Log.i("app", "Window '${window.title}' ready after $ms ms, size ${window.width}x${window.height}")
+                history = koin.get<HistoryRecorder>() // records what is played from now on
+                savedQueue = koin.get<QueuePersistence>() // brings the last queue back, paused
+                koin.get<BlockedArtistEvictor>() // keeps blocked artists out of the queue
                 // Media keys and the Windows volume overlay; connecting takes a moment, so not on the UI thread.
                 val hwnd = runCatching { Native.getWindowPointer(window) }.getOrNull()
                 withContext(Dispatchers.IO) { systemMediaControls(hwnd, media::onButton) }?.let(media::attach)
@@ -362,8 +365,8 @@ fun main() {
         }
     }
 
-    savedQueue.close() // first: saves the place in the song while the player still knows it
-    history.close() // saves the play that is going on, while the database is still open
+    savedQueue?.close() // first: saves the place in the song while the player still knows it
+    history?.close() // saves the play that is going on, while the database is still open
     media.close()
     Log.i("app", "$APP_NAME closed")
     stopKoin()
