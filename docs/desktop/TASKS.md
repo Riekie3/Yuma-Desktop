@@ -127,8 +127,9 @@ Rules: `/CLAUDE.md`. Why each choice was made: `DESKTOP-PLAN.md`.
 - [x] **2.12 Proxy + DNS-over-HTTPS** — settings for HTTP/SOCKS proxy (host, port, optional user/password) and DoH provider; applied to the shared OkHttp client used by innertube, lyrics and the player (pass the proxy to the player too). **No IP rotation.**
   **Done check:** with a local test proxy (or an invalid one) requests go through it / fail as expected.
   ↳ Done check passed: with local HTTP and SOCKS test proxies, YouTube, player, pictures and SponsorBlock went through them; a dead proxy and a dead DNS address failed with no direct fallback.
-- [ ] **2.13 v0.1 preview build** — temporary `packageDistributionForCurrentOS` zip uploaded to a GitHub **pre-release** `v0.1.0` with a clear "preview" note [Owner: approve publishing].
+- [x] **2.13 v0.1 preview build** — temporary `packageDistributionForCurrentOS` zip uploaded to a GitHub **pre-release** `v0.1.0` with a clear "preview" note [Owner: approve publishing].
   **Done check:** downloading the zip on this PC and running it plays music.
+  ↳ Done 2026-11-30: v0.1.0 pre-release published; the zip downloaded from GitHub ran on this PC and played (log `PLAYING at 8 s`, volume 0).
 - [ ] **2.14 Performance check #1** — measure RAM while playing, startup time and idle CPU; write `docs/desktop/PERFORMANCE.md`. If over target, list the top 3 causes.
   **Done check:** file exists with real numbers.
 
