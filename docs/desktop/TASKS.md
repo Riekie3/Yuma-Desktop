@@ -136,8 +136,9 @@ Rules: `/CLAUDE.md`. Why each choice was made: `DESKTOP-PLAN.md`.
 
 ## Phase 3 — Local data
 
-- [ ] **3.1 Room KMP database** [Opus] — copy entities + DAOs from `database/src/main/kotlin/.../db/` into `data/db/`, **keeping table names, columns and the schema version identical** (needed so Android backups import directly, see 4.7). Use the bundled SQLite driver; file at `%APPDATA%\YumaDesktop\db\song.db` (check the upstream DB name in `MusicDatabase.kt`). Drop Android-only converters and replace them.
+- [x] **3.1 Room KMP database** [Opus] — copy entities + DAOs from `database/src/main/kotlin/.../db/` into `data/db/`, **keeping table names, columns and the schema version identical** (needed so Android backups import directly, see 4.7). Use the bundled SQLite driver; file at `%APPDATA%\YumaDesktop\db\song.db` (check the upstream DB name in `MusicDatabase.kt`). Drop Android-only converters and replace them.
   **Done check:** test creates the DB, inserts a song and reads it back; schema JSON exported to `desktop/app/schemas/`.
+  ↳ Done check passed: test creates song.db, inserts and reads a song back; layout identical to upstream v39 (same identity hash); schema in desktop/app/schemas/. 123 blocking DAO functions made suspend (Room desktop rule).
 - [ ] **3.2 Likes + history** — like button in bar/rows; play history recorded after 30 s; History screen (basic list).
   **Done check:** like a song, restart, still liked; history shows plays.
 - [ ] **3.3 Local playlists** — create/rename/delete, add/remove songs, reorder.

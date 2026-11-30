@@ -11,6 +11,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.compose.compiler)
     alias(dlibs.plugins.compose.multiplatform)
+    alias(dlibs.plugins.ksp)
 }
 
 kotlin {
@@ -31,6 +32,13 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.compose.reorderable) // drag to reorder the queue (task 2.5)
     implementation(dlibs.jna)
+    // The music database (task 3.1): Room with its own SQLite build, plus the library upstream
+    // uses to make playlist and artist ids.
+    implementation(dlibs.room.runtime)
+    implementation(dlibs.sqlite.bundled)
+    ksp(dlibs.room.compiler)
+    implementation(libs.apache.lang3)
+    implementation(libs.ktor.client.core) // already used by innertube; the entities call it too
 
     implementation(project(":core"))
     implementation(project(":core:innertube"))
@@ -42,6 +50,12 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.newpipe.extractor) // for the 0.7 fallback check
     testImplementation(libs.rhino) // 0.7: direct engine check
+}
+
+// Room writes the database layout to schemas/ on every build (task 3.1). It must match
+// upstream's database/schemas/.../39.json, so Android backups open directly.
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 // ---- libmpv (player engine, task 0.6/2.1) ----

@@ -4,6 +4,7 @@
  */
 package app.yumadesktop.di
 
+import app.yumadesktop.data.db.MusicDatabase
 import app.yumadesktop.network.AppNetwork
 import app.yumadesktop.network.NetworkWatcher
 import app.yumadesktop.network.StreamRelay
@@ -47,6 +48,8 @@ private fun platformModule(paths: AppPaths) =
     module {
         single { paths }
         single { SettingsStore(get<AppPaths>().settingsFile) }
+        // %APPDATA%\YumaDesktop\db\song.db; created on first use, so it costs nothing at start.
+        single { MusicDatabase.open(get<AppPaths>().db) } withOptions { onClose { it?.close() } }
         single { AppNetwork() }
         single { StreamRelay(get<AppNetwork>().calls) } withOptions { onClose { it?.close() } }
         single {
