@@ -83,6 +83,9 @@ private val smokeShotPath: String? = System.getProperty("yuma.smokeShot")
  */
 private val smokePlayQuery: String? = System.getProperty("yuma.smokePlay")
 
+/** See [perfRun]. */
+private val perfRunQuery: String? = System.getProperty("yuma.perfRun")
+
 @Composable
 fun AppContent(
     theme: ThemeSettings = ThemeSettings(),
@@ -213,6 +216,10 @@ fun main() {
                     runCatching { renderToPng(path) { AppContent(theme) } }
                         .onSuccess { Log.i("app", "Screenshot saved: $path") }
                         .onFailure { Log.e("app", "Screenshot failed", it) }
+                }
+                perfRunQuery?.let { query ->
+                    perfRun(query, navigator, search, player) { state.isMinimized = it }
+                    exitApplication()
                 }
                 smokeTestSeconds?.let {
                     delay(it * 1000)

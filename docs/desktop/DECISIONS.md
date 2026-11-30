@@ -245,3 +245,8 @@ Gotchas for tasks 4.1/4.2:
 - The first runs failed because the network in use then blocked `music.youtube.com`; nothing was released until it could be checked.
 - **Done check passed** on a connection that allows YouTube Music: the zip built here played for 8 s with the window minimised; then `v0.1.0` was published as a pre-release (tag on 43aabe05), downloaded from GitHub (SHA-256 matched `891a8242…98fec`), unzipped into an empty folder and played again. Runs are at volume 0, so the log shows playback but nobody listened.
 
+## 2.14 — Performance check #1 (2026-11-30)
+- Measured the packaged app (same as the v0.1.0 zip) with a new script, `desktop/tools/measure.ps1`, and a silent walk-through built into the app (`-Dyuma.perfRun=<search>`, `PerfRun.kt`). Results and causes are in PERFORMANCE.md.
+- Over target: startup 3.2 s (target 2 s) and RAM while playing 321–349 MB (target 300 MB). Idle CPU is on target.
+- Nothing was changed to fix these yet: the planned fixes (class-sharing archive, memory limit, opening the window before the services) belong to packaging (Phase 8), and two were tried on a copy to measure them (class sharing: 2.4 s; `-Xmx384m`: −18 MB). The owner is told; this can be moved earlier if wanted.
+

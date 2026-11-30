@@ -130,8 +130,9 @@ Rules: `/CLAUDE.md`. Why each choice was made: `DESKTOP-PLAN.md`.
 - [x] **2.13 v0.1 preview build** — temporary `packageDistributionForCurrentOS` zip uploaded to a GitHub **pre-release** `v0.1.0` with a clear "preview" note [Owner: approve publishing].
   **Done check:** downloading the zip on this PC and running it plays music.
   ↳ Done 2026-11-30: v0.1.0 pre-release published; the zip downloaded from GitHub ran on this PC and played (log `PLAYING at 8 s`, volume 0).
-- [ ] **2.14 Performance check #1** — measure RAM while playing, startup time and idle CPU; write `docs/desktop/PERFORMANCE.md`. If over target, list the top 3 causes.
+- [x] **2.14 Performance check #1** — measure RAM while playing, startup time and idle CPU; write `docs/desktop/PERFORMANCE.md`. If over target, list the top 3 causes.
   **Done check:** file exists with real numbers.
+  ↳ Done 2026-11-30: startup 3.2 s ⚠️, RAM playing 321–349 MB ⚠️, paused CPU 0.01% ✅; top 3 causes of each in PERFORMANCE.md (tools/measure.ps1).
 
 ## Phase 3 — Local data
 
