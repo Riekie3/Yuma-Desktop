@@ -67,6 +67,18 @@
     <string name="clear_listen_history">Clear listen history</string>
     <string name="clear_listen_history_confirm">Are you sure you want to clear all listen history?</string>
     <string name="cancel">Cancel</string>
+    <string name="save">Save</string>
+    <string name="delete">Delete</string>
+    <string name="add_to_playlist">Add to playlist</string>
+    <string name="remove_from_playlist">Remove from playlist</string>
+    <string name="create_playlist">Create playlist</string>
+    <string name="playlist_name">Playlist name</string>
+    <string name="added_to_playlist">Added to %1$s</string>
+    <string name="delete_playlist_confirm">Do you really want to delete the playlist “%1$s”?</string>
+    <string name="desktop_rename">Rename</string>
+    <string name="desktop_song_count">Songs: %1$d</string>
+    <string name="desktop_no_playlists">No playlists yet. Make one here, or right-click a song and choose “Add to playlist”.</string>
+    <string name="desktop_already_in_playlist">Already in “%1$s”.</string>
 
     <string name="desktop_save_failed">Could not save that change.</string>
     <string name="desktop_history_empty">Songs you listen to for a while will show here.</string>

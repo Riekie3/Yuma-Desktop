@@ -12,11 +12,12 @@ import app.yumadesktop.settings.SettingsStore
 class Library(
     val database: MusicDatabase,
     val settings: SettingsStore,
-    notices: Notices? = null,
+    val notices: Notices? = null,
     private val jobs: LibraryJobs = LibraryJobs(notices),
 ) : AutoCloseable {
     val likes = LikesController(database, jobs)
     val history = HistoryController(database, jobs)
+    val playlists = PlaylistController(database, jobs, notices)
 
     override fun close() = jobs.close()
 }

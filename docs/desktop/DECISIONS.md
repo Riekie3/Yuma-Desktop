@@ -268,3 +268,9 @@ Gotchas for tasks 4.1/4.2:
 - History follows upstream's rules: saved after the song has really played for 30 s (`historyDuration`, 5–60), the saved time and the song's total are updated when the play ends (also when the app closes). A retry or reconnect is the same play; repeat starts a new one. "Pause listen history" is in Settings. Nothing is sent to YouTube.
 - Desktop-only: a History page in the sidebar (newest 500 plays, grouped by day), a heart on song rows and in the player bar, and a right-click menu on songs (like; remove from history). `PlayerState` now carries the song and a play number, so the recorder sees both at once.
 - **Done check passed** in the packaged app: played a song 44 s and liked it, restarted, it was still liked and the History page listed the play (`-Dyuma.smokeData`, a new check hook). Startup was compared with the 0.1.0 preview on the same PC: no slower (medians 4.1 s and 4.9 s that afternoon; the PC was slower than during 2.14).
+
+## 3.3 — Local playlists (2026-11-30)
+- Same data rules as upstream: a new playlist is editable and in the library (`bookmarkedAt`), positions are kept without gaps, removing and reordering use upstream's queries. Playlists are local only until sync (4.5).
+- Adding a song that is already in the playlist does nothing and says so (upstream asks "add anyway?"; the question can come with the full menus, 5.7).
+- Desktop UI: "Create playlist" in the Library; right-click a song → "Add to playlist" (pick one or make a new one); the playlist page has Play, Shuffle, rename, delete, drag to reorder and right-click → "Remove from playlist". Deleting asks first and leaves the songs in the library.
+- **Done check passed** in the packaged app: made a playlist of three songs, restarted, the playlist and its order were there. Create, add, drag, remove, rename and delete are covered by `PlaylistTest` and `PlaylistUiTest`.

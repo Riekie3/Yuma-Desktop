@@ -21,6 +21,15 @@ sealed interface Notice {
         val title: String,
     ) : Notice
 
+    data class AddedToPlaylist(
+        val playlist: String,
+    ) : Notice
+
+    /** The song is in that playlist already, so it was not added again. */
+    data class AlreadyInPlaylist(
+        val playlist: String,
+    ) : Notice
+
     /** A change to the library could not be saved. */
     data object SaveFailed : Notice
 }

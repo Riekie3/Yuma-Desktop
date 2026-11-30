@@ -25,6 +25,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,6 +63,7 @@ import app.yumadesktop.resources.home
 import app.yumadesktop.resources.lyrics
 import app.yumadesktop.resources.search
 import app.yumadesktop.resources.settings
+import app.yumadesktop.ui.library.LocalLibrary
 import app.yumadesktop.ui.queue.QueuePanel
 import app.yumadesktop.ui.theme.LocalYumaColors
 import org.jetbrains.compose.resources.painterResource
@@ -267,8 +269,16 @@ private fun screenTitle(screen: Screen): String =
         Screen.History -> stringResource(Res.string.history)
         Screen.Lyrics -> stringResource(Res.string.lyrics)
         Screen.Settings -> stringResource(Res.string.settings)
-        is Screen.Playlist -> screen.title
+        is Screen.Playlist -> playlistTitle(screen)
     }
+
+/** The playlist's name as saved now, so a rename shows at once. */
+@Composable
+private fun playlistTitle(screen: Screen.Playlist): String {
+    val library = LocalLibrary.current ?: return screen.title
+    val playlist by remember(library, screen.id) { library.playlists.playlist(screen.id) }.collectAsState(null)
+    return playlist?.playlist?.name ?: screen.title
+}
 
 /** Stand-in for pages that later tasks build. */
 @Composable

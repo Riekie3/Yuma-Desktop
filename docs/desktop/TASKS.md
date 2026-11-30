@@ -142,8 +142,9 @@ Rules: `/CLAUDE.md`. Why each choice was made: `DESKTOP-PLAN.md`.
 - [x] **3.2 Likes + history** — like button in bar/rows; play history recorded after 30 s; History screen (basic list).
   **Done check:** like a song, restart, still liked; history shows plays.
   ↳ Done 2026-11-30: packaged app played 44 s, liked, restarted: still liked, History lists the play. Startup no slower than 0.1.0.
-- [ ] **3.3 Local playlists** — create/rename/delete, add/remove songs, reorder.
+- [x] **3.3 Local playlists** — create/rename/delete, add/remove songs, reorder.
   **Done check:** a playlist survives restart.
+  ↳ Done 2026-11-30: packaged app made a 3-song playlist; after a restart it was there in the same order.
 - [ ] **3.4 Persistent queue** — save queue + position on change (debounced); restore on start (paused).
   **Done check:** close mid-song, reopen → same song and position.
 - [ ] **3.5 Library screen (basic)** — tabs: Songs, Albums, Artists, Playlists; sort + filter options (reuse `DatabaseSortTypes`).

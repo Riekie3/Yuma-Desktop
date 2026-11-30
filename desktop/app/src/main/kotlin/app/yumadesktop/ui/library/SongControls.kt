@@ -29,6 +29,7 @@ import app.yumadesktop.player.Track
 import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.action_like
 import app.yumadesktop.resources.action_remove_like
+import app.yumadesktop.resources.add_to_playlist
 import app.yumadesktop.resources.favorite
 import app.yumadesktop.resources.favorite_border
 import app.yumadesktop.ui.theme.LocalYumaColors
@@ -81,10 +82,18 @@ fun SongMenu(
         if (extra.isEmpty()) content() else YumaMenu({ extra }, content)
         return
     }
+    val dialogs = LocalLibraryDialogs.current
     val liked = isLiked(track.id)
     val likeLabel = stringResource(if (liked) Res.string.action_remove_like else Res.string.action_like)
+    val addLabel = stringResource(Res.string.add_to_playlist)
     YumaMenu(
-        actions = { listOf(MenuAction(likeLabel) { library.likes.toggle(track) }) + extra },
+        actions = {
+            buildList {
+                add(MenuAction(likeLabel) { library.likes.toggle(track) })
+                if (dialogs != null) add(MenuAction(addLabel) { dialogs.addToPlaylist = track })
+                addAll(extra)
+            }
+        },
         content = content,
     )
 }

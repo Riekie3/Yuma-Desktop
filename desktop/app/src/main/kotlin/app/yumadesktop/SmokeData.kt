@@ -20,6 +20,7 @@ private const val TAG = "smoke"
  *
  * - `wait:<seconds>`
  * - `like` the playing song
+ * - `playlist:<name>` makes a playlist of the first three queued songs
  * - `report` writes what is saved to the log
  * - `shot:<page>:<file.png>` draws a page off-screen into a file ([render] does the drawing)
  */
@@ -36,6 +37,8 @@ suspend fun smokeData(
         when (name) {
             "wait" -> delay(value.toLong() * 1000)
             "like" -> player.queue.state.value.current?.let { library.likes.toggle(it.track).join() }
+            "playlist" ->
+                library.playlists.create(value, player.queue.state.value.entries.take(3).map { it.track }).join()
             "report" -> report(player, library)
             "shot" -> render(value.substringBefore(':'), value.substringAfter(':'))
             else -> Log.w(TAG, "Unknown step $step")
@@ -53,6 +56,10 @@ private suspend fun report(
     Log.i(TAG, "Liked (${liked.size}): ${liked.joinToString { it.song.title }}")
     val plays = library.history.events.first()
     Log.i(TAG, "History (${plays.size}): ${plays.joinToString { "${it.song.song.title} ${it.event.playTime / 1000} s" }}")
+    for (playlist in library.playlists.all().first()) {
+        val songs = library.playlists.songs(playlist.id).first()
+        Log.i(TAG, "Playlist '${playlist.playlist.name}' (${songs.size}): ${songs.joinToString { it.song.song.title }}")
+    }
     val queue = player.queue.state.value
     Log.i(
         TAG,

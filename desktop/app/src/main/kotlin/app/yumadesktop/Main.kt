@@ -38,9 +38,15 @@ import app.yumadesktop.search.SearchScreen
 import app.yumadesktop.settings.SettingsStore
 import app.yumadesktop.sponsorblock.SponsorBlockSkipper
 import app.yumadesktop.ui.history.HistoryScreen
+import app.yumadesktop.ui.library.LibraryDialogState
+import app.yumadesktop.ui.library.LibraryDialogs
+import app.yumadesktop.ui.library.LibraryScreen
 import app.yumadesktop.ui.library.LocalLibrary
+import app.yumadesktop.ui.library.LocalLibraryDialogs
+import app.yumadesktop.ui.library.PlaylistScreen
 import app.yumadesktop.ui.settings.SettingsScreen
 import app.yumadesktop.ui.shell.AppShell
+import app.yumadesktop.ui.shell.LocalShellState
 import app.yumadesktop.ui.shell.Navigator
 import app.yumadesktop.ui.shell.PlaceholderScreen
 import app.yumadesktop.ui.shell.Screen
@@ -108,13 +114,20 @@ fun AppContent(
     library: Library? = null,
 ) {
     YumaTheme(theme) {
-        CompositionLocalProvider(LocalLibrary provides library) {
+        val dialogs = remember { LibraryDialogState() }
+        CompositionLocalProvider(LocalLibrary provides library, LocalLibraryDialogs provides dialogs, LocalShellState provides shell) {
+            LibraryDialogs(dialogs)
             AppShell(navigator, player = player, shell = shell, notices = notices, sleepTimer = sleepTimer) { screen ->
                 when {
                     screen == Screen.Search && search != null ->
                         Playing(player) { id, play -> SearchScreen(search, id, play) }
                     screen == Screen.History && library != null ->
                         Playing(player) { id, play -> HistoryScreen(id, play) }
+                    screen == Screen.Library && library != null -> LibraryScreen(navigator::navigate)
+                    screen is Screen.Playlist && library != null ->
+                        Playing(player) { id, play ->
+                            PlaylistScreen(screen.id, id, play, onDeleted = { navigator.back() })
+                        }
                     screen == Screen.Settings && settings != null -> SettingsScreen(settings)
                     else -> PlaceholderScreen(screen)
                 }
@@ -257,7 +270,13 @@ fun main() {
                 }
                 smokeDataSteps?.let { steps ->
                     smokeData(steps, player, library) { page, path ->
-                        val shown = Navigator().apply { screenNamed(page)?.let(::navigate) }
+                        val target =
+                            if (page == "playlist") {
+                                library.playlists.all().first().firstOrNull()?.let { Screen.Playlist(it.id, it.title) }
+                            } else {
+                                screenNamed(page)
+                            }
+                        val shown = Navigator().apply { target?.let(::navigate) }
                         withContext(Dispatchers.Default) {
                             renderToPng(path, settleMillis = 3_000) {
                                 AppContent(theme, shown, search, player, settings = settings, library = library)
