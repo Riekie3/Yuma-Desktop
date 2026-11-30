@@ -238,3 +238,9 @@ Gotchas for tasks 4.1/4.2:
 ## After 2.8–2.12 — steadier tests and saving (2026-11-30)
 - The GitHub build failed on the 2.8 and 2.10 commits, one test each: `MediaSessionTest` (since 2.6, ended a song that was still loading) and `SponsorBlockSkipperTest` (moved before the skipper was watching). The skipper now also waits after a move made while it is still looking up the video.
 - Repeating the tests on a busy computer showed that Windows can refuse to replace the settings file for a moment. Saving now retries and, if it still fails, logs it instead of raising an error in the app.
+
+## 2.13 — v0.1 preview build (2026-11-30, release waiting)
+- The preview is a plain zip of the app folder (`./gradlew :app:previewZip` → `desktop/app/build/preview/`), not an installer: unzip and run. It holds the app, its Java runtime, libmpv, the preview notes (`desktop/packaging/README.txt`) and the GPL licence. About 121 MB zipped, 260 MB unpacked (libmpv 116 MB), over the 90 MB installer target in plan §7.
+- Package version 0.1.0; the runtime now includes the modules Gradle suggests, plus `jdk.httpserver` and `jdk.crypto.ec`.
+- **Done check not passed yet, nothing released.** The unzipped app starts, loads libmpv and opens its window, but this PC's network blocks `music.youtube.com` with a company filter page, for the developer run and `curl` too. The block was not worked around. To finish: on a network that allows it, run the zip until the log shows `Smoke play: PLAYING`, publish the `v0.1.0` pre-release, then download and run that zip.
+

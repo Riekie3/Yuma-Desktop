@@ -162,15 +162,34 @@ compose.desktop {
         // `-PdataDir=<folder>` keeps a check run's settings and logs away from the real ones.
         providers.gradleProperty("dataDir").orNull?.let { jvmArgs += "-Dyuma.dataDir=$it" }
         nativeDistributions {
-            // The stream relay (proxy support) uses the JDK's small web server.
-            modules("jdk.httpserver")
+            // The Java parts the app needs: from `gradlew :app:suggestRuntimeModules`, plus
+            // jdk.httpserver (stream relay) and jdk.crypto.ec (secure connections), which
+            // that check cannot see.
+            modules(
+                "java.instrument", "java.management", "java.net.http", "jdk.crypto.ec",
+                "jdk.dynalink", "jdk.httpserver", "jdk.unsupported",
+            )
             // Files in resources/windows-x64 (libmpv) ship next to the app.
             appResourcesRootDir = nativeResources
             targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             packageName = "Yuma Desktop"
-            packageVersion = "0.0.1"
+            packageVersion = "0.1.0"
             vendor = "Yuma Desktop contributors"
             description = "Unofficial desktop port of YumaPlayer"
         }
     }
 }
+
+// The preview download (task 2.13): the app folder, its notes and the licence in one zip.
+// `./gradlew :app:previewZip` writes build/preview/. The real installer comes in Phase 8.
+tasks.register<Zip>("previewZip") {
+    description = "Zips the runnable app folder for a preview release."
+    group = "distribution"
+    dependsOn("createDistributable")
+    archiveFileName = "YumaDesktop-0.1.0-preview-windows-x64.zip"
+    destinationDirectory = layout.buildDirectory.dir("preview")
+    from(layout.buildDirectory.dir("compose/binaries/main/app"))
+    from(layout.projectDirectory.file("../packaging/README.txt")) { into("Yuma Desktop") }
+    from(layout.projectDirectory.file("../../LICENSE")) { into("Yuma Desktop") }
+}
+

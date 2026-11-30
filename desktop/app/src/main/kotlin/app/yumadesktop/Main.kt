@@ -200,6 +200,11 @@ fun main() {
                         } else {
                             state.isMinimized = true
                             Log.i("app", "Smoke play: window minimised")
+                            delay(8_000)
+                            Log.i(
+                                "app",
+                                "Smoke play: ${player.state.value.status} at ${player.positionMs.value / 1000} s",
+                            )
                         }
                     }
                 }
