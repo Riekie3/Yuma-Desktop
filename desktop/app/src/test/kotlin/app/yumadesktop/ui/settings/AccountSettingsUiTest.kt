@@ -1,0 +1,133 @@
+/*
+ * Yuma Desktop: unofficial desktop port of YumaPlayer.
+ * GPL-3.0 License | Contributors: see git history
+ */
+package app.yumadesktop.ui.settings
+
+import androidx.compose.ui.graphics.asSkiaBitmap
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.runDesktopComposeUiTest
+import app.yumadesktop.AppContent
+import app.yumadesktop.account.AccountStore
+import app.yumadesktop.account.BrowserRuntime
+import app.yumadesktop.account.SignInController
+import app.yumadesktop.settings.SettingsStore
+import app.yumadesktop.ui.shell.Navigator
+import app.yumadesktop.ui.shell.Screen
+import app.yumadesktop.ui.theme.ThemeSettings
+import app.yumadesktop.youtube.AccountApi
+import app.yumadesktop.youtube.YouTubeSession
+import kotlinx.coroutines.runBlocking
+import moe.rukamori.archivetune.innertube.YouTube
+import moe.rukamori.archivetune.innertube.models.AccountInfo
+import moe.rukamori.archivetune.innertube.network.PlaybackAuthState
+import okhttp3.OkHttpClient
+import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.Image
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.util.Locale
+
+@OptIn(ExperimentalTestApi::class)
+class AccountSettingsUiTest {
+    @get:Rule
+    val temp = TemporaryFolder()
+
+    private val settings by lazy { SettingsStore(File(temp.root, "s.preferences_pb")) }
+    private val accounts by lazy { File(temp.root, "accounts") }
+    private val session by lazy {
+        val api =
+            object : AccountApi {
+                override suspend fun dataSyncId() = Result.success("fake-channel")
+
+                override suspend fun accountInfo() = Result.success(AccountInfo("Test Listener", "listener@example.com", "@listener", null))
+            }
+        YouTubeSession(settings, Locale.US, AccountStore(accounts), api) { Result.success("visitor") }
+    }
+    private val signIn by lazy {
+        SignInController(session, BrowserRuntime(File(temp.root, "kcef"), File(temp.root, "profile"), { OkHttpClient() })) {
+            error("no browser in this test")
+        }
+    }
+
+    @After
+    fun tearDown() {
+        signIn.close()
+        runBlocking { settings.close() }
+        YouTube.authState = PlaybackAuthState()
+    }
+
+    private fun ComposeUiTest.shot(name: String) {
+        waitForIdle()
+        // With a dialog open it is its own (last) root, and that is what is pictured.
+        val image = onAllNodes(isRoot()).onLast().captureToImage().asSkiaBitmap()
+        val file = File("build/screenshots/$name.png").apply { parentFile.mkdirs() }
+        file.writeBytes(Image.makeFromBitmap(image).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+    }
+
+    private fun ComposeUiTest.waitForTag(tag: String) =
+        waitUntil(tag, 10_000) { onAllNodes(androidx.compose.ui.test.hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty() }
+
+    @Test
+    fun pasteACookieSeeTheAccountAndSignOut() =
+        runDesktopComposeUiTest(width = 1000, height = 700) {
+            val navigator = Navigator().apply { navigate(Screen.Settings) }
+            setContent { AppContent(ThemeSettings(), navigator, settings = settings, youTube = session, signIn = signIn) }
+            waitForTag("account-sign-in")
+            shot("account-signed-out")
+
+            // Asks before the download, with its size.
+            onNodeWithTag("account-sign-in").performClick()
+            waitForTag("dialog-confirm")
+            onNodeWithTag("dialog-confirm").assertTextEquals("Download")
+            waitUntil("size") { onAllNodes(hasText("268 MB to download", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+            shot("account-download-question")
+            onNodeWithTag("dialog-cancel").performClick()
+            waitUntil("closed") { signIn.state.value == SignInController.State.Idle }
+
+            // Something that isn't a sign-in cookie is refused.
+            onNodeWithTag("account-paste-cookie").performClick()
+            waitForTag("account-cookie-field")
+            onNodeWithTag("account-cookie-field").performTextInput("SID=only; YSC=x")
+            onNodeWithTag("dialog-confirm").performClick()
+            waitForTag("account-problem")
+            onNodeWithTag("account-problem").assertTextContains("not a YouTube sign-in cookie", substring = true)
+            onNodeWithTag("dialog-confirm").performClick()
+
+            // A sign-in cookie works; what was typed stays hidden.
+            onNodeWithTag("account-paste-cookie").performClick()
+            waitForTag("account-cookie-field")
+            onNodeWithTag("account-cookie-field").performTextInput("SAPISID=fake; SID=fake")
+            val onScreen = onNodeWithTag("account-cookie-field").fetchSemanticsNode().config[SemanticsProperties.EditableText]
+            assertFalse(onScreen.text.contains("SAPISID"))
+            onNodeWithTag("dialog-confirm").performClick()
+            waitForTag("account-name")
+            onNodeWithTag("account-name").assertTextEquals("Test Listener")
+            waitUntil("details") { onAllNodes(hasText("listener@example.com", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+            onAllNodes(hasText("Signed in with a pasted cookie")).fetchSemanticsNodes().let { assertEquals(1, it.size) }
+            shot("account-signed-in")
+
+            onNodeWithTag("account-sign-out").performClick()
+            onNodeWithTag("dialog-confirm").performClick()
+            waitForTag("account-sign-in")
+            assertFalse(File(accounts, AccountStore.FILE_NAME).exists())
+            assertNull(YouTube.authState.cookie)
+        }
+}

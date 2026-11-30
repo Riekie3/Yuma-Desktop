@@ -4,6 +4,9 @@
  */
 package app.yumadesktop.di
 
+import app.yumadesktop.account.AccountStore
+import app.yumadesktop.account.BrowserRuntime
+import app.yumadesktop.account.SignInController
 import app.yumadesktop.data.db.MusicDatabase
 import app.yumadesktop.history.DatabaseHistoryStore
 import app.yumadesktop.history.HistoryRecorder
@@ -75,7 +78,13 @@ private fun platformModule(paths: AppPaths) =
 
 private fun youTubeModule() =
     module {
-        single { YouTubeSession(get()) }
+        single { YouTubeSession(get(), accounts = AccountStore(get<AppPaths>().accounts)) }
+        // The sign-in browser (KCEF) loads only when someone signs in.
+        single {
+            val network = get<AppNetwork>()
+            BrowserRuntime(get<AppPaths>().kcef, get<AppPaths>().kcefProfile, http = { network.client })
+        } withOptions { onClose { it?.close() } }
+        single { SignInController(get(), get()) } withOptions { onClose { it?.close() } }
     }
 
 private fun searchModule() =

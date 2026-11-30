@@ -333,3 +333,64 @@ Gotchas for tasks 4.1/4.2:
 - **Done check passed** after the owner approved: `v0.2.0` was published as a pre-release (tag on
   40d30eef), downloaded from GitHub (SHA-256 matched `39d1b6ba…a8c03`), unzipped into an empty folder
   and played for 8 s with the window minimised. Runs are at volume 0, so nobody listened.
+
+## 4.1 — YouTube Music sign-in (2026-11-30)
+- **How it works:** Settings → Account → "Sign in". If the sign-in browser isn't there yet, a
+  question shows its size first (268 MB download, about 420 MB on disk), then a progress bar.
+  A window opens at Google's sign-in page and closes by itself once the YouTube sign-in cookie
+  appears. YouTube is then asked which account it is; name, email, handle and picture show in
+  Settings. "Paste cookie…" (advanced) takes a Cookie header instead (hidden while typed).
+  "Sign out" asks first, deletes the saved account and goes back to signed-out use.
+- **Browser package:** pinned to JetBrains Runtime 25.0.5.1 b508.47, the runtime-only
+  `jbr_jcef` package (281,437,790 bytes), not "latest" and not the 605 MB developer kit KCEF picks
+  by itself. Its SHA-512 is checked before anything is unpacked. The app unpacks it into the
+  layout KCEF expects (`bin` and `lib` side by side, plus KCEF's `install.lock`) and leaves out
+  the Java runtime parts it doesn't use (`lib/modules`, `bin/server`): **415 MB on disk**
+  (563 MB in the 0.8 spike). Download and install took 15–16 s here. Paths: unsafe entries are
+  refused.
+- **Files:** browser in `%APPDATA%\YumaDesktop\kcef`; its own data in `kcef-profile`, emptied at
+  every start of the browser and at app exit (Chromium keeps some files open until the app ends,
+  so what's left goes at the next start); the account in `accounts\youtube.dat`.
+- **Account file:** a short header, then the account encrypted with Windows DPAPI for the
+  current Windows user (no prompts, app-specific extra bytes). It holds the cookie, visitor data,
+  account id (dataSyncId), name, email, handle, picture address and how it was signed in. A file
+  that can't be opened (other user or PC, damaged) is renamed `youtube.dat.unreadable` and the
+  app counts as signed out. One account for now; task 4.3 extends it.
+- **Cookies stay only in the encrypted file:** after a sign-in, and also when it fails or is
+  cancelled, every cookie in the browser is deleted. Never logged: cookie values, account name,
+  email. Logged: steps, the hosts of loaded pages (no paths), cookie *names*, whether the page
+  values were found, error kinds.
+- **Ported:** cookie addresses and merging (`LoginScreen.kt`), `completeLogin` with the account id
+  from YouTube first and the page's second (`YouTubeLoginRepository.kt`), the page-settings
+  pattern (Android's last fallback).
+- ⚠️ **KCEF's `evaluateJavaScript` never answered** and its suspending call can't be cancelled, so
+  the owner's first try hung after Google. The page's HTML is read instead (`getSource`, 3 s
+  limit) for `VISITOR_DATA` and `DATASYNC_ID`. Don't use KCEF's script calls without a callback
+  and a time limit (matters for 4.2 PoToken).
+- ⚠️ **YouTube's account lookup failed for the owner's account** (`accountDataSyncId`,
+  `account/accounts_list`: "Failed to get YouTube DataSyncId"), which stopped the second try.
+  The account id from the page is used then, as Android does. Task 4.3 (account switcher) uses
+  the same lookup: check it there.
+- Google allowed signing in inside the built-in Chromium (no "this browser may not be secure"
+  block) on 2026-11-30. If that changes, "Paste cookie…" still works.
+- **Size (rule 5):** KCEF 0.24 MB + JCEF 5.14 MB + commons-compress 1.04 MB + commons-io 0.49 MB =
+  6.9 MB of jars; the zip grows from 133 to 140 MB. JCEF's Java side is needed to drive Chromium
+  (KCEF was chosen in 0.8). JOGL and gluegen (4.1 MB, only for off-screen browsers) are left out;
+  the windowed browser works without them.
+- **Playback when signed in:** unchanged order (visionOS first, which sends no cookie; the clients
+  that support sign-in get it). A song played signed in (silent check, 9 s).
+- Packaging: the three `--add-opens` flags from 0.8 are in the app's settings; the Java modules
+  list is unchanged (`suggestRuntimeModules`).
+- Check hook: `gradlew :app:run -PdataDir=<temp> -PsmokeSignIn=20` (or `-Dyuma.smokeSignIn=20`)
+  opens the sign-in window off-screen, downloading first if needed, and logs the page hosts.
+  Nobody signs in.
+- Tests (216 in all): DPAPI round trip, account file (nothing readable in it, damaged file),
+  cookie merging, pasted cookies, page settings, sign-in / restart / sign-out / failures with a
+  fake YouTube, browser install from a local server (checksum, layout, unsafe paths), the
+  controller, and the Settings section (pictures in `build/screenshots/account-*.png`).
+- **Done check passed** (packaged app, owner's own data folder): the owner signed in with Google;
+  name and picture showed; after closing and reopening the app, still signed in (owner
+  confirmed). The first two tries failed (the hang, then the missing account id); both fixed
+  above.
+- The preview notes (`desktop/packaging/README.txt`) still say signing in isn't built; they are
+  rewritten with the next preview.

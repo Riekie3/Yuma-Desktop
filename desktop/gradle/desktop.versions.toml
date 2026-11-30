@@ -36,6 +36,8 @@ haze = { module = "dev.chrisbanes.haze:haze", version.ref = "haze" }
 kmpalette-core = { module = "com.kmpalette:kmpalette-core", version.ref = "kmpalette" }
 compottie = { module = "io.github.alexzhirkevich:compottie", version.ref = "compottie" }
 kcef = { module = "dev.datlag:kcef", version.ref = "kcef" }
+# KCEF's own unpacker; the app unpacks the pinned browser itself (task 4.1). Same version KCEF uses.
+commons-compress = { module = "org.apache.commons:commons-compress", version = "1.27.1" }
 jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
 jna-platform = { module = "net.java.dev.jna:jna-platform", version.ref = "jna" }
 vlcj = { module = "uk.co.caprica:vlcj", version.ref = "vlcj" }

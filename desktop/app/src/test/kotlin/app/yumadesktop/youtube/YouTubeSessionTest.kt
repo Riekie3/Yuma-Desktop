@@ -4,6 +4,8 @@
  */
 package app.yumadesktop.youtube
 
+import app.yumadesktop.account.AccountStore
+import app.yumadesktop.account.SignInMethod
 import app.yumadesktop.settings.ContentCountryKey
 import app.yumadesktop.settings.ContentLanguageKey
 import app.yumadesktop.settings.SYSTEM_DEFAULT
@@ -11,9 +13,15 @@ import app.yumadesktop.settings.SettingsStore
 import app.yumadesktop.settings.VisitorDataKey
 import kotlinx.coroutines.runBlocking
 import moe.rukamori.archivetune.innertube.YouTube
+import moe.rukamori.archivetune.innertube.models.AccountInfo
 import moe.rukamori.archivetune.innertube.models.YouTubeLocale
+import moe.rukamori.archivetune.innertube.network.PlaybackAuthState
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -24,6 +32,28 @@ import java.util.Locale
 class YouTubeSessionTest {
     @get:Rule
     val temp = TemporaryFolder()
+
+    @After
+    fun signedOutAgain() {
+        YouTube.authState = PlaybackAuthState()
+    }
+
+    /** Answers like YouTube would for a signed-in cookie. Made-up values only. */
+    private class FakeAccountApi(
+        var info: Result<AccountInfo> =
+            Result.success(AccountInfo("Test Listener", "listener@example.com", "@listener", "https://example.com/a.jpg")),
+    ) : AccountApi {
+        var cookieSeen: String? = null
+
+        override suspend fun dataSyncId(): Result<String> {
+            cookieSeen = YouTube.authState.cookie
+            return Result.success("fake-channel||fake-user")
+        }
+
+        override suspend fun accountInfo() = info
+    }
+
+    private val cookie = "SAPISID=fake-sapisid; SID=fake-sid"
 
     @Test
     fun localeFollowsWindowsWhenSupported() {
@@ -79,6 +109,74 @@ class YouTubeSessionTest {
             online = true
             session.prepare()
             assertEquals("visitor-late", YouTube.visitorData)
+            settings.close()
+        }
+
+    @Test
+    fun signsInSavesAndComesBackAfterRestart() =
+        runBlocking {
+            val settings = SettingsStore(File(temp.root, "in.preferences_pb"))
+            settings.set(VisitorDataKey, "anonymous-visitor")
+            val folder = File(temp.root, "accounts")
+            val api = FakeAccountApi()
+            val session = YouTubeSession(settings, Locale.US, AccountStore(folder), api) { error("no fetch") }
+            session.prepare()
+            assertEquals(AccountState.SignedOut, session.accountState.value)
+
+            val profile = session.signIn(" $cookie ", SignInMethod.BROWSER, visitorData = "page-visitor")
+            assertEquals("Test Listener", profile.name)
+            assertEquals(cookie, api.cookieSeen) // YouTube was asked with the new cookie
+            assertEquals(cookie, YouTube.authState.cookie)
+            assertEquals("page-visitor", YouTube.authState.visitorData)
+            assertTrue(YouTube.authState.hasPlaybackLoginContext)
+            assertTrue(File(folder, AccountStore.FILE_NAME).isFile)
+            assertEquals(AccountState.SignedIn(profile), session.accountState.value)
+
+            // "Restart": a new session reads the saved account, with no visitor lookup.
+            YouTube.authState = PlaybackAuthState()
+            val restarted = YouTubeSession(settings, Locale.US, AccountStore(folder), api) { error("no fetch") }
+            assertEquals(AccountState.Unknown, restarted.accountState.value)
+            restarted.prepare()
+            assertEquals(AccountState.SignedIn(profile), restarted.accountState.value)
+            assertEquals(cookie, YouTube.authState.cookie)
+            assertEquals("page-visitor", YouTube.authState.visitorData)
+            assertTrue(YouTube.authState.hasPlaybackLoginContext)
+
+            restarted.signOut()
+            assertEquals(AccountState.SignedOut, restarted.accountState.value)
+            assertFalse(File(folder, AccountStore.FILE_NAME).exists())
+            assertNull(YouTube.authState.cookie)
+            assertNull(YouTube.authState.dataSyncId)
+            assertEquals("anonymous-visitor", YouTube.authState.visitorData)
+            settings.close()
+        }
+
+    @Test
+    fun failedSignInChangesNothing() =
+        runBlocking {
+            val settings = SettingsStore(File(temp.root, "fail.preferences_pb"))
+            settings.set(VisitorDataKey, "anonymous-visitor")
+            val folder = File(temp.root, "accounts")
+            val api = FakeAccountApi(info = Result.failure(IOException("offline")))
+            val session = YouTubeSession(settings, Locale.US, AccountStore(folder), api) { error("no fetch") }
+            session.prepare()
+            val before = YouTube.authState
+
+            val offline = runCatching { session.signIn(cookie, SignInMethod.PASTED_COOKIE) }.exceptionOrNull()
+            assertEquals(SignInException.Reason.NETWORK, (offline as SignInException).reason)
+            api.info = Result.failure(IllegalStateException("not logged in"))
+            val refused = runCatching { session.signIn(cookie, SignInMethod.PASTED_COOKIE) }.exceptionOrNull()
+            assertEquals(SignInException.Reason.REFUSED, (refused as SignInException).reason)
+            try {
+                session.signIn("SID=only; YSC=x", SignInMethod.PASTED_COOKIE)
+                fail("signed in without a sign-in cookie")
+            } catch (expected: SignInException) {
+                assertEquals(SignInException.Reason.NO_LOGIN_COOKIE, expected.reason)
+            }
+
+            assertEquals(before, YouTube.authState)
+            assertEquals(AccountState.SignedOut, session.accountState.value)
+            assertFalse(File(folder, AccountStore.FILE_NAME).exists())
             settings.close()
         }
 }

@@ -1,0 +1,221 @@
+/*
+ * Yuma Desktop: unofficial desktop port of YumaPlayer.
+ * GPL-3.0 License | Contributors: see git history
+ */
+package app.yumadesktop.account
+
+import app.yumadesktop.platform.Log
+import app.yumadesktop.youtube.SignInException
+import app.yumadesktop.youtube.YouTubeSession
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** What went wrong, in words the Settings page turns into a message. */
+enum class SignInProblem {
+    NO_SPACE,
+    DOWNLOAD_FAILED,
+    BAD_DOWNLOAD,
+    BROWSER_FAILED,
+    RESTART_NEEDED,
+    NO_LOGIN_COOKIE,
+    NO_ACCOUNT_ID,
+    REFUSED,
+    NETWORK,
+    SAVE_FAILED,
+}
+
+/**
+ * Runs the sign-in steps the Settings page shows: asking before the browser download,
+ * downloading, the sign-in window, and checking the account with YouTube. Also the
+ * "paste cookie" way and signing out.
+ */
+class SignInController(
+    private val session: YouTubeSession,
+    private val runtime: BrowserRuntime,
+    private val browserFactory: suspend (BrowserRuntime) -> SignInBrowser = { SignInBrowser.open(it) },
+) {
+    sealed interface State {
+        data object Idle : State
+
+        /** The browser isn't installed: ask first, showing the sizes. */
+        data class ConfirmDownload(
+            val downloadBytes: Long,
+            val installedBytes: Long,
+        ) : State
+
+        data class Downloading(
+            val doneBytes: Long,
+            val totalBytes: Long,
+        ) : State
+
+        /** Checking and unpacking the download, or starting the browser. */
+        data object Preparing : State
+
+        /** The sign-in window is open. */
+        data object InBrowser : State
+
+        /** Asking YouTube which account it is. */
+        data object Checking : State
+
+        data class Failed(
+            val problem: SignInProblem,
+        ) : State
+    }
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var job: Job? = null
+    private val mutableState = MutableStateFlow<State>(State.Idle)
+    private val mutableBrowser = MutableStateFlow<SignInBrowser?>(null)
+
+    val state: StateFlow<State> = mutableState.asStateFlow()
+
+    /** The open sign-in browser, for the window that shows it. */
+    val browser: StateFlow<SignInBrowser?> = mutableBrowser.asStateFlow()
+
+    val isBusy: Boolean
+        get() = state.value !is State.Idle && state.value !is State.Failed
+
+    /** "Sign in": the browser, after asking to download it if it isn't here yet. */
+    fun signInWithBrowser() {
+        if (isBusy) return
+        if (runtime.isInstalled) {
+            launch { openBrowser() }
+        } else {
+            mutableState.value = State.ConfirmDownload(runtime.pkg.downloadBytes, runtime.pkg.installedBytes)
+        }
+    }
+
+    fun confirmDownload() {
+        if (mutableState.value !is State.ConfirmDownload) return
+        launch {
+            mutableState.value = State.Downloading(0, runtime.pkg.downloadBytes)
+            runtime.install(
+                onDownload = { done, total -> mutableState.value = State.Downloading(done, total) },
+                onUnpack = { mutableState.value = State.Preparing },
+            )
+            openBrowser()
+        }
+    }
+
+    /** Signs in with a cookie the user pasted. */
+    fun signInWithCookie(pasted: String) {
+        if (isBusy) return
+        val cookie = cleanPastedCookie(pasted)
+        if (cookie == null) {
+            mutableState.value = State.Failed(SignInProblem.NO_LOGIN_COOKIE)
+            return
+        }
+        launch {
+            mutableState.value = State.Checking
+            session.signIn(cookie, SignInMethod.PASTED_COOKIE)
+        }
+    }
+
+    /** Stops whatever is going on (download, sign-in window) and closes messages. */
+    fun cancel() {
+        job?.cancel()
+        job = null
+        if (mutableBrowser.value != null) {
+            closeBrowser()
+            // A half-finished Google sign-in stays in the browser otherwise.
+            scope.launch { runCatching { runtime.clearCookies() } }
+        }
+        mutableState.value = State.Idle
+    }
+
+    fun signOut() {
+        scope.launch {
+            runCatching {
+                session.signOut()
+                runtime.clearCookies()
+            }.onFailure { Log.w(TAG, "Sign-out did not finish", it) }
+        }
+    }
+
+    /** At app exit. */
+    fun close() {
+        scope.cancel()
+        closeBrowser()
+    }
+
+    private suspend fun openBrowser() {
+        mutableState.value = State.Preparing
+        runtime.start()
+        val browser = browserFactory(runtime)
+        mutableBrowser.value = browser
+        mutableState.value = State.InBrowser
+        try {
+            val captured =
+                try {
+                    browser.awaitSignIn()
+                } finally {
+                    closeBrowser()
+                }
+            mutableState.value = State.Checking
+            session.signIn(captured.cookie, SignInMethod.BROWSER, captured.visitorData, captured.dataSyncId)
+        } finally {
+            // The app keeps its own encrypted copy only; also when this failed or was stopped.
+            withContext(NonCancellable) { runCatching { runtime.clearCookies() } }
+        }
+    }
+
+    private fun closeBrowser() {
+        val open = mutableBrowser.value ?: return
+        mutableBrowser.value = null // the window goes first
+        open.close()
+    }
+
+    private fun launch(block: suspend () -> Unit) {
+        job?.cancel()
+        job =
+            scope.launch {
+                try {
+                    block()
+                    mutableState.value = State.Idle
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Throwable) {
+                    val problem = problemOf(error)
+                    // Messages only: they never hold cookies.
+                    Log.w(TAG, "Sign-in failed: $problem (${error.javaClass.simpleName}: ${error.message})")
+                    mutableState.value = State.Failed(problem)
+                }
+            }
+    }
+
+    private fun problemOf(error: Throwable): SignInProblem =
+        when (error) {
+            is BrowserInstallException ->
+                when (error.reason) {
+                    BrowserInstallException.Reason.NO_SPACE -> SignInProblem.NO_SPACE
+                    BrowserInstallException.Reason.NETWORK -> SignInProblem.DOWNLOAD_FAILED
+                    BrowserInstallException.Reason.BAD_DOWNLOAD -> SignInProblem.BAD_DOWNLOAD
+                    BrowserInstallException.Reason.START_FAILED -> SignInProblem.BROWSER_FAILED
+                    BrowserInstallException.Reason.RESTART_NEEDED -> SignInProblem.RESTART_NEEDED
+                }
+            is SignInException ->
+                when (error.reason) {
+                    SignInException.Reason.NO_LOGIN_COOKIE -> SignInProblem.NO_LOGIN_COOKIE
+                    SignInException.Reason.NO_ACCOUNT_ID -> SignInProblem.NO_ACCOUNT_ID
+                    SignInException.Reason.REFUSED -> SignInProblem.REFUSED
+                    SignInException.Reason.NETWORK -> SignInProblem.NETWORK
+                    SignInException.Reason.SAVE_FAILED -> SignInProblem.SAVE_FAILED
+                }
+            is java.io.IOException -> SignInProblem.DOWNLOAD_FAILED
+            else -> SignInProblem.BROWSER_FAILED
+        }
+
+    private companion object {
+        const val TAG = "account"
+    }
+}

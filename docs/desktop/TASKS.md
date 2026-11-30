@@ -163,8 +163,9 @@ Rules: `/CLAUDE.md`. Why each choice was made: `DESKTOP-PLAN.md`.
 
 ## Phase 4 — Accounts & sync
 
-- [ ] **4.1 YouTube Music login** [Opus] — "Sign in" opens KCEF (downloaded on first use, with a progress bar and size shown first) at the Google sign-in page. After sign-in, read the `music.youtube.com` cookies, store them encrypted with Windows DPAPI in `%APPDATA%\YumaDesktop\accounts`. Advanced option: paste cookie. Never log cookies.
+- [x] **4.1 YouTube Music login** [Opus] — "Sign in" opens KCEF (downloaded on first use, with a progress bar and size shown first) at the Google sign-in page. After sign-in, read the `music.youtube.com` cookies, store them encrypted with Windows DPAPI in `%APPDATA%\YumaDesktop\accounts`. Advanced option: paste cookie. Never log cookies.
   **Done check:** after sign-in the account name/avatar shows; restart keeps you signed in.
+  ↳ 2026-11-30: KCEF sign-in (pinned 268 MB browser, SHA-512 checked, 415 MB on disk) + paste cookie; account DPAPI-encrypted in accounts\youtube.dat. Owner signed in: name and picture showed and stayed after a restart. Account id comes from the page (YouTube's lookup failed). See DECISIONS.md "4.1".
 - [ ] **4.2 PoToken** [Opus] — port `A/utils/potoken/` + `app/src/main/assets/po_token.html`, running BotGuard in the KCEF page. Respect the upstream settings (`WebClientPoTokenEnabled`, `UseVisitorData`).
   **Done check:** signed-in playback works for 5 songs in a row without 403 errors.
 - [ ] **4.3 Multiple accounts** — account switcher (upstream `SavedAccounts`), per-account cookies.

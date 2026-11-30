@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import app.yumadesktop.account.SignInController
 import app.yumadesktop.player.AudioOptions
 import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.audio_normalization
@@ -49,6 +50,7 @@ import app.yumadesktop.settings.SponsorBlockEnabledKey
 import app.yumadesktop.sponsorblock.SponsorBlockSettings
 import app.yumadesktop.stream.AudioQuality
 import app.yumadesktop.stream.AudioQualityKey
+import app.yumadesktop.youtube.YouTubeSession
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -56,11 +58,16 @@ import org.jetbrains.compose.resources.stringResource
  * and used from then on.
  */
 @Composable
-fun SettingsScreen(settings: SettingsStore) {
+fun SettingsScreen(
+    settings: SettingsStore,
+    youTube: YouTubeSession? = null,
+    signIn: SignInController? = null,
+) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("settings-list").padding(horizontal = 24.dp),
     ) {
         Column(Modifier.widthIn(max = 640.dp)) {
+            if (youTube != null && signIn != null) AccountSettings(youTube, signIn)
             SettingsSection(stringResource(Res.string.desktop_playback))
             SwitchSetting(
                 settings = settings,

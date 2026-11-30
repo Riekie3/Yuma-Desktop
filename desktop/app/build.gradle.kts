@@ -32,6 +32,13 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.compose.reorderable) // drag to reorder the queue (task 2.5)
     implementation(dlibs.jna)
+    // The sign-in browser (task 4.1): Chromium itself is downloaded on first use, only the
+    // Java side ships (DECISIONS 4.1). JOGL draws off-screen browsers, which the app doesn't use.
+    implementation(dlibs.kcef) {
+        exclude(group = "org.jogamp.jogl")
+        exclude(group = "org.jogamp.gluegen")
+    }
+    implementation(dlibs.commons.compress)
     // The music database (task 3.1): Room with its own SQLite build, plus the library upstream
     // uses to make playlist and artist ids.
     implementation(dlibs.room.runtime)
@@ -166,6 +173,12 @@ compose.resources {
 compose.desktop {
     application {
         mainClass = "app.yumadesktop.MainKt"
+        // The sign-in browser (KCEF) reaches into Java's window code (task 0.8).
+        jvmArgs(
+            "--add-opens", "java.desktop/sun.awt=ALL-UNNAMED",
+            "--add-opens", "java.desktop/java.awt.peer=ALL-UNNAMED",
+            "--add-opens", "java.desktop/sun.awt.windows=ALL-UNNAMED",
+        )
         // `./gradlew :app:run -PsmokeTest=8` opens the window and closes it after 8 s.
         providers.gradleProperty("smokeTest").orNull?.let { jvmArgs += "-Dyuma.smokeTest=$it" }
         providers.gradleProperty("smokeShot").orNull?.let { jvmArgs += "-Dyuma.smokeShot=$it" }
@@ -173,6 +186,8 @@ compose.desktop {
         providers.gradleProperty("smokePlay").orNull?.let { jvmArgs += "-Dyuma.smokePlay=$it" }
         // `-PsmokeKeys=true` (with smokePlay) presses every shortcut in the window (task 2.7 check).
         providers.gradleProperty("smokeKeys").orNull?.let { jvmArgs += "-Dyuma.smokeKeys=$it" }
+        // `-PsmokeSignIn=20` opens the sign-in window off-screen for 20 s (task 4.1 check).
+        providers.gradleProperty("smokeSignIn").orNull?.let { jvmArgs += "-Dyuma.smokeSignIn=$it" }
         // `-PdataDir=<folder>` keeps a check run's settings and logs away from the real ones.
         providers.gradleProperty("dataDir").orNull?.let { jvmArgs += "-Dyuma.dataDir=$it" }
         nativeDistributions {

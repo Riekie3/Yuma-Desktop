@@ -15,6 +15,12 @@ class AppPaths(val root: File) {
     val cache = File(root, "cache")
     val logs = File(root, "logs")
     val kcef = File(root, "kcef")
+
+    /** The sign-in browser's own data; emptied at every start and close (task 4.1). */
+    val kcefProfile = File(root, "kcef-profile")
+
+    /** Signed-in accounts, encrypted (task 4.1). Created on the first sign-in. */
+    val accounts = File(root, "accounts")
     val settingsFile = File(root, "settings.preferences_pb")
 
     fun createDirectories() {

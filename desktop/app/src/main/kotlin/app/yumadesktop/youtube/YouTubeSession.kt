@@ -4,10 +4,16 @@
  * GPL-3.0 License | Contributors: see git history
  *
  * Ported from app/src/main/kotlin/moe/rukamori/archivetune/App.kt and
- * app/init/AppAsyncInitializer.kt @ 525b6cf (locale and visitor data setup).
+ * app/init/AppAsyncInitializer.kt @ 525b6cf (locale and visitor data setup), and
+ * app/src/main/kotlin/moe/rukamori/archivetune/auth/YouTubeLoginRepository.kt @ 525b6cf
+ * (completeLogin, resolveRequiredDataSyncId).
  */
 package app.yumadesktop.youtube
 
+import app.yumadesktop.account.AccountProfile
+import app.yumadesktop.account.AccountStore
+import app.yumadesktop.account.SignInMethod
+import app.yumadesktop.account.YouTubeAccount
 import app.yumadesktop.platform.Log
 import app.yumadesktop.settings.ContentCountryKey
 import app.yumadesktop.settings.ContentLanguageKey
@@ -16,11 +22,18 @@ import app.yumadesktop.settings.SettingsStore
 import app.yumadesktop.settings.VisitorDataKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.innertube.YouTube
+import moe.rukamori.archivetune.innertube.models.AccountInfo
 import moe.rukamori.archivetune.innertube.models.YouTubeLocale
+import moe.rukamori.archivetune.innertube.network.PlaybackAuthState
+import moe.rukamori.archivetune.innertube.utils.hasYouTubeLoginCookie
+import java.io.IOException
 import java.util.Locale
 
 /**
@@ -46,15 +59,75 @@ fun contentLocale(
 }
 
 /**
- * Gets the shared [YouTube] client ready for use without signing in.
- * Call [prepare] before every request: it is cheap once the visitor data is known.
+ * The YouTube Music account checks done while signing in. [YouTubeAccountApi] asks YouTube;
+ * tests use their own.
+ */
+interface AccountApi {
+    suspend fun dataSyncId(): Result<String>
+
+    suspend fun accountInfo(): Result<AccountInfo>
+}
+
+object YouTubeAccountApi : AccountApi {
+    override suspend fun dataSyncId() = YouTube.accountDataSyncId()
+
+    override suspend fun accountInfo() = YouTube.accountInfo()
+}
+
+/** Whether someone is signed in to YouTube Music. */
+sealed interface AccountState {
+    /** The saved account has not been read yet. */
+    data object Unknown : AccountState
+
+    data object SignedOut : AccountState
+
+    data class SignedIn(
+        val profile: AccountProfile,
+    ) : AccountState
+}
+
+class SignInException(
+    val reason: Reason,
+    message: String,
+    cause: Throwable? = null,
+) : Exception(message, cause) {
+    enum class Reason {
+        /** No YouTube sign-in cookie (`SAPISID` or similar) in what was given. */
+        NO_LOGIN_COOKIE,
+
+        /** YouTube did not say which account (channel) the cookie belongs to. */
+        NO_ACCOUNT_ID,
+
+        /** YouTube did not accept the cookie, or answered something unexpected. */
+        REFUSED,
+
+        /** YouTube could not be reached. */
+        NETWORK,
+
+        /** The account could not be saved on this PC. */
+        SAVE_FAILED,
+    }
+}
+
+/**
+ * Gets the shared [YouTube] client ready: signed in with the saved account (task 4.1), or as
+ * an anonymous visitor. Call [prepare] before every request: it is cheap once done.
+ * Signing in and out goes through here too, so the account never changes mid-preparation.
  */
 class YouTubeSession(
     private val settings: SettingsStore,
     private val systemLocale: Locale = Locale.getDefault(),
+    private val accounts: AccountStore? = null,
+    private val accountApi: AccountApi = YouTubeAccountApi,
     private val fetchVisitorData: suspend () -> Result<String> = { YouTube.visitorData() },
 ) {
     private val mutex = Mutex()
+    private var accountRead = false
+    private var account: YouTubeAccount? = null
+    private val mutableAccountState = MutableStateFlow<AccountState>(AccountState.Unknown)
+
+    /** Who is signed in; [AccountState.Unknown] until [prepare] or [loadAccount] ran. */
+    val accountState: StateFlow<AccountState> = mutableAccountState.asStateFlow()
 
     suspend fun prepare() {
         mutex.withLock {
@@ -65,9 +138,131 @@ class YouTubeSession(
                         settings.get(ContentCountryKey),
                         settings.get(ContentLanguageKey),
                     )
-                YouTube.visitorData = settings.get(VisitorDataKey)?.takeIf { it.isUsable() } ?: newVisitorData()
+                val signedIn = applySavedAccount()
+                if (!signedIn) {
+                    YouTube.visitorData = settings.get(VisitorDataKey)?.takeIf { it.isUsable() } ?: newVisitorData()
+                }
             }
         }
+    }
+
+    /** Reads the saved account (the first time only) and signs the client in with it. No network. */
+    suspend fun loadAccount() {
+        mutex.withLock { withContext(Dispatchers.IO) { applySavedAccount() } }
+    }
+
+    /**
+     * Signs in with a YouTube [cookie] header, as Android's `completeLogin` does: asks YouTube
+     * which account it belongs to and for the account's name and picture, then saves it
+     * (encrypted). On failure nothing changes. [visitorData] and [dataSyncId] are what the
+     * sign-in page said, if it said anything.
+     */
+    suspend fun signIn(
+        cookie: String,
+        method: SignInMethod,
+        visitorData: String? = null,
+        dataSyncId: String? = null,
+    ): AccountProfile =
+        mutex.withLock {
+            withContext(Dispatchers.IO) {
+                val cleanCookie = cookie.trim()
+                if (!hasYouTubeLoginCookie(cleanCookie)) {
+                    throw SignInException(SignInException.Reason.NO_LOGIN_COOKIE, "No YouTube sign-in cookie")
+                }
+                applySavedAccount() // read the old file first, so it can't come back over the new one
+                val before = YouTube.authState
+                try {
+                    val initial =
+                        before
+                            .copy(
+                                cookie = cleanCookie,
+                                visitorData = visitorData?.takeIf { it.isUsable() } ?: before.visitorData,
+                                dataSyncId = dataSyncId,
+                            ).normalized()
+                    YouTube.authState = initial
+                    val accountId =
+                        accountApi
+                            .dataSyncId()
+                            .getOrElse { error ->
+                                rethrowIfCancelled(error)
+                                Log.w(TAG, "Account id lookup failed: ${describe(error)}")
+                                null
+                            }.normalizedDataSyncId()
+                            ?: initial.dataSyncId?.also { Log.i(TAG, "Using the account id from the sign-in page") }
+                            ?: throw SignInException(SignInException.Reason.NO_ACCOUNT_ID, "YouTube did not name the account")
+                    val resolved = initial.copy(dataSyncId = accountId).normalized()
+                    YouTube.authState = resolved
+                    val info =
+                        accountApi.accountInfo().getOrElse { error ->
+                            rethrowIfCancelled(error)
+                            Log.w(TAG, "Account details lookup failed: ${describe(error)}")
+                            throw if (error.isNetworkFailure()) {
+                                SignInException(SignInException.Reason.NETWORK, "Could not reach YouTube", error)
+                            } else {
+                                SignInException(SignInException.Reason.REFUSED, "YouTube did not accept the sign-in", error)
+                            }
+                        }
+                    val signedIn =
+                        YouTubeAccount(
+                            cookie = cleanCookie,
+                            visitorData = resolved.visitorData,
+                            dataSyncId = accountId,
+                            name = info.name,
+                            email = info.email?.takeIf { it.isNotBlank() },
+                            channelHandle = info.channelHandle?.takeIf { it.isNotBlank() },
+                            thumbnailUrl = info.thumbnailUrl?.takeIf { it.isNotBlank() },
+                            method = method,
+                            signedInAtMs = System.currentTimeMillis(),
+                        )
+                    try {
+                        accounts?.save(signedIn)
+                    } catch (error: IOException) {
+                        throw SignInException(SignInException.Reason.SAVE_FAILED, "Could not save the account", error)
+                    }
+                    account = signedIn
+                    publish()
+                    Log.i(TAG, "Signed in to YouTube Music (${method.name.lowercase()})")
+                    signedIn.profile
+                } catch (error: Throwable) {
+                    YouTube.authState = before
+                    throw error
+                }
+            }
+        }
+
+    /** Forgets the account on this PC and goes back to the anonymous visitor. */
+    suspend fun signOut() {
+        mutex.withLock {
+            withContext(Dispatchers.IO) {
+                accounts?.delete()
+                account = null
+                accountRead = true
+                publish()
+                val visitor = settings.get(VisitorDataKey)?.takeIf { it.isUsable() }
+                YouTube.authState = YouTube.authState.copy(cookie = null, dataSyncId = null, visitorData = visitor)
+                Log.i(TAG, "Signed out of YouTube Music")
+            }
+        }
+    }
+
+    /** Signs the client in with the saved account, if there is one. Holds [mutex]. */
+    private fun applySavedAccount(): Boolean {
+        if (!accountRead) {
+            account = accounts?.load()
+            accountRead = true
+            publish()
+        }
+        val saved = account ?: return false
+        val wanted =
+            YouTube.authState
+                .copy(cookie = saved.cookie, visitorData = saved.visitorData, dataSyncId = saved.dataSyncId)
+                .normalized()
+        if (YouTube.authState != wanted) YouTube.authState = wanted
+        return true
+    }
+
+    private fun publish() {
+        mutableAccountState.value = account?.let { AccountState.SignedIn(it.profile) } ?: AccountState.SignedOut
     }
 
     /**
@@ -78,10 +273,38 @@ class YouTubeSession(
         val result = fetchVisitorData()
         result.exceptionOrNull()?.let { error ->
             if (error is CancellationException) throw error
-            Log.w("youtube", "Could not get visitor data", error)
+            Log.w(TAG, "Could not get visitor data", error)
         }
         return result.getOrNull()?.takeIf { it.isUsable() }?.also { settings.set(VisitorDataKey, it) }
     }
 
     private fun String.isUsable() = isNotBlank() && this != "null"
+
+    private fun String?.normalizedDataSyncId(): String? = PlaybackAuthState(dataSyncId = this).normalized().dataSyncId
+
+    private fun rethrowIfCancelled(error: Throwable): Nothing? {
+        if (error is CancellationException) throw error
+        return null
+    }
+
+    /**
+     * An error for the log: its kind and the start of its message. Parser messages can quote
+     * the answer, which may hold the account's name, so that part is cut off.
+     */
+    private fun describe(error: Throwable): String {
+        val message =
+            error.message
+                ?.substringBefore("JSON input")
+                ?.lineSequence()
+                ?.firstOrNull()
+                ?.take(160)
+                .orEmpty()
+        return "${error.javaClass.simpleName}: $message"
+    }
+
+    private fun Throwable.isNetworkFailure(): Boolean = generateSequence(this) { it.cause }.any { it is IOException }
+
+    private companion object {
+        const val TAG = "youtube"
+    }
 }

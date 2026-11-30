@@ -9,7 +9,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.DpSize
@@ -50,6 +52,7 @@ import app.yumadesktop.ui.library.LocalLibrary
 import app.yumadesktop.ui.library.LocalLibraryDialogs
 import app.yumadesktop.ui.library.PlaylistScreen
 import app.yumadesktop.ui.settings.SettingsScreen
+import app.yumadesktop.ui.settings.SignInWindow
 import app.yumadesktop.ui.shell.AppShell
 import app.yumadesktop.ui.shell.LocalShellState
 import app.yumadesktop.ui.shell.Navigator
@@ -60,6 +63,8 @@ import app.yumadesktop.ui.shell.handleShortcut
 import app.yumadesktop.ui.theme.ThemeSettings
 import app.yumadesktop.ui.theme.YumaTheme
 import app.yumadesktop.ui.theme.themeSettings
+import app.yumadesktop.account.BrowserRuntime
+import app.yumadesktop.account.SignInController
 import app.yumadesktop.youtube.YouTubeSession
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
@@ -106,6 +111,13 @@ private val smokeDataSteps: String? = System.getProperty("yuma.smokeData")
 /** See [perfRun]. */
 private val perfRunQuery: String? = System.getProperty("yuma.perfRun")
 
+/**
+ * `-Dyuma.smokeSignIn=<seconds>` opens Settings and the sign-in window (downloading the
+ * browser first if needed, without asking), keeps it open that long off-screen, then closes the
+ * app. The log shows which pages loaded (hosts only). Nobody signs in (task 4.1 check).
+ */
+private val smokeSignInSeconds: Long? = System.getProperty("yuma.smokeSignIn")?.toLongOrNull()
+
 @Composable
 fun AppContent(
     theme: ThemeSettings = ThemeSettings(),
@@ -117,6 +129,8 @@ fun AppContent(
     notices: Notices? = null,
     sleepTimer: SleepTimer? = null,
     library: Library? = null,
+    youTube: YouTubeSession? = null,
+    signIn: SignInController? = null,
 ) {
     YumaTheme(theme) {
         val dialogs = remember { LibraryDialogState() }
@@ -153,7 +167,7 @@ fun AppContent(
                         Playing(player) { id, play ->
                             PlaylistScreen(screen.id, id, play, onDeleted = { navigator.back() })
                         }
-                    screen == Screen.Settings && settings != null -> SettingsScreen(settings)
+                    screen == Screen.Settings && settings != null -> SettingsScreen(settings, youTube, signIn)
                     else -> PlaceholderScreen(screen)
                 }
             }
@@ -275,9 +289,12 @@ fun main() {
     // Started once the window shows (below): they open the database, which would delay it.
     var history: HistoryRecorder? = null
     var savedQueue: QueuePersistence? = null
+    // Created with them, after the window: shown in Settings, the browser loads only on sign-in.
+    var signIn by mutableStateOf<SignInController?>(null)
+    val youTube = koin.get<YouTubeSession>()
     // Connect to YouTube Music in the background so the first search is quick.
     CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-        runCatching { koin.get<YouTubeSession>().prepare() }
+        runCatching { youTube.prepare() }
             .onFailure { Log.w("youtube", "Could not prepare the YouTube session", it) }
     }
 
@@ -293,7 +310,11 @@ fun main() {
         ) {
             window.minimumSize = java.awt.Dimension(900, 600)
             val theme by remember { settings.themeSettings }.collectAsState(initialTheme)
-            AppContent(theme, navigator, search, player, shell, settings, notices, sleepTimer, library)
+            AppContent(theme, navigator, search, player, shell, settings, notices, sleepTimer, library, youTube, signIn)
+            signIn?.let { controller ->
+                val browser by controller.browser.collectAsState()
+                browser?.let { SignInWindow(it, theme, onCloseRequest = controller::cancel, offScreen = smokeSignInSeconds != null) }
+            }
             LaunchedEffect(Unit) {
                 withFrameNanos {} // first frame drawn
                 val ms = (System.nanoTime() - startNanos) / 1_000_000
@@ -302,6 +323,8 @@ fun main() {
                 history = koin.get<HistoryRecorder>() // records what is played from now on
                 savedQueue = koin.get<QueuePersistence>() // brings the last queue back, paused
                 koin.get<BlockedArtistEvictor>() // keeps blocked artists out of the queue
+                signIn = koin.get<SignInController>()
+                launch(Dispatchers.IO) { runCatching { koin.get<BrowserRuntime>().removeLeftovers() } }
                 // Media keys and the Windows volume overlay; connecting takes a moment, so not on the UI thread.
                 val hwnd = runCatching { Native.getWindowPointer(window) }.getOrNull()
                 withContext(Dispatchers.IO) { systemMediaControls(hwnd, media::onButton) }?.let(media::attach)
@@ -341,7 +364,16 @@ fun main() {
                             }
                         val shown = Navigator().apply { target?.let(::navigate) }
                         renderInApp(path, settleMillis = 3_000) {
-                            AppContent(theme, shown, search, player, settings = settings, library = library)
+                            AppContent(
+                                theme,
+                                shown,
+                                search,
+                                player,
+                                settings = settings,
+                                library = library,
+                                youTube = youTube,
+                                signIn = signIn,
+                            )
                         }
                         Log.i("app", "Screenshot saved: $path")
                     }
@@ -352,6 +384,10 @@ fun main() {
                     runCatching { renderToPng(path) { AppContent(theme) } }
                         .onSuccess { Log.i("app", "Screenshot saved: $path") }
                         .onFailure { Log.e("app", "Screenshot failed", it) }
+                }
+                smokeSignInSeconds?.let { seconds ->
+                    smokeSignIn(signIn!!, seconds) { navigator.navigate(Screen.Settings) }
+                    exitApplication()
                 }
                 perfRunQuery?.let { query ->
                     perfRun(query, navigator, search, player) { state.isMinimized = it }
