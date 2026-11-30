@@ -330,4 +330,6 @@ Gotchas for tasks 4.1/4.2:
 - The owner asked for the slower start to be fixed first: the database now waits for the first
   picture (PERFORMANCE.md). The zip was rebuilt; 201 tests passed, and the new zip played, kept
   the queue, a like and the history over restarts, and started 0.1 s behind 0.1.0.
-- Publishing the GitHub pre-release waits for the owner's approval.
+- **Done check passed** after the owner approved: `v0.2.0` was published as a pre-release (tag on
+  40d30eef), downloaded from GitHub (SHA-256 matched `39d1b6ba…a8c03`), unzipped into an empty folder
+  and played for 8 s with the window minimised. Runs are at volume 0, so nobody listened.

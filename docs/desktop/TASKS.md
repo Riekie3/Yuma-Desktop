@@ -157,8 +157,9 @@ Rules: `/CLAUDE.md`. Why each choice was made: `DESKTOP-PLAN.md`.
 - [x] **3.7 Playlist tags + speed dial** — port `A/playlisttags/` and the speed-dial feature (`SpeedDialSongIds`).
   **Done check:** tag a playlist and filter by it; pin a song to speed dial.
   ↳ Playlist tags with filtering, speed dial on Home and pinned playlists in the sidebar; packaged app kept tag and pinned song over a restart; 201 tests pass
-- [ ] **3.8 v0.2 preview** — as in 2.13 [Owner].
+- [x] **3.8 v0.2 preview** — as in 2.13 [Owner].
   **Done check:** as in 2.13.
+  ↳ v0.2.0 pre-release published; the zip downloaded from GitHub matched its SHA-256 and played on this PC (log PLAYING at 8 s, volume 0)
 
 ## Phase 4 — Accounts & sync
 
