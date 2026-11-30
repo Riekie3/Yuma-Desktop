@@ -85,6 +85,7 @@ import app.yumadesktop.resources.volume_off
 import app.yumadesktop.resources.volume_up
 import app.yumadesktop.search.formatDuration
 import app.yumadesktop.ui.images.SongArtwork
+import app.yumadesktop.ui.library.LikeButton
 import app.yumadesktop.ui.theme.LocalYumaColors
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -205,7 +206,7 @@ private fun SongInfo(
                 maxLines = 1,
             )
         } else {
-            Column {
+            Column(Modifier.weight(1f, fill = false)) {
                 Text(
                     track.title,
                     style = MaterialTheme.typography.bodyLarge,
@@ -233,6 +234,8 @@ private fun SongInfo(
                     )
                 }
             }
+            Spacer(Modifier.width(4.dp))
+            LikeButton(track)
         }
     }
 }

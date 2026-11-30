@@ -36,6 +36,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.yumadesktop.player.Track
+import app.yumadesktop.player.toTrack
 import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.album
 import app.yumadesktop.resources.artist
@@ -47,6 +49,8 @@ import app.yumadesktop.resources.explicit
 import app.yumadesktop.resources.music_note
 import app.yumadesktop.resources.queue_music
 import app.yumadesktop.ui.images.resizeThumbnail
+import app.yumadesktop.ui.library.LikeButton
+import app.yumadesktop.ui.library.SongMenu
 import app.yumadesktop.ui.theme.LocalYumaColors
 import coil3.compose.AsyncImage
 import moe.rukamori.archivetune.innertube.models.AlbumItem
@@ -70,13 +74,29 @@ fun formatDuration(seconds: Int): String {
 
 /**
  * One search result. [onClick] is null for results that cannot be opened yet (album, artist and
- * playlist pages come later). [playing] marks the song in the player.
+ * playlist pages come later). [playing] marks the song in the player. Songs have a heart and a
+ * right-click menu.
  */
 @Composable
 fun ResultRow(
     item: YTItem,
     onClick: (() -> Unit)? = null,
     playing: Boolean = false,
+) {
+    if (item is SongItem) {
+        val track = remember(item) { item.toTrack() }
+        SongMenu(track) { ResultContent(item, onClick, playing, track) }
+    } else {
+        ResultContent(item, onClick, playing, null)
+    }
+}
+
+@Composable
+private fun ResultContent(
+    item: YTItem,
+    onClick: (() -> Unit)?,
+    playing: Boolean,
+    track: Track?,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
@@ -123,6 +143,10 @@ fun ResultRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+        if (track != null) {
+            Spacer(Modifier.width(8.dp))
+            LikeButton(track, offer = hovered)
         }
         val duration = (item as? SongItem)?.duration
         if (duration != null) {

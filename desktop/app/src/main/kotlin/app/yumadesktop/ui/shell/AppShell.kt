@@ -57,6 +57,7 @@ import app.yumadesktop.resources.desktop_library
 import app.yumadesktop.resources.desktop_library_empty
 import app.yumadesktop.resources.desktop_lyrics_empty
 import app.yumadesktop.resources.desktop_playlist_empty
+import app.yumadesktop.resources.history
 import app.yumadesktop.resources.home
 import app.yumadesktop.resources.lyrics
 import app.yumadesktop.resources.search
@@ -263,6 +264,7 @@ private fun screenTitle(screen: Screen): String =
         Screen.Home -> stringResource(Res.string.home)
         Screen.Search -> stringResource(Res.string.search)
         Screen.Library -> stringResource(Res.string.desktop_library)
+        Screen.History -> stringResource(Res.string.history)
         Screen.Lyrics -> stringResource(Res.string.lyrics)
         Screen.Settings -> stringResource(Res.string.settings)
         is Screen.Playlist -> screen.title
@@ -274,7 +276,7 @@ fun PlaceholderScreen(screen: Screen) {
     val message =
         when (screen) {
             Screen.Home -> stringResource(Res.string.desktop_home_empty)
-            Screen.Search, Screen.Settings -> ""
+            Screen.Search, Screen.Settings, Screen.History -> ""
             Screen.Library -> stringResource(Res.string.desktop_library_empty)
             Screen.Lyrics -> stringResource(Res.string.desktop_lyrics_empty)
             is Screen.Playlist -> stringResource(Res.string.desktop_playlist_empty)

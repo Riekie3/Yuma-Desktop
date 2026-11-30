@@ -50,6 +50,10 @@ data class PlayerState(
     /** Whether the user wants sound: true while a song loads, unless they pressed pause. */
     val playRequested: Boolean = false,
     val problem: PlaybackProblem? = null,
+    /** The song in the player, if any. */
+    val track: Track? = null,
+    /** Goes up when a play begins; a retry or reconnect of the same play keeps it (for the history). */
+    val playNumber: Int = 0,
 ) {
     /** True when the main button should offer "pause" rather than "play". */
     val showsPause: Boolean
@@ -87,6 +91,7 @@ class PlayerController(
     private var volumeBeforeMute = 1f
     private var saveVolumeJob: Job? = null
     private var userSeeks = 0
+    private var playNumber = 0
     private var fade = 1f
     private var onSongEndPause: (() -> Unit)? = null
     private var audioOptions = AudioOptions()
@@ -163,9 +168,10 @@ class PlayerController(
                 resolving -> playRequested = !playRequested
                 // Stopped, finished or failed: start the current song (again).
                 status == PlaybackStatus.IDLE || status == PlaybackStatus.ENDED -> {
-                    if (problem != null) queue.state.value.current?.let { streams.invalidate(it.track.id) }
+                    val failed = problem != null
+                    if (failed) queue.state.value.current?.let { streams.invalidate(it.track.id) }
                     songsSkippedInRow = 0
-                    loadCurrent()
+                    loadCurrent(samePlay = failed)
                     return@synchronized
                 }
                 playRequested -> {
@@ -199,7 +205,7 @@ class PlayerController(
             val open = resolving || (status != PlaybackStatus.IDLE && status != PlaybackStatus.ENDED)
             if (queue.state.value.current == null || !open) return@synchronized
             songsSkippedInRow = 0
-            loadCurrent(startMs = lastPlayedMs, play = playRequested)
+            loadCurrent(startMs = lastPlayedMs, play = playRequested, samePlay = true)
         }
 
     fun next() =
@@ -250,7 +256,7 @@ class PlayerController(
             val status = mutableState.value.status
             userSeeks++
             if (current == null || status == PlaybackStatus.IDLE || status == PlaybackStatus.ENDED) {
-                loadCurrent(startMs = target)
+                loadCurrent(startMs = target, samePlay = status != PlaybackStatus.ENDED)
             } else {
                 mutablePosition.value = target
                 lastPlayedMs = target
@@ -376,8 +382,10 @@ class PlayerController(
         startMs: Long = 0,
         play: Boolean = true,
         retry: Boolean = false,
+        samePlay: Boolean = retry,
     ) {
         val entry = queue.state.value.current ?: return
+        if (!samePlay) playNumber++
         retried = retry
         loadStartMs = startMs
         lastPlayedMs = startMs
@@ -533,7 +541,7 @@ class PlayerController(
                 problem != null -> PlaybackStatus.IDLE
                 else -> engine?.status?.value ?: PlaybackStatus.IDLE
             }
-        mutableState.value = PlayerState(status, playRequested, problem)
+        mutableState.value = PlayerState(status, playRequested, problem, queue.state.value.current?.track, playNumber)
     }
 
     private fun knownDuration(): Long? =

@@ -45,6 +45,7 @@ import app.yumadesktop.data.db.entities.SortedSongArtistMap
 import app.yumadesktop.data.db.entities.SpotifyMatchEntity
 import app.yumadesktop.data.db.entities.TagEntity
 import app.yumadesktop.data.db.entities.TrackAnalysisEntity
+import app.yumadesktop.data.models.MediaMetadata
 import app.yumadesktop.platform.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -101,6 +102,41 @@ class MusicDatabase(
         delegate.useWriterConnection { connection ->
             connection.immediateTransaction { block(this@MusicDatabase) }
         }
+
+    /**
+     * Saves a song with its artists, unless it is already there (upstream's `insert(MediaMetadata)`).
+     * [change] can adjust the song row before it is written.
+     */
+    suspend fun insert(
+        mediaMetadata: MediaMetadata,
+        change: (SongEntity) -> SongEntity = { it },
+    ) {
+        withTransaction {
+            if (insert(change(mediaMetadata.toSongEntity())) == -1L) return@withTransaction
+
+            if (mediaMetadata.setVideoId != null) {
+                insert(SetVideoIdEntity(videoId = mediaMetadata.id, setVideoId = mediaMetadata.setVideoId))
+            }
+
+            if (!mediaMetadata.spotifyTrackId.isNullOrBlank()) {
+                insert(
+                    SpotifyMatchEntity(
+                        spotifyId = mediaMetadata.spotifyTrackId,
+                        youtubeId = mediaMetadata.id,
+                        title = mediaMetadata.title,
+                        artist = mediaMetadata.artists.joinToString { it.name },
+                        matchScore = 1.0,
+                    ),
+                )
+            }
+
+            mediaMetadata.artists.forEachIndexed { index, artist ->
+                val artistId = artist.id ?: artistByName(artist.name)?.id ?: ArtistEntity.generateArtistId()
+                insert(ArtistEntity(id = artistId, name = artist.name, channelId = artist.id))
+                insert(SongArtistMap(songId = mediaMetadata.id, artistId = artistId, position = index))
+            }
+        }
+    }
 
     /** Writes everything from the write-ahead log into the main file (before copying it, task 4.7). */
     suspend fun checkpoint() {

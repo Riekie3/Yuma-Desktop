@@ -38,6 +38,11 @@ interface HistoryDao {
     @Query("SELECT * FROM event ORDER BY rowId DESC")
     fun events(): Flow<List<EventWithSong>>
 
+    // YUMA-DESKTOP: the history screen shows only the newest plays, so the list stays light.
+    @Transaction
+    @Query("SELECT * FROM event ORDER BY rowId DESC LIMIT :limit")
+    fun recentEvents(limit: Int): Flow<List<EventWithSong>>
+
     @Transaction
     @Query(
         """

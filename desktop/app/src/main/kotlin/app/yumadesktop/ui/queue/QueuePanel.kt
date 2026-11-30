@@ -4,10 +4,6 @@
  */
 package app.yumadesktop.ui.queue
 
-import androidx.compose.foundation.ContextMenuArea
-import androidx.compose.foundation.ContextMenuItem
-import androidx.compose.foundation.DefaultContextMenuRepresentation
-import androidx.compose.foundation.LocalContextMenuRepresentation
 import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -37,7 +33,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -70,6 +65,8 @@ import app.yumadesktop.resources.queue
 import app.yumadesktop.resources.remove_from_queue
 import app.yumadesktop.search.formatDuration
 import app.yumadesktop.ui.images.SongArtwork
+import app.yumadesktop.ui.library.MenuAction
+import app.yumadesktop.ui.library.SongMenu
 import app.yumadesktop.ui.theme.LocalYumaColors
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -141,53 +138,41 @@ private fun QueueList(player: PlayerController) {
             player.queue.move(entries.indexOfFirst { it.key == from.key }, entries.indexOfFirst { it.key == to.key })
         }
 
-    val colors = MaterialTheme.colorScheme
-    val menuStyle =
-        remember(colors) {
-            DefaultContextMenuRepresentation(
-                backgroundColor = colors.surfaceContainerHighest,
-                textColor = colors.onSurface,
-                itemHoverColor = colors.onSurface.copy(alpha = 0.1f),
-            )
-        }
     val playNextLabel = stringResource(Res.string.play_next)
     val removeLabel = stringResource(Res.string.remove_from_queue)
 
-    CompositionLocalProvider(LocalContextMenuRepresentation provides menuStyle) {
-        Box(Modifier.fillMaxSize()) {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize().padding(end = 12.dp).testTag("queue-list"),
-                contentPadding = PaddingValues(start = 8.dp, bottom = 16.dp),
-            ) {
-                items(songs.entries, key = { it.key }) { entry ->
-                    val current = entry.key == songs.current?.key
-                    ReorderableItem(reorder, key = entry.key) { dragging ->
-                        ContextMenuArea(
-                            items = {
-                                buildList {
-                                    if (!current) add(ContextMenuItem(playNextLabel) { player.queue.moveToNext(entry.key) })
-                                    add(ContextMenuItem(removeLabel) { player.remove(entry.key) })
-                                }
-                            },
-                        ) {
-                            QueueRow(
-                                entry = entry,
-                                current = current,
-                                dragging = dragging,
-                                // The whole row can be dragged; a click without moving plays the song.
-                                modifier = Modifier.draggableHandle(),
-                                onClick = { player.select(entry.key) },
-                            )
-                        }
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize().padding(end = 12.dp).testTag("queue-list"),
+            contentPadding = PaddingValues(start = 8.dp, bottom = 16.dp),
+        ) {
+            items(songs.entries, key = { it.key }) { entry ->
+                val current = entry.key == songs.current?.key
+                ReorderableItem(reorder, key = entry.key) { dragging ->
+                    SongMenu(
+                        entry.track,
+                        buildList {
+                            if (!current) add(MenuAction(playNextLabel) { player.queue.moveToNext(entry.key) })
+                            add(MenuAction(removeLabel) { player.remove(entry.key) })
+                        },
+                    ) {
+                        QueueRow(
+                            entry = entry,
+                            current = current,
+                            dragging = dragging,
+                            // The whole row can be dragged; a click without moving plays the song.
+                            modifier = Modifier.draggableHandle(),
+                            onClick = { player.select(entry.key) },
+                        )
                     }
                 }
             }
-            VerticalScrollbar(
-                adapter = rememberScrollbarAdapter(listState),
-                modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
-            )
         }
+        VerticalScrollbar(
+            adapter = rememberScrollbarAdapter(listState),
+            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+        )
     }
 }
 

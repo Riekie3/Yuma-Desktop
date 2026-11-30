@@ -159,6 +159,10 @@ interface SongDao {
     )
     fun songsByPlayTimeAscNoVideo(): Flow<List<Song>>
 
+    // YUMA-DESKTOP: only the ids, for the heart buttons.
+    @Query("SELECT id FROM song WHERE liked != 0")
+    fun likedSongIds(): Flow<List<String>>
+
     @Transaction
     @Query("SELECT * FROM song WHERE liked != 0 ORDER BY rowId")
     fun likedSongsByRowIdAscUnion(): Flow<List<Song>>

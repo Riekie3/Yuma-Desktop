@@ -261,3 +261,10 @@ Gotchas for tasks 4.1/4.2:
 - **Phase 8 note:** on the desktop Room finds the generated `InternalDatabase_Impl` by its name, so code shrinking must keep it.
 - **Done check passed** (`MusicDatabaseTest`, 4 tests): creates the database, inserts a song with an artist and reads it back (also after reopening); the file has version 39, upstream's identity hash and WAL; a file built from upstream's own layout (as if copied from Android) opens and its song reads back; a transaction that fails saves nothing.
 
+
+## 3.2 — Likes and history (2026-11-30)
+- A like or a play saves the song first if it is not in the database yet, with upstream's `insert(MediaMetadata)` (now ported): song row, artists in order, no album row.
+- Liking follows upstream: it also puts the song in the library; removing the like keeps it there. Likes stay on this computer until sign-in and sync (4.5).
+- History follows upstream's rules: saved after the song has really played for 30 s (`historyDuration`, 5–60), the saved time and the song's total are updated when the play ends (also when the app closes). A retry or reconnect is the same play; repeat starts a new one. "Pause listen history" is in Settings. Nothing is sent to YouTube.
+- Desktop-only: a History page in the sidebar (newest 500 plays, grouped by day), a heart on song rows and in the player bar, and a right-click menu on songs (like; remove from history). `PlayerState` now carries the song and a play number, so the recorder sees both at once.
+- **Done check passed** in the packaged app: played a song 44 s and liked it, restarted, it was still liked and the History page listed the play (`-Dyuma.smokeData`, a new check hook). Startup was compared with the 0.1.0 preview on the same PC: no slower (medians 4.1 s and 4.9 s that afternoon; the PC was slower than during 2.14).

@@ -20,6 +20,9 @@ sealed interface Notice {
     data class SongSkipped(
         val title: String,
     ) : Notice
+
+    /** A change to the library could not be saved. */
+    data object SaveFailed : Notice
 }
 
 /** Where the app's parts send [Notice]s; the window shows them. Safe from any thread. */

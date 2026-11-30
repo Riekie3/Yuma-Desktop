@@ -26,7 +26,10 @@ import app.yumadesktop.resources.desktop_quality_description
 import app.yumadesktop.resources.desktop_quality_high
 import app.yumadesktop.resources.desktop_quality_low
 import app.yumadesktop.resources.desktop_quality_low_data
+import app.yumadesktop.resources.desktop_pause_history_description
+import app.yumadesktop.resources.listen_history
 import app.yumadesktop.resources.low_data_mode_title
+import app.yumadesktop.resources.pause_listen_history
 import app.yumadesktop.resources.desktop_normalization_description
 import app.yumadesktop.resources.desktop_skip_silence_description
 import app.yumadesktop.resources.skip_silence
@@ -36,6 +39,7 @@ import app.yumadesktop.resources.sponsor_block_use
 import app.yumadesktop.settings.AudioNormalizationKey
 import app.yumadesktop.settings.AutoSkipNextOnErrorKey
 import app.yumadesktop.settings.LowDataModeKey
+import app.yumadesktop.settings.PauseListenHistoryKey
 import app.yumadesktop.settings.SettingsStore
 import app.yumadesktop.settings.SkipSilenceKey
 import app.yumadesktop.settings.SponsorBlockEnabledKey
@@ -88,6 +92,15 @@ fun SettingsScreen(settings: SettingsStore) {
                 testTag = "setting-auto-skip",
             )
             QualitySettings(settings)
+            SettingsSection(stringResource(Res.string.listen_history))
+            SwitchSetting(
+                settings = settings,
+                key = PauseListenHistoryKey,
+                default = false,
+                title = stringResource(Res.string.pause_listen_history),
+                description = stringResource(Res.string.desktop_pause_history_description),
+                testTag = "setting-pause-history",
+            )
             NetworkSettings(settings)
         }
     }

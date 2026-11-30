@@ -5,6 +5,7 @@
 package app.yumadesktop
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -18,6 +19,8 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import app.yumadesktop.di.appModules
+import app.yumadesktop.history.HistoryRecorder
+import app.yumadesktop.library.Library
 import app.yumadesktop.media.MediaSession
 import app.yumadesktop.media.systemMediaControls
 import app.yumadesktop.network.NetworkWatcher
@@ -28,11 +31,14 @@ import app.yumadesktop.platform.RotatingFileLog
 import app.yumadesktop.player.MpvLibrary
 import app.yumadesktop.player.PlayerController
 import app.yumadesktop.player.SleepTimer
+import app.yumadesktop.player.Track
 import app.yumadesktop.player.toTrack
 import app.yumadesktop.search.SearchController
 import app.yumadesktop.search.SearchScreen
 import app.yumadesktop.settings.SettingsStore
 import app.yumadesktop.sponsorblock.SponsorBlockSkipper
+import app.yumadesktop.ui.history.HistoryScreen
+import app.yumadesktop.ui.library.LocalLibrary
 import app.yumadesktop.ui.settings.SettingsScreen
 import app.yumadesktop.ui.shell.AppShell
 import app.yumadesktop.ui.shell.Navigator
@@ -83,6 +89,9 @@ private val smokeShotPath: String? = System.getProperty("yuma.smokeShot")
  */
 private val smokePlayQuery: String? = System.getProperty("yuma.smokePlay")
 
+/** See [smokeData]. */
+private val smokeDataSteps: String? = System.getProperty("yuma.smokeData")
+
 /** See [perfRun]. */
 private val perfRunQuery: String? = System.getProperty("yuma.perfRun")
 
@@ -96,43 +105,76 @@ fun AppContent(
     settings: SettingsStore? = null,
     notices: Notices? = null,
     sleepTimer: SleepTimer? = null,
+    library: Library? = null,
 ) {
     YumaTheme(theme) {
-        AppShell(navigator, player = player, shell = shell, notices = notices, sleepTimer = sleepTimer) { screen ->
-            when {
-                screen == Screen.Search && search != null -> SearchPage(search, player)
-                screen == Screen.Settings && settings != null -> SettingsScreen(settings)
-                else -> PlaceholderScreen(screen)
+        CompositionLocalProvider(LocalLibrary provides library) {
+            AppShell(navigator, player = player, shell = shell, notices = notices, sleepTimer = sleepTimer) { screen ->
+                when {
+                    screen == Screen.Search && search != null ->
+                        Playing(player) { id, play -> SearchScreen(search, id, play) }
+                    screen == Screen.History && library != null ->
+                        Playing(player) { id, play -> HistoryScreen(id, play) }
+                    screen == Screen.Settings && settings != null -> SettingsScreen(settings)
+                    else -> PlaceholderScreen(screen)
+                }
             }
         }
     }
 }
 
-/** The search screen, with song clicks connected to the player. */
+/** Gives a list page the song in the player (to highlight it) and a way to play from the list. */
 @Composable
-private fun SearchPage(
-    search: SearchController,
+private fun Playing(
     player: PlayerController?,
+    page: @Composable (playingId: String?, play: ((List<Track>, Int) -> Unit)?) -> Unit,
 ) {
     if (player == null) {
-        SearchScreen(search)
+        page(null, null)
         return
     }
     // Only the song's id, so the list is not redrawn by every other queue change.
     val playingId by
         remember(player) { player.queue.state.map { it.current?.track?.id }.distinctUntilChanged() }.collectAsState(null)
-    SearchScreen(search, playingId) { tracks, index -> player.play(tracks, index) }
+    val play = remember(player) { { tracks: List<Track>, index: Int -> player.play(tracks, index) } }
+    page(playingId, play)
 }
 
-/** Renders [content] off-screen at [width]x[height] px and saves it as a PNG. */
-fun renderToPng(path: String, width: Int = 1200, height: Int = 780, content: @Composable () -> Unit) {
+/**
+ * Renders [content] off-screen at [width]x[height] px and saves it as a PNG. [settleMillis] is
+ * real time to wait first, for a page that still has to read its data and pictures.
+ */
+fun renderToPng(
+    path: String,
+    width: Int = 1200,
+    height: Int = 780,
+    settleMillis: Long = 0,
+    content: @Composable () -> Unit,
+) {
     ImageComposeScene(width, height, content = content).use { scene ->
         scene.render() // first frame
-        val image = scene.render(100_000_000L) // after 100 ms of animations
+        var time = 0L
+        repeat((settleMillis / 50).toInt()) {
+            Thread.sleep(50)
+            time += 50_000_000L
+            scene.render(time)
+        }
+        val image = scene.render(time + 100_000_000L) // after 100 ms of animations
         val data = image.encodeToData(EncodedImageFormat.PNG) ?: error("PNG encoding failed")
         File(path).writeBytes(data.bytes)
     }
 }
+
+/** The page a smoke step names. */
+private fun screenNamed(name: String): Screen? =
+    when (name) {
+        "home" -> Screen.Home
+        "search" -> Screen.Search
+        "library" -> Screen.Library
+        "history" -> Screen.History
+        "settings" -> Screen.Settings
+        else -> null
+    }
 
 fun main() {
     val startNanos = System.nanoTime()
@@ -158,6 +200,8 @@ fun main() {
     val notices = koin.get<Notices>()
     koin.get<SponsorBlockSkipper>() // watches the player from now on
     val sleepTimer = koin.get<SleepTimer>()
+    val library = koin.get<Library>()
+    val history = koin.get<HistoryRecorder>() // records what is played from now on
     // Connect to YouTube Music in the background so the first search is quick.
     CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
         runCatching { koin.get<YouTubeSession>().prepare() }
@@ -176,7 +220,7 @@ fun main() {
         ) {
             window.minimumSize = java.awt.Dimension(900, 600)
             val theme by remember { settings.themeSettings }.collectAsState(initialTheme)
-            AppContent(theme, navigator, search, player, shell, settings, notices, sleepTimer)
+            AppContent(theme, navigator, search, player, shell, settings, notices, sleepTimer, library)
             LaunchedEffect(Unit) {
                 withFrameNanos {} // first frame drawn
                 val ms = (System.nanoTime() - startNanos) / 1_000_000
@@ -211,6 +255,18 @@ fun main() {
                         }
                     }
                 }
+                smokeDataSteps?.let { steps ->
+                    smokeData(steps, player, library) { page, path ->
+                        val shown = Navigator().apply { screenNamed(page)?.let(::navigate) }
+                        withContext(Dispatchers.Default) {
+                            renderToPng(path, settleMillis = 3_000) {
+                                AppContent(theme, shown, search, player, settings = settings, library = library)
+                            }
+                        }
+                        Log.i("app", "Screenshot saved: $path")
+                    }
+                    exitApplication()
+                }
                 smokeShotPath?.let { path ->
                     delay(500)
                     runCatching { renderToPng(path) { AppContent(theme) } }
@@ -229,6 +285,7 @@ fun main() {
         }
     }
 
+    history.close() // saves the play that is going on, while the database is still open
     media.close()
     Log.i("app", "$APP_NAME closed")
     stopKoin()

@@ -32,6 +32,10 @@ val ContentCountryKey = stringPreferencesKey("contentCountry")
 val VisitorDataKey = stringPreferencesKey("visitorData")
 val PauseSearchHistoryKey = booleanPreferencesKey("pauseSearchHistory")
 val PlayerVolumeKey = floatPreferencesKey("playerVolume")
+val PauseListenHistoryKey = booleanPreferencesKey("pauseListenHistory")
+
+/** Seconds a song must play to be saved in the history. */
+val HistoryDurationKey = intPreferencesKey("historyDuration")
 val AudioNormalizationKey = booleanPreferencesKey("audioNormalization")
 val SkipSilenceKey = booleanPreferencesKey("skipSilence")
 val AutoSkipNextOnErrorKey = booleanPreferencesKey("autoSkipNextOnError")

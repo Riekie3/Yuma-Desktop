@@ -52,6 +52,7 @@ import app.yumadesktop.resources.ic_library
 import app.yumadesktop.resources.ic_library_outline
 import app.yumadesktop.resources.ic_search
 import app.yumadesktop.resources.ic_settings
+import app.yumadesktop.resources.history
 import app.yumadesktop.resources.ic_settings_outline
 import app.yumadesktop.resources.queue_music
 import app.yumadesktop.resources.search
@@ -104,6 +105,14 @@ fun Sidebar(
                 collapsed = collapsed,
                 testTag = "nav-library",
                 onClick = { onSelect(Screen.Library) },
+            )
+            SidebarItem(
+                label = stringResource(Res.string.history),
+                icon = Res.drawable.history,
+                selected = current == Screen.History,
+                collapsed = collapsed,
+                testTag = "nav-history",
+                onClick = { onSelect(Screen.History) },
             )
             SidebarItem(
                 label = stringResource(Res.string.settings),

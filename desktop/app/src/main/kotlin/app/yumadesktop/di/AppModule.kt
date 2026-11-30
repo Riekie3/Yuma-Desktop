@@ -5,6 +5,10 @@
 package app.yumadesktop.di
 
 import app.yumadesktop.data.db.MusicDatabase
+import app.yumadesktop.history.DatabaseHistoryStore
+import app.yumadesktop.history.HistoryRecorder
+import app.yumadesktop.history.historySettings
+import app.yumadesktop.library.Library
 import app.yumadesktop.network.AppNetwork
 import app.yumadesktop.network.NetworkWatcher
 import app.yumadesktop.network.StreamRelay
@@ -42,6 +46,7 @@ fun appModules(paths: AppPaths): List<Module> =
         playerModule(),
         streamModule(),
         sponsorBlockModule(),
+        libraryModule(),
     )
 
 private fun platformModule(paths: AppPaths) =
@@ -93,6 +98,19 @@ private fun playerModule() =
             )
         } withOptions { onClose { it?.close() } }
         single { SleepTimer(get()) } withOptions { onClose { it?.close() } }
+    }
+
+/** What is saved: likes, history and (later) playlists. The database opens on first use. */
+private fun libraryModule() =
+    module {
+        single { Library(get(), get(), get()) } withOptions { onClose { it?.close() } }
+        single {
+            HistoryRecorder(
+                states = get<PlayerController>().state,
+                store = DatabaseHistoryStore(get()),
+                settings = get<SettingsStore>().historySettings,
+            )
+        } withOptions { onClose { it?.close() } }
     }
 
 private fun sponsorBlockModule() =

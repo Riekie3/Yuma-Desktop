@@ -1,0 +1,62 @@
+/*
+ * Yuma Desktop: unofficial desktop port of YumaPlayer.
+ * GPL-3.0 License | Contributors: see git history
+ */
+package app.yumadesktop
+
+import app.yumadesktop.library.Library
+import app.yumadesktop.platform.Log
+import app.yumadesktop.player.PlayerController
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+
+private const val TAG = "smoke"
+
+/**
+ * `-Dyuma.smokeData=<step>;<step>;…` checks what is saved, in the real app (Phase 3). Use it
+ * with `-Dyuma.dataDir`. Steps:
+ *
+ * - `wait:<seconds>`
+ * - `like` the playing song
+ * - `report` writes what is saved to the log
+ * - `shot:<page>:<file.png>` draws a page off-screen into a file ([render] does the drawing)
+ */
+suspend fun smokeData(
+    steps: String,
+    player: PlayerController,
+    library: Library,
+    render: suspend (page: String, path: String) -> Unit,
+) {
+    for (step in steps.split(';').map { it.trim() }.filter { it.isNotEmpty() }) {
+        val name = step.substringBefore(':')
+        val value = step.substringAfter(':', "")
+        Log.i(TAG, "Step $step")
+        when (name) {
+            "wait" -> delay(value.toLong() * 1000)
+            "like" -> player.queue.state.value.current?.let { library.likes.toggle(it.track).join() }
+            "report" -> report(player, library)
+            "shot" -> render(value.substringBefore(':'), value.substringAfter(':'))
+            else -> Log.w(TAG, "Unknown step $step")
+        }
+    }
+    Log.i(TAG, "Steps done")
+}
+
+private suspend fun report(
+    player: PlayerController,
+    library: Library,
+) = withContext(Dispatchers.IO) {
+    val database = library.database
+    val liked = database.likedSongsByRowIdAsc().first()
+    Log.i(TAG, "Liked (${liked.size}): ${liked.joinToString { it.song.title }}")
+    val plays = library.history.events.first()
+    Log.i(TAG, "History (${plays.size}): ${plays.joinToString { "${it.song.song.title} ${it.event.playTime / 1000} s" }}")
+    val queue = player.queue.state.value
+    Log.i(
+        TAG,
+        "Queue: ${queue.entries.size} songs, at ${queue.currentIndex + 1} '${queue.current?.track?.title}', " +
+            "${player.positionMs.value / 1000} s, ${player.state.value.status}, shuffle ${queue.shuffled}, repeat ${queue.repeat}",
+    )
+}
