@@ -269,6 +269,8 @@ private fun screenTitle(screen: Screen): String =
         Screen.History -> stringResource(Res.string.history)
         Screen.Lyrics -> stringResource(Res.string.lyrics)
         Screen.Settings -> stringResource(Res.string.settings)
+        is Screen.LibraryAlbum -> screen.title
+        is Screen.LibraryArtist -> screen.name
         is Screen.Playlist -> playlistTitle(screen)
     }
 
@@ -287,6 +289,7 @@ fun PlaceholderScreen(screen: Screen) {
         when (screen) {
             Screen.Home -> stringResource(Res.string.desktop_home_empty)
             Screen.Search, Screen.Settings, Screen.History -> ""
+            is Screen.LibraryAlbum, is Screen.LibraryArtist -> ""
             Screen.Library -> stringResource(Res.string.desktop_library_empty)
             Screen.Lyrics -> stringResource(Res.string.desktop_lyrics_empty)
             is Screen.Playlist -> stringResource(Res.string.desktop_playlist_empty)

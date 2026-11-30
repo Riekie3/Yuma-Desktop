@@ -18,6 +18,7 @@ class Library(
     val likes = LikesController(database, jobs)
     val history = HistoryController(database, jobs)
     val playlists = PlaylistController(database, jobs, notices)
+    val browse = BrowseController(database)
 
     override fun close() = jobs.close()
 }

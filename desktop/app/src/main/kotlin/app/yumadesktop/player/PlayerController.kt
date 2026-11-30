@@ -529,9 +529,12 @@ class PlayerController(
         scope.launch(start = CoroutineStart.UNDISPATCHED) { created.events.collect(::onEvent) }
         scope.launch { created.status.collect { synchronized(lock) { publish() } } }
         scope.launch {
-            created.positionMs.collect { position ->
+            created.positionMs.collect {
                 synchronized(lock) {
                     if (resolving || problem != null) return@synchronized
+                    // The newest, not the collected one: a jump may have happened while waiting
+                    // for the lock, and the older place must not undo it.
+                    val position = created.positionMs.value
                     mutablePosition.value = position
                     // A failing player reports 0: remember where the song really was.
                     if (position > 0) lastPlayedMs = position

@@ -24,6 +24,7 @@ import app.yumadesktop.data.constants.AlbumSortType
 import app.yumadesktop.data.db.entities.Album
 import app.yumadesktop.data.db.entities.AlbumArtistMap
 import app.yumadesktop.data.db.entities.AlbumEntity
+import app.yumadesktop.data.db.entities.LibraryAlbum
 import app.yumadesktop.data.db.entities.AlbumWithSongs
 import app.yumadesktop.data.db.entities.SongAlbumMap
 import app.yumadesktop.data.extensions.reversed
@@ -38,6 +39,28 @@ import java.util.Locale
 interface AlbumDao {
     @Query("SELECT * FROM album WHERE id IN (:ids)")
     suspend fun getAlbumEntitiesByIds(ids: List<String>): List<AlbumEntity>
+
+    // YUMA-DESKTOP: the albums the library's songs name, with or without an album row.
+    @Query(
+        """
+        SELECT song.albumId AS id,
+               COALESCE(MAX(album.title), MAX(song.albumName), '') AS title,
+               COALESCE(MAX(album.thumbnailUrl), MAX(song.thumbnailUrl)) AS thumbnailUrl,
+               COUNT(*) AS songCount,
+               MIN(song.inLibrary) AS addedAt,
+               SUM(song.totalPlayTime) AS playTime
+        FROM song
+        LEFT JOIN album ON album.id = song.albumId
+        WHERE song.albumId IS NOT NULL AND song.inLibrary IS NOT NULL
+          AND NOT EXISTS (
+              SELECT 1 FROM song_artist_map
+              JOIN artist ON artist.id = song_artist_map.artistId
+              WHERE song_artist_map.songId = song.id AND artist.blockedAt IS NOT NULL
+          )
+        GROUP BY song.albumId
+        """,
+    )
+    fun albumsOfLibrarySongs(): Flow<List<LibraryAlbum>>
 
     @Transaction
     @SuppressWarnings(RoomWarnings.QUERY_MISMATCH)

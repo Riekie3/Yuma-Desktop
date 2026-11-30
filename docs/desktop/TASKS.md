@@ -148,8 +148,9 @@ Rules: `/CLAUDE.md`. Why each choice was made: `DESKTOP-PLAN.md`.
 - [x] **3.4 Persistent queue** — save queue + position on change (debounced); restore on start (paused).
   **Done check:** close mid-song, reopen → same song and position.
   ↳ Done 2026-11-30: packaged app closed 33 s into a song; reopened to the same song and place, paused, and played on from there.
-- [ ] **3.5 Library screen (basic)** — tabs: Songs, Albums, Artists, Playlists; sort + filter options (reuse `DatabaseSortTypes`).
+- [x] **3.5 Library screen (basic)** — tabs: Songs, Albums, Artists, Playlists; sort + filter options (reuse `DatabaseSortTypes`).
   **Done check:** liked songs and playlists appear; sort changes order.
+  ↳ Songs, Albums, Artists and Playlists tabs with saved sorting; liked songs and playlist shown in the packaged app, A-Z/Z-A changed the order; 185 tests pass
 - [ ] **3.6 Artist blocking + hide explicit/videos** — port `A/artist/ArtistBlock*`; filter search, home and radio results.
   **Done check:** blocked artist never appears in search results.
 - [ ] **3.7 Playlist tags + speed dial** — port `A/playlisttags/` and the speed-dial feature (`SpeedDialSongIds`).

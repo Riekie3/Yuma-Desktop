@@ -34,6 +34,18 @@ val PauseSearchHistoryKey = booleanPreferencesKey("pauseSearchHistory")
 val PlayerVolumeKey = floatPreferencesKey("playerVolume")
 val PauseListenHistoryKey = booleanPreferencesKey("pauseListenHistory")
 
+/** The library tab last used, and how its lists are filtered and sorted. */
+val LibraryTabKey = stringPreferencesKey("chipSortType")
+val SongFilterKey = stringPreferencesKey("songFilter")
+val SongSortTypeKey = stringPreferencesKey("songSortType")
+val SongSortDescendingKey = booleanPreferencesKey("songSortDescending")
+val AlbumSortTypeKey = stringPreferencesKey("albumSortType")
+val AlbumSortDescendingKey = booleanPreferencesKey("albumSortDescending")
+val ArtistSortTypeKey = stringPreferencesKey("artistSortType")
+val ArtistSortDescendingKey = booleanPreferencesKey("artistSortDescending")
+val PlaylistSortTypeKey = stringPreferencesKey("playlistSortType")
+val PlaylistSortDescendingKey = booleanPreferencesKey("playlistSortDescending")
+
 /** Bring the queue back at the next start (on unless set off). */
 val PersistentQueueKey = booleanPreferencesKey("persistentQueue")
 

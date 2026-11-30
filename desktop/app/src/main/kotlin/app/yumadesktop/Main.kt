@@ -39,6 +39,7 @@ import app.yumadesktop.search.SearchScreen
 import app.yumadesktop.settings.SettingsStore
 import app.yumadesktop.sponsorblock.SponsorBlockSkipper
 import app.yumadesktop.ui.history.HistoryScreen
+import app.yumadesktop.ui.library.CollectionScreen
 import app.yumadesktop.ui.library.LibraryDialogState
 import app.yumadesktop.ui.library.LibraryDialogs
 import app.yumadesktop.ui.library.LibraryScreen
@@ -124,7 +125,18 @@ fun AppContent(
                         Playing(player) { id, play -> SearchScreen(search, id, play) }
                     screen == Screen.History && library != null ->
                         Playing(player) { id, play -> HistoryScreen(id, play) }
-                    screen == Screen.Library && library != null -> LibraryScreen(navigator::navigate)
+                    screen == Screen.Library && library != null ->
+                        Playing(player) { id, play -> LibraryScreen(id, play, navigator::navigate) }
+                    screen is Screen.LibraryAlbum && library != null ->
+                        Playing(player) { id, play ->
+                            val songs = remember(screen.id) { library.browse.albumSongs(screen.id) }
+                            CollectionScreen(songs, id, play)
+                        }
+                    screen is Screen.LibraryArtist && library != null ->
+                        Playing(player) { id, play ->
+                            val songs = remember(screen.id) { library.browse.artistSongs(screen.id) }
+                            CollectionScreen(songs, id, play)
+                        }
                     screen is Screen.Playlist && library != null ->
                         Playing(player) { id, play ->
                             PlaylistScreen(screen.id, id, play, onDeleted = { navigator.back() })
@@ -154,29 +166,47 @@ private fun Playing(
     page(playingId, play)
 }
 
-/**
- * Renders [content] off-screen at [width]x[height] px and saves it as a PNG. [settleMillis] is
- * real time to wait first, for a page that still has to read its data and pictures.
- */
+/** Renders [content] off-screen at [width]x[height] px and saves it as a PNG. */
 fun renderToPng(
     path: String,
     width: Int = 1200,
     height: Int = 780,
-    settleMillis: Long = 0,
     content: @Composable () -> Unit,
 ) {
     ImageComposeScene(width, height, content = content).use { scene ->
         scene.render() // first frame
+        scene.savePng(path, timeNanos = 100_000_000L) // after 100 ms of animations
+    }
+}
+
+/**
+ * The same inside the running app, for a page that first has to read its data and pictures
+ * ([settleMillis]). Call it on the UI thread: Compose allows no other thread to draw while
+ * a window is open. The waiting does not block it.
+ */
+private suspend fun renderInApp(
+    path: String,
+    settleMillis: Long,
+    content: @Composable () -> Unit,
+) {
+    ImageComposeScene(1200, 780, content = content).use { scene ->
+        scene.render()
         var time = 0L
         repeat((settleMillis / 50).toInt()) {
-            Thread.sleep(50)
+            delay(50)
             time += 50_000_000L
             scene.render(time)
         }
-        val image = scene.render(time + 100_000_000L) // after 100 ms of animations
-        val data = image.encodeToData(EncodedImageFormat.PNG) ?: error("PNG encoding failed")
-        File(path).writeBytes(data.bytes)
+        scene.savePng(path, time + 100_000_000L)
     }
+}
+
+private fun ImageComposeScene.savePng(
+    path: String,
+    timeNanos: Long,
+) {
+    val data = render(timeNanos).encodeToData(EncodedImageFormat.PNG) ?: error("PNG encoding failed")
+    File(path).writeBytes(data.bytes)
 }
 
 /** The page a smoke step names. */
@@ -279,10 +309,8 @@ fun main() {
                                 screenNamed(page)
                             }
                         val shown = Navigator().apply { target?.let(::navigate) }
-                        withContext(Dispatchers.Default) {
-                            renderToPng(path, settleMillis = 3_000) {
-                                AppContent(theme, shown, search, player, settings = settings, library = library)
-                            }
+                        renderInApp(path, settleMillis = 3_000) {
+                            AppContent(theme, shown, search, player, settings = settings, library = library)
                         }
                         Log.i("app", "Screenshot saved: $path")
                     }

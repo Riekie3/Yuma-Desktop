@@ -281,3 +281,17 @@ Gotchas for tasks 4.1/4.2:
 - Restored paused: nothing is fetched until "play", which starts where it stopped. Moving the seek bar before that does not start it. A song chosen before the old queue was read wins.
 - "Persistent queue" in Settings (upstream's key `persistentQueue`, on by default); off removes the file.
 - **Done check passed** in the packaged app: closed 33 s into "Everglow", reopened: same song of 20, 0:33, paused; "play" carried on from there (`QueuePersistenceTest` covers shuffle, repeat, off and damaged files).
+
+## 3.5 — Library screen (2026-11-30)
+- Four tabs (Songs, Albums, Artists, Playlists). The tab, the song filter (Liked / Library) and
+  each list's sort are saved under Android's keys (`chipSortType`, `songFilter`, `songSortType`, …).
+- **Albums come from the saved songs.** Android lists an album once its album page was saved;
+  the desktop has no album pages yet, so the Albums tab groups the library's songs by album.
+  Sorts offered: date added, name, number of songs, play time. An album or artist opens a page
+  with the library's songs of it.
+- Sorting by "date updated" is offered for playlists only. Search inside the library and grid
+  layouts are not part of this basic screen.
+- Fixed on the way: a place report from the player that arrived just after a jump could move the
+  position back to the old place (one test failed on it now and then).
+- The smoke screenshots now draw on the UI thread; drawing on another thread raised errors
+  once pages updated from the database.

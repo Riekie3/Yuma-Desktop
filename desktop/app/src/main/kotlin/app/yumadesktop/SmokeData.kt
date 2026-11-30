@@ -4,6 +4,8 @@
  */
 package app.yumadesktop
 
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import app.yumadesktop.library.Library
 import app.yumadesktop.platform.Log
 import app.yumadesktop.player.PlayerController
@@ -19,10 +21,11 @@ private const val TAG = "smoke"
  * with `-Dyuma.dataDir`. Steps:
  *
  * - `wait:<seconds>`
- * - `like` the playing song
+ * - `like` the playing song, `likequeue` the first three queued songs
  * - `play` at volume 0 (resumes a restored queue)
  * - `playlist:<name>` makes a playlist of the first three queued songs
  * - `report` writes what is saved to the log
+ * - `set:<setting>=<value>` changes a setting (library tab and sorting)
  * - `shot:<page>:<file.png>` draws a page off-screen into a file ([render] does the drawing)
  */
 suspend fun smokeData(
@@ -44,12 +47,34 @@ suspend fun smokeData(
             "like" -> player.queue.state.value.current?.let { library.likes.toggle(it.track).join() }
             "playlist" ->
                 library.playlists.create(value, player.queue.state.value.entries.take(3).map { it.track }).join()
+            "likequeue" ->
+                for (entry in player.queue.state.value.entries.take(3)) {
+                    val id = entry.track.id
+                    val liked = library.database.likedSongIds().first()
+                    if (id !in liked) library.likes.toggle(entry.track).join()
+                }
+            "set" -> set(library, value.substringBefore('='), value.substringAfter('='))
             "report" -> report(player, library)
-            "shot" -> render(value.substringBefore(':'), value.substringAfter(':'))
+            "shot" ->
+                runCatching { render(value.substringBefore(':'), value.substringAfter(':')) }
+                    .onFailure { Log.e(TAG, "Step $step failed", it) }
             else -> Log.w(TAG, "Unknown step $step")
         }
     }
     Log.i(TAG, "Steps done")
+}
+
+private suspend fun set(
+    library: Library,
+    name: String,
+    value: String,
+) {
+    val flag = value.toBooleanStrictOrNull()
+    if (flag != null) {
+        library.settings.set(booleanPreferencesKey(name), flag)
+    } else {
+        library.settings.set(stringPreferencesKey(name), value)
+    }
 }
 
 private suspend fun report(

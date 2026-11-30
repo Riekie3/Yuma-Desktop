@@ -4,23 +4,17 @@
  */
 package app.yumadesktop.ui.library
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -29,7 +23,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -45,15 +38,12 @@ import app.yumadesktop.resources.delete_playlist_confirm
 import app.yumadesktop.resources.desktop_drag_to_reorder
 import app.yumadesktop.resources.desktop_playlist_empty
 import app.yumadesktop.resources.desktop_rename
-import app.yumadesktop.resources.desktop_song_count
 import app.yumadesktop.resources.drag_handle
 import app.yumadesktop.resources.edit
-import app.yumadesktop.resources.play
 import app.yumadesktop.resources.playlist_name
 import app.yumadesktop.resources.queue_music
 import app.yumadesktop.resources.remove_from_playlist
 import app.yumadesktop.resources.save
-import app.yumadesktop.resources.shuffle
 import app.yumadesktop.ui.theme.LocalYumaColors
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -146,37 +136,8 @@ private fun PlaylistHeader(
     val library = LocalLibrary.current ?: return
     var renaming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
-    val canPlay = onPlay != null && tracks.isNotEmpty()
 
-    Row(
-        Modifier.fillMaxWidth().padding(bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Button(
-            onClick = { onPlay?.invoke(tracks, 0) },
-            enabled = canPlay,
-            modifier = Modifier.pointerHoverIcon(PointerIcon.Hand).testTag("playlist-play"),
-        ) {
-            Icon(painterResource(Res.drawable.play), null, Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(stringResource(Res.string.play))
-        }
-        OutlinedButton(
-            onClick = { onPlay?.invoke(tracks.shuffled(), 0) },
-            enabled = canPlay,
-            modifier = Modifier.pointerHoverIcon(PointerIcon.Hand).testTag("playlist-shuffle"),
-        ) {
-            Icon(painterResource(Res.drawable.shuffle), null, Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(stringResource(Res.string.shuffle))
-        }
-        Text(
-            stringResource(Res.string.desktop_song_count, tracks.size),
-            style = MaterialTheme.typography.bodySmall,
-            color = LocalYumaColors.current.textSecondary,
-            modifier = Modifier.weight(1f).padding(start = 8.dp),
-        )
+    PlayButtons(tracks, onPlay) {
         if (playlist.playlist.isEditable) {
             HeaderIcon(Res.drawable.edit, stringResource(Res.string.desktop_rename), "playlist-rename") { renaming = true }
         }

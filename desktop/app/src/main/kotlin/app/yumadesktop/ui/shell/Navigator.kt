@@ -37,6 +37,22 @@ sealed interface Screen {
         override val key = "settings"
     }
 
+    /** The library's songs of one album. */
+    data class LibraryAlbum(
+        val id: String,
+        val title: String,
+    ) : Screen {
+        override val key = "library-album-$id"
+    }
+
+    /** The library's songs of one artist. */
+    data class LibraryArtist(
+        val id: String,
+        val name: String,
+    ) : Screen {
+        override val key = "library-artist-$id"
+    }
+
     data class Playlist(
         val id: String,
         val title: String,

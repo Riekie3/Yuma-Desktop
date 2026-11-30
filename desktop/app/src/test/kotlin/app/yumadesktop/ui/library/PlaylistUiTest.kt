@@ -75,6 +75,8 @@ class PlaylistUiTest {
         runBlocking { DatabaseHistoryStore(saved.database).add(savedTrack("a", "First"), 40_000) }
         window {
             onNodeWithTag("nav-library").performClick()
+            onNodeWithTag("library-tab-playlists").performClick()
+            waitForRows("playlist-create", 1)
             onNodeWithTag("playlist-create").performClick()
             onNodeWithTag("name-field").performTextReplacement("Road trip")
             onNodeWithTag("dialog-confirm").performClick()
