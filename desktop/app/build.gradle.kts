@@ -187,7 +187,7 @@ compose.desktop {
             appResourcesRootDir = nativeResources
             targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             packageName = "Yuma Desktop"
-            packageVersion = "0.1.0"
+            packageVersion = "0.2.0"
             vendor = "Yuma Desktop contributors"
             description = "Unofficial desktop port of YumaPlayer"
         }
@@ -200,7 +200,7 @@ tasks.register<Zip>("previewZip") {
     description = "Zips the runnable app folder for a preview release."
     group = "distribution"
     dependsOn("createDistributable")
-    archiveFileName = "YumaDesktop-0.1.0-preview-windows-x64.zip"
+    archiveFileName = "YumaDesktop-0.2.0-preview-windows-x64.zip"
     destinationDirectory = layout.buildDirectory.dir("preview")
     from(layout.buildDirectory.dir("compose/binaries/main/app"))
     from(layout.projectDirectory.file("../packaging/README.txt")) { into("Yuma Desktop") }

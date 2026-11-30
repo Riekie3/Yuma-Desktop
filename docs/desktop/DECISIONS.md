@@ -321,3 +321,10 @@ Gotchas for tasks 4.1/4.2:
   and deleted things. Pinned playlists are listed in the sidebar too.
 - Search results cannot be pinned (except songs): there are no online album or artist pages yet.
 - Two icons (label, push pin) are Google's Material Icons (Apache-2.0).
+
+## 3.8 — v0.2 preview (2026-11-30)
+- Version 0.2.0, preview notes updated; same plain zip as 0.1.0 (about 133 MB; 0.1.0 was 127 MB),
+  still over the 90 MB installer target (Phase 8).
+- Before publishing: 201 tests passed; the zip, unzipped into an empty folder, played for 8 s
+  with an empty data folder, and opened the data saved during tasks 3.2–3.7.
+- Publishing the GitHub pre-release waits for the owner's approval.
