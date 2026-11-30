@@ -45,7 +45,7 @@ class BrowserInstallException(
 }
 
 /**
- * The built-in browser for signing in (task 4.1; later PoToken, 4.2): Chromium through KCEF,
+ * The built-in browser for signing in (task 4.1) and PoTokens (task 4.2): Chromium through KCEF,
  * downloaded the first time it is needed so the installer stays small. It goes to
  * [installDir] (`%APPDATA%\YumaDesktop\kcef`). Once started it stays until the app closes:
  * Chromium can't be started twice in one run.
@@ -212,6 +212,8 @@ class BrowserRuntime(
                         settings {
                             cachePath = profileDir.absolutePath
                             persistSessionCookies = false
+                            // Hidden pages (the PoToken BotGuard page, task 4.2) draw off-screen.
+                            windowlessRenderingEnabled = true
                             logSeverity = KCEFBuilder.Settings.LogSeverity.Disable
                             // Otherwise KCEF looks next to the running Java, not in its folder (task 0.8).
                             browserSubProcessPath = File(installDir, HELPER).absolutePath

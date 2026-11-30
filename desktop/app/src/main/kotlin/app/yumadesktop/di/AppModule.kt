@@ -23,6 +23,11 @@ import app.yumadesktop.player.PlayerController
 import app.yumadesktop.player.PlayerEngine
 import app.yumadesktop.player.QueuePersistence
 import app.yumadesktop.player.SleepTimer
+import app.yumadesktop.potoken.BrowserBotGuardFactory
+import app.yumadesktop.potoken.GeneratorPoTokenSource
+import app.yumadesktop.potoken.PoTokenGenerator
+import app.yumadesktop.potoken.PoTokenKeys
+import app.yumadesktop.potoken.poTokenSettings
 import app.yumadesktop.search.SearchController
 import app.yumadesktop.search.SearchHistory
 import app.yumadesktop.search.SearchSource
@@ -157,8 +162,21 @@ private fun sponsorBlockModule() =
 
 private fun streamModule() =
     module {
+        // PoTokens (task 4.2): the BotGuard page opens in the sign-in browser only when a
+        // client that needs a token is about to be asked, and closes after 5 quiet minutes.
         single {
             val network = get<AppNetwork>()
-            StreamResolver(get(), get<AppPaths>().cache, probe = OkHttpStreamProbe { network.client })
+            val keys = PoTokenKeys(File(get<AppPaths>().cache, "potoken-keys.json")) { network.client }
+            PoTokenGenerator(BrowserBotGuardFactory(get(), keys) { network.client })
+        } withOptions { onClose { it?.close() } }
+        single {
+            val network = get<AppNetwork>()
+            val settings = get<SettingsStore>()
+            StreamResolver(
+                get(),
+                get<AppPaths>().cache,
+                probe = OkHttpStreamProbe { network.client },
+                poTokens = GeneratorPoTokenSource(get()) { settings.poTokenSettings() },
+            )
         }
     }

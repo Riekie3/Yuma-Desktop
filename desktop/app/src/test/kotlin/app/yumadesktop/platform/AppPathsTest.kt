@@ -36,5 +36,15 @@ class AppPathsTest {
         paths.createDirectories()
         assertEquals(dir, paths.root)
         listOf(paths.db, paths.cache, paths.logs, paths.kcef).forEach { assertTrue("$it missing", it.isDirectory) }
+        assertEquals(File(dir, "kcef"), paths.kcef)
+    }
+
+    @Test
+    fun aCheckRunCanUseABrowserFromElsewhere() {
+        val dir = File(temp.root, "data")
+        val browser = File(temp.root, "browser")
+        val paths = AppPaths.resolve(override = dir.path, appData = "ignored", userHome = "ignored", browser = browser.path)
+        assertEquals(browser, paths.kcef)
+        assertEquals(File(dir, "kcef-profile"), paths.kcefProfile) // its own data stays in the run's folder
     }
 }

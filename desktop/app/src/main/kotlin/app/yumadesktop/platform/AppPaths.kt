@@ -8,13 +8,16 @@ import java.io.File
 
 /**
  * Every file the app writes lives under [root], normally `%APPDATA%\YumaDesktop`.
- * `-Dyuma.dataDir=<folder>` overrides it (tests and check runs).
+ * `-Dyuma.dataDir=<folder>` overrides it (tests and check runs); `-Dyuma.browserDir=<folder>`
+ * lets a check run use a browser that is already downloaded (task 4.2).
  */
-class AppPaths(val root: File) {
+class AppPaths(
+    val root: File,
+    val kcef: File = File(root, "kcef"),
+) {
     val db = File(root, "db")
     val cache = File(root, "cache")
     val logs = File(root, "logs")
-    val kcef = File(root, "kcef")
 
     /** The sign-in browser's own data; emptied at every start and close (task 4.1). */
     val kcefProfile = File(root, "kcef-profile")
@@ -36,10 +39,16 @@ class AppPaths(val root: File) {
             override: String? = System.getProperty("yuma.dataDir"),
             appData: String? = System.getenv("APPDATA"),
             userHome: String = System.getProperty("user.home"),
+            browser: String? = System.getProperty("yuma.browserDir"),
         ): AppPaths {
-            if (!override.isNullOrBlank()) return AppPaths(File(override))
-            val base = appData?.takeIf { it.isNotBlank() }?.let(::File) ?: File(userHome, "AppData/Roaming")
-            return AppPaths(File(base, DIR_NAME))
+            val root =
+                if (!override.isNullOrBlank()) {
+                    File(override)
+                } else {
+                    val base = appData?.takeIf { it.isNotBlank() }?.let(::File) ?: File(userHome, "AppData/Roaming")
+                    File(base, DIR_NAME)
+                }
+            return if (browser.isNullOrBlank()) AppPaths(root) else AppPaths(root, File(browser))
         }
     }
 }

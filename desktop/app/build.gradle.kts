@@ -188,6 +188,8 @@ compose.desktop {
         providers.gradleProperty("smokeKeys").orNull?.let { jvmArgs += "-Dyuma.smokeKeys=$it" }
         // `-PsmokeSignIn=20` opens the sign-in window off-screen for 20 s (task 4.1 check).
         providers.gradleProperty("smokeSignIn").orNull?.let { jvmArgs += "-Dyuma.smokeSignIn=$it" }
+        // `-PsmokePoToken="<search>"` makes tokens, tries the web client and plays 5 songs (task 4.2 check).
+        providers.gradleProperty("smokePoToken").orNull?.let { jvmArgs += "-Dyuma.smokePoToken=$it" }
         // `-PdataDir=<folder>` keeps a check run's settings and logs away from the real ones.
         providers.gradleProperty("dataDir").orNull?.let { jvmArgs += "-Dyuma.dataDir=$it" }
         nativeDistributions {

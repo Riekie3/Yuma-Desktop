@@ -67,7 +67,10 @@ fun SettingsScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("settings-list").padding(horizontal = 24.dp),
     ) {
         Column(Modifier.widthIn(max = 640.dp)) {
-            if (youTube != null && signIn != null) AccountSettings(youTube, signIn)
+            if (youTube != null && signIn != null) {
+                AccountSettings(youTube, signIn)
+                TokenSettings(settings) { signIn.browserInstalled }
+            }
             SettingsSection(stringResource(Res.string.desktop_playback))
             SwitchSetting(
                 settings = settings,

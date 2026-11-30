@@ -394,3 +394,65 @@ Gotchas for tasks 4.1/4.2:
   above.
 - The preview notes (`desktop/packaging/README.txt`) still say signing in isn't built; they are
   rewritten with the next preview.
+
+## 4.2 — PoToken (2026-12-01)
+- **What it does:** before asking YouTube's player as a client that YouTube checks with tokens
+  (its web and TV players), the app runs YouTube's BotGuard check in a hidden page of the sign-in
+  browser and gets two tokens: a session token (bound to the visitor data, as on Android) and a
+  player token per song. The player token goes in the request; the session token goes on the
+  stream address (`pot=`). Each request gets its own copy of the sign-in state with the tokens,
+  so the shared state and the stream cache are not changed.
+- **When (upstream's rules):** signed in, the clients marked `useWebPoTokens` (YouTube Music's
+  web client) always get tokens, as Android's metadata fetch does. Settings → "PO Token
+  Generation" has upstream's two switches, same saved names, both off by default:
+  "Web Client PO Token" adds every web/TV client, signed in or out; "Use Visitor Data" sends the
+  requests that carry tokens without the sign-in cookie (Android asks to remove the cookie
+  altogether; the desktop leaves it off those requests only). Android's preference for its web
+  client when tokens exist is **not** ported: that client can't be deciphered here (0.7), so it
+  would only slow the fallback.
+- **No keys in the code (rule 2):** upstream has the BotGuard request key and API key written in.
+  The desktop reads them from YouTube's own player script at run time (the small `iframe_api`
+  gives the player id; `base.js` is only downloaded when that id changes) and keeps them in
+  `cache\potoken-keys.json`, checked again every 6 hours. Both are public values that every
+  browser on youtube.com gets. Tests use made-up values built at run time.
+- **Light on memory (rule 5):** nothing starts with the app. The browser starts only when a client
+  that needs tokens is about to be asked, which normally never happens: visionOS goes first and
+  plays everything (2.2). Only when the sign-in browser is downloaded (4.1); otherwise requests go
+  without tokens, logged once. The hidden page closes after 5 quiet minutes (Android: when the
+  app goes to the background); Chromium itself stays until the app closes (it can't start twice).
+  Measured (private working set, like PERFORMANCE.md) in the check run that made tokens and then
+  played: the app went from about 280 MB to **481 MB** at its highest, plus **63 MB** in the
+  browser's helper processes. Over the 300 MB target, but only in runs that needed tokens.
+- ⚠️ **This browser build doesn't pass page bodies or Chromium's message router to Java.** A page
+  served by the app arrived empty (39 characters) and the router's `window.yumaBotGuard` never
+  reached the app; console messages don't either. This is likely also why KCEF's own script calls
+  hung in 4.1. What works: running a script in the page (`executeJavaScript`), request handlers and
+  load events. So the app serves an empty page at `https://www.youtube.com/` (the origin BotGuard
+  expects, as Android's `loadDataWithBaseURL`), runs the ported page's scripts into it in order,
+  and the page sends its messages as `fetch` requests to `https://www.youtube.com/yuma-desktop-bridge`,
+  which the app answers itself (they never leave the computer). Every other load is stopped.
+  Bridge messages are never logged (they hold tokens); `-Dyuma.debugPoToken=true` logs the steps.
+- **Ported:** `ChallengeParser.kt`, `PoTokenException.kt`, `PoTokenResult.kt` (Base64 from Java
+  instead of okio), `BotGuardTokenGenerator.kt` (200-song player-token cache, session token reused
+  per BotGuard, 45 s first / 5 s later time limits, a fresh BotGuard when a mint fails on an older
+  one, "broken" for the run on a script syntax error) and `assets/po_token.html` (the bridge added
+  at the top, the "page loaded" call at the end). No pre-warm at start (rule 5).
+- **Done check (packaged app, temporary copy of the owner's account, deleted after; volume 0):**
+  tokens were made for 5 songs: the first in 1.2–1.4 s (browser start, BotGuard challenge,
+  integrity token), the next ones in 2–9 ms. YouTube Music's web client answered **OK** to every
+  request carrying them. It then still gave no stream, because its addresses must be deciphered
+  and that is still broken (0.7: "Could not parse deobfuscation function"). So the session token
+  on stream addresses could **not** be tested against YouTube's servers yet. The 5 songs then
+  played one after another, signed in, through the normal player (visionOS, as always): **5 of 5
+  played 8 s each, no 403 errors**. When deciphering works again, re-run
+  `-Dyuma.smokePoToken=<search>` (it asks the web client with tokens first).
+- The sign-in window still opens Google's page with off-screen pages now enabled in the browser
+  settings (`windowlessRenderingEnabled`).
+- Check hooks: `-Dyuma.smokePoToken=<search>` (or `-PsmokePoToken=`), and `-Dyuma.browserDir=<folder>`
+  so a check run in a temporary data folder can use an already downloaded browser.
+- Tests (238 in all): challenge and token parsing, key finding and caching (fake player script
+  and a fake connection), the generator's caching, time limits, retries, "broken" rule and idle
+  release (fake BotGuard), which requests get tokens, the per-request sign-in copy, the page's
+  scripts and bridge addresses, and the two switches in Settings (picture in
+  `build/screenshots/settings-po-token.png`).
+- 4.1's CI run was green (run 46450033941).

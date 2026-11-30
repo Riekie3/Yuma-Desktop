@@ -8,6 +8,8 @@ import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
@@ -16,12 +18,15 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import app.yumadesktop.AppContent
 import app.yumadesktop.account.AccountStore
 import app.yumadesktop.account.BrowserRuntime
 import app.yumadesktop.account.SignInController
+import app.yumadesktop.potoken.PoTokenSettings
+import app.yumadesktop.potoken.poTokenSettings
 import app.yumadesktop.settings.SettingsStore
 import app.yumadesktop.ui.shell.Navigator
 import app.yumadesktop.ui.shell.Screen
@@ -129,5 +134,22 @@ class AccountSettingsUiTest {
             waitForTag("account-sign-in")
             assertFalse(File(accounts, AccountStore.FILE_NAME).exists())
             assertNull(YouTube.authState.cookie)
+        }
+
+    @Test
+    fun tokenSwitchesAreOffAndSaved() =
+        runDesktopComposeUiTest(width = 1000, height = 900) {
+            val navigator = Navigator().apply { navigate(Screen.Settings) }
+            setContent { AppContent(ThemeSettings(), navigator, settings = settings, youTube = session, signIn = signIn) }
+            waitForTag("setting-web-po-token")
+            // No browser in this test: the section says when tokens start working.
+            waitUntil("hint") { onAllNodes(hasText("after the first sign-in", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+            waitForIdle()
+            onNodeWithTag("setting-web-po-token").performScrollTo().assertIsOff().performClick()
+            waitUntil("first saved") { runBlocking { settings.poTokenSettings() }.webClientPoTokenEnabled }
+            onNodeWithTag("setting-use-visitor-data").performScrollTo().assertIsOff().performClick()
+            waitUntil("both saved") { runBlocking { settings.poTokenSettings() } == PoTokenSettings(true, true) }
+            onNodeWithTag("setting-web-po-token").assertIsOn()
+            shot("settings-po-token")
         }
 }

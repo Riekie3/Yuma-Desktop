@@ -79,6 +79,10 @@ class SignInController(
 
     val state: StateFlow<State> = mutableState.asStateFlow()
 
+    /** Whether the browser is downloaded (PoTokens are made in it, task 4.2). */
+    val browserInstalled: Boolean
+        get() = runtime.isInstalled
+
     /** The open sign-in browser, for the window that shows it. */
     val browser: StateFlow<SignInBrowser?> = mutableBrowser.asStateFlow()
 

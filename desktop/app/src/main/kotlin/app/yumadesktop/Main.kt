@@ -118,6 +118,9 @@ private val perfRunQuery: String? = System.getProperty("yuma.perfRun")
  */
 private val smokeSignInSeconds: Long? = System.getProperty("yuma.smokeSignIn")?.toLongOrNull()
 
+/** See [smokePoToken] (task 4.2 check); closes the app when done. */
+private val smokePoTokenQuery: String? = System.getProperty("yuma.smokePoToken")
+
 @Composable
 fun AppContent(
     theme: ThemeSettings = ThemeSettings(),
@@ -384,6 +387,12 @@ fun main() {
                     runCatching { renderToPng(path) { AppContent(theme) } }
                         .onSuccess { Log.i("app", "Screenshot saved: $path") }
                         .onFailure { Log.e("app", "Screenshot failed", it) }
+                }
+                smokePoTokenQuery?.let { query ->
+                    state.isMinimized = true
+                    runCatching { smokePoToken(query, koin, player) }
+                        .onFailure { Log.e("smoke", "Smoke PoToken failed", it) }
+                    exitApplication()
                 }
                 smokeSignInSeconds?.let { seconds ->
                     smokeSignIn(signIn!!, seconds) { navigator.navigate(Screen.Settings) }

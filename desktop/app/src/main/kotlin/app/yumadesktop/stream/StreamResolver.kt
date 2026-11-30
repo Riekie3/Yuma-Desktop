@@ -7,12 +7,13 @@
  * the utils/resolver package (PlaybackFallbackLadderResolver, VisionOsFastPathResolver, PlaybackClientSelector,
  * PlaybackCandidateUrlResolver, PlaybackStreamUrlDecipher, PlaybackStreamValidator), utils/PlaybackErrorMapper.kt
  * and playback/resolvers/YtPlaybackResolver.kt @ 525b6cf.
- * Desktop changes: signed-out path only for now (sign-in is Phase 4); every lossless/FLAC path
- * removed; no IP rotation; the chosen URL is probed before it is returned.
+ * Desktop changes: every lossless/FLAC path removed; no IP rotation; the chosen URL is probed
+ * before it is returned; PoTokens (task 4.2) are made only right before a client that needs them.
  */
 package app.yumadesktop.stream
 
 import app.yumadesktop.platform.Log
+import app.yumadesktop.potoken.PoTokenSource
 import app.yumadesktop.youtube.YouTubeSession
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -90,6 +91,9 @@ class StreamResolver(
     cacheFolder: File,
     private val cache: StreamUrlCache = StreamUrlCache(),
     private val probe: StreamProbe = OkHttpStreamProbe(),
+    private val poTokens: PoTokenSource? = null,
+    /** Check runs only: which clients may be asked (all of them normally). */
+    private val clientFilter: (YouTubeClient) -> Boolean = { true },
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val inFlight = ConcurrentHashMap<String, Deferred<ResolvedStream>>()
@@ -136,6 +140,7 @@ class StreamResolver(
         val clients =
             clientOrder(auth).filter { client ->
                 when {
+                    !clientFilter(client) -> false
                     client.loginRequired && !signedIn -> false
                     cache.isClientBlocked(videoId, StreamRequestHeaders.clientKey(client)) -> {
                         Log.i(TAG, "$videoId: skipping ${describe(client)} (failed recently)")
@@ -160,6 +165,10 @@ class StreamResolver(
                 askedForSignatureTimestamp = true
                 signatureTimestamp = signatureTimestamp(videoId)
             }
+            // Only for the clients YouTube checks with them (web and TV), so the usual first
+            // client never waits for the browser.
+            val plan = poTokens?.planFor(videoId, client, auth)
+            val requestAuth = plan?.let { tokenAuth(auth, it.tokens.playerToken, it.tokens.sessionToken, it.withoutCookie) } ?: auth
             val response =
                 YouTube
                     .player(
@@ -167,8 +176,9 @@ class StreamResolver(
                         playlistId = playlistId,
                         client = client,
                         signatureTimestamp = signatureTimestamp,
-                        setLogin = signedIn,
-                        authState = auth,
+                        poToken = plan?.tokens?.playerToken,
+                        setLogin = signedIn && plan?.withoutCookie != true,
+                        authState = requestAuth,
                     ).getOrElse { error ->
                         if (error is CancellationException) throw error
                         Log.w(TAG, "$videoId: ${describe(client)} request failed: ${error.message}")
@@ -176,11 +186,12 @@ class StreamResolver(
                         null
                     } ?: continue
             answered = true
+            val withTokens = if (plan != null) " (with PoToken${if (plan.withoutCookie) ", no cookie" else ""})" else ""
 
             val status = response.playabilityStatus
             if (status.status != "OK") {
                 val reason = status.reason.orEmpty()
-                Log.i(TAG, "$videoId: ${describe(client)} says ${status.status}: $reason")
+                Log.i(TAG, "$videoId: ${describe(client)}$withTokens says ${status.status}: $reason")
                 when {
                     isBotCheck(reason) -> botClients += describe(client)
                     needsSignIn(status.status, reason) -> signInReason = reason.ifBlank { status.status }
@@ -189,7 +200,8 @@ class StreamResolver(
                 continue
             }
 
-            val stream = pickStream(videoId, client, response, quality, auth) ?: continue
+            if (plan != null) Log.i(TAG, "$videoId: ${describe(client)}$withTokens says OK")
+            val stream = pickStream(videoId, client, response, quality, requestAuth, auth) ?: continue
             cache.put(quality, stream)
             cache.lastSuccessfulClientKey = StreamRequestHeaders.clientKey(client)
             Log.i(TAG, "$videoId: $stream in ${(System.nanoTime() - started) / 1_000_000} ms")
@@ -215,6 +227,7 @@ class StreamResolver(
         client: YouTubeClient,
         response: PlayerResponse,
         quality: AudioQuality,
+        requestAuth: PlaybackAuthState,
         auth: PlaybackAuthState,
     ): ResolvedStream? {
         val durationMs =
@@ -232,7 +245,7 @@ class StreamResolver(
             if (StreamFormatSelector.isLikelyPreview(format, durationMs)) continue
             val url =
                 NewPipeUtils
-                    .getStreamUrl(format, videoId, client, auth)
+                    .getStreamUrl(format, videoId, client, requestAuth) // adds the session token (pot=)
                     .onFailure { error ->
                         if (error is CancellationException) throw error
                         Log.i(TAG, "$videoId: ${describe(client)} itag ${format.itag} could not be deciphered: ${error.message}")
@@ -297,6 +310,21 @@ class StreamResolver(
 
         /** YouTube's reference level: `perceptualLoudnessDb` is absolute, `loudnessDb` is compared with this. */
         private const val REFERENCE_LOUDNESS_DB = -14.0
+
+        /**
+         * The sign-in state for one request with tokens: the player token goes in the request,
+         * the session token on the stream address. [withoutCookie] makes it a signed-out request.
+         * Kept apart from the shared state, so cached streams stay keyed by the account alone.
+         */
+        internal fun tokenAuth(
+            auth: PlaybackAuthState,
+            playerToken: String,
+            sessionToken: String,
+            withoutCookie: Boolean,
+        ): PlaybackAuthState {
+            val base = if (withoutCookie) auth.copy(cookie = null, dataSyncId = null) else auth
+            return base.copy(poTokenPlayer = playerToken, poTokenGvs = sessionToken, webClientPoTokenEnabled = true)
+        }
 
         /**
          * The relative loudness from whichever field the client sent (visionOS only fills the

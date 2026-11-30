@@ -79,3 +79,10 @@ val SponsorBlockApiUrlKey = stringPreferencesKey("sponsorBlockApiUrl")
 
 /** Desktop only (Android keeps search history in its database): JSON list, newest first. */
 val DesktopSearchHistoryKey = stringPreferencesKey("desktopSearchHistory")
+
+/**
+ * PoToken switches (task 4.2). Android: "Web Client PO Token" puts tokens on every web / TV
+ * player request; "Use Visitor Data" says tokens are for signed-out requests.
+ */
+val WebClientPoTokenEnabledKey = booleanPreferencesKey("webClientPoTokenEnabled")
+val UseVisitorDataKey = booleanPreferencesKey("useVisitorData")
