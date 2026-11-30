@@ -25,6 +25,8 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import app.yumadesktop.library.Library
+import app.yumadesktop.library.SpeedDialPin
+import app.yumadesktop.library.SpeedDialPinType
 import app.yumadesktop.player.Track
 import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.action_like
@@ -90,6 +92,7 @@ fun SongMenu(
     val liked = isLiked(track.id)
     val likeLabel = stringResource(if (liked) Res.string.action_remove_like else Res.string.action_like)
     val addLabel = stringResource(Res.string.add_to_playlist)
+    val pinning = pinLabel(SpeedDialPin(SpeedDialPinType.SONG, track.id))
     // Only an artist with an id can be blocked, as on Android.
     val blockable =
         track.artistList
@@ -101,6 +104,7 @@ fun SongMenu(
             buildList {
                 add(MenuAction(likeLabel) { library.likes.toggle(track) })
                 if (dialogs != null) add(MenuAction(addLabel) { dialogs.addToPlaylist = track })
+                add(MenuAction(pinning) { library.speedDial.toggle(track) })
                 addAll(extra)
                 for ((artist, label) in blockable) {
                     add(MenuAction(label) { library.artistBlocks.block(artist.id!!, artist.name) })

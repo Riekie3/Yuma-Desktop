@@ -69,6 +69,16 @@
     <string name="cancel">Cancel</string>
     <string name="filter_liked">Liked</string>
     <string name="block_artist">Block artist</string>
+    <string name="speed_dial">Speed dial</string>
+    <string name="pin_to_speed_dial">Pin to speed dial</string>
+    <string name="remove_from_speed_dial">Remove from speed dial</string>
+    <string name="manage_tags">Manage Tags</string>
+    <string name="add_tag">Add Tag</string>
+    <string name="tag_name">Tag Name</string>
+    <string name="desktop_edit_tag">Edit tag</string>
+    <string name="desktop_no_tagged_playlists">No playlist has the chosen tags.</string>
+    <string name="desktop_speed_dial_full">Speed dial is full. Remove something to pin more.</string>
+    <string name="desktop_speed_dial_empty">Your home feed will show here later. Until then, right-click a song, album, artist or playlist and pin it to speed dial.</string>
     <string name="unblock_artist">Unblock artist</string>
     <string name="hide_explicit">Hide explicit content</string>
     <string name="hide_video">Hide music videos</string>

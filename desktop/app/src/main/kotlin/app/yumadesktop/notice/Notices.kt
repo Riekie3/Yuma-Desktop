@@ -34,6 +34,9 @@ sealed interface Notice {
         val name: String,
     ) : Notice
 
+    /** Speed dial holds as many things as it can. */
+    data object SpeedDialFull : Notice
+
     /** A change to the library could not be saved. */
     data object SaveFailed : Notice
 }

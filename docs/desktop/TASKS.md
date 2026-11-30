@@ -154,8 +154,9 @@ Rules: `/CLAUDE.md`. Why each choice was made: `DESKTOP-PLAN.md`.
 - [x] **3.6 Artist blocking + hide explicit/videos** — port `A/artist/ArtistBlock*`; filter search, home and radio results.
   **Done check:** blocked artist never appears in search results.
   ↳ Block artist, hide explicit/videos; packaged app: after blocking Coldplay it was gone from song, album and artist results; 194 tests pass. No home/radio yet
-- [ ] **3.7 Playlist tags + speed dial** — port `A/playlisttags/` and the speed-dial feature (`SpeedDialSongIds`).
+- [x] **3.7 Playlist tags + speed dial** — port `A/playlisttags/` and the speed-dial feature (`SpeedDialSongIds`).
   **Done check:** tag a playlist and filter by it; pin a song to speed dial.
+  ↳ Playlist tags with filtering, speed dial on Home and pinned playlists in the sidebar; packaged app kept tag and pinned song over a restart; 201 tests pass
 - [ ] **3.8 v0.2 preview** — as in 2.13 [Owner].
   **Done check:** as in 2.13.
 

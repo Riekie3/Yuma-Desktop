@@ -21,6 +21,7 @@ import androidx.compose.ui.window.rememberWindowState
 import app.yumadesktop.di.appModules
 import app.yumadesktop.history.HistoryRecorder
 import app.yumadesktop.library.Library
+import app.yumadesktop.library.SpeedDialItem
 import app.yumadesktop.media.MediaSession
 import app.yumadesktop.media.systemMediaControls
 import app.yumadesktop.network.NetworkWatcher
@@ -40,6 +41,7 @@ import app.yumadesktop.search.SearchScreen
 import app.yumadesktop.settings.SettingsStore
 import app.yumadesktop.sponsorblock.SponsorBlockSkipper
 import app.yumadesktop.ui.history.HistoryScreen
+import app.yumadesktop.ui.home.HomeScreen
 import app.yumadesktop.ui.library.CollectionScreen
 import app.yumadesktop.ui.library.LibraryDialogState
 import app.yumadesktop.ui.library.LibraryDialogs
@@ -120,8 +122,17 @@ fun AppContent(
         val dialogs = remember { LibraryDialogState() }
         CompositionLocalProvider(LocalLibrary provides library, LocalLibraryDialogs provides dialogs, LocalShellState provides shell) {
             LibraryDialogs(dialogs)
-            AppShell(navigator, player = player, shell = shell, notices = notices, sleepTimer = sleepTimer) { screen ->
+            AppShell(
+                navigator,
+                pinned = pinnedPlaylists(library),
+                player = player,
+                shell = shell,
+                notices = notices,
+                sleepTimer = sleepTimer,
+            ) { screen ->
                 when {
+                    screen == Screen.Home && library != null ->
+                        Playing(player) { id, play -> HomeScreen(id, play, navigator::navigate) }
                     screen == Screen.Search && search != null ->
                         Playing(player) { id, play -> SearchScreen(search, id, play) }
                     screen == Screen.History && library != null ->
@@ -148,6 +159,21 @@ fun AppContent(
             }
         }
     }
+}
+
+/** The playlists pinned to speed dial, which the sidebar lists too. */
+@Composable
+private fun pinnedPlaylists(library: Library?): List<Screen.Playlist> {
+    if (library == null) return emptyList()
+    val playlists by
+        remember(library) {
+            library.speedDial.items.map { items ->
+                items.filterIsInstance<SpeedDialItem.OfPlaylist>().map {
+                    Screen.Playlist(it.playlist.id, it.playlist.playlist.name)
+                }
+            }
+        }.collectAsState(emptyList())
+    return playlists
 }
 
 /** Gives a list page the song in the player (to highlight it) and a way to play from the list. */

@@ -4,7 +4,10 @@
  */
 package app.yumadesktop.ui.library
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -14,6 +17,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,12 +28,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import app.yumadesktop.data.db.entities.Playlist
 import app.yumadesktop.data.db.entities.PlaylistSong
+import app.yumadesktop.library.SpeedDialPin
+import app.yumadesktop.library.SpeedDialPinType
 import app.yumadesktop.library.toTrack
 import app.yumadesktop.player.Track
 import app.yumadesktop.resources.Res
@@ -40,7 +47,10 @@ import app.yumadesktop.resources.desktop_playlist_empty
 import app.yumadesktop.resources.desktop_rename
 import app.yumadesktop.resources.drag_handle
 import app.yumadesktop.resources.edit
+import app.yumadesktop.resources.label
+import app.yumadesktop.resources.manage_tags
 import app.yumadesktop.resources.playlist_name
+import app.yumadesktop.resources.push_pin
 import app.yumadesktop.resources.queue_music
 import app.yumadesktop.resources.remove_from_playlist
 import app.yumadesktop.resources.save
@@ -126,6 +136,7 @@ fun PlaylistScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PlaylistHeader(
     playlist: Playlist,
@@ -136,13 +147,29 @@ private fun PlaylistHeader(
     val library = LocalLibrary.current ?: return
     var renaming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
+    var tagging by remember { mutableStateOf(false) }
+    val pin = remember(playlist.id) { SpeedDialPin(SpeedDialPinType.PLAYLIST, playlist.id) }
+    val tags by remember(library, playlist.id) { library.tags.tagsOf(playlist.id) }.collectAsState(emptyList())
 
     PlayButtons(tracks, onPlay) {
+        HeaderIcon(Res.drawable.label, stringResource(Res.string.manage_tags), "playlist-tags") { tagging = true }
+        HeaderIcon(
+            Res.drawable.push_pin,
+            pinLabel(pin),
+            "playlist-pin",
+            tint = if (isPinned(pin)) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+        ) { library.speedDial.toggle(pin) }
         if (playlist.playlist.isEditable) {
             HeaderIcon(Res.drawable.edit, stringResource(Res.string.desktop_rename), "playlist-rename") { renaming = true }
         }
         HeaderIcon(Res.drawable.delete, stringResource(Res.string.delete), "playlist-delete") { deleting = true }
     }
+    if (tags.isNotEmpty()) {
+        FlowRow(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (tag in tags) TagChip(tag, selected = true, testTag = "playlist-tag") { tagging = true }
+        }
+    }
+    if (tagging) ManageTagsDialog(playlist.id, onDismiss = { tagging = false })
 
     if (renaming) {
         NameDialog(
@@ -159,6 +186,7 @@ private fun PlaylistHeader(
             text = stringResource(Res.string.delete_playlist_confirm, playlist.playlist.name),
             confirm = stringResource(Res.string.delete),
             onConfirm = {
+                library.speedDial.remove(pin)
                 library.playlists.delete(playlist.id)
                 onDeleted()
             },
@@ -172,9 +200,10 @@ fun HeaderIcon(
     icon: DrawableResource,
     label: String,
     testTag: String,
+    tint: Color = LocalContentColor.current,
     onClick: () -> Unit,
 ) {
     IconButton(onClick = onClick, modifier = Modifier.pointerHoverIcon(PointerIcon.Hand).testTag(testTag)) {
-        Icon(painterResource(icon), contentDescription = label, modifier = Modifier.size(20.dp))
+        Icon(painterResource(icon), contentDescription = label, tint = tint, modifier = Modifier.size(20.dp))
     }
 }

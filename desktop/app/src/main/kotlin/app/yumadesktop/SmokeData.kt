@@ -7,6 +7,7 @@ package app.yumadesktop
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import app.yumadesktop.library.Library
+import app.yumadesktop.library.SpeedDialItem
 import app.yumadesktop.platform.Log
 import app.yumadesktop.player.PlayerController
 import app.yumadesktop.search.SearchController
@@ -20,6 +21,7 @@ import moe.rukamori.archivetune.innertube.models.SongItem
 
 private const val TAG = "smoke"
 private const val SearchWaitMs = 20_000L
+private const val TagColor = "#4ECDC4"
 
 /**
  * `-Dyuma.smokeData=<step>;<step>;…` checks what is saved, in the real app (Phase 3). Use it
@@ -34,6 +36,8 @@ private const val SearchWaitMs = 20_000L
  * - `search:<words>` or `search:<words>|ALBUMS` runs a search and waits for the results
  * - `results` logs what that search shows
  * - `block:<artist>` blocks an artist found in the results; `unblock` unblocks everyone
+ * - `tag:<name>=<playlist>` makes a tag and gives it to the playlist
+ * - `pin` pins the playing song to speed dial
  * - `shot:<page>:<file.png>` draws a page off-screen into a file ([render] does the drawing)
  */
 suspend fun smokeData(
@@ -68,6 +72,11 @@ suspend fun smokeData(
             "block" -> block(search, library, value)
             "unblock" ->
                 for (artist in library.artistBlocks.blocked.first()) library.artistBlocks.unblock(artist).join()
+            "tag" -> {
+                val playlist = library.playlists.all().first().first { it.title == value.substringAfter('=') }
+                library.tags.create(value.substringBefore('='), TagColor, playlist.id).join()
+            }
+            "pin" -> player.queue.state.value.current?.let { library.speedDial.toggle(it.track).join() }
             "report" -> report(player, library)
             "shot" ->
                 runCatching { render(value.substringBefore(':'), value.substringAfter(':')) }
@@ -151,6 +160,17 @@ private suspend fun report(
         val songs = library.playlists.songs(playlist.id).first()
         Log.i(TAG, "Playlist '${playlist.playlist.name}' (${songs.size}): ${songs.joinToString { it.song.song.title }}")
     }
+    for (tag in library.tags.tags.first()) {
+        val ids = library.tags.playlistsWithAny(listOf(tag.id)).first()
+        val tagged = library.playlists.all().first().filter { it.id in ids }
+        Log.i(TAG, "Filter by tag '${tag.name}': ${tagged.joinToString { it.title }}")
+    }
+    val pins = library.speedDial.items.first()
+    Log.i(
+        TAG,
+        "Speed dial (${pins.size}): " +
+            pins.joinToString { (it as? SpeedDialItem.OfSong)?.song?.title ?: it.pin.encode() },
+    )
     val queue = player.queue.state.value
     Log.i(
         TAG,

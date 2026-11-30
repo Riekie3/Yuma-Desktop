@@ -51,6 +51,8 @@ class Library(
     val playlists = PlaylistController(database, jobs, notices)
     val browse = BrowseController(database, contentFilter.filterNotNull())
     val artistBlocks = ArtistBlockController(database, jobs, notices)
+    val tags = TagController(database, jobs)
+    val speedDial = SpeedDialController(database, settings, jobs, contentFilter.filterNotNull(), notices)
 
     override fun close() = jobs.close()
 }

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
@@ -27,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +41,8 @@ import app.yumadesktop.data.constants.ArtistSortType
 import app.yumadesktop.data.constants.PlaylistSortType
 import app.yumadesktop.data.constants.SongSortType
 import app.yumadesktop.library.SongFilter
+import app.yumadesktop.library.SpeedDialPin
+import app.yumadesktop.library.SpeedDialPinType
 import app.yumadesktop.library.toTrack
 import app.yumadesktop.player.Track
 import app.yumadesktop.resources.Res
@@ -53,6 +57,7 @@ import app.yumadesktop.resources.desktop_no_library_artists
 import app.yumadesktop.resources.desktop_no_library_songs
 import app.yumadesktop.resources.desktop_no_liked_songs
 import app.yumadesktop.resources.desktop_no_playlists
+import app.yumadesktop.resources.desktop_no_tagged_playlists
 import app.yumadesktop.resources.desktop_song_count
 import app.yumadesktop.resources.desktop_sort_song_count
 import app.yumadesktop.resources.favorite_border
@@ -261,14 +266,16 @@ private fun Albums(onOpen: (Screen) -> Unit) {
     }
     ListWithScrollbar("album-list", remember(sort) { LazyListState() }) {
         items(saved, key = { it.id }) { album ->
-            CollectionRow(
-                title = album.title,
-                detail = stringResource(Res.string.desktop_song_count, album.songCount),
-                picture = album.thumbnailUrl,
-                icon = Res.drawable.album,
-                testTag = "album-row",
-                onClick = { onOpen(Screen.LibraryAlbum(album.id, album.title)) },
-            )
+            PinMenu(SpeedDialPin(SpeedDialPinType.ALBUM, album.id)) {
+                CollectionRow(
+                    title = album.title,
+                    detail = stringResource(Res.string.desktop_song_count, album.songCount),
+                    picture = album.thumbnailUrl,
+                    icon = Res.drawable.album,
+                    testTag = "album-row",
+                    onClick = { onOpen(Screen.LibraryAlbum(album.id, album.title)) },
+                )
+            }
         }
     }
 }
@@ -299,15 +306,17 @@ private fun Artists(onOpen: (Screen) -> Unit) {
     }
     ListWithScrollbar("artist-list", remember(sort) { LazyListState() }) {
         items(saved, key = { it.id }) { artist ->
-            CollectionRow(
-                title = artist.artist.name,
-                detail = stringResource(Res.string.desktop_song_count, artist.songCount),
-                picture = artist.artist.thumbnailUrl,
-                icon = Res.drawable.artist,
-                testTag = "artist-row",
-                onClick = { onOpen(Screen.LibraryArtist(artist.id, artist.artist.name)) },
-                round = true,
-            )
+            PinMenu(SpeedDialPin(SpeedDialPinType.ARTIST, artist.id)) {
+                CollectionRow(
+                    title = artist.artist.name,
+                    detail = stringResource(Res.string.desktop_song_count, artist.songCount),
+                    picture = artist.artist.thumbnailUrl,
+                    icon = Res.drawable.artist,
+                    testTag = "artist-row",
+                    onClick = { onOpen(Screen.LibraryArtist(artist.id, artist.artist.name)) },
+                    round = true,
+                )
+            }
         }
     }
 }
@@ -344,14 +353,34 @@ private fun Playlists(onOpen: (Screen) -> Unit) {
             ),
         )
     }
+    val tags by remember(library) { library.tags.tags }.collectAsState(emptyList())
+    // Remembered while other pages are visited. A tag that was deleted no longer counts.
+    var chosen by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    val filtering = chosen.filter { id -> tags.any { it.id == id } }
+    if (tags.isNotEmpty()) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(tags, key = { it.id }) { tag ->
+                TagChip(tag, selected = tag.id in filtering, testTag = "tag-filter") {
+                    chosen = if (tag.id in filtering) filtering - tag.id else filtering + tag.id
+                }
+            }
+        }
+    }
+
     val playlists by remember(library, sort) { library.playlists.all(sort.type, sort.descending) }.collectAsState(null)
-    val saved = playlists ?: return
+    val tagged by remember(library, filtering) { library.tags.playlistsWithAny(filtering) }.collectAsState(null)
+    val all = playlists ?: return
+    // With tags chosen: the playlists that have at least one of them.
+    val saved = if (filtering.isEmpty()) all else tagged?.let { ids -> all.filter { it.id in ids } } ?: return
     if (saved.isEmpty()) {
-        EmptyList(Res.drawable.queue_music, stringResource(Res.string.desktop_no_playlists))
+        val message = if (filtering.isEmpty()) Res.string.desktop_no_playlists else Res.string.desktop_no_tagged_playlists
+        EmptyList(Res.drawable.queue_music, stringResource(message))
     } else {
-        ListWithScrollbar("library-list", remember(sort) { LazyListState() }) {
+        ListWithScrollbar("library-list", remember(sort, filtering) { LazyListState() }) {
             items(saved, key = { it.id }) { playlist ->
-                PlaylistRow(playlist) { onOpen(Screen.Playlist(playlist.id, playlist.playlist.name)) }
+                PinMenu(SpeedDialPin(SpeedDialPinType.PLAYLIST, playlist.id)) {
+                    PlaylistRow(playlist) { onOpen(Screen.Playlist(playlist.id, playlist.playlist.name)) }
+                }
             }
         }
     }

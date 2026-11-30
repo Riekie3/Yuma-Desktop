@@ -310,3 +310,14 @@ Gotchas for tasks 4.1/4.2:
   `ContentFilter` when built.
 - When every result of a page is hidden, the next page is fetched; after 4 such pages in a row
   the app stops asking and says "No results found".
+
+## 3.7 — Playlist tags and speed dial (2026-11-30)
+- Tags: "Manage Tags" on a playlist page ticks, makes, renames, recolours (upstream's colour
+  list) and deletes tags. The Library's Playlists tab shows the tags as filters; with several
+  chosen, playlists having any of them show (as upstream's query).
+- Speed dial: saved under `speedDialSongIds` in Android's "type:id" form, at most 25. Songs are
+  pinned from their right-click menu; playlists, library albums and library artists from theirs
+  (playlists also from their page). Home shows the tiles in pin order, without blocked artists
+  and deleted things. Pinned playlists are listed in the sidebar too.
+- Search results cannot be pinned (except songs): there are no online album or artist pages yet.
+- Two icons (label, push pin) are Google's Material Icons (Apache-2.0).

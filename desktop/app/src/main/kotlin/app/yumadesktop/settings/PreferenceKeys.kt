@@ -46,6 +46,9 @@ val ArtistSortDescendingKey = booleanPreferencesKey("artistSortDescending")
 val PlaylistSortTypeKey = stringPreferencesKey("playlistSortType")
 val PlaylistSortDescendingKey = booleanPreferencesKey("playlistSortDescending")
 
+/** What is pinned to speed dial ("type:id", comma separated). Android's name, which says songs. */
+val SpeedDialSongIdsKey = stringPreferencesKey("speedDialSongIds")
+
 /** Leave explicit songs, or music videos, out of results. */
 val HideExplicitKey = booleanPreferencesKey("hideExplicit")
 val HideVideoKey = booleanPreferencesKey("hideVideo")

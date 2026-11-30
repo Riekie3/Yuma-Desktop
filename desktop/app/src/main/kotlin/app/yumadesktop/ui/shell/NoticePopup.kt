@@ -28,6 +28,7 @@ import app.yumadesktop.resources.desktop_save_failed
 import app.yumadesktop.resources.desktop_skipped_non_music
 import app.yumadesktop.resources.desktop_skipped_part
 import app.yumadesktop.resources.desktop_song_skipped
+import app.yumadesktop.resources.desktop_speed_dial_full
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import org.jetbrains.compose.resources.stringResource
@@ -75,5 +76,6 @@ private fun Notice.text(): String =
         is Notice.AddedToPlaylist -> stringResource(Res.string.added_to_playlist, playlist)
         is Notice.AlreadyInPlaylist -> stringResource(Res.string.desktop_already_in_playlist, playlist)
         is Notice.ArtistBlocked -> stringResource(Res.string.desktop_artist_blocked, name)
+        Notice.SpeedDialFull -> stringResource(Res.string.desktop_speed_dial_full)
         Notice.SaveFailed -> stringResource(Res.string.desktop_save_failed)
     }
