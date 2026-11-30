@@ -20,6 +20,7 @@ private const val TAG = "smoke"
  *
  * - `wait:<seconds>`
  * - `like` the playing song
+ * - `play` at volume 0 (resumes a restored queue)
  * - `playlist:<name>` makes a playlist of the first three queued songs
  * - `report` writes what is saved to the log
  * - `shot:<page>:<file.png>` draws a page off-screen into a file ([render] does the drawing)
@@ -36,6 +37,10 @@ suspend fun smokeData(
         Log.i(TAG, "Step $step")
         when (name) {
             "wait" -> delay(value.toLong() * 1000)
+            "play" -> {
+                player.setVolume(0f)
+                player.resume()
+            }
             "like" -> player.queue.state.value.current?.let { library.likes.toggle(it.track).join() }
             "playlist" ->
                 library.playlists.create(value, player.queue.state.value.entries.take(3).map { it.track }).join()

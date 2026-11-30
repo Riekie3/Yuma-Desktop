@@ -145,8 +145,9 @@ Rules: `/CLAUDE.md`. Why each choice was made: `DESKTOP-PLAN.md`.
 - [x] **3.3 Local playlists** — create/rename/delete, add/remove songs, reorder.
   **Done check:** a playlist survives restart.
   ↳ Done 2026-11-30: packaged app made a 3-song playlist; after a restart it was there in the same order.
-- [ ] **3.4 Persistent queue** — save queue + position on change (debounced); restore on start (paused).
+- [x] **3.4 Persistent queue** — save queue + position on change (debounced); restore on start (paused).
   **Done check:** close mid-song, reopen → same song and position.
+  ↳ Done 2026-11-30: packaged app closed 33 s into a song; reopened to the same song and place, paused, and played on from there.
 - [ ] **3.5 Library screen (basic)** — tabs: Songs, Albums, Artists, Playlists; sort + filter options (reuse `DatabaseSortTypes`).
   **Done check:** liked songs and playlists appear; sort changes order.
 - [ ] **3.6 Artist blocking + hide explicit/videos** — port `A/artist/ArtistBlock*`; filter search, home and radio results.

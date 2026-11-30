@@ -30,6 +30,8 @@ import app.yumadesktop.resources.desktop_pause_history_description
 import app.yumadesktop.resources.listen_history
 import app.yumadesktop.resources.low_data_mode_title
 import app.yumadesktop.resources.pause_listen_history
+import app.yumadesktop.resources.persistent_queue
+import app.yumadesktop.resources.persistent_queue_desc
 import app.yumadesktop.resources.desktop_normalization_description
 import app.yumadesktop.resources.desktop_skip_silence_description
 import app.yumadesktop.resources.skip_silence
@@ -40,6 +42,7 @@ import app.yumadesktop.settings.AudioNormalizationKey
 import app.yumadesktop.settings.AutoSkipNextOnErrorKey
 import app.yumadesktop.settings.LowDataModeKey
 import app.yumadesktop.settings.PauseListenHistoryKey
+import app.yumadesktop.settings.PersistentQueueKey
 import app.yumadesktop.settings.SettingsStore
 import app.yumadesktop.settings.SkipSilenceKey
 import app.yumadesktop.settings.SponsorBlockEnabledKey
@@ -90,6 +93,14 @@ fun SettingsScreen(settings: SettingsStore) {
                 title = stringResource(Res.string.auto_skip_next_on_error),
                 description = stringResource(Res.string.desktop_auto_skip_description),
                 testTag = "setting-auto-skip",
+            )
+            SwitchSetting(
+                settings = settings,
+                key = PersistentQueueKey,
+                default = true,
+                title = stringResource(Res.string.persistent_queue),
+                description = stringResource(Res.string.persistent_queue_desc),
+                testTag = "setting-persistent-queue",
             )
             QualitySettings(settings)
             SettingsSection(stringResource(Res.string.listen_history))

@@ -92,6 +92,9 @@ class PlayerController(
     private var saveVolumeJob: Job? = null
     private var userSeeks = 0
     private var playNumber = 0
+
+    /** A restored song waiting for "play": where it will start. */
+    private var waitingAtMs: Long? = null
     private var fade = 1f
     private var onSongEndPause: (() -> Unit)? = null
     private var audioOptions = AudioOptions()
@@ -150,6 +153,33 @@ class PlayerController(
         }
     }
 
+    /** The queue and the place in the song, to be saved. */
+    fun savedQueue(): SavedQueue =
+        synchronized(lock) {
+            // After the end of the last song, the next start begins it again.
+            val ended = mutableState.value.status == PlaybackStatus.ENDED
+            queue.save().copy(positionMs = if (ended) 0 else mutablePosition.value)
+        }
+
+    /**
+     * Brings back a saved queue, paused where it was; nothing is loaded until "play". Does
+     * nothing (and returns false) when a song has been chosen meanwhile.
+     */
+    fun restore(saved: SavedQueue): Boolean =
+        synchronized(lock) {
+            if (playNumber > 0 || queue.state.value.current != null) return@synchronized false
+            queue.restore(saved)
+            if (queue.state.value.current != null) {
+                val start = saved.positionMs.coerceAtLeast(0)
+                waitingAtMs = start
+                lastPlayedMs = start
+                mutablePosition.value = start
+                mutableDuration.value = knownDuration()
+            }
+            publish()
+            true
+        }
+
     /** Replaces the queue with [tracks] and plays the one at [startIndex]. */
     fun play(
         tracks: List<Track>,
@@ -171,7 +201,7 @@ class PlayerController(
                     val failed = problem != null
                     if (failed) queue.state.value.current?.let { streams.invalidate(it.track.id) }
                     songsSkippedInRow = 0
-                    loadCurrent(samePlay = failed)
+                    loadCurrent(startMs = waitingAtMs ?: 0, samePlay = failed)
                     return@synchronized
                 }
                 playRequested -> {
@@ -255,7 +285,12 @@ class PlayerController(
             val current = engine
             val status = mutableState.value.status
             userSeeks++
-            if (current == null || status == PlaybackStatus.IDLE || status == PlaybackStatus.ENDED) {
+            if (waitingAtMs != null) {
+                // Moving in a restored song does not start it.
+                waitingAtMs = target
+                lastPlayedMs = target
+                mutablePosition.value = target
+            } else if (current == null || status == PlaybackStatus.IDLE || status == PlaybackStatus.ENDED) {
                 loadCurrent(startMs = target, samePlay = status != PlaybackStatus.ENDED)
             } else {
                 mutablePosition.value = target
@@ -385,6 +420,7 @@ class PlayerController(
         samePlay: Boolean = retry,
     ) {
         val entry = queue.state.value.current ?: return
+        waitingAtMs = null
         if (!samePlay) playNumber++
         retried = retry
         loadStartMs = startMs
@@ -422,6 +458,7 @@ class PlayerController(
 
     /** Must be called holding [lock]. */
     private fun stopPlayback() {
+        waitingAtMs = null
         generation++
         loadJob?.cancel()
         resolving = false

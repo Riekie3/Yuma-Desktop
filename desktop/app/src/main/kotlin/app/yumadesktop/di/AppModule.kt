@@ -17,6 +17,7 @@ import app.yumadesktop.platform.AppPaths
 import app.yumadesktop.player.MpvPlayerEngine
 import app.yumadesktop.player.PlayerController
 import app.yumadesktop.player.PlayerEngine
+import app.yumadesktop.player.QueuePersistence
 import app.yumadesktop.player.SleepTimer
 import app.yumadesktop.search.SearchController
 import app.yumadesktop.search.SearchHistory
@@ -36,6 +37,7 @@ import org.koin.core.module.Module
 import org.koin.core.module.dsl.onClose
 import org.koin.core.module.dsl.withOptions
 import org.koin.dsl.module
+import java.io.File
 
 /** All Koin modules of the app. Later tasks add their own modules here. */
 fun appModules(paths: AppPaths): List<Module> =
@@ -98,6 +100,9 @@ private fun playerModule() =
             )
         } withOptions { onClose { it?.close() } }
         single { SleepTimer(get()) } withOptions { onClose { it?.close() } }
+        single {
+            QueuePersistence(get(), File(get<AppPaths>().root, "queue.json"), get())
+        } withOptions { onClose { it?.close() } }
     }
 
 /** What is saved: likes, history and (later) playlists. The database opens on first use. */

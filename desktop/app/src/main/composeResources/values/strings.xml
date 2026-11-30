@@ -67,6 +67,8 @@
     <string name="clear_listen_history">Clear listen history</string>
     <string name="clear_listen_history_confirm">Are you sure you want to clear all listen history?</string>
     <string name="cancel">Cancel</string>
+    <string name="persistent_queue">Persistent queue</string>
+    <string name="persistent_queue_desc">Restore your last queue when the app starts</string>
     <string name="save">Save</string>
     <string name="delete">Delete</string>
     <string name="add_to_playlist">Add to playlist</string>

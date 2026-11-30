@@ -30,6 +30,7 @@ import app.yumadesktop.platform.Log
 import app.yumadesktop.platform.RotatingFileLog
 import app.yumadesktop.player.MpvLibrary
 import app.yumadesktop.player.PlayerController
+import app.yumadesktop.player.QueuePersistence
 import app.yumadesktop.player.SleepTimer
 import app.yumadesktop.player.Track
 import app.yumadesktop.player.toTrack
@@ -215,6 +216,7 @@ fun main() {
     val sleepTimer = koin.get<SleepTimer>()
     val library = koin.get<Library>()
     val history = koin.get<HistoryRecorder>() // records what is played from now on
+    val savedQueue = koin.get<QueuePersistence>() // brings the last queue back, paused
     // Connect to YouTube Music in the background so the first search is quick.
     CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
         runCatching { koin.get<YouTubeSession>().prepare() }
@@ -304,6 +306,7 @@ fun main() {
         }
     }
 
+    savedQueue.close() // first: saves the place in the song while the player still knows it
     history.close() // saves the play that is going on, while the database is still open
     media.close()
     Log.i("app", "$APP_NAME closed")

@@ -274,3 +274,10 @@ Gotchas for tasks 4.1/4.2:
 - Adding a song that is already in the playlist does nothing and says so (upstream asks "add anyway?"; the question can come with the full menus, 5.7).
 - Desktop UI: "Create playlist" in the Library; right-click a song → "Add to playlist" (pick one or make a new one); the playlist page has Play, Shuffle, rename, delete, drag to reorder and right-click → "Remove from playlist". Deleting asks first and leaves the songs in the library.
 - **Done check passed** in the packaged app: made a playlist of three songs, restarted, the playlist and its order were there. Create, add, drag, remove, rename and delete are covered by `PlaylistTest` and `PlaylistUiTest`.
+
+## 3.4 — Persistent queue (2026-11-30)
+- Saved as JSON in `%APPDATA%\YumaDesktop\queue.json` (desktop's own format; Android keeps Java-serialised files that are not part of its backup): songs in play order, current song, place in it, shuffle (with the normal order) and repeat.
+- Written 1 s after the queue changes or playback pauses, every 5 s while playing (so a crash loses at most about 5 s), and on close. The file is replaced in one step; a damaged one is ignored.
+- Restored paused: nothing is fetched until "play", which starts where it stopped. Moving the seek bar before that does not start it. A song chosen before the old queue was read wins.
+- "Persistent queue" in Settings (upstream's key `persistentQueue`, on by default); off removes the file.
+- **Done check passed** in the packaged app: closed 33 s into "Everglow", reopened: same song of 20, 0:33, paused; "play" carried on from there (`QueuePersistenceTest` covers shuffle, repeat, off and damaged files).

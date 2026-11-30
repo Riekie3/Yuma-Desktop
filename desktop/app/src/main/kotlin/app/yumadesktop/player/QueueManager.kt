@@ -7,9 +7,11 @@ package app.yumadesktop.player
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.Serializable
 import kotlin.random.Random
 
 /** Same three modes as Android. The repeat button steps through them in this order. */
+@Serializable
 enum class RepeatMode { OFF, ALL, ONE }
 
 /** One place in the queue. [key] is unique, so the same song can be queued twice. */
@@ -155,6 +157,36 @@ class QueueManager(
     fun clear() {
         normalOrder = emptyList()
         mutableState.value = mutableState.value.copy(entries = emptyList(), currentIndex = -1)
+    }
+
+    /** The queue as it can be saved (the place in the song is added by the player). */
+    @Synchronized
+    fun save(): SavedQueue {
+        val now = mutableState.value
+        val place = now.entries.withIndex().associate { it.value.key to it.index }
+        return SavedQueue(
+            tracks = now.entries.map { it.track },
+            currentIndex = now.currentIndex,
+            shuffled = now.shuffled,
+            repeat = now.repeat,
+            normalOrder = if (now.shuffled) normalOrder.mapNotNull { place[it] } else emptyList(),
+        )
+    }
+
+    /** Puts a saved queue back, with its shuffle and repeat settings. */
+    @Synchronized
+    fun restore(saved: SavedQueue) {
+        val entries = newEntries(saved.tracks)
+        val current = if (entries.isEmpty()) -1 else saved.currentIndex.coerceIn(0, entries.lastIndex)
+        normalOrder =
+            if (saved.shuffled) {
+                val known = saved.normalOrder.mapNotNull { entries.getOrNull(it)?.key }.distinct()
+                // A damaged list must not lose songs.
+                known + entries.map { it.key }.filterNot { it in known }
+            } else {
+                emptyList()
+            }
+        mutableState.value = QueueState(entries, current, saved.shuffled, saved.repeat)
     }
 
     /** Jumps to a song already in the queue. */

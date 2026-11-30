@@ -34,6 +34,9 @@ val PauseSearchHistoryKey = booleanPreferencesKey("pauseSearchHistory")
 val PlayerVolumeKey = floatPreferencesKey("playerVolume")
 val PauseListenHistoryKey = booleanPreferencesKey("pauseListenHistory")
 
+/** Bring the queue back at the next start (on unless set off). */
+val PersistentQueueKey = booleanPreferencesKey("persistentQueue")
+
 /** Seconds a song must play to be saved in the history. */
 val HistoryDurationKey = intPreferencesKey("historyDuration")
 val AudioNormalizationKey = booleanPreferencesKey("audioNormalization")
