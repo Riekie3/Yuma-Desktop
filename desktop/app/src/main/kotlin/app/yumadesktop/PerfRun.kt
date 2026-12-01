@@ -23,7 +23,8 @@ private const val SKIP_EVERY_MS = 8_000L
  * `-Dyuma.perfRun=<search>` walks the app through the states measured by
  * `desktop/tools/measure.ps1` (task 2.14), logs where each one begins and ends, and returns.
  * Silent (volume 0). Use it with `-Dyuma.dataDir`, as the volume and search history are saved.
- * `-Dyuma.perfSeconds` is how long each state is held (default 60).
+ * `-Dyuma.perfSeconds` is how long each state is held (default 60). With `-Dyuma.perfShort`
+ * only the state after the skips is measured.
  */
 suspend fun perfRun(
     query: String,
@@ -33,6 +34,8 @@ suspend fun perfRun(
     setMinimised: (Boolean) -> Unit,
 ) {
     val holdMs = (System.getProperty("yuma.perfSeconds")?.toLongOrNull() ?: 60) * 1000
+    // A shorter walk, to compare settings: search, play, skip, and the state after that.
+    val short = System.getProperty("yuma.perfShort") != null
 
     suspend fun measure(name: String) {
         delay(SETTLE_MS)
@@ -42,7 +45,7 @@ suspend fun perfRun(
     }
 
     player.setVolume(0f)
-    measure("start-page")
+    if (!short) measure("start-page")
 
     navigator.navigate(Screen.Search)
     search.submit(query)
@@ -52,13 +55,15 @@ suspend fun perfRun(
         Log.w("app", "Perf: nothing found for '$query', stopping")
         return
     }
-    measure("search-results")
+    if (!short) measure("search-results")
 
     player.play(songs.map { it.toTrack() }, 0)
-    measure("playing-visible")
-    setMinimised(true)
-    measure("playing-minimised")
-    setMinimised(false)
+    if (!short) {
+        measure("playing-visible")
+        setMinimised(true)
+        measure("playing-minimised")
+        setMinimised(false)
+    }
 
     Log.i("app", "Perf: skipping begin")
     repeat(SKIPS) {
@@ -67,6 +72,10 @@ suspend fun perfRun(
     }
     Log.i("app", "Perf: skipping end (${player.state.value.status} at ${player.positionMs.value / 1000} s)")
     measure("playing-after-skips")
+    if (short) {
+        Log.i("app", "Perf: done")
+        return
+    }
 
     player.pause()
     measure("paused-visible")

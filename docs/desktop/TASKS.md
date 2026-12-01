@@ -236,6 +236,7 @@ General rule for every screen: copy the composable from `A/ui/screens/<name>/`, 
   ↳ v0.3.0 pre-release published; the zip downloaded from GitHub matched its SHA-256 and played on this PC (log PLAYING at 7 s, volume 0).
 - [ ] **5.16 Performance check #2** — as in 2.14, plus check scrolling at 60 fps on Home and a 500-song playlist. Fix anything over target before Phase 6.
   **Done check:** `PERFORMANCE.md` updated; targets met or issues listed with the owner told.
+  ↳ Started 1 Dec, paused: results so far and what is left are in PERFORMANCE.md "Check #2".
 
 ## Phase 6 — Lyrics
 

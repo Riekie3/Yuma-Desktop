@@ -8,6 +8,7 @@ Targets (DESKTOP-PLAN.md §7): installer ≤ 90 MB · RAM while playing ≤ 300 
 | 2026-11-29 | 1.6 | dev run (`:app:run`, not packaged) | – | – | 3.2 s (3.1–3.3 s, 3 runs) ⚠️ | – | Off-screen CPU rendering of search results: median 2.6 ms, p95 5.8 ms, max 11.9 ms per frame, 0 of 360 over 16.7 ms | Startup keeps growing (2.2 → 2.8 → 3.2 s) and is over the 2 s target. The real window was not scrolled by hand |
 | 2026-11-30 | 2.14 | packaged app folder (`createDistributable`, same as the v0.1.0 zip) | zip 121 MB (no installer yet) ⚠️ | 321–349 MB ⚠️ | 3.2 s (2.9–3.5 s, 12 runs) ⚠️ | 0.01% of the PC paused (0.1–0.2% of one core) ✅ | – | Details below. Startup and RAM over target; idle CPU on target |
 | 2026-12-01 | 4.2 | packaged app folder, PoToken check run | – | 481 MB highest, + 63 MB browser helpers ⚠️ | – | – | – | Only when tokens are made: the browser (Chromium) starts inside the app and stays until it closes. Songs that visionOS serves (normally all of them) do not start it. See DECISIONS.md "4.2" |
+| 2026-12-01 | 5.16 (not finished) | packaged app folder, 0.3.0; "with archive" = the class archive added in this task | zip 151 MB (no installer yet) ⚠️ | 392–432 MB (0.3.0) ⚠️; 311–313 MB with settings tried but not yet switched on ⚠️ | 4.5 s without, 2.8 s with archive (same session) ⚠️ | 0.02–0.03% of the PC paused ✅ | not measured yet | Paused partway; details and what is left below |
 
 ## 2.14 — Performance check #1 (2026-11-30)
 
@@ -82,3 +83,77 @@ started in turn, 12 rounds each time, so that the PC's ups and downs hit all of 
 What is left over 0.1.0 is about 0.1 s. The 2 s target is still missed by both (causes above).
 Where the time goes in 0.2.0 (one timed run of 7, medians): Java and the services before the
 window about 0.85 s, creating the window about 1.6 s, the first page and picture about 0.9 s.
+
+## Check #2 (task 5.16) — started 2026-12-01, paused, not finished
+
+**PC:** the same laptop as 2.14, power plan "Silent", on mains power. Other projects' programs were
+running; processor load was between about 6% and 54% depending on the run, noted per table.
+
+### 0.3.0 as released, all states (60 s each, load not steady)
+
+| State | RAM average | In 2.14 | CPU (whole PC) |
+|---|---|---|---|
+| Start page | 329 MB | 258 MB | 0.02% |
+| Search results shown | 352 MB | 282 MB | 0.04% |
+| Playing, window shown | 416 MB | 321 MB | 0.45% |
+| Playing, minimised | 432 MB | 325 MB | 0.34% |
+| Skipping a song every 8 s | 399 MB (474 highest) | 333 MB | 1.38% |
+| Playing after 15 skips | 392 MB | 349 MB | 0.29% |
+| Paused, window shown | 395 MB | 349 MB | 0.03% |
+| Paused, minimised | 395 MB | 348 MB | 0.02% |
+
+Memory is worse than in 2.14. Part of it is that the start page now loads Home from the internet.
+Java's own breakdown after the skips: about 305 MB committed (object memory 82 MB, of which 48 MB
+used; class data about 80 MB; memory housekeeping 64 MB; compiled code 38 MB).
+
+### Start-up (start of the program to the first picture)
+
+| Run | 0.2.0 | 0.3.0 |
+|---|---|---|
+| 8 rounds in turn, load about 54% (median) | 6.3 s | 7.0 s |
+
+| Setting (0.3.0, 7 rounds in turn, load about 16%) | Median | From the app's own start |
+|---|---|---|
+| As released | 4.5 s | 3.9 s |
+| Class archive | 2.8 s | 2.4 s |
+| Class archive + quick compiler only (`-XX:TieredStopAtLevel=1`) | 2.5 s | 2.0 s |
+| Class archive + OpenGL drawing (`-Dskiko.renderApi=OPENGL`) | 2.6 s | 2.1 s |
+| Class archive + memory settings (below) | 2.8 s | 2.3 s |
+
+### Memory settings tried (short walk: search, play, 15 skips; held about 28 s; load 6–31%)
+
+"Memory settings" = `-Xmx384m -XX:ParallelGCThreads=4 -XX:ConcGCThreads=1`.
+
+| Setting | Skipping (average) | Playing after the skips (average) |
+|---|---|---|
+| As released | 371 MB | 391 MB |
+| Class archive | 340 MB | 335 MB |
+| Class archive + memory settings | 329 MB | 347 MB |
+| … + quick compiler only | 298 MB | 313 MB |
+| … + 64 MB graphics cache limit (`-Dskiko.gpu.resourceCacheLimit=64M`) | 292 MB | 311 MB |
+
+One run each. The best two are close to the 300 MB target but still over it while playing.
+
+### What changed in the code
+- `./gradlew :app:createDistributable` now prepares the class archive (`classArchive` in
+  `app/build.gradle.kts`): Java's own part is made during the build (12 MB), the app's part
+  (`app/yuma.jsa`, 68 MB) is written by the app when it first closes, which makes that close about
+  3 s longer. The preview zip leaves `yuma.jsa` out.
+- Built app checked once: first start closed normally and wrote the archive; second start took
+  2.1 s from the app's own start; after moving the folder it started normally in 3.4 s.
+- Measuring tools: `-Dyuma.perfShort`, `-Dyuma.perfScroll=<folder>` (`PerfScroll.kt`), and
+  `tools/measure.ps1` now gets past the first-run setup screen before timing.
+
+### Open (to finish 5.16)
+1. **Scrolling not measured.** `PerfScroll.kt` compiles but has never been run.
+2. **Memory over target.** Decide on the memory and compiler settings; "quick compiler only" may make
+   scrolling less smooth, so measure scrolling with it before switching it on.
+3. **Start-up over target** (2 s). Next: time the steps before the window and create services later.
+4. **Moved folder:** Java does not write a new archive after the folder is moved; it ignores the old
+   one, so the speed gain is lost until `app/yuma.jsa` is deleted. Probably the same after copying a
+   new version over an old folder (not tried). The app could delete an out-of-date file itself.
+5. **Slow first start once:** the first start of a freshly copied build took 35 s to the first
+   picture (another time 46 s, another time 3.6 s). Cause unknown; antivirus checking new files is a
+   guess. Compare with a build without the archive.
+6. Preview zip not rebuilt or checked with this change. In Phase 8 an installed app may not be able
+   to write into its own folder, so the archive would need another place.

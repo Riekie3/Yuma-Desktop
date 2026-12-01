@@ -142,6 +142,9 @@ private val smokeDataSteps: String? = System.getProperty("yuma.smokeData")
 /** See [perfRun]. */
 private val perfRunQuery: String? = System.getProperty("yuma.perfRun")
 
+/** See [perfScroll] (task 5.16 check); closes the app when done. */
+private val perfScrollFolder: String? = System.getProperty("yuma.perfScroll")
+
 /**
  * `-Dyuma.smokeSignIn=<seconds>` opens Settings and the sign-in window (downloading the
  * browser first if needed, without asking), keeps it open that long off-screen, then closes the
@@ -379,7 +382,8 @@ fun main() {
     val initialTheme = runBlocking { settings.themeSettings.first() }
     // First-run setup (task 5.13). The check runs that play or measure go straight to the app.
     val unattended =
-        smokePlayQuery != null || smokeSignInSeconds != null || smokePoTokenQuery != null || perfRunQuery != null
+        smokePlayQuery != null || smokeSignInSeconds != null || smokePoTokenQuery != null || perfRunQuery != null ||
+            perfScrollFolder != null
     val needsSetup = !unattended && runBlocking { settings.get(OnboardingCompletedKey) != true }
     if (needsSetup) Log.i("app", "First run: showing setup")
     // The proxy and DNS settings come first: nothing may connect before they apply.
@@ -526,6 +530,10 @@ fun main() {
                 }
                 smokeSignInSeconds?.let { seconds ->
                     smokeSignIn(signIn!!, seconds) { navigator.navigate(Screen.Settings) }
+                    exitApplication()
+                }
+                perfScrollFolder?.let { folder ->
+                    perfScroll(File(folder), window, navigator, home, library)
                     exitApplication()
                 }
                 perfRunQuery?.let { query ->

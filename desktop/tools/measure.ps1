@@ -52,6 +52,9 @@ function Start-App([string] $options) {
 }
 
 if ($Mode -eq 'startup') {
+    # One run that is not counted: it ends the first-run setup, so the runs show the start page.
+    $app = Start-App '-Dyuma.smokeData=finishsetup'
+    if (-not $app.WaitForExit(120000)) { $app.Kill(); throw 'The warm-up run did not close.' }
     $results = foreach ($run in 1..$Runs) {
         $app = Start-App '-Dyuma.smokeTest=3'
         if (-not $app.WaitForExit(90000)) { $app.Kill(); throw "Run $run did not close." }
@@ -94,7 +97,10 @@ while (-not $app.HasExited) {
         $samples.Add([pscustomobject]@{ Time = Get-Date; PrivateWsMB = $private / 1MB; WorkingSetMB = $working / 1MB; CommitMB = $commit / 1MB; CpuSeconds = $cpu; Processes = $ids.Count })
     }
     if ($Diag -and $main) {
-        $marks = @(Get-LogLines | Where-Object { $_ -match 'Perf: \S+ (begin|end)' })
+        $all = @(Get-LogLines)
+        $marks = @($all | Where-Object { $_ -match 'Perf: \S+ (begin|end)' })
+        # jcmd waits forever for an app that is closing, so it is left alone after the last state.
+        if ($all -match 'Perf: done') { $seen = $marks.Count }
         for (; $seen -lt $marks.Count; $seen++) {
             $null = $marks[$seen] -match 'Perf: (\S+) (begin|end)'
             $name = "$($Matches[1])-$($Matches[2])"
