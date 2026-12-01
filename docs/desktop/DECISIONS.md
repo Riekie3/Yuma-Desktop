@@ -555,6 +555,8 @@ Gotchas for tasks 4.1/4.2:
   after): its own playlist synced as editable.
 - The owner then added a song to their own playlist on the real account: it worked. Removing a
   song has only been tested with the made-up account.
+- 2026-12-01 (later): the owner removed a song from their own playlist on desktop (right-click →
+  "Remove from playlist") and confirmed it was gone on YouTube Music too.
 
 ## 4.6 — Spotify sign-in (2026-12-01)
 
