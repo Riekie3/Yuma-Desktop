@@ -40,6 +40,10 @@ import app.yumadesktop.sponsorblock.sponsorBlockSettings
 import app.yumadesktop.stream.OkHttpStreamProbe
 import app.yumadesktop.stream.SettingsStreamSource
 import app.yumadesktop.stream.StreamResolver
+import app.yumadesktop.sync.SyncController
+import app.yumadesktop.sync.SyncRecordStore
+import app.yumadesktop.sync.YouTubeMusicApi
+import app.yumadesktop.sync.YtmSync
 import app.yumadesktop.ui.images.createImageLoader
 import app.yumadesktop.youtube.YouTubeSession
 import kotlinx.coroutines.flow.filterNotNull
@@ -89,7 +93,14 @@ private fun youTubeModule() =
             val network = get<AppNetwork>()
             BrowserRuntime(get<AppPaths>().kcef, get<AppPaths>().kcefProfile, http = { network.client })
         } withOptions { onClose { it?.close() } }
-        single { SignInController(get(), get()) } withOptions { onClose { it?.close() } }
+        single { SyncRecordStore(File(get<AppPaths>().db, SyncRecordStore.FILE_NAME)) }
+        single {
+            SyncController(get(), YtmSync(get(), YouTubeMusicApi, get()), get())
+        } withOptions { onClose { it?.close() } }
+        single {
+            val sync = get<SyncController>()
+            SignInController(get(), get(), onAccountChanged = sync::accountChanged)
+        } withOptions { onClose { it?.close() } }
     }
 
 private fun searchModule() =

@@ -40,7 +40,8 @@ interface AlbumDao {
     @Query("SELECT * FROM album WHERE id IN (:ids)")
     suspend fun getAlbumEntitiesByIds(ids: List<String>): List<AlbumEntity>
 
-    // YUMA-DESKTOP: the albums the library's songs name, with or without an album row.
+    // YUMA-DESKTOP: the albums the library's songs name, with or without an album row, and the
+    // saved (bookmarked) albums, which count all their songs.
     @Query(
         """
         SELECT song.albumId AS id,
@@ -52,12 +53,27 @@ interface AlbumDao {
         FROM song
         LEFT JOIN album ON album.id = song.albumId
         WHERE song.albumId IS NOT NULL AND song.inLibrary IS NOT NULL
+          AND album.bookmarkedAt IS NULL
           AND NOT EXISTS (
               SELECT 1 FROM song_artist_map
               JOIN artist ON artist.id = song_artist_map.artistId
               WHERE song_artist_map.songId = song.id AND artist.blockedAt IS NOT NULL
           )
         GROUP BY song.albumId
+        UNION ALL
+        SELECT album.id AS id,
+               album.title AS title,
+               album.thumbnailUrl AS thumbnailUrl,
+               album.songCount AS songCount,
+               album.bookmarkedAt AS addedAt,
+               (SELECT COALESCE(SUM(song.totalPlayTime), 0) FROM song WHERE song.albumId = album.id) AS playTime
+        FROM album
+        WHERE album.bookmarkedAt IS NOT NULL
+          AND NOT EXISTS (
+              SELECT 1 FROM album_artist_map
+              JOIN artist ON artist.id = album_artist_map.artistId
+              WHERE album_artist_map.albumId = album.id AND artist.blockedAt IS NOT NULL
+          )
         """,
     )
     fun albumsOfLibrarySongs(): Flow<List<LibraryAlbum>>

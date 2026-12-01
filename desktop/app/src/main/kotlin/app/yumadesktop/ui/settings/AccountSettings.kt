@@ -52,6 +52,7 @@ import app.yumadesktop.resources.desktop_remove_account_confirm
 import app.yumadesktop.resources.desktop_switch_account
 import app.yumadesktop.resources.remove_account
 import app.yumadesktop.resources.saved_accounts
+import app.yumadesktop.sync.SyncController
 import app.yumadesktop.resources.desktop_browser_download_text
 import app.yumadesktop.resources.desktop_browser_download_title
 import app.yumadesktop.resources.desktop_checking_account
@@ -98,6 +99,7 @@ import org.jetbrains.compose.resources.stringResource
 fun AccountSettings(
     session: YouTubeSession,
     signIn: SignInController,
+    sync: SyncController? = null,
 ) {
     LaunchedEffect(session) { runCatching { session.loadAccount() } }
     val account by session.accountState.collectAsState()
@@ -111,7 +113,11 @@ fun AccountSettings(
     when (val current = account) {
         AccountState.Unknown -> Description(stringResource(Res.string.desktop_account_reading))
         AccountState.SignedOut -> Description(stringResource(Res.string.desktop_account_description))
-        is AccountState.SignedIn -> SignedInRow(current.profile) { confirmingSignOut = true }
+        is AccountState.SignedIn -> {
+            SignedInRow(current.profile) { confirmingSignOut = true }
+            val inUse = saved.firstOrNull { it.id == current.id }
+            if (sync != null && inUse != null) SyncSettings(inUse, sync)
+        }
     }
     val others = saved.filterNot { it.isActive }
     if (others.isNotEmpty()) {

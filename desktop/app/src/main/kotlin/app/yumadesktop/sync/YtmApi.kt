@@ -1,0 +1,101 @@
+/*
+ * Yuma Desktop: unofficial desktop port of YumaPlayer.
+ * GPL-3.0 License | Contributors: see git history
+ */
+package app.yumadesktop.sync
+
+import app.yumadesktop.platform.Log
+import kotlinx.coroutines.CancellationException
+import moe.rukamori.archivetune.innertube.YouTube
+import moe.rukamori.archivetune.innertube.models.AlbumItem
+import moe.rukamori.archivetune.innertube.models.ArtistItem
+import moe.rukamori.archivetune.innertube.models.PlaylistItem
+import moe.rukamori.archivetune.innertube.models.SongItem
+import moe.rukamori.archivetune.innertube.models.YTItem
+import moe.rukamori.archivetune.innertube.pages.AlbumPage
+
+/**
+ * What the library sync reads from the signed-in YouTube Music account. Every list is complete
+ * or a failure: a list cut short would look like things were removed from the account.
+ * [YouTubeMusicApi] asks YouTube; tests use their own.
+ */
+interface YtmApi {
+    /** The songs of a playlist (`LM` is "Liked songs"), in its order. */
+    suspend fun playlistSongs(playlistId: String): Result<List<SongItem>>
+
+    /** The songs added to the library, newest first. */
+    suspend fun librarySongs(): Result<List<SongItem>>
+
+    suspend fun savedAlbums(): Result<List<AlbumItem>>
+
+    suspend fun subscribedArtists(): Result<List<ArtistItem>>
+
+    suspend fun savedPlaylists(): Result<List<PlaylistItem>>
+
+    suspend fun album(browseId: String): Result<AlbumPage>
+}
+
+object YouTubeMusicApi : YtmApi {
+    // 500 pages are about 50,000 songs; more than that is treated as a failure, not cut short.
+    private const val MAX_PAGES = 500
+
+    override suspend fun playlistSongs(playlistId: String) =
+        fetch {
+            val page = YouTube.playlist(playlistId).getOrThrow()
+            allPages(page.songs, page.songsContinuation ?: page.continuation) { next ->
+                val more = YouTube.playlistContinuation(next, page.playlist.id).getOrThrow()
+                more.songs to more.continuation
+            }
+        }
+
+    override suspend fun librarySongs() = library<SongItem>("FEmusic_liked_videos")
+
+    override suspend fun savedAlbums() = library<AlbumItem>("FEmusic_liked_albums")
+
+    override suspend fun subscribedArtists() = library<ArtistItem>("FEmusic_library_corpus_artists")
+
+    override suspend fun savedPlaylists() = library<PlaylistItem>("FEmusic_liked_playlists")
+
+    override suspend fun album(browseId: String) = fetch { YouTube.album(browseId).getOrThrow() }
+
+    private suspend inline fun <reified T : YTItem> library(browseId: String): Result<List<T>> =
+        fetch {
+            val page = YouTube.library(browseId).getOrThrow()
+            val entries =
+                allPages(page.items, page.continuation) { next ->
+                    val more = YouTube.libraryContinuation(next).getOrThrow()
+                    more.items to more.continuation
+                }
+            val wanted = entries.filterIsInstance<T>()
+            // Counts only; tells an empty account from a page that was read differently.
+            Log.i("sync", "$browseId: ${entries.size} entries, ${wanted.size} used")
+            wanted
+        }
+
+    /** The first page and every following one; throws if one of them can't be had. */
+    internal suspend fun <T> allPages(
+        first: List<T>,
+        continuation: String?,
+        more: suspend (String) -> Pair<List<T>, String?>,
+    ): List<T> {
+        val all = first.toMutableList()
+        val seen = HashSet<String>()
+        var next = continuation
+        while (!next.isNullOrBlank() && seen.add(next)) {
+            check(seen.size <= MAX_PAGES) { "The list has too many pages" }
+            val (items, following) = more(next)
+            all += items
+            next = following
+        }
+        return all
+    }
+
+    private suspend fun <T> fetch(block: suspend () -> T): Result<T> =
+        try {
+            Result.success(block())
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Result.failure(error)
+        }
+}

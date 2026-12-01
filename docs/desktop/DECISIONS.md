@@ -474,3 +474,40 @@ Gotchas for tasks 4.1/4.2:
   A brand channel can still be added by signing in and choosing it on Google's page.
 - Saved accounts are in the order they were added; upstream keeps them in its settings file,
   unencrypted, which the desktop does not do.
+
+## 4.4 — YouTube Music library sync (2026-12-01)
+
+- **What syncs:** liked songs, library songs, saved albums (with their songs), subscribed
+  artists, and playlists. It runs after a sign-in, after switching accounts, and with
+  "Sync now" in Settings. It does not run by itself at app start. Each account has an
+  "Auto sync with account" switch and "Choose playlists to sync" (all playlists are listed;
+  songs are copied for the ticked ones, or for all when none is ticked).
+- **Changed from upstream (safety):** upstream un-marks every local like, library song, album,
+  artist or playlist that the account does not list. Here a sync keeps a record
+  (`db\ytm-sync.json`: ids only) of what syncs put into the library, and only those can be
+  un-marked. Likes and library songs made on this PC are never removed. Nothing is deleted
+  from the database; items are only un-marked.
+- **Switching accounts** takes the earlier account's synced items out and brings the new one's
+  in. Switching back restores them.
+- **Careful with bad answers:** every list is read to its end or counts as failed (upstream
+  silently stops at a failed page, which would look like removals). A failed part changes
+  nothing. An empty list from the same account as last time removes nothing. An empty
+  playlist answer leaves that playlist's songs (as upstream). Answers that arrive after the
+  account changed are thrown away.
+- **Not ported:** upstream's deleting of duplicate playlists, per-playlist auto-sync and
+  periodic background sync. Playlists made by YouTube that have no entry ids are copied as
+  they are (upstream shows them empty).
+- **Library screen:** saved albums show all their songs, and subscribed artists are listed
+  even without songs here (their page is empty until artist pages arrive, 5.x).
+- **Upstream fix:** an account with no likes could not be read at all ("Field 'buttons' is
+  required"); see UPSTREAM-CHANGES.md.
+- **Done check so far (packaged app, temporary copy of the owner's account, deleted after;
+  read only):** signed in and syncing with all five parts and no failures, but the account is
+  empty: 0 liked songs, 0 library songs, 0 albums, 0 artists, 0 playlists. YouTube's own
+  reply confirms it is signed in and that its playlist page holds only the "New playlist"
+  button. **So "your real YTM playlists show in Library" is still to be checked** with an
+  account that has playlists.
+- Tests: the sync against a made-up account and a real database (first sync, what may be
+  removed, account switching, empty and failed answers, chosen playlists, an account change
+  in the middle, paging), the controller, and Settings (pictures in
+  `build/screenshots/account-synced.png`, `account-choose-playlists.png`).

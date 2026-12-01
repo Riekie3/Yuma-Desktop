@@ -95,6 +95,10 @@ data class SavedAccount(
     val profile: AccountProfile,
     /** The one in use. */
     val isActive: Boolean,
+    /** Whether its library is synced and likes are sent to it. */
+    val ytmSync: Boolean = true,
+    /** Browse ids of the playlists whose songs are synced; empty means all. */
+    val selectedPlaylists: Set<String> = emptySet(),
 )
 
 class SignInException(
@@ -138,6 +142,14 @@ class YouTubeSession(
     private var book = AccountBook()
     private val mutableAccountState = MutableStateFlow<AccountState>(AccountState.Unknown)
     private val mutableSavedAccounts = MutableStateFlow<List<SavedAccount>>(emptyList())
+
+    /**
+     * Counts the times the client was about to be given other sign-in details. A task that
+     * talks to YouTube for one account compares it before using an answer.
+     */
+    @Volatile
+    var accountChanges: Int = 0
+        private set
 
     /** Who is signed in; [AccountState.Unknown] until [prepare] or [loadAccount] ran. */
     val accountState: StateFlow<AccountState> = mutableAccountState.asStateFlow()
@@ -196,6 +208,7 @@ class YouTubeSession(
                                 visitorData = visitorData?.takeIf { it.isUsable() } ?: before.visitorData,
                                 dataSyncId = dataSyncId,
                             ).normalized()
+                    accountChanges++
                     YouTube.authState = initial
                     val youTubeId =
                         accountApi
@@ -250,6 +263,7 @@ class YouTubeSession(
             withContext(Dispatchers.IO) {
                 applySavedAccount()
                 if (book.activeId == id || book.find(id) == null) return@withContext
+                accountChanges++
                 keep(book.copy(activeId = id))
                 applySavedAccount()
                 Log.i(TAG, "Switched YouTube Music account")
@@ -286,7 +300,35 @@ class YouTubeSession(
         }
     }
 
-    private fun forget(id: String) = keep(book.without(id))
+    /** Switches the sync of a saved account on or off. */
+    suspend fun setSync(
+        id: String,
+        enabled: Boolean,
+    ) = change(id) { it.copy(ytmSync = enabled) }
+
+    /** The playlists of a saved account whose songs are synced; empty means all. */
+    suspend fun setSelectedPlaylists(
+        id: String,
+        browseIds: Set<String>,
+    ) = change(id) { it.copy(selectedYtmPlaylists = browseIds.sorted().joinToString(",")) }
+
+    private suspend fun change(
+        id: String,
+        edit: (YouTubeAccount) -> YouTubeAccount,
+    ) {
+        mutex.withLock {
+            withContext(Dispatchers.IO) {
+                applySavedAccount()
+                val account = book.find(id) ?: return@withContext
+                keep(book.changed(edit(account)))
+            }
+        }
+    }
+
+    private fun forget(id: String) {
+        if (book.activeId == id) accountChanges++
+        keep(book.without(id))
+    }
 
     /** Saves the accounts, then uses and shows them; nothing changes if saving fails. */
     private fun keep(updated: AccountBook) {
@@ -321,7 +363,16 @@ class YouTubeSession(
     }
 
     private fun publish() {
-        mutableSavedAccounts.value = book.accounts.map { SavedAccount(it.id, it.profile, it.id == book.activeId) }
+        mutableSavedAccounts.value =
+            book.accounts.map { saved ->
+                SavedAccount(
+                    id = saved.id,
+                    profile = saved.profile,
+                    isActive = saved.id == book.activeId,
+                    ytmSync = saved.ytmSync,
+                    selectedPlaylists = saved.selectedYtmPlaylists.split(',').filter { it.isNotBlank() }.toSet(),
+                )
+            }
         mutableAccountState.value =
             book.active?.let { AccountState.SignedIn(it.id, it.profile) } ?: AccountState.SignedOut
     }

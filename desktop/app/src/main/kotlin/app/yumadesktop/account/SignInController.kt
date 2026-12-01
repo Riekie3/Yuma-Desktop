@@ -5,6 +5,7 @@
 package app.yumadesktop.account
 
 import app.yumadesktop.platform.Log
+import app.yumadesktop.youtube.AccountState
 import app.yumadesktop.youtube.SignInException
 import app.yumadesktop.youtube.YouTubeSession
 import kotlinx.coroutines.CancellationException
@@ -42,6 +43,8 @@ enum class SignInProblem {
 class SignInController(
     private val session: YouTubeSession,
     private val runtime: BrowserRuntime,
+    /** Called after another account (or none) came into use: the library sync starts or stops. */
+    private val onAccountChanged: () -> Unit = {},
     private val browserFactory: suspend (BrowserRuntime) -> SignInBrowser = { SignInBrowser.open(it) },
 ) {
     sealed interface State {
@@ -122,6 +125,7 @@ class SignInController(
         launch {
             mutableState.value = State.Checking
             session.signIn(cookie, SignInMethod.PASTED_COOKIE)
+            onAccountChanged()
         }
     }
 
@@ -140,7 +144,10 @@ class SignInController(
     /** Uses another saved account (task 4.3). */
     fun switchAccount(id: String) {
         if (isBusy) return
-        launch { session.switchTo(id) }
+        launch {
+            session.switchTo(id)
+            onAccountChanged()
+        }
     }
 
     /** Signs out of the account in use; other saved accounts stay. */
@@ -148,6 +155,7 @@ class SignInController(
         scope.launch {
             runCatching {
                 session.signOut()
+                onAccountChanged()
                 runtime.clearCookies()
             }.onFailure { Log.w(TAG, "Sign-out did not finish", it) }
         }
@@ -156,8 +164,11 @@ class SignInController(
     /** Forgets a saved account on this PC. */
     fun removeAccount(id: String) {
         scope.launch {
-            runCatching { session.remove(id) }
-                .onFailure { Log.w(TAG, "Account was not removed", it) }
+            runCatching {
+                val inUse = (session.accountState.value as? AccountState.SignedIn)?.id == id
+                session.remove(id)
+                if (inUse) onAccountChanged()
+            }.onFailure { Log.w(TAG, "Account was not removed", it) }
         }
     }
 
@@ -184,6 +195,7 @@ class SignInController(
                 }
             mutableState.value = State.Checking
             session.signIn(captured.cookie, SignInMethod.BROWSER, captured.visitorData, captured.dataSyncId)
+            onAccountChanged()
         } finally {
             // The app keeps its own encrypted copy only; also when this failed or was stopped.
             withContext(NonCancellable) { runCatching { runtime.clearCookies() } }

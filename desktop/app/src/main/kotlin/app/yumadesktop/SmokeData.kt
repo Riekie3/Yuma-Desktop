@@ -12,6 +12,7 @@ import app.yumadesktop.platform.Log
 import app.yumadesktop.player.PlayerController
 import app.yumadesktop.search.SearchController
 import app.yumadesktop.search.SearchTab
+import app.yumadesktop.sync.SyncController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -21,6 +22,7 @@ import moe.rukamori.archivetune.innertube.models.SongItem
 
 private const val TAG = "smoke"
 private const val SearchWaitMs = 20_000L
+private const val SyncWaitMs = 10 * 60_000L
 private const val TagColor = "#4ECDC4"
 
 /**
@@ -38,6 +40,7 @@ private const val TagColor = "#4ECDC4"
  * - `block:<artist>` blocks an artist found in the results; `unblock` unblocks everyone
  * - `tag:<name>=<playlist>` makes a tag and gives it to the playlist
  * - `pin` pins the playing song to speed dial
+ * - `sync` syncs the signed-in account's library and waits (the log shows counts only)
  * - `shot:<page>:<file.png>` draws a page off-screen into a file ([render] does the drawing)
  */
 suspend fun smokeData(
@@ -45,6 +48,7 @@ suspend fun smokeData(
     player: PlayerController,
     library: Library,
     search: SearchController,
+    sync: SyncController,
     render: suspend (page: String, path: String) -> Unit,
 ) {
     for (step in steps.split(';').map { it.trim() }.filter { it.isNotEmpty() }) {
@@ -78,6 +82,7 @@ suspend fun smokeData(
             }
             "pin" -> player.queue.state.value.current?.let { library.speedDial.toggle(it.track).join() }
             "report" -> report(player, library)
+            "sync" -> sync(sync)
             "shot" ->
                 runCatching { render(value.substringBefore(':'), value.substringAfter(':')) }
                     .onFailure { Log.e(TAG, "Step $step failed", it) }
@@ -85,6 +90,21 @@ suspend fun smokeData(
         }
     }
     Log.i(TAG, "Steps done")
+}
+
+private suspend fun sync(controller: SyncController) {
+    val before = controller.state.value
+    controller.syncNow()
+    val end =
+        withTimeoutOrNull(SyncWaitMs) {
+            // Not the result of an earlier sync.
+            if (before is SyncController.State.Done) controller.state.first { it != before }
+            controller.state.first { it is SyncController.State.Done || it == SyncController.State.Failed }
+        }
+    when (end) {
+        is SyncController.State.Done -> Log.i(TAG, "Sync finished: ${end.summary}")
+        else -> Log.w(TAG, "Sync did not finish: ${controller.state.value}")
+    }
 }
 
 private suspend fun search(

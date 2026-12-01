@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
@@ -25,9 +26,16 @@ import app.yumadesktop.AppContent
 import app.yumadesktop.account.AccountStore
 import app.yumadesktop.account.BrowserRuntime
 import app.yumadesktop.account.SignInController
+import app.yumadesktop.data.db.MusicDatabase
 import app.yumadesktop.potoken.PoTokenSettings
 import app.yumadesktop.potoken.poTokenSettings
 import app.yumadesktop.settings.SettingsStore
+import app.yumadesktop.sync.FakeYtmApi
+import app.yumadesktop.sync.SyncController
+import app.yumadesktop.sync.SyncRecordStore
+import app.yumadesktop.sync.YtmSync
+import app.yumadesktop.sync.playlistItem
+import app.yumadesktop.sync.songItem
 import app.yumadesktop.ui.shell.Navigator
 import app.yumadesktop.ui.shell.Screen
 import app.yumadesktop.ui.theme.ThemeSettings
@@ -186,6 +194,53 @@ class AccountSettingsUiTest {
             }
             assertEquals("SAPISID=fake; SID=fake", YouTube.authState.cookie)
         }
+
+    @Test
+    fun syncNowShowsWhatCameAndPlaylistsCanBeChosen() {
+        val database = MusicDatabase.open(File(temp.root, "db"))
+        val api =
+            FakeYtmApi().apply {
+                liked = listOf(songItem("a"), songItem("b"))
+                playlists = listOf(playlistItem("PLroad"))
+            }
+        val sync = SyncController(session, YtmSync(database, api, SyncRecordStore(File(temp.root, "sync.json"))), database)
+        try {
+            runDesktopComposeUiTest(width = 1000, height = 900) {
+                val navigator = Navigator().apply { navigate(Screen.Settings) }
+                setContent {
+                    AppContent(ThemeSettings(), navigator, settings = settings, youTube = session, signIn = signIn, sync = sync)
+                }
+                waitForTag("account-paste-cookie")
+                onNodeWithTag("account-paste-cookie").performClick()
+                waitForTag("account-cookie-field")
+                onNodeWithTag("account-cookie-field").performTextInput("SAPISID=fake; SID=fake")
+                onNodeWithTag("dialog-confirm").performClick()
+                waitForTag("account-sync-now")
+                onNodeWithTag("account-sync-switch").assertIsOn()
+
+                onNodeWithTag("account-sync-now").performScrollTo().performClick()
+                waitForTag("sync-status")
+                onNodeWithTag("sync-status").assertTextContains("Liked songs: 2", substring = true)
+                onNodeWithTag("sync-status").assertTextContains("playlists: 1", substring = true)
+                shot("account-synced")
+
+                onNodeWithTag("account-choose-playlists").performScrollTo().performClick()
+                waitForTag("sync-playlist")
+                onNodeWithTag("sync-playlist").assertIsOff().performClick()
+                onNodeWithTag("sync-playlist").assertIsOn()
+                shot("account-choose-playlists")
+                onNodeWithTag("dialog-confirm").performClick()
+                waitUntil("saved", 10_000) { session.savedAccounts.value.single().selectedPlaylists == setOf("PLroad") }
+
+                onNodeWithTag("account-sync-switch").performScrollTo().performClick()
+                waitUntil("off", 10_000) { !session.savedAccounts.value.single().ytmSync }
+                onNodeWithTag("account-sync-now").assertIsNotEnabled()
+            }
+        } finally {
+            sync.close()
+            database.close()
+        }
+    }
 
     @Test
     fun tokenSwitchesAreOffAndSaved() =

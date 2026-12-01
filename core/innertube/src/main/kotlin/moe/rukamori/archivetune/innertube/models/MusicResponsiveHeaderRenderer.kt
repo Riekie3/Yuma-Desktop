@@ -11,7 +11,8 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class MusicResponsiveHeaderRenderer(
     val thumbnail: ThumbnailRenderer?,
-    val buttons: List<Button>,
+    // YUMA-DESKTOP: an empty playlist's header (a new account's "Liked music") has no buttons.
+    val buttons: List<Button> = emptyList(),
     val title: Runs,
     val subtitle: Runs,
     val secondSubtitle: Runs?,

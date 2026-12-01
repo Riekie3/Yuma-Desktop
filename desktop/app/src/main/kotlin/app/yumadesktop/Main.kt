@@ -42,6 +42,7 @@ import app.yumadesktop.search.SearchController
 import app.yumadesktop.search.SearchScreen
 import app.yumadesktop.settings.SettingsStore
 import app.yumadesktop.sponsorblock.SponsorBlockSkipper
+import app.yumadesktop.sync.SyncController
 import app.yumadesktop.ui.history.HistoryScreen
 import app.yumadesktop.ui.home.HomeScreen
 import app.yumadesktop.ui.library.CollectionScreen
@@ -134,6 +135,7 @@ fun AppContent(
     library: Library? = null,
     youTube: YouTubeSession? = null,
     signIn: SignInController? = null,
+    sync: SyncController? = null,
 ) {
     YumaTheme(theme) {
         val dialogs = remember { LibraryDialogState() }
@@ -170,7 +172,7 @@ fun AppContent(
                         Playing(player) { id, play ->
                             PlaylistScreen(screen.id, id, play, onDeleted = { navigator.back() })
                         }
-                    screen == Screen.Settings && settings != null -> SettingsScreen(settings, youTube, signIn)
+                    screen == Screen.Settings && settings != null -> SettingsScreen(settings, youTube, signIn, sync)
                     else -> PlaceholderScreen(screen)
                 }
             }
@@ -294,6 +296,7 @@ fun main() {
     var savedQueue: QueuePersistence? = null
     // Created with them, after the window: shown in Settings, the browser loads only on sign-in.
     var signIn by mutableStateOf<SignInController?>(null)
+    var sync by mutableStateOf<SyncController?>(null)
     val youTube = koin.get<YouTubeSession>()
     // Connect to YouTube Music in the background so the first search is quick.
     CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
@@ -313,7 +316,7 @@ fun main() {
         ) {
             window.minimumSize = java.awt.Dimension(900, 600)
             val theme by remember { settings.themeSettings }.collectAsState(initialTheme)
-            AppContent(theme, navigator, search, player, shell, settings, notices, sleepTimer, library, youTube, signIn)
+            AppContent(theme, navigator, search, player, shell, settings, notices, sleepTimer, library, youTube, signIn, sync)
             signIn?.let { controller ->
                 val browser by controller.browser.collectAsState()
                 browser?.let { SignInWindow(it, theme, onCloseRequest = controller::cancel, offScreen = smokeSignInSeconds != null) }
@@ -326,6 +329,7 @@ fun main() {
                 history = koin.get<HistoryRecorder>() // records what is played from now on
                 savedQueue = koin.get<QueuePersistence>() // brings the last queue back, paused
                 koin.get<BlockedArtistEvictor>() // keeps blocked artists out of the queue
+                sync = koin.get<SyncController>()
                 signIn = koin.get<SignInController>()
                 launch(Dispatchers.IO) { runCatching { koin.get<BrowserRuntime>().removeLeftovers() } }
                 // Media keys and the Windows volume overlay; connecting takes a moment, so not on the UI thread.
@@ -358,7 +362,7 @@ fun main() {
                     }
                 }
                 smokeDataSteps?.let { steps ->
-                    smokeData(steps, player, library, search) { page, path ->
+                    smokeData(steps, player, library, search, sync!!) { page, path ->
                         val target =
                             if (page == "playlist") {
                                 library.playlists.all().first().firstOrNull()?.let { Screen.Playlist(it.id, it.title) }
@@ -376,6 +380,7 @@ fun main() {
                                 library = library,
                                 youTube = youTube,
                                 signIn = signIn,
+                                sync = sync,
                             )
                         }
                         Log.i("app", "Screenshot saved: $path")

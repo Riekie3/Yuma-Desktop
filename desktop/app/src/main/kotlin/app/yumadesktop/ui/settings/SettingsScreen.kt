@@ -48,6 +48,7 @@ import app.yumadesktop.settings.SettingsStore
 import app.yumadesktop.settings.SkipSilenceKey
 import app.yumadesktop.settings.SponsorBlockEnabledKey
 import app.yumadesktop.sponsorblock.SponsorBlockSettings
+import app.yumadesktop.sync.SyncController
 import app.yumadesktop.stream.AudioQuality
 import app.yumadesktop.stream.AudioQualityKey
 import app.yumadesktop.youtube.YouTubeSession
@@ -62,13 +63,14 @@ fun SettingsScreen(
     settings: SettingsStore,
     youTube: YouTubeSession? = null,
     signIn: SignInController? = null,
+    sync: SyncController? = null,
 ) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("settings-list").padding(horizontal = 24.dp),
     ) {
         Column(Modifier.widthIn(max = 640.dp)) {
             if (youTube != null && signIn != null) {
-                AccountSettings(youTube, signIn)
+                AccountSettings(youTube, signIn, sync)
                 TokenSettings(settings) { signIn.browserInstalled }
             }
             SettingsSection(stringResource(Res.string.desktop_playback))

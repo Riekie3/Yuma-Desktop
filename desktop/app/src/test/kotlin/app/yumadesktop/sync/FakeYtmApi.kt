@@ -1,0 +1,105 @@
+/*
+ * Yuma Desktop: unofficial desktop port of YumaPlayer.
+ * GPL-3.0 License | Contributors: see git history
+ */
+package app.yumadesktop.sync
+
+import moe.rukamori.archivetune.innertube.models.Album
+import moe.rukamori.archivetune.innertube.models.AlbumItem
+import moe.rukamori.archivetune.innertube.models.Artist
+import moe.rukamori.archivetune.innertube.models.ArtistItem
+import moe.rukamori.archivetune.innertube.models.PlaylistItem
+import moe.rukamori.archivetune.innertube.models.SongItem
+import moe.rukamori.archivetune.innertube.pages.AlbumPage
+import java.io.IOException
+
+/** A made-up YouTube Music account. Names in [failing] answer with an error. */
+class FakeYtmApi : YtmApi {
+    var liked = listOf<SongItem>()
+    var library = listOf<SongItem>()
+    var albums = listOf<AlbumItem>()
+    var artists = listOf<ArtistItem>()
+    var playlists = listOf<PlaylistItem>()
+
+    /** Songs of each playlist, by its browse id. */
+    val contents = mutableMapOf<String, List<SongItem>>()
+    val albumSongs = mutableMapOf<String, List<SongItem>>()
+    val failing = mutableSetOf<String>()
+
+    /** Everything that was asked for, in order. */
+    val asked = mutableListOf<String>()
+
+    private fun <T> answer(
+        what: String,
+        value: () -> T,
+    ): Result<T> {
+        synchronized(asked) { asked += what }
+        return if (what in failing) Result.failure(IOException("$what is offline")) else Result.success(value())
+    }
+
+    override suspend fun playlistSongs(playlistId: String) =
+        if (playlistId == "LM") answer("liked") { liked } else answer("playlist:$playlistId") { contents[playlistId].orEmpty() }
+
+    override suspend fun librarySongs() = answer("library") { library }
+
+    override suspend fun savedAlbums() = answer("albums") { albums }
+
+    override suspend fun subscribedArtists() = answer("artists") { artists }
+
+    override suspend fun savedPlaylists() = answer("playlists") { playlists }
+
+    override suspend fun album(browseId: String) =
+        answer("album:$browseId") {
+            val item = albums.first { it.browseId == browseId }
+            AlbumPage(
+                album = item,
+                songs = albumSongs[browseId].orEmpty().map { it.copy(album = Album(item.title, browseId)) },
+                otherVersions = emptyList(),
+            )
+        }
+}
+
+fun songItem(
+    id: String,
+    setVideoId: String? = null,
+) = SongItem(
+    id = id,
+    title = "Song $id",
+    artists = listOf(Artist("Singer $id", "UC$id")),
+    duration = 180,
+    thumbnail = "https://example.com/$id.jpg",
+    setVideoId = setVideoId,
+)
+
+fun albumItem(id: String) =
+    AlbumItem(
+        browseId = id,
+        playlistId = "OLAK$id",
+        title = "Album $id",
+        artists = listOf(Artist("Band $id", "UCband$id")),
+        thumbnail = "https://example.com/$id.jpg",
+    )
+
+fun artistItem(id: String) =
+    ArtistItem(
+        id = id,
+        title = "Artist $id",
+        thumbnail = null,
+        shuffleEndpoint = null,
+        radioEndpoint = null,
+    )
+
+fun playlistItem(
+    id: String,
+    editable: Boolean = true,
+) = PlaylistItem(
+    id = id,
+    title = "Playlist $id",
+    author = null,
+    songCountText = "2 songs",
+    thumbnail = null,
+    playEndpoint = null,
+    shuffleEndpoint = null,
+    radioEndpoint = null,
+    isEditable = editable,
+)

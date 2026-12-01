@@ -174,6 +174,7 @@ Rules: `/CLAUDE.md`. Why each choice was made: `DESKTOP-PLAN.md`.
   ↳ 2026-12-01: code and tests done (switcher, per-account cookies). Done check waits for the owner: add a second account and switch (needs 4.4's sync to see the library change).
 - [ ] **4.4 YouTube Music library sync** — liked songs, saved albums/artists, playlists (`YtmSync`, `SelectedYtmPlaylists`); manual "Sync now" + on login.
   **Done check:** your real YTM playlists show in Library.
+  ↳ 2026-12-01: sync, Sync now, auto sync switch and playlist choice done and tested. Run on the owner's saved account: no failures, but that account is empty (0 playlists), so the done check waits for an account with playlists. See DECISIONS.md "4.4".
 - [ ] **4.5 Like/add sync back to YTM** — liking or adding to a synced playlist updates YouTube Music.
   **Done check:** like on desktop → appears liked on the YTM website.
 - [ ] **4.6 Spotify login** [Opus] — port the `spotifycore` session flow (`sp_dc` cookie) via KCEF; show the Spotify account in Settings.

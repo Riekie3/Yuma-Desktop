@@ -13,8 +13,11 @@ import app.yumadesktop.data.db.entities.Artist
 import app.yumadesktop.data.db.entities.LibraryAlbum
 import app.yumadesktop.data.db.entities.Song
 import app.yumadesktop.data.extensions.reversed
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -44,8 +47,8 @@ class BrowseController(
         }.allowed()
 
     /**
-     * The albums of the library's songs. Android lists an album once its page was saved; the
-     * desktop has no album pages yet, so it goes by what the songs say.
+     * The albums of the library's songs, and the saved albums. Android lists an album once its
+     * page was saved; the desktop has no album pages yet, so it also goes by what the songs say.
      */
     fun albums(
         sortType: AlbumSortType,
@@ -69,8 +72,18 @@ class BrowseController(
         descending: Boolean,
     ): Flow<List<Artist>> = flow { emitAll(database.artists(sortType, descending)) }
 
-    /** The library's songs of one album, in the order they were saved. */
-    fun albumSongs(albumId: String): Flow<List<Song>> = database.librarySongsOfAlbum(albumId).allowed()
+    /**
+     * The songs of one album: all of them for a saved (bookmarked) album, in its order;
+     * otherwise the ones in the library, in the order they were saved.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun albumSongs(albumId: String): Flow<List<Song>> =
+        database
+            .album(albumId)
+            .map { it?.album?.bookmarkedAt != null }
+            .distinctUntilChanged()
+            .flatMapLatest { saved -> if (saved) database.albumSongs(albumId) else database.librarySongsOfAlbum(albumId) }
+            .allowed()
 
     /** The library's songs of one artist, newest first. */
     fun artistSongs(artistId: String): Flow<List<Song>> =

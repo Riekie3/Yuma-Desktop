@@ -46,6 +46,7 @@ import app.yumadesktop.data.db.entities.SpotifyMatchEntity
 import app.yumadesktop.data.db.entities.TagEntity
 import app.yumadesktop.data.db.entities.TrackAnalysisEntity
 import app.yumadesktop.data.models.MediaMetadata
+import app.yumadesktop.data.models.toMediaMetadata
 import app.yumadesktop.platform.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -55,6 +56,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
+import moe.rukamori.archivetune.innertube.models.SongItem
+import moe.rukamori.archivetune.innertube.pages.AlbumPage
 import java.io.File
 
 private const val TAG = "database"
@@ -136,6 +139,42 @@ class MusicDatabase(
                 val artistId = artist.id ?: artistByName(artist.name)?.id ?: ArtistEntity.generateArtistId()
                 insert(ArtistEntity(id = artistId, name = artist.name, channelId = artist.id))
                 insert(SongArtistMap(songId = mediaMetadata.id, artistId = artistId, position = index))
+            }
+        }
+    }
+
+    /**
+     * Saves an album with its songs and artists, unless the album is already there (upstream's
+     * `insert(AlbumPage)`). Songs that were here already learn which album they are on.
+     */
+    suspend fun insert(albumPage: AlbumPage) {
+        withTransaction {
+            val album = albumPage.album
+            val added =
+                insert(
+                    AlbumEntity(
+                        id = album.browseId,
+                        playlistId = album.playlistId,
+                        title = album.title,
+                        year = album.year,
+                        thumbnailUrl = album.thumbnail,
+                        songCount = albumPage.songs.size,
+                        duration = albumPage.songs.sumOf { it.duration ?: 0 },
+                        explicit = album.explicit || albumPage.songs.any { it.explicit },
+                    ),
+                )
+            if (added == -1L) return@withTransaction
+            albumPage.songs.map(SongItem::toMediaMetadata).forEachIndexed { index, song ->
+                insert(song)
+                getSongById(song.id)?.song?.let { saved ->
+                    if (saved.albumId == null) update(saved.copy(albumId = album.browseId, albumName = album.title))
+                }
+                upsert(SongAlbumMap(songId = song.id, albumId = album.browseId, index = index))
+            }
+            album.artists?.forEachIndexed { index, artist ->
+                val artistId = artist.id ?: artistByName(artist.name)?.id ?: ArtistEntity.generateArtistId()
+                insert(ArtistEntity(id = artistId, name = artist.name))
+                insert(AlbumArtistMap(albumId = album.browseId, artistId = artistId, order = index))
             }
         }
     }
