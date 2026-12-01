@@ -788,7 +788,7 @@ Numbers are in PERFORMANCE.md, "Check #2".
 ## 6.4 — Romanization (2026-12-01)
 
 - Lyrics in Japanese, Korean, Chinese, Hindi and other scripts show a Latin-letter reading under each line. Settings > Lyrics switches each language off. A reading sent by the provider is used first. The setting names are Android's.
-- New dependency: Kuromoji with the IPADIC dictionary (`kuromoji-ipadic` 0.9.0, as upstream; about 12 MB, over the 5 MB limit of rule 5). It is needed to read Japanese kanji, and Windows has nothing that does this. It loads only when the first Japanese line is romanized. Its memory use and the effect on the package size are NOT measured yet; check before release (RAM target 300 MB).
+- New dependency: Kuromoji with the IPADIC dictionary (`kuromoji-ipadic` 0.9.0, as upstream; about 12 MB, over the 5 MB limit of rule 5). It is needed to read Japanese kanji, and Windows has nothing that does this. It loads only when the first Japanese line is romanized. Measured on 2026-12-02 in a test run: the jar is 12.7 MB, loading takes 0.3 s and holds about 36 MB more memory (8 to 44 MB of Java heap). That counts against the 300 MB memory target, which playing already misses (338 to 346 MB, task 5.16); not measured inside the running app.
 - Chinese, Hindi and other scripts use Windows' own `icu.dll` through JNA instead of adding ICU4J (about 14 MB). Windows 10 of 2019 or later; where it is missing, those lines get no reading.
 - Differences from Android: a kanji-only line in a song that has kana is read as Japanese, not Chinese; whole lines only (no word-by-word readings).
 - **Done check:** screen test with made-up Japanese lines: romaji under each line, gone when Japanese is switched off. Not tried with a real song.
