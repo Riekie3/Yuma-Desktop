@@ -19,13 +19,22 @@ import java.io.File
 /** Decoded covers kept in memory (task 1.6 limit). */
 const val IMAGE_MEMORY_CACHE_BYTES = 64L * 1024 * 1024
 
-/** Downloaded covers kept on disk, under the app's cache folder. */
+/** Downloaded covers kept on disk, under the app's cache folder, unless set otherwise. */
 const val IMAGE_DISK_CACHE_BYTES = 256L * 1024 * 1024
+
+/** The sizes offered in Settings, in MB. */
+val ImageCacheSizesMb = listOf(128, 256, 512, 1024)
+
+/** The saved picture cache limit in bytes; a value not offered falls back to the usual size. */
+fun imageCacheBytes(savedMb: Int?): Long =
+    savedMb?.takeIf { it in ImageCacheSizesMb }?.let { it * 1024L * 1024 } ?: IMAGE_DISK_CACHE_BYTES
 
 fun createImageLoader(
     cacheFolder: File,
     /** The app's network, so that pictures follow the proxy settings. */
     calls: Call.Factory? = null,
+    /** Asked once, when the disk cache is first used. */
+    diskBytes: () -> Long = { IMAGE_DISK_CACHE_BYTES },
 ): ImageLoader =
     ImageLoader
         .Builder(PlatformContext.INSTANCE)
@@ -34,7 +43,7 @@ fun createImageLoader(
             DiskCache
                 .Builder()
                 .directory(File(cacheFolder, "images").toOkioPath())
-                .maxSizeBytes(IMAGE_DISK_CACHE_BYTES)
+                .maxSizeBytes(diskBytes())
                 .build()
         }.components {
             add(if (calls == null) OkHttpNetworkFetcherFactory() else OkHttpNetworkFetcherFactory(callFactory = { calls }))

@@ -173,11 +173,22 @@
     <string name="stats">נתונים</string>
     <string name="weeks">שבועות</string>
     <string name="years">שנים</string>
-    <plurals name="n_song">
-        <item quantity="one">שיר אחד</item>
-        <item quantity="two">שני שירים</item>
-        <item quantity="other">%1$d שירים</item>
-    </plurals>
+    <string name="player_and_audio">נגן ואודיו</string>
+    <string name="storage">אחסון</string>
+    <string name="integration">חיבורים</string>
+    <string name="about">אודות</string>
+    <string name="blur_intensity_value">%1$d dp</string>
+    <string name="content_language">שפת תוכן ברירת מחדל</string>
+    <string name="content_country">מדינת תוכן ברירת מחדל</string>
+    <string name="history_duration">משך ההיסטוריה</string>
+    <string name="history_duration_desc">זמן השמעה מינימלי כדי לספור שיר כמושמע</string>
+    <string name="history_duration_seconds">%1$s שניות</string>
+    <string name="pause_search_history">עצור היסטוריית חיפוש</string>
+    <string name="clear_search_history_confirm">האם אתה בטוח שברצונך לנקות את כל היסטוריית החיפוש?</string>
+    <string name="image_cache">מטמון תמונה</string>
+    <string name="max_image_cache_size">גודל מטמון מקסימלי של תמונה</string>
+    <string name="clear_image_cache">נקה את מטמון התמונה</string>
+    <string name="clear_image_cache_dialog">האם אתה בטוח שאתה רוצה לנקות את כל התמונות במטמון?</string>
     <plurals name="n_time">
         <item quantity="one">פעם אחת</item>
         <item quantity="two">פעמיים</item>

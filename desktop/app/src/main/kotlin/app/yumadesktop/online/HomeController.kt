@@ -73,8 +73,8 @@ private const val QUICK_PICKS = 20
 class HomeController(
     private val api: OnlineApi,
     private val library: Library,
-    /** Changes when someone else signs in; the first value is ignored. */
-    accountChanges: Flow<Any?>? = null,
+    /** Changes when someone else signs in, or the content language or country does; the first value is ignored. */
+    reloadOn: Flow<Any?>? = null,
     dispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : AutoCloseable {
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
@@ -99,9 +99,9 @@ class HomeController(
     private var unfiltered: HomeFeed? = null
 
     init {
-        if (accountChanges != null) {
+        if (reloadOn != null) {
             scope.launch {
-                accountChanges.distinctUntilChanged().drop(1).collect { if (shown) refresh() }
+                reloadOn.distinctUntilChanged().drop(1).collect { if (shown) refresh() }
             }
         }
     }

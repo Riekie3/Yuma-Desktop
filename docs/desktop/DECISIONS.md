@@ -706,3 +706,14 @@ Gotchas for tasks 4.1/4.2:
 - Year in Music is one scrolling page of cards instead of Android's swipe-through story; sharing as a picture is left out.
 - Top artists are rows with a bar instead of Android's segmented ring chart.
 - The translation script now carries plurals too.
+
+## Settings (task 5.12)
+
+- Parts on the left, the chosen part on the right (Android opens a screen per part): Appearance, Content, Player and audio, Network, Account, Storage, Integration, About.
+- Only settings that change something are listed. Not there yet: **Lyrics** (arrives with Phase 6: providers, preloading, romanisation, translation), **Last.fm and ListenBrainz** (Phase 7; Integration holds Spotify for now). About is short; the credits come with 5.14.
+- Phone-only and dropped features of Android's settings have no row at all (plan §10).
+- New here: blur strength, content language and country, SponsorBlock categories and server, history duration, pause and clear search history, picture cache size and clearing, data folder, version.
+- Changing content language or country forgets the pages already read and reloads Home.
+- The picture cache limit is read when the app starts; the page says so after a change.
+- The Library's "Open Settings" buttons now land on the part with the sign-in.
+- **Done check:** `SettingsEffectTest` shows the effect of each new setting (what the app asks, keeps, draws or deletes). The older ones were already covered (audio, quality, low data, skip, persistent queue, SponsorBlock on/off, content filters, proxy and DNS, theme, language, sign-in and sync); the hide-videos and token switches got a check here.

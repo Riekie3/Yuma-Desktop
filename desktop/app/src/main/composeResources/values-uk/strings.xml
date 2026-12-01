@@ -151,12 +151,20 @@
     <string name="weeks">Тижні</string>
     <string name="year_in_music">Рік у музиці</string>
     <string name="years">Роки</string>
-    <plurals name="n_song">
-        <item quantity="one">%1$d пісня</item>
-        <item quantity="few">%1$d пісні</item>
-        <item quantity="many">%1$d пісень</item>
-        <item quantity="other">%1$d пісень</item>
-    </plurals>
+    <string name="player_and_audio">Плеєр та аудіо</string>
+    <string name="storage">Сховище</string>
+    <string name="integration">Інтеграція</string>
+    <string name="about">Про</string>
+    <string name="blur_intensity_value">%1$d dp</string>
+    <string name="content_language">Стандартна мова контенту</string>
+    <string name="content_country">Стандартна країна походження контенту</string>
+    <string name="history_duration">Тривалість історії</string>
+    <string name="pause_search_history">Призупинити історію пошуку</string>
+    <string name="clear_search_history_confirm">Ви впевнені, що хочете видалити всю історію пошуку?</string>
+    <string name="image_cache">Кеш зображень</string>
+    <string name="max_image_cache_size">Максимальний розмір кешу зображень</string>
+    <string name="clear_image_cache">Очистити кеш зображень</string>
+    <string name="clear_image_cache_dialog">Ви впевнені, що хочете очистити всю кешовану графіку?</string>
     <plurals name="n_time">
         <item quantity="one">%1$d раз</item>
         <item quantity="few">%1$d рази</item>

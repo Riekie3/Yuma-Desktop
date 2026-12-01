@@ -84,6 +84,7 @@ class SettingsUiTest {
             onNodeWithTag("nav-settings").performClick()
             assertEquals(Screen.Settings, navigator.current)
             onNodeWithTag("screen-title").assertTextEquals("Settings")
+            onNodeWithTag("settings-page-player").performClick()
             waitUntil("read") { onAllNodes(hasText("Use SponsorBlock")).fetchSemanticsNodes().isNotEmpty() }
             waitForIdle()
             onNodeWithTag("setting-sponsorblock").performScrollTo().assertIsOn().performClick()
@@ -97,6 +98,7 @@ class SettingsUiTest {
         runDesktopComposeUiTest(width = 900, height = 600) {
             navigator.navigate(Screen.Settings)
             setContent { AppContent(ThemeSettings(), navigator, settings = settings, notices = notices) }
+            onNodeWithTag("settings-page-network").performClick()
             waitUntil("read") { onAllNodesWithTag("setting-proxy").fetchSemanticsNodes().isNotEmpty() }
             tap("setting-proxy")
             tap("proxy-type-SOCKS")
@@ -133,6 +135,7 @@ class SettingsUiTest {
         runDesktopComposeUiTest(width = 1100, height = 700) {
             navigator.navigate(Screen.Settings)
             setContent { AppContent(ThemeSettings(), navigator, settings = settings, notices = notices) }
+            onNodeWithTag("settings-page-player").performClick()
             waitUntil("read") { onAllNodesWithTag("setting-quality-HIGH").fetchSemanticsNodes().isNotEmpty() }
             waitForIdle()
             tap("setting-normalization")

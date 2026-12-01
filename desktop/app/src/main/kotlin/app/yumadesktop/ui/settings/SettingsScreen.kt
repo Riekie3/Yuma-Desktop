@@ -4,59 +4,80 @@
  */
 package app.yumadesktop.ui.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.yumadesktop.account.SignInController
-import app.yumadesktop.player.AudioOptions
 import app.yumadesktop.resources.Res
-import app.yumadesktop.resources.audio_normalization
-import app.yumadesktop.resources.audio_quality
-import app.yumadesktop.resources.audio_quality_auto
-import app.yumadesktop.resources.auto_skip_next_on_error
-import app.yumadesktop.resources.desktop_auto_skip_description
-import app.yumadesktop.resources.desktop_low_data_description
-import app.yumadesktop.resources.desktop_normalization_description
-import app.yumadesktop.resources.desktop_pause_history_description
-import app.yumadesktop.resources.settings_playback_title
-import app.yumadesktop.resources.desktop_quality_description
-import app.yumadesktop.resources.desktop_quality_high
-import app.yumadesktop.resources.desktop_quality_low
-import app.yumadesktop.resources.desktop_quality_low_data
-import app.yumadesktop.resources.desktop_skip_silence_description
-import app.yumadesktop.resources.desktop_sponsorblock_description
-import app.yumadesktop.resources.listen_history
-import app.yumadesktop.resources.low_data_mode_title
-import app.yumadesktop.resources.pause_listen_history
-import app.yumadesktop.resources.persistent_queue
-import app.yumadesktop.resources.persistent_queue_desc
-import app.yumadesktop.resources.skip_silence
-import app.yumadesktop.resources.sponsor_block_use
-import app.yumadesktop.settings.AudioNormalizationKey
-import app.yumadesktop.settings.AutoSkipNextOnErrorKey
-import app.yumadesktop.settings.LowDataModeKey
-import app.yumadesktop.settings.PauseListenHistoryKey
-import app.yumadesktop.settings.PersistentQueueKey
+import app.yumadesktop.resources.about
+import app.yumadesktop.resources.account
+import app.yumadesktop.resources.appearance
+import app.yumadesktop.resources.content
+import app.yumadesktop.resources.desktop_network
+import app.yumadesktop.resources.integration
+import app.yumadesktop.resources.player_and_audio
+import app.yumadesktop.resources.storage
 import app.yumadesktop.settings.SettingsStore
-import app.yumadesktop.settings.SkipSilenceKey
-import app.yumadesktop.settings.SponsorBlockEnabledKey
-import app.yumadesktop.sponsorblock.SponsorBlockSettings
 import app.yumadesktop.sync.SyncController
-import app.yumadesktop.stream.AudioQuality
-import app.yumadesktop.stream.AudioQualityKey
+import app.yumadesktop.ui.shell.LocalShellState
+import app.yumadesktop.ui.yds.hoverHighlight
+import app.yumadesktop.ui.yds.softened
 import app.yumadesktop.youtube.YouTubeSession
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The settings made so far (task 5.12 builds the full page). Every change is saved at once
- * and used from then on.
+ * The parts of Settings, in the order listed. Lyrics settings arrive with the lyrics
+ * themselves (Phase 6); Last.fm and ListenBrainz join Integrations in Phase 7.
+ */
+enum class SettingsPage(
+    val title: StringResource,
+) {
+    APPEARANCE(Res.string.appearance),
+    CONTENT(Res.string.content),
+    PLAYER(Res.string.player_and_audio),
+    NETWORK(Res.string.desktop_network),
+    ACCOUNTS(Res.string.account),
+    STORAGE(Res.string.storage),
+    INTEGRATIONS(Res.string.integration),
+    ABOUT(Res.string.about),
+    ;
+
+    val testTag: String
+        get() = "settings-page-${name.lowercase()}"
+}
+
+/**
+ * Settings (task 5.12): the parts on the left, the chosen one on the right. Every change is
+ * saved at once (the network settings on Apply) and used from then on.
  */
 @Composable
 fun SettingsScreen(
@@ -64,100 +85,91 @@ fun SettingsScreen(
     youTube: YouTubeSession? = null,
     signIn: SignInController? = null,
     sync: SyncController? = null,
+    storage: AppStorage? = null,
 ) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("settings-list").padding(horizontal = 24.dp),
-    ) {
-        Column(Modifier.widthIn(max = 640.dp)) {
-            if (youTube != null && signIn != null) {
-                AccountSettings(youTube, signIn, sync)
-                TokenSettings(settings) { signIn.browserInstalled }
+    val pages =
+        SettingsPage.entries.filter {
+            when (it) {
+                SettingsPage.ACCOUNTS -> youTube != null && signIn != null
+                SettingsPage.STORAGE -> storage != null
+                SettingsPage.INTEGRATIONS -> signIn?.spotify != null
+                else -> true
             }
-            AppearanceSettings(settings)
-            SettingsSection(stringResource(Res.string.settings_playback_title))
-            SwitchSetting(
-                settings = settings,
-                key = AudioNormalizationKey,
-                default = AudioOptions().normalize,
-                title = stringResource(Res.string.audio_normalization),
-                description = stringResource(Res.string.desktop_normalization_description),
-                testTag = "setting-normalization",
-            )
-            SwitchSetting(
-                settings = settings,
-                key = SkipSilenceKey,
-                default = AudioOptions().skipSilence,
-                title = stringResource(Res.string.skip_silence),
-                description = stringResource(Res.string.desktop_skip_silence_description),
-                testTag = "setting-skip-silence",
-            )
-            SwitchSetting(
-                settings = settings,
-                key = SponsorBlockEnabledKey,
-                default = SponsorBlockSettings.Default.enabled,
-                title = stringResource(Res.string.sponsor_block_use),
-                description = stringResource(Res.string.desktop_sponsorblock_description),
-                testTag = "setting-sponsorblock",
-            )
-            SwitchSetting(
-                settings = settings,
-                key = AutoSkipNextOnErrorKey,
-                default = true,
-                title = stringResource(Res.string.auto_skip_next_on_error),
-                description = stringResource(Res.string.desktop_auto_skip_description),
-                testTag = "setting-auto-skip",
-            )
-            SwitchSetting(
-                settings = settings,
-                key = PersistentQueueKey,
-                default = true,
-                title = stringResource(Res.string.persistent_queue),
-                description = stringResource(Res.string.persistent_queue_desc),
-                testTag = "setting-persistent-queue",
-            )
-            QualitySettings(settings)
-            ContentSettings(settings)
-            SettingsSection(stringResource(Res.string.listen_history))
-            SwitchSetting(
-                settings = settings,
-                key = PauseListenHistoryKey,
-                default = false,
-                title = stringResource(Res.string.pause_listen_history),
-                description = stringResource(Res.string.desktop_pause_history_description),
-                testTag = "setting-pause-history",
-            )
-            NetworkSettings(settings)
+        }
+    var chosen by rememberSaveable { mutableStateOf(SettingsPage.APPEARANCE.name) }
+    val shell = LocalShellState.current
+    val wanted = shell?.wantedSettingsPage
+    if (shell != null && wanted != null) {
+        LaunchedEffect(wanted) {
+            chosen = wanted.name
+            shell.wantedSettingsPage = null
         }
     }
+    val page = pages.firstOrNull { it.name == (wanted?.name ?: chosen) } ?: pages.first()
+
+    Row(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        Column(
+            Modifier.width(180.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(top = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            for (entry in pages) {
+                PageName(stringResource(entry.title), entry == page, entry.testTag) { chosen = entry.name }
+            }
+        }
+        // Each part keeps its own scroll position and starts at its top.
+        key(page) {
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState())
+                    .testTag("settings-list")
+                    .padding(horizontal = 24.dp),
+            ) {
+                Column(Modifier.widthIn(max = 640.dp).padding(bottom = 24.dp)) {
+                    when (page) {
+                        SettingsPage.APPEARANCE -> AppearanceSettings(settings)
+                        SettingsPage.CONTENT -> ContentSettings(settings)
+                        SettingsPage.PLAYER -> PlayerSettings(settings)
+                        SettingsPage.NETWORK -> NetworkSettings(settings)
+                        SettingsPage.ACCOUNTS ->
+                            if (youTube != null && signIn != null) {
+                                AccountSettings(youTube, signIn, sync)
+                                TokenSettings(settings) { signIn.browserInstalled }
+                            }
+                        SettingsPage.STORAGE -> if (storage != null) StorageSettings(settings, storage)
+                        SettingsPage.INTEGRATIONS ->
+                            signIn?.spotify?.let { SpotifySettings(it, signIn) }
+                        SettingsPage.ABOUT -> AboutSettings()
+                    }
+                }
+            }
+        }
+    }
+    // Outside the parts, so that leaving the page that asked does not hide the question.
+    if (signIn != null) SignInDialogs(signIn)
 }
 
 @Composable
-private fun QualitySettings(settings: SettingsStore) {
-    val lowData = settings.savedValue(LowDataModeKey, false) == true
-    ChoiceSetting(
-        settings = settings,
-        key = AudioQualityKey,
-        default = AudioQuality.AUTO.name,
-        choices =
-            listOf(
-                AudioQuality.AUTO.name to stringResource(Res.string.audio_quality_auto),
-                AudioQuality.HIGH.name to stringResource(Res.string.desktop_quality_high),
-                AudioQuality.LOW.name to stringResource(Res.string.desktop_quality_low),
-            ),
-        title = stringResource(Res.string.audio_quality),
-        description =
-            stringResource(
-                if (lowData) Res.string.desktop_quality_low_data else Res.string.desktop_quality_description,
-            ),
-        testTag = "setting-quality",
-        enabled = !lowData,
-    )
-    SwitchSetting(
-        settings = settings,
-        key = LowDataModeKey,
-        default = false,
-        title = stringResource(Res.string.low_data_mode_title),
-        description = stringResource(Res.string.desktop_low_data_description),
-        testTag = "setting-low-data",
+private fun PageName(
+    name: String,
+    selected: Boolean,
+    testTag: String,
+    onClick: () -> Unit,
+) {
+    Text(
+        name,
+        style = MaterialTheme.typography.bodyMedium,
+        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(if (selected) MaterialTheme.colorScheme.primary.softened() else Color.Transparent)
+                .hoverHighlight()
+                .pointerHoverIcon(PointerIcon.Hand)
+                .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+                .testTag(testTag)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
     )
 }

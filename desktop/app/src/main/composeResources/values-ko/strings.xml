@@ -206,9 +206,22 @@
     <string name="year_in_music_top_track">가장 많이 들은 노래</string>
     <string name="year_in_music_totals_title">당신이 채워온 음악 속 일상</string>
     <string name="years">년</string>
-    <plurals name="n_song">
-        <item quantity="other">%1$d곡</item>
-    </plurals>
+    <string name="player_and_audio">재생 및 오디오 품질 설정</string>
+    <string name="storage">저장공간 관리</string>
+    <string name="integration">계정 연동</string>
+    <string name="about">소개</string>
+    <string name="blur_intensity_value">%1$d dp</string>
+    <string name="content_language">선호하는 콘텐츠 언어</string>
+    <string name="content_country">선호하는 콘텐츠 국가</string>
+    <string name="history_duration">시청 기록 보존 기간</string>
+    <string name="history_duration_desc">기록에 반영할 최소 감상 시간 설정</string>
+    <string name="history_duration_seconds">%1$s 초</string>
+    <string name="pause_search_history">검색 이력 수집 일시중지</string>
+    <string name="clear_search_history_confirm">모든 검색 기록을 삭제하시겠습니까?</string>
+    <string name="image_cache">앨범 아트워크 이미지 캐시</string>
+    <string name="max_image_cache_size">최대 이미지 캐시 수량</string>
+    <string name="clear_image_cache">이미지 캐시 지우기</string>
+    <string name="clear_image_cache_dialog">캐시된 이미지를 모두 삭제하시겠습니까?</string>
     <plurals name="n_time">
         <item quantity="other">%1$d회</item>
     </plurals>

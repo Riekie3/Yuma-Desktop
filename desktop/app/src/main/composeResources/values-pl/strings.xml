@@ -83,12 +83,8 @@
     <string name="stats_axis_12pm">12</string>
     <string name="stats_axis_6am">6</string>
     <string name="stats_axis_6pm">18</string>
-    <plurals name="n_song">
-        <item quantity="one">%1$d piosenka</item>
-        <item quantity="few">%1$d piosenki</item>
-        <item quantity="many">%1$d piosenek</item>
-        <item quantity="other">%1$d piosenek</item>
-    </plurals>
+    <string name="integration">Integracja</string>
+    <string name="blur_intensity_value">%1$d dp</string>
     <plurals name="n_week">
         <item quantity="one">%1$d tydzień</item>
         <item quantity="few">%1$d tygodnie</item>

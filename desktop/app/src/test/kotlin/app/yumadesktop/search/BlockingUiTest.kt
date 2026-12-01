@@ -118,6 +118,7 @@ class BlockingUiTest {
             assertTrue(rows().none { "Blocked Band" in it })
 
             onNodeWithTag("nav-settings").performClick()
+            onNodeWithTag("settings-page-content").performClick()
             waitUntil("listed", 5_000) { onAllNodesWithTag("blocked-artist").fetchSemanticsNodes().size == 1 }
             onNodeWithTag("unblock-artist").performScrollTo().performClick()
             waitUntil("unblocked", 5_000) { onAllNodesWithTag("blocked-artist").fetchSemanticsNodes().isEmpty() }

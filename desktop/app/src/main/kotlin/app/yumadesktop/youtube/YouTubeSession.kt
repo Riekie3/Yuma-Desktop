@@ -24,6 +24,9 @@ import app.yumadesktop.settings.SettingsStore
 import app.yumadesktop.settings.VisitorDataKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -59,6 +62,10 @@ fun contentLocale(
             ?: "en"
     return YouTubeLocale(gl = country, hl = language)
 }
+
+/** The saved content language and country: what the pages read from YouTube Music depend on. */
+val SettingsStore.contentChoices: Flow<Pair<String?, String?>>
+    get() = data.map { it[ContentLanguageKey] to it[ContentCountryKey] }.distinctUntilChanged()
 
 /**
  * The YouTube Music account checks done while signing in. [YouTubeAccountApi] asks YouTube;

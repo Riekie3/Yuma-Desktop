@@ -222,8 +222,9 @@ General rule for every screen: copy the composable from `A/ui/screens/<name>/`, 
 - [x] **5.11 Stats + Year in Music** — `stats/`, `yearinmusic/` from the local history DB.
   **Done check:** stats show top songs/artists from your history.
   ↳ A real song played in the app shows in Stats (Adele, Hello, 0:47); tests cover top songs and artists, periods, charts and the year recap. 327 tests pass.
-- [ ] **5.12 Settings** — `settings/` port, desktop-relevant sections only: Appearance, Content (language/country, hide explicit/videos), Player (quality, normalization, skip silence, SponsorBlock categories), Lyrics, Network (proxy/DoH), Accounts, Storage (cache sizes), Integrations, About. Leave out dropped features.
+- [x] **5.12 Settings** — `settings/` port, desktop-relevant sections only: Appearance, Content (language/country, hide explicit/videos), Player (quality, normalization, skip silence, SponsorBlock categories), Lyrics, Network (proxy/DoH), Accounts, Storage (cache sizes), Integrations, About. Leave out dropped features.
   **Done check:** every setting changes behaviour or is removed.
+  ↳ Settings in parts (Appearance, Content, Player, Network, Account, Storage, Integration, About); only settings that work are listed, Lyrics and Last.fm/ListenBrainz come with Phases 6-7. Done check: tests show each setting's effect; 338 tests pass; real app starts.
 - [ ] **5.13 Onboarding** — first-run: language, theme, optional sign-in.
   **Done check:** fresh `%APPDATA%\YumaDesktop` shows onboarding once.
 - [ ] **5.14 About + credits** — app version, GPL-3.0 notice, links to source, credits to YumaPlayer, ArchiveTune, Metrolist, SimpMusic and contributors, "unofficial, not affiliated with YouTube, Google or Spotify".

@@ -117,10 +117,17 @@
     <string name="grid_view">گرڈ ویو</string>
     <string name="mood_and_genres">رنگ و انداز</string>
     <string name="stats">اَعْداد و شُمار</string>
-    <plurals name="n_song">
-        <item quantity="one">%1$d گیت</item>
-        <item quantity="other">%1$d گیت</item>
-    </plurals>
+    <string name="player_and_audio">پخش کننده اور سمعی</string>
+    <string name="storage">ذخیرہ</string>
+    <string name="integration">انضمام</string>
+    <string name="blur_intensity_value">%1$d dp</string>
+    <string name="content_language">مواد کی ڈیفالٹ زبان</string>
+    <string name="content_country">مواد کا ڈیفالٹ ملک</string>
+    <string name="pause_search_history">تلاش کرنے کی سرگزشت کو روکیں</string>
+    <string name="clear_search_history_confirm">کیا آب سچ میں تلاش کرنے کی سرگزشت کو صاف کرنا چاہتے ہیں؟</string>
+    <string name="image_cache">تصویراتی کیش</string>
+    <string name="max_image_cache_size">زیادہ سے زیادہ تصویراتی کیش کی مقدار</string>
+    <string name="clear_image_cache">تصویراتی کیش کو صاف کریں</string>
     <plurals name="n_week">
         <item quantity="one">%1$d ہفتہ</item>
         <item quantity="other">%1$d ہفتے</item>

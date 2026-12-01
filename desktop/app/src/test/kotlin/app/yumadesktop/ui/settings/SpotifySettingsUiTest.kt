@@ -102,6 +102,12 @@ class SpotifySettingsUiTest {
         runBlocking { settings.close() }
     }
 
+    private fun ComposeUiTest.openPage(page: String) {
+        waitUntil(page, 10_000) { onAllNodes(hasTestTag("settings-page-$page")).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("settings-page-$page").performClick()
+        waitForIdle()
+    }
+
     private fun ComposeUiTest.shot(name: String) {
         waitForIdle()
         val image = onAllNodes(isRoot()).onLast().captureToImage().asSkiaBitmap()
@@ -116,6 +122,7 @@ class SpotifySettingsUiTest {
         runDesktopComposeUiTest(width = 1000, height = 900) {
             val navigator = Navigator().apply { navigate(Screen.Settings) }
             setContent { AppContent(ThemeSettings(), navigator, settings = settings, youTube = youTube, signIn = signIn) }
+            openPage("integrations")
             waitForTag("spotify-sign-in")
             onNodeWithTag("spotify-sign-in").performScrollTo()
             shot("spotify-signed-out")

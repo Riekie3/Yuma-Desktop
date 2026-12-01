@@ -140,10 +140,19 @@
     <string name="weeks">Haftalar</string>
     <string name="year_in_music">Müzik Yılı</string>
     <string name="years">Yıllar</string>
-    <plurals name="n_song">
-        <item quantity="one">%1$d şarkı</item>
-        <item quantity="other">%1$d şarkı</item>
-    </plurals>
+    <string name="player_and_audio">Oynatıcı ve ses</string>
+    <string name="storage">Depolama</string>
+    <string name="integration">Entegrasyon</string>
+    <string name="about">Hakkında</string>
+    <string name="content_language">Varsayılan içerik dili</string>
+    <string name="content_country">Varsayılan içerik ülkesi</string>
+    <string name="history_duration">Geçmiş süresi</string>
+    <string name="pause_search_history">Arama geçmişini duraklat</string>
+    <string name="clear_search_history_confirm">Tüm arama geçmişini temizlemek istediğinizden emin misiniz?</string>
+    <string name="image_cache">Görüntü Önbelleği</string>
+    <string name="max_image_cache_size">Maksimum resim önbellek boyutu</string>
+    <string name="clear_image_cache">Resim önbelleğini temizle</string>
+    <string name="clear_image_cache_dialog">Önbelleğe alınmış tüm görselleri temizlemek istediğinizden emin misiniz?</string>
     <plurals name="n_time">
         <item quantity="one">%1$d kere</item>
         <item quantity="other">%1$d kere</item>

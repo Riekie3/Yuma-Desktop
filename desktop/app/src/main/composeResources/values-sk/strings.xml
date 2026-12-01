@@ -104,12 +104,18 @@
     <string name="stats_axis_12am">12:30</string>
     <string name="stats_axis_12pm">12:30</string>
     <string name="stats_axis_6am">6AM</string>
-    <plurals name="n_song">
-        <item quantity="one">%1$d skladba</item>
-        <item quantity="few">%1$d skladby</item>
-        <item quantity="many">%1$d skladieb</item>
-        <item quantity="other">%1$d skladieb</item>
-    </plurals>
+    <string name="storage">Pamäť</string>
+    <string name="integration">Integrácia</string>
+    <string name="blur_radius">Blurová intenzita</string>
+    <string name="blur_radius_desc">Upravte intenzitu pozadia na plávajúce panely</string>
+    <string name="blur_intensity_value">%1$d dp</string>
+    <string name="content_language">Predvolený jazyk obsahu</string>
+    <string name="content_country">Predvolená krajina obsahu</string>
+    <string name="pause_search_history">Pozastaviť históriu vyhľadávania</string>
+    <string name="clear_search_history_confirm">Naozaj chcete vymazať celú históriu vyhľadávania?</string>
+    <string name="image_cache">Vyrovnávacia pamäť obrázkov</string>
+    <string name="max_image_cache_size">Maximálna veľkosť vyrovnávacej pamäte obrázka</string>
+    <string name="clear_image_cache">Vymažte vyrovnávaciu pamäť obrázkov</string>
     <plurals name="n_week">
         <item quantity="one">%1$d týždeň</item>
         <item quantity="few">%1$d tyždne</item>

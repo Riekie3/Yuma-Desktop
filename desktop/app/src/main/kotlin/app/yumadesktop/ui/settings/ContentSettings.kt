@@ -29,6 +29,16 @@ import app.yumadesktop.resources.desktop_hide_video_description
 import app.yumadesktop.resources.desktop_no_blocked_artists
 import app.yumadesktop.resources.hide_explicit
 import app.yumadesktop.resources.hide_video
+import app.yumadesktop.resources.content_country
+import app.yumadesktop.resources.content_language
+import app.yumadesktop.resources.desktop_content_country_description
+import app.yumadesktop.resources.desktop_content_language_description
+import app.yumadesktop.resources.system_default
+import app.yumadesktop.settings.ContentCountryKey
+import app.yumadesktop.settings.ContentLanguageKey
+import app.yumadesktop.settings.SYSTEM_DEFAULT
+import app.yumadesktop.youtube.CountryCodeToName
+import app.yumadesktop.youtube.LanguageCodeToName
 import app.yumadesktop.resources.unblock_artist
 import app.yumadesktop.settings.HideExplicitKey
 import app.yumadesktop.settings.HideVideoKey
@@ -40,6 +50,25 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun ContentSettings(settings: SettingsStore) {
     SettingsSection(stringResource(Res.string.content))
+    val systemName = stringResource(Res.string.system_default)
+    PickerSetting(
+        settings = settings,
+        key = ContentLanguageKey,
+        default = SYSTEM_DEFAULT,
+        choices = listOf(SYSTEM_DEFAULT to systemName) + LanguageCodeToName.toList(),
+        title = stringResource(Res.string.content_language),
+        testTag = "setting-content-language",
+        description = stringResource(Res.string.desktop_content_language_description),
+    )
+    PickerSetting(
+        settings = settings,
+        key = ContentCountryKey,
+        default = SYSTEM_DEFAULT,
+        choices = listOf(SYSTEM_DEFAULT to systemName) + CountryCodeToName.toList(),
+        title = stringResource(Res.string.content_country),
+        testTag = "setting-content-country",
+        description = stringResource(Res.string.desktop_content_country_description),
+    )
     SwitchSetting(
         settings = settings,
         key = HideExplicitKey,

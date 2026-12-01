@@ -4,6 +4,8 @@
  */
 package app.yumadesktop.ui.library
 
+import app.yumadesktop.ui.settings.SettingsPage
+import app.yumadesktop.ui.shell.LocalShellState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -365,7 +367,7 @@ private fun SpotifyMissing(
     when (part) {
         SpotifyPart.Loading ->
             CircularProgressIndicator(Modifier.size(28.dp).testTag("spotify-loading"))
-        SpotifyPart.SignedOut -> SignInHint(Res.string.desktop_spotify_sign_in, onOpen)
+        SpotifyPart.SignedOut -> SignInHint(Res.string.desktop_spotify_sign_in, SettingsPage.INTEGRATIONS, onOpen)
         is SpotifyPart.Failed ->
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("spotify-failed")) {
                 Text(stringResource(Res.string.desktop_load_failed), style = MaterialTheme.typography.bodyLarge)
@@ -384,7 +386,7 @@ private fun YouTubeMissing(
     if (signedIn) {
         EmptyList(Res.drawable.queue_music, stringResource(Res.string.desktop_no_synced_playlists))
     } else {
-        SignInHint(Res.string.desktop_ytm_sign_in, onOpen)
+        SignInHint(Res.string.desktop_ytm_sign_in, SettingsPage.ACCOUNTS, onOpen)
     }
 }
 
@@ -392,13 +394,18 @@ private fun YouTubeMissing(
 @Composable
 private fun SignInHint(
     text: StringResource,
+    page: SettingsPage,
     onOpen: (Screen) -> Unit,
 ) {
+    val shell = LocalShellState.current
     Row(Modifier.testTag("sign-in-hint"), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(text), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f, fill = false))
         Spacer(Modifier.width(12.dp))
         OutlinedButton(
-            onClick = { onOpen(Screen.Settings) },
+            onClick = {
+                shell?.wantedSettingsPage = page
+                onOpen(Screen.Settings)
+            },
             modifier = Modifier.pointerHoverIcon(PointerIcon.Hand).testTag("sign-in-settings"),
         ) { Text(stringResource(Res.string.desktop_open_settings)) }
     }

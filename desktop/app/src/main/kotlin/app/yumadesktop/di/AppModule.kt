@@ -60,6 +60,13 @@ import app.yumadesktop.sync.YtmSync
 import app.yumadesktop.sync.YtmWriteBack
 import app.yumadesktop.ui.language.AppLanguages
 import app.yumadesktop.ui.images.createImageLoader
+import app.yumadesktop.ui.images.imageCacheBytes
+import app.yumadesktop.ui.settings.AppStorage
+import app.yumadesktop.settings.MaxImageCacheSizeKey
+import app.yumadesktop.youtube.contentChoices
+import coil3.ImageLoader
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.runBlocking
 import app.yumadesktop.ui.items.Online
 import app.yumadesktop.youtube.YouTubeSession
 import kotlinx.coroutines.flow.filterNotNull
@@ -101,7 +108,17 @@ private fun platformModule(paths: AppPaths) =
                 player.reload()
             }
         } withOptions { onClose { it?.close() } }
-        single { createImageLoader(get<AppPaths>().cache, get<AppNetwork>().calls) }
+        single {
+            val settings = get<SettingsStore>()
+            createImageLoader(get<AppPaths>().cache, get<AppNetwork>().calls) {
+                // Coil asks off the UI thread, and the settings file is in memory by then.
+                imageCacheBytes(runBlocking { settings.get(MaxImageCacheSizeKey) })
+            }
+        }
+        single {
+            val koin = this
+            AppStorage(images = { koin.get<ImageLoader>() }, dataFolder = get<AppPaths>().root)
+        }
         single { Notices() }
     }
 
@@ -191,7 +208,11 @@ private fun onlineModule() =
         single<OnlineApi> { YouTubeOnlineApi(get()) }
         single {
             val youTube = get<YouTubeSession>()
-            OnlinePages().apply { clearOn(youTube.accountState) }
+            val settings = get<SettingsStore>()
+            OnlinePages().apply {
+                clearOn(youTube.accountState)
+                clearOn(settings.contentChoices) // pages are in one language and country
+            }
         } withOptions { onClose { it?.close() } }
         single { QueueFiller(get()) } withOptions { onClose { it?.close() } }
         single {
@@ -211,7 +232,8 @@ private fun onlineModule() =
         single { NewsController(get(), get()) } withOptions { onClose { it?.close() } }
         single {
             val youTube = get<YouTubeSession>()
-            HomeController(get(), get(), accountChanges = youTube.accountState)
+            val settings = get<SettingsStore>()
+            HomeController(get(), get(), reloadOn = combine(youTube.accountState, settings.contentChoices, ::Pair))
         } withOptions { onClose { it?.close() } }
     }
 

@@ -104,5 +104,8 @@ val DesktopSearchHistoryKey = stringPreferencesKey("desktopSearchHistory")
 val WebClientPoTokenEnabledKey = booleanPreferencesKey("webClientPoTokenEnabled")
 val UseVisitorDataKey = booleanPreferencesKey("useVisitorData")
 
+/** The most disk space downloaded covers may use, in MB (task 5.12). */
+val MaxImageCacheSizeKey = intPreferencesKey("maxImageCacheSize")
+
 /** Date of the newest announcement looked at (task 5.10), as Android names it. */
 val NewsLastReadKey = longPreferencesKey("news_last_read_timestamp")

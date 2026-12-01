@@ -176,9 +176,13 @@ compose.resources {
     packageOfResClass = "app.yumadesktop.resources"
 }
 
+/** The app's version, shown in About and used to name the packages. */
+val yumaVersion = "0.2.0"
+
 compose.desktop {
     application {
         mainClass = "app.yumadesktop.MainKt"
+        jvmArgs += "-Dyuma.version=$yumaVersion"
         // The sign-in browser (KCEF) reaches into Java's window code (task 0.8).
         jvmArgs(
             "--add-opens", "java.desktop/sun.awt=ALL-UNNAMED",
@@ -213,7 +217,7 @@ compose.desktop {
             appResourcesRootDir = nativeResources
             targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             packageName = "Yuma Desktop"
-            packageVersion = "0.2.0"
+            packageVersion = yumaVersion
             vendor = "Yuma Desktop contributors"
             description = "Unofficial desktop port of YumaPlayer"
         }
@@ -226,7 +230,7 @@ tasks.register<Zip>("previewZip") {
     description = "Zips the runnable app folder for a preview release."
     group = "distribution"
     dependsOn("createDistributable")
-    archiveFileName = "YumaDesktop-0.2.0-preview-windows-x64.zip"
+    archiveFileName = "YumaDesktop-$yumaVersion-preview-windows-x64.zip"
     destinationDirectory = layout.buildDirectory.dir("preview")
     from(layout.buildDirectory.dir("compose/binaries/main/app"))
     from(layout.projectDirectory.file("../packaging/README.txt")) { into("Yuma Desktop") }

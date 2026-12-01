@@ -156,7 +156,7 @@
     <string name="desktop_error_player">The player could not play this song.</string>
     <string name="desktop_lyrics_empty">Lyrics will show here in a later version.</string>
     <string name="settings_playback_title">Playback</string>
-    <string name="desktop_sponsorblock_description">Skips the parts of music videos that are not music, as marked by other listeners.</string>
+    <string name="desktop_sponsorblock_description">Skips parts of videos that other listeners marked, of the kinds chosen below.</string>
     <string name="desktop_skipped_non_music">Skipped non-music section</string>
     <string name="desktop_skipped_part">Skipped a marked section</string>
     <string name="desktop_minutes">%1$d minutes</string>
@@ -418,4 +418,51 @@
         <item quantity="one">%1$d year</item>
         <item quantity="other">%1$d years</item>
     </plurals>
+
+    <!-- Settings (task 5.12) -->
+    <string name="player_and_audio">Player and audio</string>
+    <string name="storage">Storage</string>
+    <string name="integration">Integration</string>
+    <string name="about">About</string>
+    <string name="blur_radius">Blur intensity</string>
+    <string name="blur_radius_desc">Adjust the background blur intensity of floating panels</string>
+    <string name="blur_intensity_value">%1$d dp</string>
+    <string name="content_language">Default content language</string>
+    <string name="content_country">Default content country</string>
+    <string name="desktop_content_language_description">The language of titles and pages from YouTube Music.</string>
+    <string name="desktop_content_country_description">The country whose charts, releases and suggestions are shown.</string>
+    <string name="sponsor_block_group">SponsorBlock</string>
+    <string name="sponsor_block_categories">Categories</string>
+    <string name="sponsor_block_api_url">SponsorBlock API URL</string>
+    <string name="sponsor_block_music_off_topic">Non-music and off-topic portions</string>
+    <string name="sponsor_block_sponsors">Sponsors</string>
+    <string name="sponsor_block_intro">Intro</string>
+    <string name="sponsor_block_outro">Outro</string>
+    <string name="sponsor_block_self_promotions">Self promos</string>
+    <string name="sponsor_block_previews">Previews</string>
+    <string name="sponsor_block_fillers">Fillers</string>
+    <string name="sponsor_block_subscription_reminders">Subscription reminders</string>
+    <string name="sponsor_block_hooks">Hook/Greetings</string>
+    <string name="desktop_sponsorblock_none">Nothing is chosen, so nothing is skipped.</string>
+    <string name="desktop_sponsorblock_url_invalid">This address cannot be used, so the last good one stays. It must start with https://</string>
+    <string name="history_duration">History duration</string>
+    <string name="history_duration_desc">Minimum playback time to count a song as listened</string>
+    <string name="history_duration_seconds">%1$s s</string>
+    <string name="pause_search_history">Pause search history</string>
+    <string name="desktop_pause_search_description">While on, new searches are not remembered.</string>
+    <string name="clear_search_history_confirm">Are you sure you want to clear all search history?</string>
+    <string name="desktop_search_history_cleared">No searches are saved.</string>
+    <string name="image_cache">Image Cache</string>
+    <string name="max_image_cache_size">Max image cache size</string>
+    <string name="clear_image_cache">Clear image cache</string>
+    <string name="clear_image_cache_dialog">Are you sure you want to clear all cached image?</string>
+    <string name="desktop_cache_used">%1$s of %2$s used</string>
+    <string name="desktop_cache_after_restart">The new limit applies the next time the app starts.</string>
+    <string name="desktop_data_folder">Data folder</string>
+    <string name="desktop_data_folder_description">Your library, settings, sign-ins and downloaded files are kept here.</string>
+    <string name="desktop_open_folder">Open folder</string>
+    <string name="desktop_version">Version %1$s</string>
+    <string name="desktop_unofficial">Unofficial, not affiliated with YouTube, Google or Spotify.</string>
+    <string name="desktop_licence">Free software under the GNU General Public License, version 3. Based on YumaPlayer.</string>
+    <string name="desktop_source_code">Source code</string>
 </resources>

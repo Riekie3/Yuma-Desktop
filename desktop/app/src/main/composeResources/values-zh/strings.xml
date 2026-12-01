@@ -133,9 +133,19 @@
     <string name="weeks">周</string>
     <string name="year_in_music">一年里的音乐</string>
     <string name="years">年</string>
-    <plurals name="n_song">
-        <item quantity="other">%1$d 首歌曲</item>
-    </plurals>
+    <string name="player_and_audio">播放器与音频</string>
+    <string name="storage">存储</string>
+    <string name="integration">关联</string>
+    <string name="about">关于</string>
+    <string name="content_language">默认内容语言</string>
+    <string name="content_country">默认内容国家</string>
+    <string name="history_duration">历史持续时间</string>
+    <string name="pause_search_history">暂停搜索历史</string>
+    <string name="clear_search_history_confirm">你确定要清除所有搜索记录吗？</string>
+    <string name="image_cache">图像缓存</string>
+    <string name="max_image_cache_size">最大图像缓存大小</string>
+    <string name="clear_image_cache">清除图像缓存</string>
+    <string name="clear_image_cache_dialog">你确定要清除所有缓存的图片吗？</string>
     <plurals name="n_time">
         <item quantity="other">%1$d 倍</item>
     </plurals>

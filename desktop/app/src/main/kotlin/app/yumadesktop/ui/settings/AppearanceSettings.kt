@@ -4,7 +4,32 @@
  */
 package app.yumadesktop.ui.settings
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import app.yumadesktop.resources.blur_intensity_value
+import app.yumadesktop.resources.blur_radius
+import app.yumadesktop.resources.blur_radius_desc
+import app.yumadesktop.settings.BlurRadiusKey
+import app.yumadesktop.ui.yds.YdsDimens
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.app_language
 import app.yumadesktop.resources.appearance
@@ -83,6 +108,7 @@ internal fun AppearanceSettings(settings: SettingsStore) {
         description = stringResource(Res.string.disable_blur_desc),
         testTag = "setting-disable-blur",
     )
+    BlurStrength(settings)
     SwitchSetting(
         settings = settings,
         key = DisableAnimationsKey,
@@ -91,4 +117,34 @@ internal fun AppearanceSettings(settings: SettingsStore) {
         description = stringResource(Res.string.disable_animations_desc),
         testTag = "setting-disable-animations",
     )
+}
+
+/** How strong the blur behind floating panels and the full player is. Saved when let go. */
+@Composable
+private fun BlurStrength(settings: SettingsStore) {
+    val off = settings.savedValue(DisableBlurKey, false) != false
+    val saved = settings.savedValue(BlurRadiusKey, YdsDimens.BlurRadiusDefault)
+    var dragged by remember { mutableStateOf<Float?>(null) }
+    val shown = (dragged ?: saved ?: YdsDimens.BlurRadiusDefault).coerceIn(YdsDimens.BlurRadiusMin, YdsDimens.BlurRadiusMax)
+    val scope = rememberCoroutineScope()
+    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+        SettingTexts(stringResource(Res.string.blur_radius), stringResource(Res.string.blur_radius_desc))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Slider(
+                value = shown,
+                onValueChange = { dragged = it.roundToInt().toFloat() },
+                onValueChangeFinished = {
+                    val chosen = dragged ?: return@Slider
+                    scope.launch {
+                        settings.set(BlurRadiusKey, chosen)
+                        dragged = null
+                    }
+                },
+                valueRange = YdsDimens.BlurRadiusMin..YdsDimens.BlurRadiusMax,
+                enabled = saved != null && !off,
+                modifier = Modifier.weight(1f).pointerHoverIcon(PointerIcon.Hand).testTag("setting-blur-radius"),
+            )
+            Text(stringResource(Res.string.blur_intensity_value, shown.roundToInt()), Modifier.testTag("blur-radius-value"))
+        }
+    }
 }

@@ -6,6 +6,7 @@ package app.yumadesktop.ui.settings
 
 import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -97,6 +98,12 @@ class AccountSettingsUiTest {
         YouTube.authState = PlaybackAuthState()
     }
 
+    private fun ComposeUiTest.openPage(page: String) {
+        waitUntil(page, 10_000) { onAllNodes(hasTestTag("settings-page-$page")).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("settings-page-$page").performClick()
+        waitForIdle()
+    }
+
     private fun ComposeUiTest.shot(name: String) {
         waitForIdle()
         // With a dialog open it is its own (last) root, and that is what is pictured.
@@ -113,6 +120,7 @@ class AccountSettingsUiTest {
         runDesktopComposeUiTest(width = 1000, height = 700) {
             val navigator = Navigator().apply { navigate(Screen.Settings) }
             setContent { AppContent(ThemeSettings(), navigator, settings = settings, youTube = session, signIn = signIn) }
+            openPage("accounts")
             waitForTag("account-sign-in")
             shot("account-signed-out")
 
@@ -159,6 +167,7 @@ class AccountSettingsUiTest {
         runDesktopComposeUiTest(width = 1000, height = 900) {
             val navigator = Navigator().apply { navigate(Screen.Settings) }
             setContent { AppContent(ThemeSettings(), navigator, settings = settings, youTube = session, signIn = signIn) }
+            openPage("accounts")
             waitForTag("account-paste-cookie")
 
             fun paste(cookie: String) {
@@ -210,6 +219,7 @@ class AccountSettingsUiTest {
                 setContent {
                     AppContent(ThemeSettings(), navigator, settings = settings, youTube = session, signIn = signIn, sync = sync)
                 }
+                openPage("accounts")
                 waitForTag("account-paste-cookie")
                 onNodeWithTag("account-paste-cookie").performClick()
                 waitForTag("account-cookie-field")
@@ -247,6 +257,7 @@ class AccountSettingsUiTest {
         runDesktopComposeUiTest(width = 1000, height = 900) {
             val navigator = Navigator().apply { navigate(Screen.Settings) }
             setContent { AppContent(ThemeSettings(), navigator, settings = settings, youTube = session, signIn = signIn) }
+            openPage("accounts")
             waitForTag("setting-web-po-token")
             // No browser in this test: the section says when tokens start working.
             waitUntil("hint") { onAllNodes(hasText("after the first sign-in", substring = true)).fetchSemanticsNodes().isNotEmpty() }

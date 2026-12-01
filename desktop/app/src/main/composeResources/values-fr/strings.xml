@@ -208,11 +208,22 @@
     <string name="year_in_music_top_track">Votre titre préféré</string>
     <string name="year_in_music_totals_title">Vous avez fait vivre la musique</string>
     <string name="years">Années</string>
-    <plurals name="n_song">
-        <item quantity="one">%1$d titre</item>
-        <item quantity="many">%1$d titres</item>
-        <item quantity="other">%1$d titres</item>
-    </plurals>
+    <string name="player_and_audio">Lecteur &amp; Audio</string>
+    <string name="storage">Stockage</string>
+    <string name="integration">Intégration</string>
+    <string name="about">À propos</string>
+    <string name="blur_intensity_value">%1$d dp</string>
+    <string name="content_language">Langue du contenu par défaut</string>
+    <string name="content_country">Pays de contenu par défaut</string>
+    <string name="history_duration">Durée de l'historique</string>
+    <string name="history_duration_desc">Durée minimale d'écoute pour qu'un morceau soit considéré comme écouté</string>
+    <string name="history_duration_seconds">%1$s s</string>
+    <string name="pause_search_history">Mettre en pause l'historique de recherche</string>
+    <string name="clear_search_history_confirm">Êtes-vous sûr de vouloir effacer tout l'historique de recherche ?</string>
+    <string name="image_cache">Cache d'images</string>
+    <string name="max_image_cache_size">Taille maximale du cache d'images</string>
+    <string name="clear_image_cache">Vider le cache d'images</string>
+    <string name="clear_image_cache_dialog">Êtes-vous sûr de vouloir effacer toutes les images mises en cache ?</string>
     <plurals name="n_time">
         <item quantity="one">%1$d fois</item>
         <item quantity="many">%1$d fois</item>

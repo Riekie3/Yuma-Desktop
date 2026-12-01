@@ -54,6 +54,7 @@ import app.yumadesktop.notice.Notices
 import app.yumadesktop.player.PlayerController
 import app.yumadesktop.player.SleepTimer
 import app.yumadesktop.resources.Res
+import app.yumadesktop.ui.settings.SettingsPage
 import app.yumadesktop.resources.charts
 import app.yumadesktop.resources.explore
 import app.yumadesktop.resources.new_releases
@@ -94,6 +95,9 @@ class ShellState {
         private set
 
     var playerPane by mutableStateOf(PlayerPane.LYRICS)
+
+    /** The part of Settings someone asked to be taken to; Settings opens it once. */
+    var wantedSettingsPage by mutableStateOf<SettingsPage?>(null)
 
     /** Set by the full player: the window has room for lyrics and queue next to each other. */
     internal var playerPanesSideBySide = false

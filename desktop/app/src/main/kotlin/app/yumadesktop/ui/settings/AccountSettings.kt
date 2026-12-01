@@ -167,8 +167,43 @@ fun AccountSettings(
         }
     }
     if (service == SignInService.YOUTUBE) Progress(state, signIn, service)
-    signIn.spotify?.let { SpotifySettings(it, signIn) }
+    if (pasting) {
+        PasteCookieDialog(
+            title = stringResource(Res.string.desktop_paste_cookie_title),
+            help = stringResource(Res.string.desktop_paste_cookie_help),
+            onSignIn = { cookie ->
+                pasting = false
+                signIn.signInWithCookie(cookie)
+            },
+            onDismiss = { pasting = false },
+        )
+    }
+    if (confirmingSignOut) {
+        ConfirmDialog(
+            text = stringResource(Res.string.desktop_sign_out_confirm),
+            confirm = stringResource(Res.string.desktop_sign_out),
+            onConfirm = signIn::signOut,
+            onDismiss = { confirmingSignOut = false },
+        )
+    }
+    removing?.let { account ->
+        ConfirmDialog(
+            text = stringResource(Res.string.desktop_remove_account_confirm, account.profile.name),
+            confirm = stringResource(Res.string.remove_account),
+            onConfirm = { signIn.removeAccount(account.id) },
+            onDismiss = { removing = null },
+        )
+    }
+}
 
+/**
+ * The sign-in questions and problems both services share (YouTube Music and Spotify): shown
+ * over whichever settings page started it.
+ */
+@Composable
+internal fun SignInDialogs(signIn: SignInController) {
+    val state by signIn.state.collectAsState()
+    val service by signIn.service.collectAsState()
     when (val now = state) {
         is State.ConfirmDownload ->
             AlertDialog(
@@ -202,33 +237,6 @@ fun AccountSettings(
                 },
             )
         else -> Unit
-    }
-    if (pasting) {
-        PasteCookieDialog(
-            title = stringResource(Res.string.desktop_paste_cookie_title),
-            help = stringResource(Res.string.desktop_paste_cookie_help),
-            onSignIn = { cookie ->
-                pasting = false
-                signIn.signInWithCookie(cookie)
-            },
-            onDismiss = { pasting = false },
-        )
-    }
-    if (confirmingSignOut) {
-        ConfirmDialog(
-            text = stringResource(Res.string.desktop_sign_out_confirm),
-            confirm = stringResource(Res.string.desktop_sign_out),
-            onConfirm = signIn::signOut,
-            onDismiss = { confirmingSignOut = false },
-        )
-    }
-    removing?.let { account ->
-        ConfirmDialog(
-            text = stringResource(Res.string.desktop_remove_account_confirm, account.profile.name),
-            confirm = stringResource(Res.string.remove_account),
-            onConfirm = { signIn.removeAccount(account.id) },
-            onDismiss = { removing = null },
-        )
     }
 }
 

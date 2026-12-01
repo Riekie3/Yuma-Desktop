@@ -152,9 +152,18 @@
     <string name="stats">統計數據</string>
     <string name="weeks">週</string>
     <string name="years">年</string>
-    <plurals name="n_song">
-        <item quantity="other">%1$d首歌曲</item>
-    </plurals>
+    <string name="player_and_audio">播放器與音訊</string>
+    <string name="storage">存儲</string>
+    <string name="integration">服務整合</string>
+    <string name="about">關於</string>
+    <string name="blur_intensity_value">%1$d dp</string>
+    <string name="content_language">預設內容語言</string>
+    <string name="content_country">預設內容地區</string>
+    <string name="pause_search_history">暫停搜尋紀錄</string>
+    <string name="clear_search_history_confirm">您確定要清除所有搜尋記錄嗎？</string>
+    <string name="image_cache">圖片快取</string>
+    <string name="max_image_cache_size">最大圖像快取大小</string>
+    <string name="clear_image_cache">清除圖像快取</string>
     <plurals name="n_week">
         <item quantity="other">%1$d週</item>
     </plurals>

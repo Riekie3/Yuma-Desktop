@@ -79,6 +79,7 @@ import app.yumadesktop.ui.shell.Navigator
 import app.yumadesktop.ui.shell.PlaceholderScreen
 import app.yumadesktop.ui.shell.Screen
 import app.yumadesktop.ui.shell.ShellState
+import app.yumadesktop.ui.settings.AppStorage
 import app.yumadesktop.ui.shell.handleEscape
 import app.yumadesktop.ui.shell.handleShortcut
 import app.yumadesktop.ui.theme.DefaultThemeColor
@@ -163,6 +164,7 @@ fun AppContent(
     home: HomeController? = null,
     online: Online? = null,
     news: NewsController? = null,
+    storage: AppStorage? = null,
 ) {
     // Outside the language switch, so that an open dialog's state outlives it.
     val dialogs = remember { LibraryDialogState() }
@@ -237,7 +239,8 @@ fun AppContent(
                         screen == Screen.News && news != null ->
                             NewsScreen { navigator.navigate(Screen.NewsArticle(it.id, it.title)) }
                         screen is Screen.NewsArticle && news != null -> NewsArticleScreen(screen.id)
-                        screen == Screen.Settings && settings != null -> SettingsScreen(settings, youTube, signIn, sync)
+                        screen == Screen.Settings && settings != null ->
+                            SettingsScreen(settings, youTube, signIn, sync, storage)
                         online != null && screen.isOnline ->
                             Playing(player) { id, play -> OnlineScreens(screen, id, play, navigator::navigate) }
                         else -> PlaceholderScreen(screen)
@@ -389,6 +392,7 @@ fun main() {
     val home = koin.get<HomeController>() // fetches only once the Home page shows
     val online = koin.get<Online>()
     val news = koin.get<NewsController>() // asks once the sidebar shows
+    val storage = koin.get<AppStorage>()
     // Connect to YouTube Music in the background so the first search is quick.
     CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
         runCatching { youTube.prepare() }
@@ -410,6 +414,7 @@ fun main() {
             val theme by remember { settings.themeSettings }.collectAsState(initialTheme)
             AppContent(
                 theme, navigator, search, player, shell, settings, notices, sleepTimer, library, youTube, signIn, sync, home, online, news,
+                storage,
             )
             signIn?.let { controller ->
                 val browser by controller.browser.collectAsState()

@@ -28,7 +28,7 @@ class HomeControllerTest {
     private val saved by lazy { TestLibrary(temp.root) }
     private val api = FakeOnlineApi()
     private val account = MutableStateFlow("nobody")
-    private val home by lazy { HomeController(api, saved.library, accountChanges = account) }
+    private val home by lazy { HomeController(api, saved.library, reloadOn = account) }
 
     @After
     fun tearDown() {

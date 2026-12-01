@@ -112,10 +112,17 @@
     <string name="weeks">Nädalaid</string>
     <string name="year_in_music">Aasta muusikas</string>
     <string name="years">Aastaid</string>
-    <plurals name="n_song">
-        <item quantity="one">%1$d lugu</item>
-        <item quantity="other">%1$d lugu</item>
-    </plurals>
+    <string name="storage">Failid ja meedia</string>
+    <string name="integration">Lõiming</string>
+    <string name="content_language">Vaikimisi eelistatav keel sisu kuvamisel</string>
+    <string name="content_country">Vaikimisi eelistatav riik sisu kuvamisel</string>
+    <string name="history_duration">Ajaloo kestus</string>
+    <string name="pause_search_history">Peata otsinguajaloo salvestamine</string>
+    <string name="clear_search_history_confirm">Kas sa oled kindel, et soovid kustutada kogu otsinguajaloo?</string>
+    <string name="image_cache">Piltide vahemälu</string>
+    <string name="max_image_cache_size">Piltide vahemälu suuruse ülempiir</string>
+    <string name="clear_image_cache">Eemalda vahemälust pildid</string>
+    <string name="clear_image_cache_dialog">Kas oled kindel, et soovid kõik puhverdatud pildid kustutada?</string>
     <plurals name="n_time">
         <item quantity="one">%1$d kord</item>
         <item quantity="other">%1$d korda</item>

@@ -206,9 +206,22 @@
     <string name="year_in_music_top_track">Bài hát hàng đầu của bạn</string>
     <string name="year_in_music_totals_title">Bạn đã giữ cho âm nhạc chuyển động</string>
     <string name="years">Năm</string>
-    <plurals name="n_song">
-        <item quantity="other">%1$d bài hát</item>
-    </plurals>
+    <string name="player_and_audio">Trình phát và âm thanh</string>
+    <string name="storage">Lưu trữ</string>
+    <string name="integration">Tích hợp</string>
+    <string name="about">Giới thiệu</string>
+    <string name="blur_intensity_value">%1$d dp</string>
+    <string name="content_language">Ngôn ngữ nội dung mặc định</string>
+    <string name="content_country">Quốc gia nội dung mặc định</string>
+    <string name="history_duration">Thời lượng lịch sử</string>
+    <string name="history_duration_desc">Thời gian phát tối thiểu để tính là đã nghe</string>
+    <string name="history_duration_seconds">%1$s giây</string>
+    <string name="pause_search_history">Tạm dừng lịch sử tìm kiếm</string>
+    <string name="clear_search_history_confirm">Bạn có chắc chắn muốn xóa tất cả lịch sử tìm kiếm không?</string>
+    <string name="image_cache">Cache hình ảnh</string>
+    <string name="max_image_cache_size">Kích thước cache hình ảnh tối đa</string>
+    <string name="clear_image_cache">Xóa cache hình ảnh</string>
+    <string name="clear_image_cache_dialog">Bạn có chắc chắn muốn xóa tất cả các hình ảnh đã cache không?</string>
     <plurals name="n_time">
         <item quantity="other">%1$d lần</item>
     </plurals>

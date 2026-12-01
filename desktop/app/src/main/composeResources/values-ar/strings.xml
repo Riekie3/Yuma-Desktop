@@ -134,14 +134,19 @@
     <string name="weeks">أسابيع</string>
     <string name="year_in_music">عامك الموسيقي</string>
     <string name="years">سنوات</string>
-    <plurals name="n_song">
-        <item quantity="zero">لا توجد أغانٍ</item>
-        <item quantity="one">أغنية واحدة</item>
-        <item quantity="two">أغنيتان</item>
-        <item quantity="few">%1$d أغانٍ</item>
-        <item quantity="many">%1$d أغنية</item>
-        <item quantity="other">%1$d أغنية</item>
-    </plurals>
+    <string name="player_and_audio">المشغل و الصوت</string>
+    <string name="storage">التخزين</string>
+    <string name="integration">الربط</string>
+    <string name="blur_intensity_value">%1$d dp</string>
+    <string name="content_language">لغة المحتوى الافتراضي</string>
+    <string name="content_country">البلد الافتراضي للمحتوى</string>
+    <string name="history_duration">مدة التاريخ</string>
+    <string name="pause_search_history">إيقاف سجل البحث مؤقتًا</string>
+    <string name="clear_search_history_confirm">أنت متأكد أنك تريد مسح سجل البحث بالكامل؟</string>
+    <string name="image_cache">ذاكرة التخزين المؤقت للصور</string>
+    <string name="max_image_cache_size">الحد الأقصى لحجم ذاكرة التخزين المؤقت للصور</string>
+    <string name="clear_image_cache">مسح ذاكرة التخزين المؤقت للصور</string>
+    <string name="clear_image_cache_dialog">هل أنت متأكد من رغبتك في مسح جميع الصور المخزنة مؤقتًا؟</string>
     <plurals name="n_time">
         <item quantity="zero">0 مرة</item>
         <item quantity="one">مرة واحدة</item>
