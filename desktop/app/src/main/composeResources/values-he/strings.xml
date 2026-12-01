@@ -121,4 +121,11 @@
     <string name="disable_animations_desc">השבתת רוב ההנפשות של האפליקציה. מומלץ למכשירים עם חומרה בסיסה</string>
     <string name="app_language">שפת האפליקציה</string>
     <string name="system_default">ברירת מחדל של המערת</string>
+    <string name="quick_picks">בחירות מהירות</string>
+    <string name="forgotten_favorites">מועדפים שנשכחו</string>
+    <string name="keep_listening">המשך להאזין</string>
+    <string name="your_youtube_playlists">הפלייליסטים שלך בYouTube</string>
+    <string name="similar_to">דומה ל</string>
+    <string name="play_all">נגן הכל</string>
+    <string name="refresh">רענון</string>
 </resources>

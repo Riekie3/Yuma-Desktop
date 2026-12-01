@@ -626,3 +626,11 @@ Gotchas for tasks 4.1/4.2:
 - **Fonts:** Chinese, Japanese and Korean use the Windows UI font of that language; picking letter
   by letter mixed fonts of different weights within one word.
 - **Icons:** copied from upstream as screens need them.
+
+## Home screen (task 5.3)
+
+- **What shows:** filter chips and a refresh button; quick picks, speed dial, keep listening, your YouTube playlists (signed in), forgotten favourites and "Similar to" rows from this computer's history; then YouTube Music's own rows, which load more near the end. With a chip picked only YouTube Music's rows show, as on Android.
+- **Layout for a mouse:** rows have scroll arrows (the wheel scrolls the page), song-only rows show four songs per column, hovering a card shows play, right-click opens the menu.
+- **Not ported:** the community-playlist cards (they show as a normal row of playlists), the Android feed cache and AI filtering, pull to refresh. Quick-picks display styles come with task 7.4.
+- **Fetching:** nothing is fetched until the Home page is first shown; pages are kept in memory only, and another account fetches everything again.
+- **Shared parts for later screens:** `online/` (calls to YouTube Music, page loading) and `ui/items/` (cards and rows).

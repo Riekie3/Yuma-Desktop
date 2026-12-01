@@ -79,4 +79,11 @@
     <string name="disable_animations">Vypnúť animácie</string>
     <string name="disable_animations_desc">Vypnúť väčšinu animácie aplikácie. Odporúčané pre nízko-end zariadenia</string>
     <string name="system_default">Predvolené nastavenie systému</string>
+    <string name="quick_picks">Rýchle výbery</string>
+    <string name="forgotten_favorites">Zabudnuté obľúbené</string>
+    <string name="keep_listening">Počúvajte ďalej</string>
+    <string name="your_youtube_playlists">Vaše Youtube playlisty</string>
+    <string name="similar_to">Podobné ku</string>
+    <string name="play_all">Prehrať všetko</string>
+    <string name="refresh">Obnoviť</string>
 </resources>

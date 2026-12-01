@@ -123,4 +123,11 @@
     <string name="disable_animations_desc">대부분의 화면 전환 효과(애니메이션)를 비활성화합니다. 저사양 기기에 적극 권장합니다.</string>
     <string name="app_language">앱 언어</string>
     <string name="system_default">시스템 기본값</string>
+    <string name="quick_picks">빠른 선곡</string>
+    <string name="forgotten_favorites">잊고 있던 좋은 음악</string>
+    <string name="keep_listening">이어서 듣기</string>
+    <string name="your_youtube_playlists">내 YouTube 재생목록</string>
+    <string name="similar_to">아래 아티스트와 유사한 음악</string>
+    <string name="play_all">전체 재생</string>
+    <string name="refresh">새로고침</string>
 </resources>

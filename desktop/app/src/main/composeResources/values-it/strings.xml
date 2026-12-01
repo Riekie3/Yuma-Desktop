@@ -126,4 +126,11 @@
     <string name="disable_animations_desc">Disabilita la maggior parte delle animazioni dell'app. Consigliato per dispositivi vecchi</string>
     <string name="app_language">Lingua dell'app</string>
     <string name="system_default">Predefinito del sistema</string>
+    <string name="quick_picks">Scelte rapide</string>
+    <string name="forgotten_favorites">Preferiti dimenticati</string>
+    <string name="keep_listening">Continua ad ascoltare</string>
+    <string name="your_youtube_playlists">Le tue playlist di YouTube</string>
+    <string name="similar_to">Simile a</string>
+    <string name="play_all">Riproduci tutto</string>
+    <string name="refresh">Aggiorna</string>
 </resources>

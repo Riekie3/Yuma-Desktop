@@ -120,4 +120,11 @@
     <string name="disable_animations_desc">Nonaktifkan sebagian besar animasi aplikasi. Direkomendasikan untuk perangkat kelas bawah</string>
     <string name="app_language">Bahasa aplikasi</string>
     <string name="system_default">Sistem asli</string>
+    <string name="quick_picks">Pilihan cepet</string>
+    <string name="forgotten_favorites">Favorit yang terlupakan</string>
+    <string name="keep_listening">Teruslah mendengarkan</string>
+    <string name="your_youtube_playlists">Playlist YouTube Kowe</string>
+    <string name="similar_to">Mirip dengan</string>
+    <string name="play_all">Setel kabeh</string>
+    <string name="refresh">Segarkan</string>
 </resources>

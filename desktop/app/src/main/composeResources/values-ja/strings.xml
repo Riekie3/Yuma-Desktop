@@ -126,4 +126,11 @@
     <string name="disable_animations_desc">ほとんどのアプリアニメーションを無効化。低スペック端末におすすめ</string>
     <string name="app_language">アプリ言語</string>
     <string name="system_default">システムデフォルト</string>
+    <string name="quick_picks">クイックピック</string>
+    <string name="forgotten_favorites">忘れがちな名曲</string>
+    <string name="keep_listening">聴き続ける</string>
+    <string name="your_youtube_playlists">YouTubeのプレイリスト</string>
+    <string name="similar_to">似ている曲</string>
+    <string name="play_all">すべて再生</string>
+    <string name="refresh">更新</string>
 </resources>

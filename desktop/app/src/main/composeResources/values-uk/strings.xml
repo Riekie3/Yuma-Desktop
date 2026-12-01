@@ -112,4 +112,11 @@
     <string name="disable_animations_desc">Вимкення більшості анімацій у програмі. Рекомендується для пристроїв низького класу</string>
     <string name="app_language">Мова застосунку</string>
     <string name="system_default">Налаштування системи</string>
+    <string name="quick_picks">Швидкий вибір</string>
+    <string name="forgotten_favorites">Давно не слухали</string>
+    <string name="keep_listening">Продовжуйте слухати</string>
+    <string name="your_youtube_playlists">Ваші плейлісти YouTube</string>
+    <string name="similar_to">Схоже на</string>
+    <string name="play_all">Відтворити все</string>
+    <string name="refresh">Оновити</string>
 </resources>

@@ -118,4 +118,11 @@
     <string name="disable_animations_desc">Die meisten Appanimationen deaktivieren. Für Low-end-Geräte empfohlen</string>
     <string name="app_language">App-Sprache</string>
     <string name="system_default">Systemstandard</string>
+    <string name="quick_picks">Schnelle Auswahl</string>
+    <string name="forgotten_favorites">Vergessene Favoriten</string>
+    <string name="keep_listening">Hören Sie weiter zu</string>
+    <string name="your_youtube_playlists">Deine YouTube-Playlists</string>
+    <string name="similar_to">Ähnlich</string>
+    <string name="play_all">Spiele alle</string>
+    <string name="refresh">Aktualisieren</string>
 </resources>

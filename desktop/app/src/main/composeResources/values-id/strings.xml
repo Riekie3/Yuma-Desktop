@@ -126,4 +126,11 @@
     <string name="disable_animations_desc">Nonaktifkan sebagian besar animasi aplikasi. Direkomendasikan untuk perangkat berspesifikasi rendah</string>
     <string name="app_language">Bahasa aplikasi</string>
     <string name="system_default">Bawaan sistem</string>
+    <string name="quick_picks">Pilihan cepat</string>
+    <string name="forgotten_favorites">Favorit yang terlupakan</string>
+    <string name="keep_listening">Teruslah mendengarkan</string>
+    <string name="your_youtube_playlists">Playlist YouTube Anda</string>
+    <string name="similar_to">Mirip dengan</string>
+    <string name="play_all">Putar semua</string>
+    <string name="refresh">Segarkan</string>
 </resources>

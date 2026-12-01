@@ -110,4 +110,11 @@
     <string name="disable_animations">減少動畫效果</string>
     <string name="disable_animations_desc">停用多數動畫，推薦低階設備使用</string>
     <string name="system_default">系統預設</string>
+    <string name="quick_picks">快速選擇</string>
+    <string name="forgotten_favorites">舊愛重溫</string>
+    <string name="keep_listening">繼續收聽</string>
+    <string name="your_youtube_playlists">你的YouTube播放清單</string>
+    <string name="similar_to">類似</string>
+    <string name="play_all">全部播放</string>
+    <string name="refresh">重新整理</string>
 </resources>

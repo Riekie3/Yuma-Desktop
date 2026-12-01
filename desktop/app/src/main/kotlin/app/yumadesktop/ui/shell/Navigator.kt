@@ -59,6 +59,39 @@ sealed interface Screen {
     ) : Screen {
         override val key = "playlist-$id"
     }
+
+    /** An album on YouTube Music; [title] shows until the page has loaded. */
+    data class Album(
+        val browseId: String,
+        val title: String,
+    ) : Screen {
+        override val key = "album-$browseId"
+    }
+
+    /** An artist on YouTube Music. */
+    data class Artist(
+        val browseId: String,
+        val name: String,
+    ) : Screen {
+        override val key = "artist-$browseId"
+    }
+
+    /** A playlist on YouTube Music (not one saved here: that is [Playlist]). */
+    data class OnlinePlaylist(
+        val playlistId: String,
+        val title: String,
+    ) : Screen {
+        override val key = "online-playlist-$playlistId"
+    }
+
+    /** Any other YouTube Music page of rows: "more" of a section, a mood or a genre. */
+    data class Browse(
+        val browseId: String,
+        val params: String?,
+        val title: String,
+    ) : Screen {
+        override val key = "browse-$browseId-${params.orEmpty()}"
+    }
 }
 
 /** Simple back stack. The last entry is the page on screen; the first can never be popped. */

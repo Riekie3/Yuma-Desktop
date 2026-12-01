@@ -21,4 +21,10 @@
     <string name="filter_library">लाइब्रेरी</string>
     <string name="playing_desc">चल रहा है</string>
     <string name="account">खाता</string>
+    <string name="quick_picks">त्वरित चयन</string>
+    <string name="forgotten_favorites">भूले हुए पसंदीदा</string>
+    <string name="keep_listening">सुनते रहिए</string>
+    <string name="your_youtube_playlists">आपकी YouTube प्लेलिस्ट</string>
+    <string name="similar_to">के समान</string>
+    <string name="play_all">सभी चलाएँ</string>
 </resources>

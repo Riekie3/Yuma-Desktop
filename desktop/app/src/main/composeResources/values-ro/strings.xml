@@ -42,4 +42,10 @@
     <string name="playing_desc">Redare</string>
     <string name="account">Cont</string>
     <string name="action_download">Descarcă</string>
+    <string name="quick_picks">Alegeri rapide</string>
+    <string name="forgotten_favorites">Favorite uitate</string>
+    <string name="keep_listening">Ascultă în continuare</string>
+    <string name="your_youtube_playlists">Playlisturile tale YouTube</string>
+    <string name="similar_to">Similar cu</string>
+    <string name="play_all">Ascultă tot</string>
 </resources>

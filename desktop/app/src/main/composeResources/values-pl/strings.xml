@@ -58,4 +58,10 @@
     <string name="disable_blur">Wyłącz efekt zamazania</string>
     <string name="disable_animations">Wyłącz animacje</string>
     <string name="disable_animations_desc">Wyłącz większość animacji aplikacji. Zalecane dla słabszych urządzeń</string>
+    <string name="quick_picks">Szybkie propozycje</string>
+    <string name="forgotten_favorites">Zapomniane ulubione</string>
+    <string name="keep_listening">Słuchaj dalej</string>
+    <string name="your_youtube_playlists">Twoja playlista Youtube</string>
+    <string name="similar_to">Podobne do</string>
+    <string name="play_all">Odtwórz wszystkie</string>
 </resources>

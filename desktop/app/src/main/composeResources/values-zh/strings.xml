@@ -96,4 +96,10 @@
     <string name="disable_blur_desc">在应用中关闭模糊效果</string>
     <string name="app_language">应用语言</string>
     <string name="system_default">系统默认</string>
+    <string name="quick_picks">精选内容</string>
+    <string name="forgotten_favorites">被遗忘的最爱</string>
+    <string name="keep_listening">继续收听</string>
+    <string name="your_youtube_playlists">你的YouTube播放列表</string>
+    <string name="similar_to">相似内容</string>
+    <string name="refresh">刷新</string>
 </resources>

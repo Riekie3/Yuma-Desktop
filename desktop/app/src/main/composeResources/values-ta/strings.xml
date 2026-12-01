@@ -24,4 +24,10 @@
     <string name="delete_playlist_confirm">நீங்கள் "%1$s" பிளேலிஸ்ட்டை நீக்க விரும்புகிறீர்களா?</string>
     <string name="playing_desc">ஒலிக்கப்படுவது</string>
     <string name="account">கணக்கு</string>
+    <string name="quick_picks">குயிக் பிக்ஸ்</string>
+    <string name="forgotten_favorites">மறக்கப்பட்ட விருப்பமானவை</string>
+    <string name="keep_listening">தொடர்ந்து கேளுங்கள்</string>
+    <string name="your_youtube_playlists">உங்கள் யூடியூப் பிளேலிஸ்ட்கள்</string>
+    <string name="similar_to">இதனைப் போன்ற</string>
+    <string name="play_all">அனைத்தையும் இயக்கவும்</string>
 </resources>

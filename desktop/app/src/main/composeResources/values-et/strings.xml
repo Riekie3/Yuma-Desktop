@@ -77,4 +77,9 @@
     <string name="enable_dynamic_theme">Kasuta dünaamilist kujundust</string>
     <string name="app_language">Rakenduse keel</string>
     <string name="system_default">Süsteemi vaikeväärtus</string>
+    <string name="quick_picks">Kiirvalikud</string>
+    <string name="forgotten_favorites">Unustatud lemmikud</string>
+    <string name="keep_listening">Jätka kuulamist</string>
+    <string name="your_youtube_playlists">Sinu YouTube'i esitusloendid</string>
+    <string name="similar_to">Sarnane nagu</string>
 </resources>

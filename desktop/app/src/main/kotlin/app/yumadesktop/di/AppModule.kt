@@ -16,6 +16,10 @@ import app.yumadesktop.network.AppNetwork
 import app.yumadesktop.network.NetworkWatcher
 import app.yumadesktop.network.StreamRelay
 import app.yumadesktop.notice.Notices
+import app.yumadesktop.online.HomeController
+import app.yumadesktop.online.OnlineApi
+import app.yumadesktop.online.OnlinePages
+import app.yumadesktop.online.YouTubeOnlineApi
 import app.yumadesktop.platform.AppPaths
 import app.yumadesktop.player.BlockedArtistEvictor
 import app.yumadesktop.player.MpvPlayerEngine
@@ -69,6 +73,7 @@ fun appModules(paths: AppPaths): List<Module> =
         streamModule(),
         sponsorBlockModule(),
         libraryModule(),
+        onlineModule(),
     )
 
 private fun platformModule(paths: AppPaths) =
@@ -168,6 +173,17 @@ private fun libraryModule() =
                 store = DatabaseHistoryStore(get()),
                 settings = get<SettingsStore>().historySettings,
             )
+        } withOptions { onClose { it?.close() } }
+    }
+
+/** The pages read from YouTube Music. Nothing is fetched until a page is opened. */
+private fun onlineModule() =
+    module {
+        single<OnlineApi> { YouTubeOnlineApi(get()) }
+        single { OnlinePages() } withOptions { onClose { it?.close() } }
+        single {
+            val youTube = get<YouTubeSession>()
+            HomeController(get(), get(), accountChanges = youTube.accountState)
         } withOptions { onClose { it?.close() } }
     }
 

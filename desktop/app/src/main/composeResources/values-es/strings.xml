@@ -125,4 +125,11 @@
     <string name="disable_animations_desc">Desactiva la mayoría de las animaciones de las aplicaciones. Recomendado para dispositivos de gama baja</string>
     <string name="app_language">Idioma de la aplicación</string>
     <string name="system_default">Predeterminado del sistema</string>
+    <string name="quick_picks">Selecciones rápidas</string>
+    <string name="forgotten_favorites">Tus favoritos del pasado</string>
+    <string name="keep_listening">Sigue escuchando</string>
+    <string name="your_youtube_playlists">Tus playlists de YouTube</string>
+    <string name="similar_to">Similar a</string>
+    <string name="play_all">Reproducir todo</string>
+    <string name="refresh">Refrescar</string>
 </resources>

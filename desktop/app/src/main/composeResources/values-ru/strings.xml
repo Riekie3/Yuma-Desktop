@@ -121,4 +121,11 @@
     <string name="disable_animations_desc">Отключить большинство анимаций в приложении. Рекомендовано для слабых устройств</string>
     <string name="app_language">Язык приложения</string>
     <string name="system_default">По умолчанию системы</string>
+    <string name="quick_picks">Быстрый выбор</string>
+    <string name="forgotten_favorites">Давно не слушали</string>
+    <string name="keep_listening">Продолжайте слушать</string>
+    <string name="your_youtube_playlists">Ваши YouTube плейлисты</string>
+    <string name="similar_to">Похоже на</string>
+    <string name="play_all">Воспроизвести все</string>
+    <string name="refresh">Обновить</string>
 </resources>

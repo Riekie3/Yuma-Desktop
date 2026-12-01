@@ -123,4 +123,11 @@
     <string name="disable_animations_desc">Vô hiệu hóa hầu hết các hoạt ảnh ứng dụng. Được đề xuất cho các thiết bị cấu hình thấp</string>
     <string name="app_language">Ngôn ngữ ứng dụng</string>
     <string name="system_default">Mặc định hệ thống</string>
+    <string name="quick_picks">Lựa chọn nhanh</string>
+    <string name="forgotten_favorites">Bản nhạc yêu thích bị lãng quên</string>
+    <string name="keep_listening">Tiếp tục nghe</string>
+    <string name="your_youtube_playlists">Danh sách phát YouTube của bạn</string>
+    <string name="similar_to">Tương tự như</string>
+    <string name="play_all">Phát tất cả</string>
+    <string name="refresh">Làm mới</string>
 </resources>

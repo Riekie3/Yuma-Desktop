@@ -36,4 +36,9 @@
     <string name="custom">حسب ذوقك</string>
     <string name="account">الحساب</string>
     <string name="action_download">نزل</string>
+    <string name="quick_picks">اختيارات سريعة</string>
+    <string name="forgotten_favorites">مفضلاتك المنسية</string>
+    <string name="keep_listening">كمل سماع</string>
+    <string name="your_youtube_playlists">قايمات تشغيل يوتيوب الخاصة بيك</string>
+    <string name="similar_to">زي</string>
 </resources>

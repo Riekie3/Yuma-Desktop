@@ -96,4 +96,11 @@
     <string name="disable_blur_desc">قم بتعطيل تأثيرات الضبابية في جميع أنحاء التطبيق</string>
     <string name="app_language">لغة التطبيق</string>
     <string name="system_default">النمط الافتراضي</string>
+    <string name="quick_picks">اختيارات سريعة</string>
+    <string name="forgotten_favorites">مفضلات منسية</string>
+    <string name="keep_listening">واصل الاستماع</string>
+    <string name="your_youtube_playlists">قوائم تشغيل يوتيوب الخاصة بك</string>
+    <string name="similar_to">مشابه لـ</string>
+    <string name="play_all">تشغيل الكل</string>
+    <string name="refresh">تحديث</string>
 </resources>

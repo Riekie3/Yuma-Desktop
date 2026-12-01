@@ -100,4 +100,11 @@
     <string name="disable_animations_desc">Çoğu uygulama animasyonunu devre dışı bırakın. Düşük özellikli cihazlar için önerilir</string>
     <string name="app_language">Uygulama dili</string>
     <string name="system_default">Sistem varsayılanı</string>
+    <string name="quick_picks">Hızlı seçimler</string>
+    <string name="forgotten_favorites">Unutulan favoriler</string>
+    <string name="keep_listening">Dinlemeye devam et</string>
+    <string name="your_youtube_playlists">YouTube çalma listeleriniz</string>
+    <string name="similar_to">benzer</string>
+    <string name="play_all">Hepsini oynat</string>
+    <string name="refresh">Yenile</string>
 </resources>

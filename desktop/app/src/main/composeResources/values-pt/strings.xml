@@ -123,4 +123,11 @@
     <string name="disable_animations_desc">Desativar a maioria das animações do app. Recomendado para dispositivos fracos</string>
     <string name="app_language">Idioma do app</string>
     <string name="system_default">Padrão do sistema</string>
+    <string name="quick_picks">Escolhas rápidas</string>
+    <string name="forgotten_favorites">Favoritos esquecidos</string>
+    <string name="keep_listening">Continue ouvindo</string>
+    <string name="your_youtube_playlists">Suas playlists do YouTube</string>
+    <string name="similar_to">Semelhante a</string>
+    <string name="play_all">Tocar tudo</string>
+    <string name="refresh">Atualizar</string>
 </resources>

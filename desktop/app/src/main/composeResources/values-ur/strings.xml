@@ -96,4 +96,10 @@
     <string name="disable_animations">حرکات غیر فعل کریں</string>
     <string name="disable_animations_desc">ایپ کی زیادہ تر حرکات غیر فعل کریں۔کمزور اختراع آلہ کے لئے صلاح شدہ</string>
     <string name="system_default">سسٹم کا ڈیفالٹ</string>
+    <string name="quick_picks">فوری پکس</string>
+    <string name="forgotten_favorites">بھولے ہوئے پسندیدہ</string>
+    <string name="keep_listening">سنتے رہیے</string>
+    <string name="your_youtube_playlists">آپکے یوٹیوب کے مجموعہ گیت</string>
+    <string name="similar_to">اس جیسے</string>
+    <string name="play_all">سب سنیں</string>
 </resources>

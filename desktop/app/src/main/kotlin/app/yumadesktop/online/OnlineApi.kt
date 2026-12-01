@@ -1,0 +1,81 @@
+/*
+ * Yuma Desktop: unofficial desktop port of YumaPlayer.
+ * GPL-3.0 License | Contributors: see git history
+ */
+package app.yumadesktop.online
+
+import app.yumadesktop.youtube.YouTubeSession
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import moe.rukamori.archivetune.innertube.YouTube
+import moe.rukamori.archivetune.innertube.models.PlaylistItem
+import moe.rukamori.archivetune.innertube.models.WatchEndpoint
+import moe.rukamori.archivetune.innertube.pages.ArtistPage
+import moe.rukamori.archivetune.innertube.pages.HomePage
+import moe.rukamori.archivetune.innertube.pages.RelatedPage
+import moe.rukamori.archivetune.innertube.utils.completed
+
+/**
+ * What the pages ask YouTube Music for. Every call throws when it fails. The defaults refuse,
+ * so that a test's stand-in only writes what it uses.
+ */
+interface OnlineApi {
+    suspend fun home(
+        params: String? = null,
+        continuation: String? = null,
+    ): HomePage = refuse("home")
+
+    suspend fun artist(browseId: String): ArtistPage = refuse("artist")
+
+    /** The signed-in account's playlists (empty when signed out). */
+    suspend fun accountPlaylists(): List<PlaylistItem> = emptyList()
+
+    /** Songs, albums, artists and playlists that go with a song; null when YouTube has none. */
+    suspend fun related(songId: String): RelatedPage? = null
+
+    private fun refuse(what: String): Nothing = throw UnsupportedOperationException("No $what here")
+}
+
+/** [OnlineApi] on the real YouTube Music, signed in as the account in use. */
+open class YouTubeOnlineApi(
+    private val session: YouTubeSession,
+) : OnlineApi {
+    /** Gets the session ready, then asks on a background thread. */
+    protected suspend fun <T> onYouTube(block: suspend () -> Result<T>): T =
+        withContext(Dispatchers.IO) {
+            session.prepare()
+            block().getOrElse { error ->
+                if (error is CancellationException) throw error
+                throw error
+            }
+        }
+
+    override suspend fun home(
+        params: String?,
+        continuation: String?,
+    ): HomePage = onYouTube { YouTube.home(continuation = continuation, params = params) }
+
+    override suspend fun artist(browseId: String): ArtistPage = onYouTube { YouTube.artist(browseId) }
+
+    override suspend fun accountPlaylists(): List<PlaylistItem> =
+        withContext(Dispatchers.IO) {
+            session.prepare()
+            if (YouTube.cookie.isNullOrBlank()) return@withContext emptyList()
+            YouTube
+                .library("FEmusic_liked_playlists")
+                .completed()
+                .getOrThrow()
+                .items
+                .filterIsInstance<PlaylistItem>()
+                // "SE" is the list of saved podcast episodes.
+                .filterNot { it.id == "SE" }
+        }
+
+    override suspend fun related(songId: String): RelatedPage? =
+        withContext(Dispatchers.IO) {
+            session.prepare()
+            val endpoint = YouTube.next(WatchEndpoint(videoId = songId)).getOrThrow().relatedEndpoint ?: return@withContext null
+            YouTube.related(endpoint).getOrThrow()
+        }
+}

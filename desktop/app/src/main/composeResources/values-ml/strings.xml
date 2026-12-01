@@ -20,4 +20,10 @@
     <string name="speed_dial">സ്പീഡ് ഡയൽ</string>
     <string name="filter_library">ലൈബ്രറി</string>
     <string name="account">അക്കൗണ്ട്</string>
+    <string name="quick_picks">പെട്ടെന്നുള്ള തിരഞ്ഞെടുപ്പുകൾ</string>
+    <string name="forgotten_favorites">മറന്നുപോയ പ്രിയപ്പെട്ടവ</string>
+    <string name="keep_listening">കേൾക്കുന്നത് തുടരുക</string>
+    <string name="your_youtube_playlists">നിങ്ങളുടെ യൂട്യൂബ് പ്ലേലിസ്റ്റുകൾ</string>
+    <string name="similar_to">ഇതുപോലുള്ളവ</string>
+    <string name="play_all">എല്ലാം പ്ലേ ചെയ്യുക</string>
 </resources>

@@ -29,6 +29,7 @@ import app.yumadesktop.media.MediaSession
 import app.yumadesktop.media.systemMediaControls
 import app.yumadesktop.network.NetworkWatcher
 import app.yumadesktop.notice.Notices
+import app.yumadesktop.online.HomeController
 import app.yumadesktop.platform.AppPaths
 import app.yumadesktop.platform.Log
 import app.yumadesktop.platform.RotatingFileLog
@@ -141,6 +142,7 @@ fun AppContent(
     youTube: YouTubeSession? = null,
     signIn: SignInController? = null,
     sync: SyncController? = null,
+    home: HomeController? = null,
 ) {
     // Outside the language switch, so that an open dialog's state outlives it.
     val dialogs = remember { LibraryDialogState() }
@@ -158,7 +160,7 @@ fun AppContent(
                 ) { screen ->
                     when {
                         screen == Screen.Home && library != null ->
-                            Playing(player) { id, play -> HomeScreen(id, play, navigator::navigate) }
+                            Playing(player) { id, play -> HomeScreen(id, play, navigator::navigate, home) }
                         screen == Screen.Search && search != null ->
                             Playing(player) { id, play -> SearchScreen(search, id, play) }
                         screen == Screen.History && library != null ->
@@ -320,6 +322,7 @@ fun main() {
     var signIn by mutableStateOf<SignInController?>(null)
     var sync by mutableStateOf<SyncController?>(null)
     val youTube = koin.get<YouTubeSession>()
+    val home = koin.get<HomeController>() // fetches only once the Home page shows
     // Connect to YouTube Music in the background so the first search is quick.
     CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
         runCatching { youTube.prepare() }
@@ -338,7 +341,7 @@ fun main() {
         ) {
             window.minimumSize = java.awt.Dimension(900, 600)
             val theme by remember { settings.themeSettings }.collectAsState(initialTheme)
-            AppContent(theme, navigator, search, player, shell, settings, notices, sleepTimer, library, youTube, signIn, sync)
+            AppContent(theme, navigator, search, player, shell, settings, notices, sleepTimer, library, youTube, signIn, sync, home)
             signIn?.let { controller ->
                 val browser by controller.browser.collectAsState()
                 val service by controller.service.collectAsState()
@@ -406,6 +409,7 @@ fun main() {
                                 youTube = youTube,
                                 signIn = signIn,
                                 sync = sync,
+                                home = home,
                             )
                         }
                         Log.i("app", "Screenshot saved: $path")

@@ -146,7 +146,7 @@ private fun ResultContent(
                     )
                 }
                 Text(
-                    subtitle(item),
+                    resultSubtitle(item),
                     style = MaterialTheme.typography.bodySmall,
                     color = secondary,
                     maxLines = 1,
@@ -194,8 +194,9 @@ private fun Cover(item: YTItem) {
     }
 }
 
+/** The line under an item's title: artists and album, or the kind of release and its year. */
 @Composable
-private fun subtitle(item: YTItem): String {
+internal fun resultSubtitle(item: YTItem): String {
     val parts =
         when (item) {
             is SongItem -> listOf(item.artists.joinToString { it.name }, item.album?.name)

@@ -20,4 +20,10 @@
     <string name="speed_dial">เมนูลัด</string>
     <string name="filter_library">คลังเพลง</string>
     <string name="account">บัญชีผู้ใช้</string>
+    <string name="quick_picks">เลือกด่วน</string>
+    <string name="forgotten_favorites">เพลงโปรดที่ถูกลืม</string>
+    <string name="keep_listening">ฟังต่อ</string>
+    <string name="your_youtube_playlists">เพลย์ลิสต์ YouTube ของคุณ</string>
+    <string name="similar_to">คล้ายกับ</string>
+    <string name="play_all">เล่นทั้งหมด</string>
 </resources>

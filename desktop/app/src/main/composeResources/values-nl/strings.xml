@@ -44,4 +44,10 @@
     <string name="playing_desc">Spelen</string>
     <string name="account">Account</string>
     <string name="action_download">Downloaden</string>
+    <string name="quick_picks">Snelle keuzes</string>
+    <string name="forgotten_favorites">Vergeten favorieten</string>
+    <string name="keep_listening">Blijf luisteren</string>
+    <string name="your_youtube_playlists">Jouw YouTube-afspeellijst</string>
+    <string name="similar_to">Vergelijkbaar met</string>
+    <string name="play_all">Alles afspelen</string>
 </resources>

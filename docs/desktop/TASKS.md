@@ -195,8 +195,9 @@ General rule for every screen: copy the composable from `A/ui/screens/<name>/`, 
 - [x] **5.2 Resources** — strings → Compose Multiplatform resources, starting with English + the languages upstream has, plus icons/fonts. App language setting.
   **Done check:** switching app language changes the UI text.
   ↳ 2026-12-01: Android translations reused for 29 languages (desktop/tools/translations.py); App language setting applies at once, with right-to-left layout. Done check: the test switches to Chinese, German and Arabic and reads the new text; screenshots checked. Desktop-only wording stays English; Malay has few strings upstream. See DECISIONS.md "5.2".
-- [ ] **5.3 Home** — `A/ui/screens/home/` (quick picks, mixes, sections, chips).
+- [x] **5.3 Home** — `A/ui/screens/home/` (quick picks, mixes, sections, chips).
   **Done check:** home loads real sections; screenshot.
+  ↳ Home loads real sections from YouTube Music (signed out: 8 rows, 10 filter chips, load more and a chip checked); quick picks, speed dial, keep listening, forgotten favourites and similar rows from local history. 287 tests pass.
 - [ ] **5.4 Album + Artist** — `album/`, `artist/`.
   **Done check:** open an album and an artist from search; play all.
 - [ ] **5.5 Playlist** — `playlist/` (YTM + local + Spotify playlists; edit for own playlists).
