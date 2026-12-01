@@ -155,6 +155,8 @@
     <string name="clear_image_cache_dialog">Önbelleğe alınmış tüm görselleri temizlemek istediğinizden emin misiniz?</string>
     <string name="lyrics_not_found">Şarkı sözleri bulunamadı</string>
     <string name="refetch">Yeniden getir</string>
+    <string name="lyrics_romanize_japanese">Japonca şarkı sözlerini romanlaştır</string>
+    <string name="lyrics_romanize_korean">Korece şarkı sözlerini romanlaştırın</string>
     <plurals name="n_time">
         <item quantity="one">%1$d kere</item>
         <item quantity="other">%1$d kere</item>

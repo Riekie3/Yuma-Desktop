@@ -111,9 +111,10 @@ fun LyricsPanel(
                         }
                     }
                 }
-            is SongLyrics.Found ->
+            is SongLyrics.Found -> {
+                val latin by remember(shown) { controller.romanizations(shown) }.collectAsState(emptyMap())
                 Column(Modifier.fillMaxSize()) {
-                    Lines(player, shown, Modifier.weight(1f))
+                    Lines(player, shown, latin, Modifier.weight(1f))
                     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
                         IconButton(
                             onClick = { controller.searchAgain(track) },
@@ -123,6 +124,7 @@ fun LyricsPanel(
                         }
                     }
                 }
+            }
         }
     }
 }
@@ -144,6 +146,7 @@ private const val LineLeadMs = 300L
 private fun Lines(
     player: PlayerController,
     lyrics: SongLyrics.Found,
+    latin: Map<Int, String>,
     modifier: Modifier,
 ) {
     val lines = lyrics.lines
@@ -195,6 +198,7 @@ private fun Lines(
             itemsIndexed(lines) { index, line ->
                 Line(
                     line = line,
+                    latin = latin[index],
                     index = index,
                     synced = lyrics.synced,
                     current = index == current,
@@ -235,6 +239,7 @@ private fun Lines(
 @Composable
 private fun Line(
     line: LyricsEntry,
+    latin: String?,
     index: Int,
     synced: Boolean,
     current: Boolean,
@@ -264,6 +269,14 @@ private fun Line(
             fontWeight = if (synced) FontWeight.Bold else null,
             color = if (!synced || current) bright else bright.copy(alpha = 0.4f),
         )
+        if (latin != null) {
+            Text(
+                latin,
+                style = if (synced) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
+                color = bright.copy(alpha = if (!synced || current) 0.75f else 0.35f),
+                modifier = Modifier.testTag("lyrics-latin-$index"),
+            )
+        }
     }
 }
 

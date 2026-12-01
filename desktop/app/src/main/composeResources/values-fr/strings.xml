@@ -229,6 +229,12 @@
     <string name="about_contributors">Contributeurs</string>
     <string name="lyrics_not_found">Paroles introuvables</string>
     <string name="refetch">Récupérer</string>
+    <string name="romanization">Romanisation</string>
+    <string name="lyrics_romanize_japanese">Romaniser les paroles japonaises</string>
+    <string name="lyrics_romanize_korean">Romaniser les paroles coréennes</string>
+    <string name="lyrics_romanize_chinese">Paroles chinoises romanisées</string>
+    <string name="lyrics_romanize_hindi">Paroles hindi romanisées</string>
+    <string name="lyrics_romanize_other_languages">Romaniser les autres paroles non latines</string>
     <string name="preload_queue_lyrics">Précharger les paroles de la file d'attente</string>
     <string name="queue_lyrics_preload_count">Nombre de titres à précharger</string>
     <plurals name="n_time">

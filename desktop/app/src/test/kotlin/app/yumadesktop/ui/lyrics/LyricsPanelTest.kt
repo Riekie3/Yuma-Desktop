@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
@@ -34,6 +35,7 @@ import app.yumadesktop.player.FakeStreams
 import app.yumadesktop.player.PlayerController
 import app.yumadesktop.player.Track
 import app.yumadesktop.settings.DarkMode
+import app.yumadesktop.settings.LyricsRomanizeJapaneseKey
 import app.yumadesktop.ui.shell.Navigator
 import app.yumadesktop.ui.shell.ShellState
 import app.yumadesktop.ui.shell.handleShortcut
@@ -74,10 +76,14 @@ class LyricsPanelTest {
     private var answer = timed
 
     private val lyrics by lazy {
-        LyricsController(saved.database, { _, again ->
-            askedAgain += again
-            answer
-        })
+        LyricsController(
+            saved.database,
+            { _, again ->
+                askedAgain += again
+                answer
+            },
+            settings = saved.settings,
+        )
     }
 
     @After
@@ -136,6 +142,10 @@ class LyricsPanelTest {
         }
 
     private fun ComposeUiTest.bounds(tag: String) = onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+
+    /** A reading is part of its line, so it is only found in the unmerged tree. */
+    private fun ComposeUiTest.latinLines(index: Int) =
+        onAllNodesWithTag("lyrics-latin-$index", useUnmergedTree = true).fetchSemanticsNodes().size
 
     /** How far down the list [index] sits: 0 at the top, 1 at the bottom. */
     private fun ComposeUiTest.place(index: Int): Float {
@@ -261,6 +271,28 @@ class LyricsPanelTest {
                 assertEquals("nothing more was asked", 2, askedAgain.size)
             }
         }
+
+    @Test
+    fun aJapaneseSongShowsRomajiUnderEachLine() {
+        val japanese = listOf("君の名前を呼んだ", "夜空に星が光る", "忘れないで", "また会いましょう")
+        answer = japanese.mapIndexed { index, text -> "[00:0${index + 1}.00]$text" }.joinToString("\n")
+        window {
+            waitUntil("romaji", 20_000) { latinLines(3) == 1 }
+            japanese.indices.forEach { index ->
+                val shown =
+                    onNodeWithTag("lyrics-line-$index").fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text }
+                assertEquals(japanese[index], shown[0])
+                assertTrue("romaji under line $index: $shown", shown.size == 2 && shown[1].all { it.code < 0x250 })
+                println("${shown[0]} -> ${shown[1]}")
+            }
+            at(2_000)
+            waitLit(1)
+            screenshot("lyrics-japanese")
+
+            runBlocking { saved.settings.set(LyricsRomanizeJapaneseKey, false) }
+            waitUntil("no romaji", 10_000) { latinLines(0) == 0 }
+        }
+    }
 
     @Test
     fun ctrlLOpensAndClosesTheLyricsAlsoInASmallWindow() =

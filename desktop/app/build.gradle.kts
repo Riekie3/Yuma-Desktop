@@ -67,6 +67,7 @@ dependencies {
     implementation(libs.ktor.client.okhttp)
     implementation(libs.ktor.client.content.negotiation)
     implementation(libs.ktor.serialization.json)
+    implementation(libs.kuromoji.ipadic) // Japanese words in Latin letters (task 6.4), see DECISIONS.md
 
     testImplementation(libs.junit)
     testImplementation(dlibs.compose.ui.test.junit4)

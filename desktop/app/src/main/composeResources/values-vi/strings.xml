@@ -227,6 +227,12 @@
     <string name="about_contributors">Người đóng góp</string>
     <string name="lyrics_not_found">Không tìm thấy lời bài hát</string>
     <string name="refetch">Tải lại</string>
+    <string name="romanization">Latinh hóa</string>
+    <string name="lyrics_romanize_japanese">Roman hóa lời bài hát tiếng Nhật</string>
+    <string name="lyrics_romanize_korean">Roman hóa lời bài hát tiếng Hàn</string>
+    <string name="lyrics_romanize_chinese">Romanize lời bài hát Trung Quốc</string>
+    <string name="lyrics_romanize_hindi">Romanize lời bài hát Ấn Độ</string>
+    <string name="lyrics_romanize_other_languages">Romanize các lời bài hát không phải ký tự latin</string>
     <string name="preload_queue_lyrics">Tải trước lời Queue</string>
     <string name="queue_lyrics_preload_count">Số lượng bài hát được tải trước</string>
     <plurals name="n_time">

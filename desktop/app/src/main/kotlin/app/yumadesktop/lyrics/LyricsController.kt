@@ -4,21 +4,29 @@
  */
 package app.yumadesktop.lyrics
 
+import androidx.compose.runtime.staticCompositionLocalOf
 import app.yumadesktop.data.db.LyricsDao
 import app.yumadesktop.data.db.entities.LyricsEntity
 import app.yumadesktop.data.db.entities.LyricsEntity.Companion.LYRICS_NOT_FOUND
+import app.yumadesktop.lyrics.language.romanizationPreferences
+import app.yumadesktop.lyrics.language.romanizeLines
 import app.yumadesktop.platform.Log
 import app.yumadesktop.player.Track
-import androidx.compose.runtime.staticCompositionLocalOf
+import app.yumadesktop.settings.SettingsStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 private const val TAG = "lyrics"
@@ -49,11 +57,27 @@ class LyricsController(
     private val fetch: suspend (LyricsSong, forceRefresh: Boolean) -> String,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     private val kept: Int = 30,
+    /** Needed for what the settings switch on: Latin letters (6.4) and translations (6.5). */
+    private val settings: SettingsStore? = null,
 ) : AutoCloseable {
     constructor(
         dao: LyricsDao,
         helper: LyricsHelper,
-    ) : this(dao, { song, forceRefresh -> helper.getLyrics(song, forceRefresh = forceRefresh) })
+        settings: SettingsStore,
+    ) : this(dao, { song, forceRefresh -> helper.getLyrics(song, forceRefresh = forceRefresh) }, settings = settings)
+
+    /**
+     * The lines of [lyrics] in Latin letters, by their place in the list, following the settings.
+     * Empty where there is nothing to add.
+     */
+    fun romanizations(lyrics: SongLyrics.Found): Flow<Map<Int, String>> {
+        val settings = settings ?: return flowOf(emptyMap())
+        return settings.data
+            .map { it.romanizationPreferences() }
+            .distinctUntilChanged()
+            .map { romanizeLines(lyrics.lines, it) }
+            .flowOn(Dispatchers.Default)
+    }
 
     /** In the order last used; also the lock for itself. */
     private val songs = LinkedHashMap<String, MutableStateFlow<SongLyrics>>(16, 0.75f, true)

@@ -249,8 +249,9 @@ General rule for every screen: copy the composable from `A/ui/screens/<name>/`, 
 - [x] **6.3 Lyrics preloading** — `LyricsPreloadManager` for the next N queue songs (`QueueLyricsPreloadCount`).
   **Done check:** the next song's lyrics appear instantly on skip.
   ↳ Next 3 songs' lyrics fetched while playing (setting 1-10, off in low data mode); screen test: after Next they show at once. All tests pass.
-- [ ] **6.4 Romanization** — port `A/lyrics/language/Romanizer.kt` (kuromoji for Japanese, Korean, Chinese, Hindi), per-language toggles.
+- [x] **6.4 Romanization** — port `A/lyrics/language/Romanizer.kt` (kuromoji for Japanese, Korean, Chinese, Hindi), per-language toggles.
   **Done check:** a Japanese song shows romaji under each line.
+  ↳ Latin-letter readings under lines, per-language switches; screen test with made-up Japanese lines shows romaji. Kuromoji memory/package size not measured yet. All tests pass.
 - [ ] **6.5 Built-in translator** — port `LyricsTranslator`/`LyricsTranslationUseCase` (non-AI translator only), target language setting.
   **Done check:** a non-English song shows translated lines.
 

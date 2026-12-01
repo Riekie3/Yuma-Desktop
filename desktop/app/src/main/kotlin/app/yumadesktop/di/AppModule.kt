@@ -250,7 +250,7 @@ private fun lyricsModule() =
             val http = get<LyricsHttp>()
             LyricsHelper(get(), beforeAsking = http::prepare)
         }
-        single { LyricsController(get<MusicDatabase>(), get<LyricsHelper>()) } withOptions { onClose { it?.close() } }
+        single { LyricsController(get<MusicDatabase>(), get<LyricsHelper>(), get<SettingsStore>()) } withOptions { onClose { it?.close() } }
         single { LyricsPreloader(get<PlayerController>(), get(), get()) } withOptions { onClose { it?.close() } }
     }
 

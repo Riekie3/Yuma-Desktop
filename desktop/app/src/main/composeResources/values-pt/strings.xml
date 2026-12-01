@@ -227,6 +227,12 @@
     <string name="about_contributors">Contribuidores</string>
     <string name="lyrics_not_found">Letra não encontrada</string>
     <string name="refetch">Buscar novamente</string>
+    <string name="romanization">Romanização</string>
+    <string name="lyrics_romanize_japanese">Romanizar letras em japonês</string>
+    <string name="lyrics_romanize_korean">Romanizar letras em coreano</string>
+    <string name="lyrics_romanize_chinese">Romanizar letras em chinês</string>
+    <string name="lyrics_romanize_hindi">Romanizar letras em hindi</string>
+    <string name="lyrics_romanize_other_languages">Romanizar outras letras não latinas</string>
     <string name="preload_queue_lyrics">Pré-carregar letras da fila</string>
     <string name="queue_lyrics_preload_count">Número de músicas para pré-carregar</string>
     <plurals name="n_time">

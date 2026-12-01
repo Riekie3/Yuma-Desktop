@@ -784,3 +784,11 @@ Numbers are in PERFORMANCE.md, "Check #2".
 - While music plays, the lyrics of the next songs in the queue (3 unless changed) are fetched one after the other and saved. Settings > Lyrics switches this off or sets the number (1 to 10). The setting names are Android's.
 - Differences from Android: nothing is fetched before music has played once (a queue brought back at the start asks nothing); the queue must stay unchanged for 1.5 seconds, so skipping through songs does not start searches; "nothing found" ahead of time is forgotten, so the song is asked about again when it plays. Low data mode stops preloading. No "is there a network" check.
 - **Done check:** screen test with a stand-in player and made-up lyrics: the next song's lyrics were fetched while the first played, and after Next they showed at once, with no loading circle and no further question to the providers.
+
+## 6.4 — Romanization (2026-12-01)
+
+- Lyrics in Japanese, Korean, Chinese, Hindi and other scripts show a Latin-letter reading under each line. Settings > Lyrics switches each language off. A reading sent by the provider is used first. The setting names are Android's.
+- New dependency: Kuromoji with the IPADIC dictionary (`kuromoji-ipadic` 0.9.0, as upstream; about 12 MB, over the 5 MB limit of rule 5). It is needed to read Japanese kanji, and Windows has nothing that does this. It loads only when the first Japanese line is romanized. Its memory use and the effect on the package size are NOT measured yet; check before release (RAM target 300 MB).
+- Chinese, Hindi and other scripts use Windows' own `icu.dll` through JNA instead of adding ICU4J (about 14 MB). Windows 10 of 2019 or later; where it is missing, those lines get no reading.
+- Differences from Android: a kanji-only line in a song that has kana is read as Japanese, not Chinese; whole lines only (no word-by-word readings).
+- **Done check:** screen test with made-up Japanese lines: romaji under each line, gone when Japanese is switched off. Not tried with a real song.

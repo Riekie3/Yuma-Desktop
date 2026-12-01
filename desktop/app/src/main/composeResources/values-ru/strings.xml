@@ -212,6 +212,12 @@
     <string name="lyrics_provider">Источник текста</string>
     <string name="lyrics_not_found">Текст песни не найден</string>
     <string name="refetch">Обновить данные</string>
+    <string name="romanization">Романизация</string>
+    <string name="lyrics_romanize_japanese">Романизация японских слов</string>
+    <string name="lyrics_romanize_korean">Романизация корейских слов</string>
+    <string name="lyrics_romanize_chinese">Романизировать китайский текст</string>
+    <string name="lyrics_romanize_hindi">Романизировать текст на хинди</string>
+    <string name="lyrics_romanize_other_languages">Романизировать остальной не латинский текст</string>
     <string name="preload_queue_lyrics">Предварительная загрузка текста песен в очереди</string>
     <string name="queue_lyrics_preload_count">Количество песен для предварительной загрузки</string>
     <plurals name="n_time">

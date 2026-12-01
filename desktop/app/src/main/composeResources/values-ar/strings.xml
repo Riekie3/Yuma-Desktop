@@ -149,6 +149,8 @@
     <string name="clear_image_cache_dialog">هل أنت متأكد من رغبتك في مسح جميع الصور المخزنة مؤقتًا؟</string>
     <string name="lyrics_not_found">لم يتم العثور على كلمات الأغاني</string>
     <string name="refetch">تحديث</string>
+    <string name="lyrics_romanize_japanese">كتابة كلمات الأغاني اليابانية بالحروف اللاتينية</string>
+    <string name="lyrics_romanize_korean">كلمات الأغاني الكورية بالحروف اللاتينية</string>
     <string name="preload_queue_lyrics">تحميل كلمات الأغاني في قائمة الانتظار مسبقًا</string>
     <string name="queue_lyrics_preload_count">عدد الأغاني المطلوب تحميلها مسبقًا</string>
     <plurals name="n_time">

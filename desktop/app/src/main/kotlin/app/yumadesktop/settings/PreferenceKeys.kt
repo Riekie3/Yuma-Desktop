@@ -108,6 +108,13 @@ val PreloadQueueLyricsEnabledKey = booleanPreferencesKey("preload_queue_lyrics_e
 val QueueLyricsPreloadCountKey = intPreferencesKey("queue_lyrics_preload_count")
 const val DefaultQueueLyricsPreloadCount = 3
 const val MaxQueueLyricsPreloadCount = 10
+
+/** Show lyrics in Latin letters too, per language; all on unless switched off (task 6.4). */
+val LyricsRomanizeJapaneseKey = booleanPreferencesKey("lyricsRomanizeJapanese")
+val LyricsRomanizeKoreanKey = booleanPreferencesKey("lyricsRomanizeKorean")
+val LyricsRomanizeChineseKey = booleanPreferencesKey("lyricsRomanizeChinese")
+val LyricsRomanizeHindiKey = booleanPreferencesKey("lyricsRomanizeHindi")
+val LyricsRomanizeOtherLanguagesKey = booleanPreferencesKey("lyricsRomanizeOtherLanguages")
 val LyricsProviderOrderKey = stringPreferencesKey("lyricsProviderOrder")
 
 enum class PreferredLyricsProvider {

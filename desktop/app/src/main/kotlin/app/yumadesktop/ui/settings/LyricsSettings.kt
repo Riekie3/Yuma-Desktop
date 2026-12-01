@@ -28,11 +28,22 @@ import app.yumadesktop.resources.desktop_move_down
 import app.yumadesktop.resources.desktop_move_up
 import app.yumadesktop.resources.desktop_preload_queue_lyrics_description
 import app.yumadesktop.resources.lyrics_provider
+import app.yumadesktop.resources.lyrics_romanize_chinese
+import app.yumadesktop.resources.lyrics_romanize_hindi
+import app.yumadesktop.resources.lyrics_romanize_japanese
+import app.yumadesktop.resources.lyrics_romanize_korean
+import app.yumadesktop.resources.lyrics_romanize_other_languages
 import app.yumadesktop.resources.preload_queue_lyrics
 import app.yumadesktop.resources.queue
 import app.yumadesktop.resources.queue_lyrics_preload_count
+import app.yumadesktop.resources.romanization
 import app.yumadesktop.settings.DefaultQueueLyricsPreloadCount
 import app.yumadesktop.settings.LyricsProviderOrderKey
+import app.yumadesktop.settings.LyricsRomanizeChineseKey
+import app.yumadesktop.settings.LyricsRomanizeHindiKey
+import app.yumadesktop.settings.LyricsRomanizeJapaneseKey
+import app.yumadesktop.settings.LyricsRomanizeKoreanKey
+import app.yumadesktop.settings.LyricsRomanizeOtherLanguagesKey
 import app.yumadesktop.settings.MaxQueueLyricsPreloadCount
 import app.yumadesktop.settings.PreferredLyricsProvider
 import app.yumadesktop.settings.PreloadQueueLyricsEnabledKey
@@ -48,7 +59,29 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun LyricsSettings(settings: SettingsStore) {
     LyricsProviders(settings)
+    Romanization(settings)
     QueueLyrics(settings)
+}
+
+@Composable
+private fun Romanization(settings: SettingsStore) {
+    SettingsSection(stringResource(Res.string.romanization))
+    listOf(
+        Triple(LyricsRomanizeJapaneseKey, Res.string.lyrics_romanize_japanese, "japanese"),
+        Triple(LyricsRomanizeKoreanKey, Res.string.lyrics_romanize_korean, "korean"),
+        Triple(LyricsRomanizeChineseKey, Res.string.lyrics_romanize_chinese, "chinese"),
+        Triple(LyricsRomanizeHindiKey, Res.string.lyrics_romanize_hindi, "hindi"),
+        Triple(LyricsRomanizeOtherLanguagesKey, Res.string.lyrics_romanize_other_languages, "other"),
+    ).forEach { (key, title, tag) ->
+        SwitchSetting(
+            settings = settings,
+            key = key,
+            default = true,
+            title = stringResource(title),
+            description = null,
+            testTag = "lyrics-romanize-$tag",
+        )
+    }
 }
 
 @Composable

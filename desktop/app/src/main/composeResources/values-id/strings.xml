@@ -252,6 +252,12 @@
     <string name="lyrics_provider">Penyedia lirik</string>
     <string name="lyrics_not_found">Lirik tidak ditemukan</string>
     <string name="refetch">Muat ulang</string>
+    <string name="romanization">Romanisasi</string>
+    <string name="lyrics_romanize_japanese">Romanisasi lirik bahasa Jepang</string>
+    <string name="lyrics_romanize_korean">Romanisasi lirik bahasa Korea</string>
+    <string name="lyrics_romanize_chinese">Romanisasi lirik bahasa Mandarin</string>
+    <string name="lyrics_romanize_hindi">Romanisasi lirik bahasa Hindi</string>
+    <string name="lyrics_romanize_other_languages">Romanisasi lirik non-Latin lainnya</string>
     <string name="preload_queue_lyrics">Pramuat lirik antrean</string>
     <string name="queue_lyrics_preload_count">Jumlah lagu yang dipramuat</string>
     <plurals name="n_time">
