@@ -247,6 +247,9 @@
     <string name="lastfm_secret_override">Secret(보안 비밀) 재정의</string>
     <string name="listenbrainz_scrobbling">ListenBrainz 음악 전송</string>
     <string name="listenbrainz_scrobbling_description">지금 듣는 노래 및 감상 기록을 ListenBrainz 서비스로 실시간 전송합니다.</string>
+    <string name="quick_picks_display_mode">빠른 선곡 표시 모드</string>
+    <string name="quick_picks_display_mode_card">카드</string>
+    <string name="quick_picks_display_mode_list">목록</string>
     <plurals name="n_time">
         <item quantity="other">%1$d회</item>
     </plurals>

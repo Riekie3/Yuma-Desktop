@@ -117,6 +117,21 @@ class HomeControllerTest {
     }
 
     @Test
+    fun quickPicksChangeAsTheListeningHistoryGrows() {
+        val store = DatabaseHistoryStore(saved.database)
+        runBlocking { listOf("a1", "a2", "a3").forEach { store.add(savedTrack(it), 60_000) } }
+        home.show()
+        val first = home.shelves.await { it.quickPicks.isNotEmpty() }
+        assertEquals(setOf("a1", "a2", "a3"), first.quickPicks.map { it.id }.toSet())
+
+        // More is listened to; Refresh reads the history again.
+        runBlocking { listOf("b1", "b2", "b3").forEach { store.add(savedTrack(it), 60_000) } }
+        home.refresh()
+        val grown = home.shelves.await { shelves -> shelves.quickPicks.any { it.id.startsWith("b") } }
+        assertEquals(setOf("a1", "a2", "a3", "b1", "b2", "b3"), grown.quickPicks.map { it.id }.toSet())
+    }
+
+    @Test
     fun anotherAccountFetchesAgain() {
         api.playlists = listOf(fakePlaylist("mine"))
         home.show()

@@ -247,6 +247,9 @@
     <string name="lastfm_secret_override">Mã bí mật</string>
     <string name="listenbrainz_scrobbling">Scrobbling ListenBrainz</string>
     <string name="listenbrainz_scrobbling_description">Bật gửi trạng thái đang phát và đã phát xong cho ListenBrainz</string>
+    <string name="quick_picks_display_mode">Chế độ hiển thị chọn nhanh</string>
+    <string name="quick_picks_display_mode_card">Thẻ</string>
+    <string name="quick_picks_display_mode_list">Danh sách</string>
     <plurals name="n_time">
         <item quantity="other">%1$d lần</item>
     </plurals>

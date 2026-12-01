@@ -50,6 +50,8 @@ import app.yumadesktop.player.toTrack
 import app.yumadesktop.search.SearchController
 import app.yumadesktop.search.SearchScreen
 import app.yumadesktop.settings.DarkMode
+import app.yumadesktop.settings.QuickPicksDisplayMode
+import app.yumadesktop.settings.QuickPicksDisplayModeKey
 import app.yumadesktop.settings.SettingsStore
 import app.yumadesktop.sponsorblock.SponsorBlockSkipper
 import app.yumadesktop.sync.SyncController
@@ -112,6 +114,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -227,7 +230,14 @@ fun AppContent(
                 ) { screen ->
                     when {
                         screen == Screen.Home && library != null ->
-                            Playing(player) { id, play -> HomeScreen(id, play, navigator::navigate, home) }
+                            Playing(player) { id, play ->
+                                val chosen by remember(settings) {
+                                    settings?.observe(QuickPicksDisplayModeKey, QuickPicksDisplayMode.HERO.name)
+                                        ?: flowOf(QuickPicksDisplayMode.HERO.name)
+                                }.collectAsState(QuickPicksDisplayMode.HERO.name)
+                                val mode = QuickPicksDisplayMode.entries.firstOrNull { it.name == chosen } ?: QuickPicksDisplayMode.HERO
+                                HomeScreen(id, play, navigator::navigate, home, mode)
+                            }
                         screen == Screen.Search && search != null ->
                             Playing(player) { id, play -> SearchScreen(search, id, play, navigator::navigate) }
                         screen == Screen.History && library != null ->

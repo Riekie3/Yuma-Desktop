@@ -242,6 +242,9 @@
     <string name="copy_retry_missing">Fehlende nochmal versuchen</string>
     <string name="copy_reason_no_match">Keine Übereinstimmung auf YouTube Music</string>
     <string name="copy_reason_search_failed">Suche fehlgeschlagen</string>
+    <string name="quick_picks_display_mode">Anzeigemodus „Schnellauswahl“</string>
+    <string name="quick_picks_display_mode_card">Karte</string>
+    <string name="quick_picks_display_mode_list">Liste</string>
     <plurals name="n_time">
         <item quantity="one">%1$d Mal</item>
         <item quantity="other">%1$d Mal</item>

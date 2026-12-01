@@ -200,3 +200,12 @@ val ScrobbleDelayPercentKey = floatPreferencesKey("scrobbleDelayPercent")
 val ScrobbleMinSongDurationKey = intPreferencesKey("scrobbleMinSongDuration")
 val ScrobbleDelaySecondsKey = intPreferencesKey("scrobbleDelaySeconds")
 val ListenBrainzEnabledKey = booleanPreferencesKey("listenbrainz_enabled")
+
+/** How Home shows the quick picks (task 7.4). Android's names; Carousel is the default there too. */
+enum class QuickPicksDisplayMode {
+    HERO,
+    CARD,
+    LIST,
+}
+
+val QuickPicksDisplayModeKey = stringPreferencesKey("quickPicksDisplayMode")

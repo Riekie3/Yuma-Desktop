@@ -283,6 +283,14 @@
     <string name="copy_retry_missing">Coba lagi yang hilang</string>
     <string name="copy_reason_no_match">tidak ada yang cocok di YouTube Music</string>
     <string name="copy_reason_search_failed">pencarian gagal</string>
+    <string name="quick_picks_display_mode">Mode tampilan Pilihan Cepat</string>
+    <string name="quick_picks_display_mode_hero">Carousel</string>
+    <string name="quick_picks_display_mode_card">Kartu</string>
+    <string name="quick_picks_display_mode_list">Daftar</string>
+    <string name="quick_picks_hero_roll_action">Acak</string>
+    <string name="quick_picks_hero_rolling">Memilih…</string>
+    <string name="quick_picks_hero_roll_again">Acak lagi</string>
+    <string name="quick_picks_hero_roll_result">Pilihan Anda</string>
     <plurals name="n_time">
         <item quantity="other">%1$d kali</item>
     </plurals>

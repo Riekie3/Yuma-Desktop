@@ -267,8 +267,9 @@ General rule for every screen: copy the composable from `A/ui/screens/<name>/`, 
 - [x] **7.3 Playlist copy Spotify ↔ YTM** — port `A/playlistcopy/` (most files have no Android imports).
   **Done check:** copy a small Spotify playlist to YTM; match report shown.
   ↳ Settings > Integrations > Spotify > Playlists > Copy: new YouTube Music or local playlist, match report, retry missing; tested with made-up Spotify and YouTube Music. Not tried against the real account. 452 tests pass.
-- [ ] **7.4 Quick picks** — `QuickPicks` + display mode on Home.
+- [x] **7.4 Quick picks** — `QuickPicks` + display mode on Home.
   **Done check:** quick picks change after listening history grows.
+  ↳ Home shows quick picks as Carousel (default, with Roll), Card or List, chosen in Settings > Appearance; picks follow the listening history at each refresh. 457 tests pass.
 - [ ] **7.5 Update check** — on start (max once a day) query GitHub Releases for `Riekie3/Yuma-Desktop`; show "Update available" with a link (no silent install in v1).
   **Done check:** with a fake higher version tag in a test, the banner shows.
 

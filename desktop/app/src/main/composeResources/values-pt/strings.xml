@@ -247,6 +247,9 @@
     <string name="lastfm_secret_override">Segredo compartilhado</string>
     <string name="listenbrainz_scrobbling">Scrobbling do ListenBrainz</string>
     <string name="listenbrainz_scrobbling_description">Ativar envio de tocando agora e escutas finalizadas para o ListenBrainz</string>
+    <string name="quick_picks_display_mode">Modo de exibição das escolhas rápidas</string>
+    <string name="quick_picks_display_mode_card">Cartão</string>
+    <string name="quick_picks_display_mode_list">Lista</string>
     <plurals name="n_time">
         <item quantity="one">%1$d vez</item>
         <item quantity="many">%1$d vezes</item>

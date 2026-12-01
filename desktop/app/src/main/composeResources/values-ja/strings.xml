@@ -271,6 +271,9 @@
     <string name="lastfm_secret_override">共有シークレット</string>
     <string name="listenbrainz_scrobbling">ListenBrainz Scrobbling</string>
     <string name="listenbrainz_scrobbling_description">ListenBrainzに再生中と再生完了を送信できるようにする</string>
+    <string name="quick_picks_display_mode">クイックピック表示モード</string>
+    <string name="quick_picks_display_mode_card">カード</string>
+    <string name="quick_picks_display_mode_list">リスト</string>
     <plurals name="n_time">
         <item quantity="one">%1$d回</item>
         <item quantity="other">%1$d回</item>

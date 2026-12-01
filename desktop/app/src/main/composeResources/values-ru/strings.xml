@@ -233,6 +233,11 @@
     <string name="lastfm_secret_override">Общий секрет</string>
     <string name="listenbrainz_scrobbling">Скробблинг ListenBrainz</string>
     <string name="listenbrainz_scrobbling_description">Отправлять данные о прослушиваниях в ListenBrainz</string>
+    <string name="quick_picks_display_mode_hero">Карусель</string>
+    <string name="quick_picks_hero_roll_action">Крутить</string>
+    <string name="quick_picks_hero_rolling">Выбираем…</string>
+    <string name="quick_picks_hero_roll_again">Ещё раз</string>
+    <string name="quick_picks_hero_roll_result">Твой трек</string>
     <plurals name="n_time">
         <item quantity="one">%1$d раз</item>
         <item quantity="few">%1$d раза</item>

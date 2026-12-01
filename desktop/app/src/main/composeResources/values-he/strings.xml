@@ -213,6 +213,9 @@
     <string name="lastfm_secret_override">סוד משותף</string>
     <string name="listenbrainz_scrobbling">סקרובלינג של ListenBrainz</string>
     <string name="listenbrainz_scrobbling_description">אפשר שליחת האזנות מושמעות והאזנות שהושלמו ל-ListenBrainz</string>
+    <string name="quick_picks_display_mode">מצב תצוגה של בחירות מהירות</string>
+    <string name="quick_picks_display_mode_card">כרטיס</string>
+    <string name="quick_picks_display_mode_list">רשימה</string>
     <plurals name="n_time">
         <item quantity="one">פעם אחת</item>
         <item quantity="two">פעמיים</item>

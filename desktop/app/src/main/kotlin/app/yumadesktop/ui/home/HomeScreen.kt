@@ -66,6 +66,7 @@ import app.yumadesktop.resources.music_note
 import app.yumadesktop.resources.play_all
 import app.yumadesktop.resources.queue_music
 import app.yumadesktop.resources.quick_picks
+import app.yumadesktop.settings.QuickPicksDisplayMode
 import app.yumadesktop.resources.refresh
 import app.yumadesktop.resources.retry
 import app.yumadesktop.resources.similar_to
@@ -114,6 +115,7 @@ fun HomeScreen(
     onPlay: ((List<Track>, Int) -> Unit)?,
     onOpen: (Screen) -> Unit,
     home: HomeController? = null,
+    quickPicksMode: QuickPicksDisplayMode = QuickPicksDisplayMode.HERO,
 ) {
     val library = LocalLibrary.current ?: return
     val pinned by remember(library) { library.speedDial.items }.collectAsState(null)
@@ -130,7 +132,7 @@ fun HomeScreen(
                 }
             }
         } else {
-            HomeFeedPage(home, pinned.orEmpty())
+            HomeFeedPage(home, pinned.orEmpty(), quickPicksMode)
         }
     }
 }
@@ -139,6 +141,7 @@ fun HomeScreen(
 private fun HomeFeedPage(
     home: HomeController,
     pinned: List<SpeedDialItem>,
+    quickPicksMode: QuickPicksDisplayMode,
 ) {
     val feed by home.feed.collectAsState()
     val shelves by home.shelves.collectAsState()
@@ -161,7 +164,7 @@ private fun HomeFeedPage(
 
         if (!filtered) {
             if (shelves.quickPicks.isNotEmpty()) {
-                item(key = "quick-picks") { QuickPicks(shelves.quickPicks) }
+                item(key = "quick-picks") { QuickPicks(shelves.quickPicks, quickPicksMode) }
             }
             if (pinned.isNotEmpty()) {
                 item(key = "speed-dial") { SpeedDial(pinned) }
@@ -274,9 +277,16 @@ internal fun PlayAll(
 }
 
 @Composable
-private fun QuickPicks(songs: List<Song>) {
+private fun QuickPicks(
+    songs: List<Song>,
+    mode: QuickPicksDisplayMode,
+) {
     val actions = LocalPageActions.current
     val tracks = remember(songs) { songs.map { it.toTrack() } }
+    if (mode != QuickPicksDisplayMode.LIST) {
+        QuickPicksCards(tracks, hero = mode == QuickPicksDisplayMode.HERO)
+        return
+    }
     SongShelf(
         title = stringResource(Res.string.quick_picks),
         songCount = tracks.size,

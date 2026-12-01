@@ -283,6 +283,14 @@
     <string name="copy_retry_missing">Riprova i mancanti</string>
     <string name="copy_reason_no_match">Nessun match su Youtube Music</string>
     <string name="copy_reason_search_failed">ricerca fallita</string>
+    <string name="quick_picks_display_mode">Visualizzazione Scelte Rapide</string>
+    <string name="quick_picks_display_mode_hero">Carosello</string>
+    <string name="quick_picks_display_mode_card">Card</string>
+    <string name="quick_picks_display_mode_list">Lista</string>
+    <string name="quick_picks_hero_roll_action">Roll</string>
+    <string name="quick_picks_hero_rolling">Scegliendo…</string>
+    <string name="quick_picks_hero_roll_again">Tira di nuovo</string>
+    <string name="quick_picks_hero_roll_result">Le tue scelte</string>
     <plurals name="n_time">
         <item quantity="one">%1$d volta</item>
         <item quantity="many">%1$d volte</item>

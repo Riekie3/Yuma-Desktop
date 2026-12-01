@@ -234,6 +234,9 @@
     <string name="scrobble_delay_minutes">Penundaan Scrobble (Detik)</string>
     <string name="listenbrainz_scrobbling">Scrobbling ListenBrainz</string>
     <string name="listenbrainz_scrobbling_description">Aktifkan pengiriman lagu yang sedang diputer dan yang sudah selesai ke ListenBrainz</string>
+    <string name="quick_picks_display_mode">Mode tampilan Pilihan Cepat</string>
+    <string name="quick_picks_display_mode_card">Kartu</string>
+    <string name="quick_picks_display_mode_list">Daftar</string>
     <plurals name="n_time">
         <item quantity="other">%1$d kali</item>
     </plurals>

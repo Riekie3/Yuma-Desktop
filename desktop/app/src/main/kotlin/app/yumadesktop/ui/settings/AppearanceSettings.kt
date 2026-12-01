@@ -44,6 +44,10 @@ import app.yumadesktop.resources.disable_blur
 import app.yumadesktop.resources.disable_blur_desc
 import app.yumadesktop.resources.enable_dynamic_theme
 import app.yumadesktop.resources.pure_black
+import app.yumadesktop.resources.quick_picks_display_mode
+import app.yumadesktop.resources.quick_picks_display_mode_card
+import app.yumadesktop.resources.quick_picks_display_mode_hero
+import app.yumadesktop.resources.quick_picks_display_mode_list
 import app.yumadesktop.resources.system_default
 import app.yumadesktop.settings.AppLanguageKey
 import app.yumadesktop.settings.DarkMode
@@ -52,6 +56,8 @@ import app.yumadesktop.settings.DisableAnimationsKey
 import app.yumadesktop.settings.DisableBlurKey
 import app.yumadesktop.settings.DynamicThemeKey
 import app.yumadesktop.settings.PureBlackKey
+import app.yumadesktop.settings.QuickPicksDisplayMode
+import app.yumadesktop.settings.QuickPicksDisplayModeKey
 import app.yumadesktop.settings.SYSTEM_DEFAULT
 import app.yumadesktop.settings.SettingsStore
 import app.yumadesktop.ui.language.AppLanguages
@@ -72,6 +78,20 @@ internal fun AppearanceSettings(settings: SettingsStore) {
         testTag = "setting-disable-blur",
     )
     BlurStrength(settings)
+    ChoiceSetting(
+        settings = settings,
+        key = QuickPicksDisplayModeKey,
+        default = QuickPicksDisplayMode.HERO.name,
+        choices =
+            listOf(
+                QuickPicksDisplayMode.HERO.name to stringResource(Res.string.quick_picks_display_mode_hero),
+                QuickPicksDisplayMode.CARD.name to stringResource(Res.string.quick_picks_display_mode_card),
+                QuickPicksDisplayMode.LIST.name to stringResource(Res.string.quick_picks_display_mode_list),
+            ),
+        title = stringResource(Res.string.quick_picks_display_mode),
+        description = null,
+        testTag = "setting-quick-picks-mode",
+    )
     SwitchSetting(
         settings = settings,
         key = DisableAnimationsKey,

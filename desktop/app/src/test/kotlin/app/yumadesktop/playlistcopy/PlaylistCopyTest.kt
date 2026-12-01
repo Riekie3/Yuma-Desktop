@@ -116,7 +116,7 @@ class PlaylistCopyTest {
     @Test
     fun copiesToANewYouTubePlaylistInTheOrderOfTheOriginal() =
         runBlocking {
-            val progress = mutableListOf<PlaylistCopyProgress>()
+            val progress = java.util.Collections.synchronizedList(mutableListOf<PlaylistCopyProgress>())
             val outcome = copier().copy(request(PlaylistCopyDestination.NewYouTube("Road trip"))) { progress += it }
 
             val result = (outcome as PlaylistCopyState.Success).result
@@ -140,7 +140,7 @@ class PlaylistCopyTest {
             // Reading, then matching 1..5 of 5, then writing.
             assertEquals(PlaylistCopyStage.READING, progress.first().stage)
             val matching = progress.filter { it.stage == PlaylistCopyStage.MATCHING }
-            assertEquals((1..5).toList(), matching.map { it.completed }.sorted())
+            assertEquals("in order", (1..5).toList(), matching.map { it.completed })
             assertTrue(matching.all { it.total == 5 })
             assertEquals(PlaylistCopyStage.WRITING, progress.last().stage)
         }

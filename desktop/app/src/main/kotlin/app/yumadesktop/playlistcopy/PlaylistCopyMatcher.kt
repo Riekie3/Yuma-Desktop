@@ -59,7 +59,8 @@ suspend fun resolveSpotifySongs(
                                     TrackMatch.SearchFailed
                                 }
                             }
-                        onProgress(completed.incrementAndGet())
+                        // Counted and reported together, so the counts reach the screen in order.
+                        synchronized(completed) { onProgress(completed.incrementAndGet()) }
                         match
                     }
                 }.awaitAll()

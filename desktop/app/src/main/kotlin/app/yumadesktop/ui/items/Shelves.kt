@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridScope
@@ -121,9 +122,9 @@ fun Shelf(
     thumbnail: (@Composable () -> Unit)? = null,
     onTitleClick: (() -> Unit)? = null,
     actions: (@Composable () -> Unit)? = null,
+    state: LazyListState = rememberLazyListState(),
     content: LazyListScope.() -> Unit,
 ) {
-    val state = rememberLazyListState()
     Column(modifier.fillMaxWidth().testTag("shelf")) {
         ShelfHeader(
             title,

@@ -575,4 +575,13 @@
     <string name="desktop_copy_needs_sign_in">Sign in to YouTube Music (in Accounts) to copy into your account.</string>
     <string name="desktop_copy_matched">%1$d of %2$d songs found on YouTube Music</string>
     <string name="desktop_copy_more">…and %1$d more</string>
+    <!-- Quick picks display (task 7.4) -->
+    <string name="quick_picks_display_mode">Quick Picks display mode</string>
+    <string name="quick_picks_display_mode_hero">Carousel</string>
+    <string name="quick_picks_display_mode_card">Card</string>
+    <string name="quick_picks_display_mode_list">List</string>
+    <string name="quick_picks_hero_roll_action">Roll</string>
+    <string name="quick_picks_hero_rolling">Choosing…</string>
+    <string name="quick_picks_hero_roll_again">Roll again</string>
+    <string name="quick_picks_hero_roll_result">Your pick</string>
 </resources>

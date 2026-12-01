@@ -272,6 +272,9 @@
     <string name="copy_new_youtube">Nueva lista de reproducción de YouTube</string>
     <string name="copy_reading">Leyendo lista de reproducción…</string>
     <string name="copy_writing">Guardando lista de reproducción…</string>
+    <string name="quick_picks_display_mode">Modo de visualización «Selecciones rápidas»</string>
+    <string name="quick_picks_display_mode_card">Tarjeta</string>
+    <string name="quick_picks_display_mode_list">Lista</string>
     <plurals name="n_time">
         <item quantity="one">%1$d vez</item>
         <item quantity="many">%1$d veces</item>
