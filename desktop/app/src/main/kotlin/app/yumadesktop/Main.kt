@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.use
@@ -61,9 +62,11 @@ import app.yumadesktop.ui.shell.PlaceholderScreen
 import app.yumadesktop.ui.shell.Screen
 import app.yumadesktop.ui.shell.ShellState
 import app.yumadesktop.ui.shell.handleShortcut
+import app.yumadesktop.ui.theme.DefaultThemeColor
 import app.yumadesktop.ui.theme.ThemeSettings
 import app.yumadesktop.ui.theme.YumaTheme
 import app.yumadesktop.ui.theme.themeSettings
+import app.yumadesktop.ui.yds.artworkThemeColor
 import app.yumadesktop.account.BrowserRuntime
 import app.yumadesktop.account.SignInController
 import app.yumadesktop.youtube.YouTubeSession
@@ -137,7 +140,7 @@ fun AppContent(
     signIn: SignInController? = null,
     sync: SyncController? = null,
 ) {
-    YumaTheme(theme) {
+    YumaTheme(theme, seed = themeSeed(theme, player)) {
         val dialogs = remember { LibraryDialogState() }
         CompositionLocalProvider(LocalLibrary provides library, LocalLibraryDialogs provides dialogs, LocalShellState provides shell) {
             LibraryDialogs(dialogs)
@@ -178,6 +181,19 @@ fun AppContent(
             }
         }
     }
+}
+
+/** The theme colour: from the cover of the song playing, when that setting is on. */
+@Composable
+private fun themeSeed(
+    theme: ThemeSettings,
+    player: PlayerController?,
+): Color {
+    if (player == null || !theme.dynamicTheme) return DefaultThemeColor
+    val cover by
+        remember(player) { player.queue.state.map { it.current?.track?.thumbnailUrl }.distinctUntilChanged() }
+            .collectAsState(null)
+    return artworkThemeColor(cover)
 }
 
 /** The playlists pinned to speed dial, which the sidebar lists too. */

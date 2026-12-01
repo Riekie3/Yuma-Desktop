@@ -86,7 +86,7 @@ class SettingsUiTest {
             onNodeWithTag("screen-title").assertTextEquals("Settings")
             waitUntil("read") { onAllNodes(hasText("Use SponsorBlock")).fetchSemanticsNodes().isNotEmpty() }
             waitForIdle()
-            onNodeWithTag("setting-sponsorblock").assertIsOn().performClick()
+            onNodeWithTag("setting-sponsorblock").performScrollTo().assertIsOn().performClick()
             waitUntil("saved") { saved() == false }
         }
 

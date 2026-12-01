@@ -587,3 +587,24 @@ Gotchas for tasks 4.1/4.2:
   after a refused token, sign-out, unreadable file, pasted cookies, Settings screen with
   screenshots, proxy). `SpotifyNetworkTest` (internet, not in the normal build): a made-up
   cookie reaches Spotify and is refused.
+
+## 5.1 — Design system (2026-12-01)
+
+- **Where:** `desktop/.../ui/yds/`: tokens, glass and blur, covers, list and grid items, section
+  titles, chips, settings groups, scrolling text, fading edges, wavy line, loading shimmer,
+  mascot and empty states, colours from album art. The gallery of all of them is test code
+  (`YdsGallery`), so it does not ship; its pictures are `app/build/screenshots/yds-gallery-*.png`.
+- **Blur:** Haze 2.1.0 (+ haze-blur). **Album art colours:** kmpalette 3.1.0, with upstream's
+  colour maths from `core`. Both together are well under 1 MB.
+- **Shimmer:** upstream's library (compose-shimmer 1.4.0) crashes with Compose 1.12
+  (`NoSuchMethodError`), so the moving light is a few lines of our own. No new dependency.
+- **Compottie not added:** the Android app lists a Lottie library but no code uses it.
+- **Mascot pictures:** upstream's five, scaled to 480 px lossy WebP (3.0 MB → 0.3 MB).
+- **Left out (phone only):** bottom sheets, floating navigation bar and its gestures, haptics,
+  pull to refresh, hide-on-scroll button, the phone search bar. Lyrics components come with
+  Phase 6.
+- **Desktop differences:** long titles scroll only while the mouse is over them (so an idle
+  window uses no CPU); grid cards show a play button on hover.
+- **New settings (Android names):** Dark theme, Pure black, Enable dynamic theme (colours from
+  the playing song's cover, on by default), Disable blur effects, Disable animations.
+  The blur strength (`blurRadius`) is read but gets its slider with the Settings page (5.12).

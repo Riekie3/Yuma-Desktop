@@ -18,6 +18,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import app.yumadesktop.settings.DarkMode
+import app.yumadesktop.ui.yds.LocalBlurRadius
+import app.yumadesktop.ui.yds.LocalDisableAnimations
+import app.yumadesktop.ui.yds.LocalDisableBlur
 
 val YumaShapes =
     Shapes(
@@ -54,6 +57,9 @@ fun YumaTheme(
         CompositionLocalProvider(
             LocalYumaColors provides yumaColors,
             LocalScrollbarStyle provides scrollbar,
+            LocalDisableAnimations provides settings.disableAnimations,
+            LocalDisableBlur provides settings.disableBlur,
+            LocalBlurRadius provides settings.blurRadius,
             content = content,
         )
     }

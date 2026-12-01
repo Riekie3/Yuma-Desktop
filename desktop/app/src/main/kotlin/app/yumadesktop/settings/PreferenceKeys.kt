@@ -27,6 +27,13 @@ enum class DarkMode {
 
 val DarkModeKey = stringPreferencesKey("darkMode")
 val PureBlackKey = booleanPreferencesKey("pureBlack")
+
+/** Take the app colours from the cover of the song playing (on unless set off). */
+val DynamicThemeKey = booleanPreferencesKey("dynamicTheme")
+val DisableAnimationsKey = booleanPreferencesKey("disableAnimations")
+val DisableBlurKey = booleanPreferencesKey("disableBlur")
+val BlurRadiusKey = floatPreferencesKey("blurRadius")
+
 val ContentLanguageKey = stringPreferencesKey("contentLanguage")
 val ContentCountryKey = stringPreferencesKey("contentCountry")
 val VisitorDataKey = stringPreferencesKey("visitorData")

@@ -261,4 +261,17 @@
     <string name="use_visitor_data">Use Visitor Data</string>
     <string name="desktop_use_visitor_data_description">Tokens are made for your visitor id, so requests that carry them are sent without your sign-in. You stay signed in for everything else.</string>
     <string name="desktop_po_token_needs_browser">Tokens are made in the sign-in browser, so they start working after the first sign-in has downloaded it.</string>
+
+    <string name="appearance">Appearance</string>
+    <string name="dark_theme">Dark theme</string>
+    <string name="dark_theme_on">On</string>
+    <string name="dark_theme_off">Off</string>
+    <string name="dark_theme_follow_system">Follow system</string>
+    <string name="pure_black">Pure black</string>
+    <string name="enable_dynamic_theme">Enable dynamic theme</string>
+    <string name="desktop_dynamic_theme_description">Take the app colours from the cover of the song playing</string>
+    <string name="disable_blur">Disable blur effects</string>
+    <string name="disable_blur_desc">Disable blur effects throughout the app</string>
+    <string name="disable_animations">Disable animations</string>
+    <string name="disable_animations_desc">Disable most app animations. Recommended for low-end devices</string>
 </resources>

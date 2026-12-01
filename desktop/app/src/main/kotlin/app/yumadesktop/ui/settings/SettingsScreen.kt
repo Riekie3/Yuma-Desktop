@@ -73,6 +73,7 @@ fun SettingsScreen(
                 AccountSettings(youTube, signIn, sync)
                 TokenSettings(settings) { signIn.browserInstalled }
             }
+            AppearanceSettings(settings)
             SettingsSection(stringResource(Res.string.desktop_playback))
             SwitchSetting(
                 settings = settings,

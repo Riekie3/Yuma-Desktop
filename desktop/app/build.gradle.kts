@@ -47,6 +47,11 @@ dependencies {
     implementation(libs.apache.lang3)
     implementation(libs.ktor.client.core) // already used by innertube; the entities call it too
 
+    // The design system (task 5.1): glass blur and colours from album art.
+    implementation(dlibs.haze)
+    implementation(dlibs.haze.blur)
+    implementation(dlibs.kmpalette.core)
+
     implementation(project(":core"))
     implementation(project(":core:innertube"))
     implementation(project(":cipher-api"))
