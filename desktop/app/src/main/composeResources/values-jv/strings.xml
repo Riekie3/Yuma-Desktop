@@ -147,4 +147,10 @@
     <string name="past_month">Wulan wingi</string>
     <string name="past_year">Taun wingi</string>
     <string name="filter_all">Kabeh</string>
+    <string name="explore">Jelajah</string>
+    <string name="charts">Grafik</string>
+    <string name="mood_and_genres">Mood &amp; Genre</string>
+    <string name="new_releases">Rilisan Anyar</string>
+    <string name="singles">Single</string>
+    <string name="top_music_videos">Video musik teratas</string>
 </resources>

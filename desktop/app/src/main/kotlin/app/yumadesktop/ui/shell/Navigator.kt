@@ -33,6 +33,19 @@ sealed interface Screen {
         override val key = "settings"
     }
 
+    /** Moods and genres, with the ways to new releases and charts. */
+    data object Explore : Screen {
+        override val key = "explore"
+    }
+
+    data object NewReleases : Screen {
+        override val key = "new-releases"
+    }
+
+    data object Charts : Screen {
+        override val key = "charts"
+    }
+
     /** The library's songs of one album. */
     data class LibraryAlbum(
         val id: String,

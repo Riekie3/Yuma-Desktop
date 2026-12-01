@@ -5,6 +5,7 @@
 package app.yumadesktop.online
 
 import moe.rukamori.archivetune.innertube.models.AlbumItem
+import moe.rukamori.archivetune.innertube.models.AlbumReleaseType
 import moe.rukamori.archivetune.innertube.models.Artist
 import moe.rukamori.archivetune.innertube.models.ArtistItem
 import moe.rukamori.archivetune.innertube.models.BrowseEndpoint
@@ -18,7 +19,10 @@ import moe.rukamori.archivetune.innertube.pages.ArtistItemsPageLayout
 import moe.rukamori.archivetune.innertube.pages.ArtistPage
 import moe.rukamori.archivetune.innertube.pages.ArtistSection
 import moe.rukamori.archivetune.innertube.pages.ArtistSectionLayout
+import moe.rukamori.archivetune.innertube.pages.BrowseResult
+import moe.rukamori.archivetune.innertube.pages.ChartsPage
 import moe.rukamori.archivetune.innertube.pages.HomePage
+import moe.rukamori.archivetune.innertube.pages.MoodAndGenres
 import moe.rukamori.archivetune.innertube.pages.PlaylistContinuationPage
 import moe.rukamori.archivetune.innertube.pages.PlaylistPage
 import java.io.IOException
@@ -209,6 +213,63 @@ open class FakeOnlineApi : OnlineApi {
         ask("account playlists")
         return playlists
     }
+
+    override suspend fun newReleases(): List<AlbumItem> {
+        ask("new releases")
+        return listOf(
+            fakeAlbum("n1", "Fresh album"),
+            fakeAlbum("n2", "Fresh single").copy(releaseType = AlbumReleaseType.SINGLE),
+            fakeAlbum("n3", "Other single").copy(releaseType = AlbumReleaseType.SINGLE),
+        )
+    }
+
+    override suspend fun moods(): List<MoodAndGenres> {
+        ask("moods")
+        return listOf(
+            MoodAndGenres("Moods & moments", listOf(mood("Chill", "p-chill"), mood("Focus", "p-focus"))),
+            MoodAndGenres("Genres", listOf(mood("Jazz", "p-jazz"))),
+        )
+    }
+
+    override suspend fun charts(continuation: String?): ChartsPage {
+        ask("charts $continuation")
+        return if (continuation == null) {
+            ChartsPage(
+                listOf(
+                    chartRow("Top music videos", List(3) { fakeSong("v$it", "Video ${it + 1}") }),
+                    chartRow("Trending", List(8) { fakeSong("t$it", "Trend ${it + 1}") }),
+                ),
+                "charts-2",
+            )
+        } else {
+            ChartsPage(listOf(chartRow("Top artists", listOf(fakeArtist("c1", "Chart Band")))), null)
+        }
+    }
+
+    override suspend fun browse(
+        browseId: String,
+        params: String?,
+    ): BrowseResult {
+        ask("browse $browseId $params")
+        return BrowseResult(
+            title = "Chill",
+            items =
+                listOf(
+                    BrowseResult.Item("Chill playlists", listOf(fakePlaylist("c1", "Calm evening"), fakePlaylist("c2", "Rain"))),
+                    BrowseResult.Item("Chill songs", List(5) { fakeSong("c$it", "Calm ${it + 1}") }),
+                ),
+        )
+    }
+
+    private fun mood(
+        title: String,
+        params: String,
+    ) = MoodAndGenres.Item(title, 0xFF4CAF50, BrowseEndpoint("FEmusic_moods_and_genres_category", params))
+
+    private fun chartRow(
+        title: String,
+        items: List<moe.rukamori.archivetune.innertube.models.YTItem>,
+    ) = ChartsPage.ChartSection(title, items, ChartsPage.ChartType.TOP)
 
     private fun chip(
         title: String,

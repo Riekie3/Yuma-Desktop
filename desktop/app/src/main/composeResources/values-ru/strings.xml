@@ -152,4 +152,8 @@
     <string name="list_view">Список</string>
     <string name="grid_view">Сетка</string>
     <string name="spotify_integration">Spotify</string>
+    <string name="explore">Исследовать</string>
+    <string name="charts">Чарты</string>
+    <string name="mood_and_genres">Настроения и Жанры</string>
+    <string name="top_music_videos">Топ музыкальных клипов</string>
 </resources>

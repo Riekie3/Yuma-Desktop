@@ -51,4 +51,6 @@
     <string name="remove_from_library">شيل من المكتبة</string>
     <string name="liked_songs">أغاني عجبتك</string>
     <string name="filter_all">كله</string>
+    <string name="explore">استكشف</string>
+    <string name="mood_and_genres">المود والأنواع</string>
 </resources>

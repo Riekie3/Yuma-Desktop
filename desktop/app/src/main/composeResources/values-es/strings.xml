@@ -156,4 +156,10 @@
     <string name="list_view">Vista de la lista</string>
     <string name="grid_view">Vista en cuadrícula</string>
     <string name="spotify_integration">Spotify</string>
+    <string name="explore">Explorar</string>
+    <string name="charts">Rankings</string>
+    <string name="mood_and_genres">Ambientes y Géneros</string>
+    <string name="new_releases">Nuevas publicaciones</string>
+    <string name="singles">Individual</string>
+    <string name="top_music_videos">Top de vídeos musicales</string>
 </resources>

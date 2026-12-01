@@ -155,4 +155,10 @@
     <string name="filter_all">Tous</string>
     <string name="list_view">Affichage sous forme de liste</string>
     <string name="grid_view">Affichage en grille</string>
+    <string name="explore">Explorer</string>
+    <string name="charts">Graphiques</string>
+    <string name="mood_and_genres">Ambiance et Genres</string>
+    <string name="new_releases">Nouveautés</string>
+    <string name="singles">Singles</string>
+    <string name="top_music_videos">Meilleurs Clips Musicaux</string>
 </resources>

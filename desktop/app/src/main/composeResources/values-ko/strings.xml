@@ -153,4 +153,10 @@
     <string name="filter_all">전체</string>
     <string name="list_view">목록 보기</string>
     <string name="grid_view">그리드 보기</string>
+    <string name="explore">둘러보기</string>
+    <string name="charts">차트</string>
+    <string name="mood_and_genres">분위기 및 장르</string>
+    <string name="new_releases">최신 음악 / 신보</string>
+    <string name="singles">싱글 음반</string>
+    <string name="top_music_videos">인기 뮤직비디오</string>
 </resources>

@@ -339,4 +339,11 @@
     <string name="desktop_no_saved_albums">No saved albums yet.</string>
     <string name="desktop_no_subscriptions">No subscriptions yet.</string>
     <string name="desktop_no_top_songs">Nothing played in this time yet.</string>
+
+    <string name="explore">Explore</string>
+    <string name="charts">Charts</string>
+    <string name="mood_and_genres">Mood &amp; Genres</string>
+    <string name="new_releases">New releases</string>
+    <string name="singles">Singles</string>
+    <string name="top_music_videos">Top music videos</string>
 </resources>

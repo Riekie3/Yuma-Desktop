@@ -157,4 +157,10 @@
     <string name="list_view">リスト表示</string>
     <string name="grid_view">グリッド表示</string>
     <string name="spotify_integration">Spotify</string>
+    <string name="explore">探索</string>
+    <string name="charts">チャート</string>
+    <string name="mood_and_genres">気分とジャンル</string>
+    <string name="new_releases">新着リリース</string>
+    <string name="singles">シングル</string>
+    <string name="top_music_videos">トップ音楽動画</string>
 </resources>

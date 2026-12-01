@@ -158,4 +158,10 @@
     <string name="grid_view">Griglia</string>
     <string name="spotify_integration">Spotify</string>
     <string name="spotify_liked_songs">Brani che ti piacciono</string>
+    <string name="explore">Esplora</string>
+    <string name="charts">Grafici</string>
+    <string name="mood_and_genres">Generi e mood</string>
+    <string name="new_releases">Nuove uscite</string>
+    <string name="singles">Singoli</string>
+    <string name="top_music_videos">I migliori video musicali</string>
 </resources>

@@ -329,6 +329,9 @@ private fun screenNamed(name: String): Screen? =
         "library" -> Screen.Library
         "history" -> Screen.History
         "settings" -> Screen.Settings
+        "explore" -> Screen.Explore
+        "newreleases" -> Screen.NewReleases
+        "charts" -> Screen.Charts
         else -> null
     }
 

@@ -45,6 +45,8 @@ import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.filter_library
 import app.yumadesktop.resources.desktop_no_pinned_playlists
 import app.yumadesktop.resources.desktop_pinned_playlists
+import app.yumadesktop.resources.explore
+import app.yumadesktop.resources.shortcut_explore
 import app.yumadesktop.resources.home
 import app.yumadesktop.resources.ic_home
 import app.yumadesktop.resources.ic_home_outline
@@ -97,6 +99,14 @@ fun Sidebar(
                 collapsed = collapsed,
                 testTag = "nav-search",
                 onClick = { onSelect(Screen.Search) },
+            )
+            SidebarItem(
+                label = stringResource(Res.string.explore),
+                icon = Res.drawable.shortcut_explore,
+                selected = current == Screen.Explore,
+                collapsed = collapsed,
+                testTag = "nav-explore",
+                onClick = { onSelect(Screen.Explore) },
             )
             SidebarItem(
                 label = stringResource(Res.string.filter_library),

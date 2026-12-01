@@ -264,7 +264,7 @@ private fun TopRow(
 
 /** A "play all" button for a row of songs. */
 @Composable
-private fun PlayAll(
+internal fun PlayAll(
     testTag: String,
     play: () -> Unit,
 ) {

@@ -679,3 +679,11 @@ Gotchas for tasks 4.1/4.2:
 - Spotify's liked songs are read from the same web API as its playlists. Spotify and the Sync button have only been checked with made-up accounts.
 - Closing the database under a running query crashed Java once in the tests. `QueryDispatcher.guard` now makes each connection close only between queries. A first attempt that waited around the whole `RoomDatabase.close()` hung, because Room waits there for work of its own.
 - `HomeScreenTest` failed once in a full run (lazy list "Index 3, size 3") and passed in the 7 runs after it. Cause not proven; the account playlists row now takes one copy of its list.
+
+## Explore, new releases, charts, browse (task 5.9)
+
+- A new "Explore" entry in the sidebar holds the moods and genres, with buttons to New releases and Charts. (Android reaches these from its top bar and search page.)
+- Moods are plain buttons with YouTube Music's colour. Android also puts a cover on each, which reads one more page per button; left out.
+- New releases list the artists you follow first, then the ones you play most. Tabs: All, Albums, Singles, EP.
+- Charts, moods and releases follow the country YouTube Music sees (Malaysia in the check).
+- "More" links of Home rows and moods open the generic browse page, which no longer is a placeholder.

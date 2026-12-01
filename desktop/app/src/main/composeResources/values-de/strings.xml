@@ -148,4 +148,10 @@
     <string name="filter_all">Alle</string>
     <string name="list_view">Listenansicht</string>
     <string name="grid_view">Rasteransicht</string>
+    <string name="explore">Erkunden</string>
+    <string name="charts">Charts</string>
+    <string name="mood_and_genres">Stimmung und Genres</string>
+    <string name="new_releases">Neue Veröffentlichungen</string>
+    <string name="singles">Singles</string>
+    <string name="top_music_videos">Top-Musikvideos</string>
 </resources>

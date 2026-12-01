@@ -8,6 +8,7 @@ import app.yumadesktop.youtube.YouTubeSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.innertube.YouTube
+import moe.rukamori.archivetune.innertube.models.AlbumItem
 import moe.rukamori.archivetune.innertube.models.BrowseEndpoint
 import moe.rukamori.archivetune.innertube.models.PlaylistItem
 import moe.rukamori.archivetune.innertube.models.SongItem
@@ -16,7 +17,10 @@ import moe.rukamori.archivetune.innertube.pages.AlbumPage
 import moe.rukamori.archivetune.innertube.pages.ArtistItemsContinuationPage
 import moe.rukamori.archivetune.innertube.pages.ArtistItemsPage
 import moe.rukamori.archivetune.innertube.pages.ArtistPage
+import moe.rukamori.archivetune.innertube.pages.BrowseResult
+import moe.rukamori.archivetune.innertube.pages.ChartsPage
 import moe.rukamori.archivetune.innertube.pages.HomePage
+import moe.rukamori.archivetune.innertube.pages.MoodAndGenres
 import moe.rukamori.archivetune.innertube.pages.PlaylistContinuationPage
 import moe.rukamori.archivetune.innertube.pages.PlaylistPage
 import moe.rukamori.archivetune.innertube.pages.RelatedPage
@@ -54,6 +58,20 @@ interface OnlineApi {
 
     /** The signed-in account's playlists (empty when signed out). */
     suspend fun accountPlaylists(): List<PlaylistItem> = emptyList()
+
+    /** The newest albums, singles and EPs. */
+    suspend fun newReleases(): List<AlbumItem> = refuse("new releases")
+
+    /** Every mood and genre, in YouTube Music's groups. */
+    suspend fun moods(): List<MoodAndGenres> = refuse("moods and genres")
+
+    suspend fun charts(continuation: String? = null): ChartsPage = refuse("charts")
+
+    /** Any other page of rows, such as a mood or a genre. */
+    suspend fun browse(
+        browseId: String,
+        params: String?,
+    ): BrowseResult = refuse("browse")
 
     /** Songs, albums, artists and playlists that go with a song; null when YouTube has none. */
     suspend fun related(songId: String): RelatedPage? = null
@@ -108,6 +126,17 @@ open class YouTubeOnlineApi(
                 // "SE" is the list of saved podcast episodes.
                 .filterNot { it.id == "SE" }
         }
+
+    override suspend fun newReleases(): List<AlbumItem> = onYouTube { YouTube.newReleaseAlbums() }
+
+    override suspend fun moods(): List<MoodAndGenres> = onYouTube { YouTube.moodAndGenres() }
+
+    override suspend fun charts(continuation: String?): ChartsPage = onYouTube { YouTube.getChartsPage(continuation) }
+
+    override suspend fun browse(
+        browseId: String,
+        params: String?,
+    ): BrowseResult = onYouTube { YouTube.browse(browseId, params) }
 
     override suspend fun related(songId: String): RelatedPage? =
         withContext(Dispatchers.IO) {

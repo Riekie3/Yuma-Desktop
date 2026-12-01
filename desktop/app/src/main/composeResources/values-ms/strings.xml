@@ -13,4 +13,7 @@
     <string name="close">Tutup</string>
     <string name="link_copied">Pautan disalin ke clipboard</string>
     <string name="my_top">Teratas saya</string>
+    <string name="explore">Teroka</string>
+    <string name="charts">Carta</string>
+    <string name="top_music_videos">Video muzik teratas</string>
 </resources>

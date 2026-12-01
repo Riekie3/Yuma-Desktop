@@ -122,4 +122,8 @@
     <string name="past_month">الشهر الماضي</string>
     <string name="past_year">السنة الماضية</string>
     <string name="filter_all">الكل</string>
+    <string name="explore">تصفح</string>
+    <string name="charts">القوائم</string>
+    <string name="mood_and_genres">المزاج والأنواع</string>
+    <string name="top_music_videos">مقاطع موسيقية رائجة</string>
 </resources>

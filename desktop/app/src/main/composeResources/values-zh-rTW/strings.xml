@@ -132,4 +132,8 @@
     <string name="filter_all">全部</string>
     <string name="list_view">清單布局</string>
     <string name="grid_view">網格布局</string>
+    <string name="explore">探索</string>
+    <string name="charts">圖表</string>
+    <string name="mood_and_genres">曲風與情境</string>
+    <string name="top_music_videos">熱門音樂影片</string>
 </resources>

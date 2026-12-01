@@ -101,4 +101,8 @@
     <string name="past_month">Möödunud kuul</string>
     <string name="past_year">Möödunud aastal</string>
     <string name="filter_all">Kõik</string>
+    <string name="explore">Uuri ja tutvu</string>
+    <string name="charts">Edetabelid</string>
+    <string name="mood_and_genres">Meeleolu ja žanrid</string>
+    <string name="top_music_videos">Populaarsed muusikavideod</string>
 </resources>

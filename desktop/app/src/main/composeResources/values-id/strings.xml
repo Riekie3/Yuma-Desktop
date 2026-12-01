@@ -158,4 +158,10 @@
     <string name="grid_view">Tampilan Petak</string>
     <string name="spotify_integration">Spotify</string>
     <string name="spotify_liked_songs">Lagu yang Disukai</string>
+    <string name="explore">Jelajahi</string>
+    <string name="charts">Tangga Lagu</string>
+    <string name="mood_and_genres">Jenis Musik &amp; Suasana</string>
+    <string name="new_releases">Rilis baru</string>
+    <string name="singles">Single</string>
+    <string name="top_music_videos">Video musik teratas</string>
 </resources>

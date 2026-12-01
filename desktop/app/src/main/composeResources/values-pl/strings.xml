@@ -77,4 +77,5 @@
     <string name="filter_all">Wszystkie</string>
     <string name="list_view">Widok listy</string>
     <string name="grid_view">Widok siatki</string>
+    <string name="mood_and_genres">Nastroje i gatunki</string>
 </resources>

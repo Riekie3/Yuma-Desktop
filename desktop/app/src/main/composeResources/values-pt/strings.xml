@@ -153,4 +153,10 @@
     <string name="filter_all">Todos</string>
     <string name="list_view">Visualização em lista</string>
     <string name="grid_view">Visualização em grade</string>
+    <string name="explore">Explorar</string>
+    <string name="charts">Paradas</string>
+    <string name="mood_and_genres">Humor e gêneros</string>
+    <string name="new_releases">Lançamentos</string>
+    <string name="singles">Singles</string>
+    <string name="top_music_videos">Principais videoclipes</string>
 </resources>

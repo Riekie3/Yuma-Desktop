@@ -122,4 +122,8 @@
     <string name="past_month">上个月</string>
     <string name="past_year">去年</string>
     <string name="filter_all">所有</string>
+    <string name="explore">浏览</string>
+    <string name="charts">排行榜</string>
+    <string name="mood_and_genres">氛围与流派</string>
+    <string name="top_music_videos">顶级音乐视频</string>
 </resources>

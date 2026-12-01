@@ -153,4 +153,10 @@
     <string name="filter_all">Tất cả</string>
     <string name="list_view">Xem dạng danh sách</string>
     <string name="grid_view">Xem dạng lưới</string>
+    <string name="explore">Khám phá</string>
+    <string name="charts">Bảng xếp hạng</string>
+    <string name="mood_and_genres">Tâm trạng và thể loại</string>
+    <string name="new_releases">Bản phát hành mới</string>
+    <string name="singles">Đĩa đơn</string>
+    <string name="top_music_videos">Video âm nhạc hàng đầu</string>
 </resources>

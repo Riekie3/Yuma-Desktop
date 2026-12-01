@@ -63,4 +63,5 @@
     <string name="filter_all">Alles</string>
     <string name="list_view">Lijstweergave</string>
     <string name="grid_view">Rasterweergave</string>
+    <string name="mood_and_genres">Stemming &amp; Genres</string>
 </resources>

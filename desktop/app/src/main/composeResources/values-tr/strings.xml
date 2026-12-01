@@ -129,4 +129,8 @@
     <string name="filter_all">Hepsi</string>
     <string name="list_view">Liste Görünümü</string>
     <string name="grid_view">Izgara Görünümü</string>
+    <string name="explore">Keşfet</string>
+    <string name="charts">Grafikler</string>
+    <string name="mood_and_genres">Ruh Hali &amp; Türler</string>
+    <string name="top_music_videos">En iyi müzik videoları</string>
 </resources>

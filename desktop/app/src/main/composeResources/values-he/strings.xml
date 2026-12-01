@@ -151,4 +151,10 @@
     <string name="filter_all">הכל</string>
     <string name="list_view">תצוגת רשימה</string>
     <string name="grid_view">תצוגת רשת</string>
+    <string name="explore">עיון</string>
+    <string name="charts">טבלאות</string>
+    <string name="mood_and_genres">מצב רוח &amp; ז'אנרים</string>
+    <string name="new_releases">שירים חדשים</string>
+    <string name="singles">סינגלים</string>
+    <string name="top_music_videos">סרטוני מוזיקה מובילים</string>
 </resources>

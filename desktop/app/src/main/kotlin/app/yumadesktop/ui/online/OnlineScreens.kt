@@ -18,6 +18,7 @@ val Screen.isOnline: Boolean
     get() =
         when (this) {
             is Screen.Album, is Screen.Artist, is Screen.ArtistItems, is Screen.OnlinePlaylist, is Screen.SpotifyPlaylist -> true
+            is Screen.Browse, Screen.Explore, Screen.NewReleases, Screen.Charts -> true
             else -> false
         }
 
@@ -36,6 +37,10 @@ fun OnlineScreens(
             is Screen.ArtistItems -> ArtistItemsScreen(screen)
             is Screen.OnlinePlaylist -> OnlinePlaylistScreen(screen.playlistId)
             is Screen.SpotifyPlaylist -> SpotifyPlaylistScreen(screen.playlistId, screen.title)
+            is Screen.Browse -> BrowseScreen(screen)
+            Screen.Explore -> ExploreScreen()
+            Screen.NewReleases -> NewReleasesScreen()
+            Screen.Charts -> ChartsScreen()
             else -> PlaceholderScreen(screen)
         }
     }
