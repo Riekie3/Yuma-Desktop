@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
@@ -29,7 +30,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
-import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.datastore.preferences.core.Preferences
 import app.yumadesktop.AppContent
 import app.yumadesktop.account.AccountStore
@@ -139,14 +140,17 @@ class SettingsEffectTest {
         runDesktopComposeUiTest(width = 1100, height = 780) {
             setContent { AppContent(ThemeSettings(), navigator, settings = settings) }
             waitForTag("setting-blur-radius")
-            waitForIdle()
+            // It rests until the saved settings have been read.
+            waitUntil("read", 10_000) {
+                SemanticsProperties.Disabled !in onNodeWithTag("setting-blur-radius").fetchSemanticsNode().config
+            }
             onNodeWithTag("setting-blur-radius").performScrollTo().assertIsEnabled()
             onNodeWithTag("setting-blur-radius").performSemanticsAction(SemanticsActions.SetProgress) { it(40f) }
-            waitUntil("saved") { saved()[BlurRadiusKey] == 40f }
+            waitUntil("saved", 10_000) { saved()[BlurRadiusKey] == 40f }
             assertEquals(40f, saved { it.themeSettings.first() }.blurRadius)
             shot("settings-appearance")
             tap("setting-disable-blur")
-            waitUntil("off") { saved()[DisableBlurKey] == true }
+            waitUntil("off", 10_000) { saved()[DisableBlurKey] == true }
             waitForIdle()
             onNodeWithTag("setting-blur-radius").performScrollTo().assertIsNotEnabled()
         }
@@ -190,7 +194,7 @@ class SettingsEffectTest {
             tap("setting-content-language-ja")
             tap("setting-content-country")
             tap("setting-content-country-MY")
-            waitUntil("saved") { saved()[ContentLanguageKey] == "ja" && saved()[ContentCountryKey] == "MY" }
+            waitUntil("saved", 10_000) { saved()[ContentLanguageKey] == "ja" && saved()[ContentCountryKey] == "MY" }
             val session =
                 YouTubeSession(settings, Locale.US, AccountStore(File(temp.root, "accounts"))) { Result.success("visitor") }
             runBlocking { session.prepare() }
@@ -248,14 +252,14 @@ class SettingsEffectTest {
             setContent { AppContent(ThemeSettings(), navigator, settings = settings) }
             openPage("player")
             tap("category-sponsor")
-            waitUntil("added") { SponsorBlockCategory.SPONSOR in chosen().categories }
+            waitUntil("added", 10_000) { SponsorBlockCategory.SPONSOR in chosen().categories }
             assertEquals(setOf(SponsorBlockCategory.MUSIC_OFF_TOPIC, SponsorBlockCategory.SPONSOR), chosen().categories)
             tap("category-music_offtopic")
             tap("category-sponsor")
-            waitUntil("none") { chosen().categories.isEmpty() }
-            waitUntil("said so") { onAllNodesWithTag("setting-categories").fetchSemanticsNodes().isNotEmpty() }
+            waitUntil("none", 10_000) { chosen().categories.isEmpty() }
+            waitUntil("said so", 10_000) { onAllNodesWithTag("setting-categories").fetchSemanticsNodes().isNotEmpty() }
             tap("category-intro")
-            waitUntil("intro") { chosen().categories == setOf(SponsorBlockCategory.INTRO) }
+            waitUntil("intro", 10_000) { chosen().categories == setOf(SponsorBlockCategory.INTRO) }
 
             val url = onNodeWithTag("setting-sponsorblock-url")
             url.performScrollTo().assertTextContains(DEFAULT_SPONSOR_BLOCK_API_URL)
@@ -263,14 +267,14 @@ class SettingsEffectTest {
             waitForIdle()
             assertEquals("an unusable address is not used", DEFAULT_SPONSOR_BLOCK_API_URL, chosen().apiUrl)
             url.performTextReplacement("https://skip.example/")
-            waitUntil("used") { chosen().apiUrl == "https://skip.example" }
+            waitUntil("used", 10_000) { chosen().apiUrl == "https://skip.example" }
             url.performTextReplacement(DEFAULT_SPONSOR_BLOCK_API_URL)
-            waitUntil("usual again") { saved()[SponsorBlockApiUrlKey] == null }
+            waitUntil("usual again", 10_000) { saved()[SponsorBlockApiUrlKey] == null }
             shot("settings-player")
 
             // Switched off, there is nothing to choose.
             tap("setting-sponsorblock")
-            waitUntil("off") { !chosen().enabled }
+            waitUntil("off", 10_000) { !chosen().enabled }
             waitForIdle()
             onNodeWithTag("category-intro").assertIsNotEnabled()
             assertEquals(0, onAllNodesWithTag("setting-sponsorblock-url").fetchSemanticsNodes().size)
@@ -286,16 +290,16 @@ class SettingsEffectTest {
             assertEquals(30_000L, saved { it.historySettings.first() }.afterMs)
             tap("setting-history-duration-5")
             tap("setting-pause-history")
-            waitUntil("saved") { saved()[HistoryDurationKey] == 5 && saved()[PauseListenHistoryKey] == true }
+            waitUntil("saved", 10_000) { saved()[HistoryDurationKey] == 5 && saved()[PauseListenHistoryKey] == true }
             val now = saved { it.historySettings.first() }
             assertEquals(5_000L, now.afterMs)
             assertTrue(now.paused)
 
             tap("setting-pause-search")
-            waitUntil("paused") { runBlocking { history.add("second"); history.entries.first() } == listOf("first") }
+            waitUntil("paused", 10_000) { runBlocking { history.add("second"); history.entries.first() } == listOf("first") }
             tap("clear-search-history")
             onNodeWithTag("dialog-confirm").performClick()
-            waitUntil("cleared") { runBlocking { history.entries.first() }.isEmpty() }
+            waitUntil("cleared", 10_000) { runBlocking { history.entries.first() }.isEmpty() }
             waitForIdle()
             onNodeWithTag("clear-search-history").assertIsNotEnabled()
         }
@@ -313,8 +317,8 @@ class SettingsEffectTest {
             waitForTag("cache-used")
             onNodeWithTag("cache-used").assertTextEquals("3.0 MB of 256 MB used")
             tap("setting-image-cache-512")
-            waitUntil("saved") { saved()[MaxImageCacheSizeKey] == 512 }
-            waitUntil("told") {
+            waitUntil("saved", 10_000) { saved()[MaxImageCacheSizeKey] == 512 }
+            waitUntil("told", 10_000) {
                 onAllNodes(androidx.compose.ui.test.hasText("next time the app starts", substring = true))
                     .fetchSemanticsNodes()
                     .isNotEmpty()
@@ -323,11 +327,11 @@ class SettingsEffectTest {
             tap("cache-clear")
             onNodeWithTag("dialog-confirm").performClick()
             waitUntil("cleared", 10_000) { cache.size == 0L }
-            waitUntil("shown") {
+            waitUntil("shown", 10_000) {
                 onAllNodes(androidx.compose.ui.test.hasText("0.0 MB of 256 MB used")).fetchSemanticsNodes().isNotEmpty()
             }
             tap("open-data-folder")
-            waitUntil("opened") { opened.toList() == listOf(temp.root) }
+            waitUntil("opened", 10_000) { opened.toList() == listOf(temp.root) }
         }
 
     @Test

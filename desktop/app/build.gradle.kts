@@ -152,6 +152,9 @@ val fetchLibmpv =
 tasks.withType<Test>().configureEach {
     dependsOn(fetchLibmpv)
     systemProperty("yuma.libmpvDir", libmpvDir.asFile.absolutePath)
+    // The whole error of a failed test goes into the build log, so a failure that only
+    // happens on the build server can be understood from there.
+    testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
 }
 tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(fetchLibmpv) }
 

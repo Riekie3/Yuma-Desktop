@@ -18,7 +18,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.rightClick
-import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import app.yumadesktop.AppContent
 import app.yumadesktop.account.AccountStore
 import app.yumadesktop.account.SignInMethod
@@ -207,11 +207,12 @@ class PlaylistPagesUiTest {
             waitUntil("the other was looked for", 5_000) { searches.any { it.contains("Unfindable") } }
             assertEquals(listOf("yt-morning"), queued())
         }
-        // The match is remembered: no new search for it.
-        val before = searches.size
+        // The match is remembered: no new search for it. (Searches for the other song may still arrive.)
+        fun searchesForIt() = searches.count { it.contains("Morning Light") }
+        val before = searchesForIt()
         val again = runBlocking { matcher.match(SpotifySong("sp1", "Morning Light", listOf("The Examples"), durationMs = 200_000)) }
         assertEquals("yt-morning", again?.id)
-        assertEquals(before, searches.size)
+        assertEquals(before, searchesForIt())
         assertNull(runBlocking { matcher.match(SpotifySong("sp3", "Completely different", listOf("Someone"), durationMs = 10_000)) })
     }
 }

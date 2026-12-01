@@ -21,6 +21,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.io.IOException
 
@@ -43,6 +45,9 @@ class SettingsStore(file: File) {
 
     val data: Flow<Preferences> = dataStore.data
 
+    /** One save at a time, in the order they were asked for. */
+    private val writing = Mutex()
+
     suspend fun <T> get(key: Preferences.Key<T>): T? = data.first()[key]
 
     fun <T> observe(
@@ -60,8 +65,11 @@ class SettingsStore(file: File) {
      * Saves the changes [block] makes. Windows can refuse to replace the file for a moment (for
      * example while a virus scanner reads it), so it is tried a few times. If it still fails,
      * that is logged and false returned: a setting that cannot be saved must not stop the app.
+     * Later saves wait meanwhile, so an older one tried again never replaces a newer one.
      */
-    suspend fun edit(block: (MutablePreferences) -> Unit): Boolean {
+    suspend fun edit(block: (MutablePreferences) -> Unit): Boolean = writing.withLock { save(block) }
+
+    private suspend fun save(block: (MutablePreferences) -> Unit): Boolean {
         for (wait in RETRY_AFTER_MS) {
             try {
                 dataStore.edit { block(it) }

@@ -22,7 +22,7 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import app.yumadesktop.account.AccountStore
 import app.yumadesktop.account.BrowserRuntime
 import app.yumadesktop.account.SignInController
@@ -107,12 +107,12 @@ class SetupTest {
             // A new language redraws the step in that language and stays on it.
             tap("setting-language")
             onNodeWithTag("setting-language-ja").performScrollTo().performClick()
-            waitUntil("saved") { runBlocking { first.get(AppLanguageKey) } == "ja" }
+            waitUntil("saved", 10_000) { runBlocking { first.get(AppLanguageKey) } == "ja" }
             waitForIdle()
             tap("setup-next")
             waitForTag("setup-step-1")
             tap("setting-dark-mode-OFF")
-            waitUntil("light") { runBlocking { first.get(DarkModeKey) } == DarkMode.OFF.name }
+            waitUntil("light", 10_000) { runBlocking { first.get(DarkModeKey) } == DarkMode.OFF.name }
             shot("setup-theme")
             tap("setup-back")
             waitForTag("setup-step-0")
@@ -122,14 +122,14 @@ class SetupTest {
             shot("setup-sign-in")
             assertNull("not finished yet", runBlocking { first.get(OnboardingCompletedKey) })
             tap("setup-next") // without signing in
-            waitUntil("the app") { appShown() }
+            waitUntil("the app", 10_000) { appShown() }
         }
         runBlocking { first.close() }
 
         val second = SettingsStore(file)
         start(second) {
             waitForIdle()
-            waitUntil("straight to the app") { appShown() }
+            waitUntil("straight to the app", 10_000) { appShown() }
             assertEquals(0, onAllNodesWithTag("setup").fetchSemanticsNodes().size)
         }
         runBlocking { second.close() }
@@ -147,11 +147,11 @@ class SetupTest {
         val second = SettingsStore(file)
         start(second) {
             waitForTag("setup-step-0")
-            waitUntil("the English text") {
+            waitUntil("the English text", 10_000) {
                 onAllNodes(hasText("Welcome to Yuma")).fetchSemanticsNodes().isNotEmpty()
             }
             tap("setup-skip")
-            waitUntil("the app") { appShown() }
+            waitUntil("the app", 10_000) { appShown() }
             assertEquals(true, runBlocking { second.get(OnboardingCompletedKey) })
         }
         runBlocking { second.close() }

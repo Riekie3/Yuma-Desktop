@@ -22,7 +22,7 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import app.yumadesktop.AppContent
 import app.yumadesktop.account.AccountStore
 import app.yumadesktop.account.BrowserRuntime
@@ -128,10 +128,10 @@ class AccountSettingsUiTest {
             onNodeWithTag("account-sign-in").performClick()
             waitForTag("dialog-confirm")
             onNodeWithTag("dialog-confirm").assertTextEquals("Download")
-            waitUntil("size") { onAllNodes(hasText("268 MB to download", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+            waitUntil("size", 10_000) { onAllNodes(hasText("268 MB to download", substring = true)).fetchSemanticsNodes().isNotEmpty() }
             shot("account-download-question")
             onNodeWithTag("dialog-cancel").performClick()
-            waitUntil("closed") { signIn.state.value == SignInController.State.Idle }
+            waitUntil("closed", 10_000) { signIn.state.value == SignInController.State.Idle }
 
             // Something that isn't a sign-in cookie is refused.
             onNodeWithTag("account-paste-cookie").performClick()
@@ -151,7 +151,7 @@ class AccountSettingsUiTest {
             onNodeWithTag("dialog-confirm").performClick()
             waitForTag("account-name")
             onNodeWithTag("account-name").assertTextEquals("Test Listener")
-            waitUntil("details") { onAllNodes(hasText("listener@example.com", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+            waitUntil("details", 10_000) { onAllNodes(hasText("listener@example.com", substring = true)).fetchSemanticsNodes().isNotEmpty() }
             onAllNodes(hasText("Signed in with a pasted cookie")).fetchSemanticsNodes().let { assertEquals(1, it.size) }
             shot("account-signed-in")
 
@@ -197,8 +197,8 @@ class AccountSettingsUiTest {
             onNodeWithTag("account-remove").performScrollTo().performClick()
             waitForTag("dialog-confirm")
             onNodeWithTag("dialog-confirm").performClick()
-            waitUntil("removed") { session.savedAccounts.value.size == 1 }
-            waitUntil("row gone") {
+            waitUntil("removed", 10_000) { session.savedAccounts.value.size == 1 }
+            waitUntil("row gone", 10_000) {
                 onAllNodes(androidx.compose.ui.test.hasTestTag("saved-account")).fetchSemanticsNodes().isEmpty()
             }
             assertEquals("SAPISID=fake; SID=fake", YouTube.authState.cookie)
@@ -260,12 +260,12 @@ class AccountSettingsUiTest {
             openPage("accounts")
             waitForTag("setting-web-po-token")
             // No browser in this test: the section says when tokens start working.
-            waitUntil("hint") { onAllNodes(hasText("after the first sign-in", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+            waitUntil("hint", 10_000) { onAllNodes(hasText("after the first sign-in", substring = true)).fetchSemanticsNodes().isNotEmpty() }
             waitForIdle()
             onNodeWithTag("setting-web-po-token").performScrollTo().assertIsOff().performClick()
-            waitUntil("first saved") { runBlocking { settings.poTokenSettings() }.webClientPoTokenEnabled }
+            waitUntil("first saved", 10_000) { runBlocking { settings.poTokenSettings() }.webClientPoTokenEnabled }
             onNodeWithTag("setting-use-visitor-data").performScrollTo().assertIsOff().performClick()
-            waitUntil("both saved") { runBlocking { settings.poTokenSettings() } == PoTokenSettings(true, true) }
+            waitUntil("both saved", 10_000) { runBlocking { settings.poTokenSettings() } == PoTokenSettings(true, true) }
             onNodeWithTag("setting-web-po-token").assertIsOn()
             shot("settings-po-token")
         }

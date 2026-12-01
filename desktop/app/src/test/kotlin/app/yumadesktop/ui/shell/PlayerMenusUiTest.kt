@@ -10,7 +10,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import app.yumadesktop.AppContent
 import app.yumadesktop.player.FakeEngine
 import app.yumadesktop.player.FakeStreams
@@ -59,21 +59,21 @@ class PlayerMenusUiTest {
 
             onNodeWithTag("speed").performClick()
             onNodeWithTag("speed-1.5").performClick()
-            waitUntil("speed") { engine.speed.value == 1.5f }
+            waitUntil("speed", 10_000) { engine.speed.value == 1.5f }
             onNodeWithTag("speed").assertIsDisplayed()
-            waitUntil("label") { onAllNodes(hasText("1.5×")).fetchSemanticsNodes().isNotEmpty() }
+            waitUntil("label", 10_000) { onAllNodes(hasText("1.5×")).fetchSemanticsNodes().isNotEmpty() }
 
             onNodeWithTag("sleep").performClick()
             onNodeWithTag("sleep-15").performClick()
-            waitUntil("counting") { timer.state.value is SleepState.Counting }
+            waitUntil("counting", 10_000) { timer.state.value is SleepState.Counting }
             onNodeWithTag("sleep").performClick()
-            waitUntil("title") { onAllNodes(hasText("Stops in", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+            waitUntil("title", 10_000) { onAllNodes(hasText("Stops in", substring = true)).fetchSemanticsNodes().isNotEmpty() }
             onNodeWithTag("sleep-off").performClick()
-            waitUntil("off") { timer.state.value == SleepState.Off }
+            waitUntil("off", 10_000) { timer.state.value == SleepState.Off }
 
             onNodeWithTag("sleep").performClick()
             onNodeWithTag("sleep-end-of-song").performClick()
-            waitUntil("end of song") { timer.state.value == SleepState.EndOfSong }
+            waitUntil("end of song", 10_000) { timer.state.value == SleepState.EndOfSong }
             onNodeWithTag("sleep").performClick()
             onNodeWithTag("menu-title").assertTextEquals("Stops when this song ends")
             assertEquals("b is next", 0, player.queue.state.value.currentIndex)

@@ -5,11 +5,15 @@
 package app.yumadesktop.settings
 
 import androidx.datastore.preferences.core.intPreferencesKey
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -53,6 +57,29 @@ class SettingsStoreTest {
             store.set(DarkModeKey, DarkMode.ON.name)
             assertEquals(DarkMode.ON.name, store.observe(DarkModeKey, DarkMode.AUTO.name).first())
             store.close()
+        }
+
+    /** A save that has to try again must not land on top of a newer one. */
+    @Test
+    fun aSaveThatIsTriedAgainDoesNotUndoANewerOne() =
+        runBlocking {
+            assumeTrue("only Windows refuses to replace an open file", File.separatorChar == '\\')
+            val file = File(temp.root, "s.preferences_pb")
+            val store = SettingsStore(file)
+            store.set(countKey, 0)
+            // While something else has the file open, Windows will not let it be replaced.
+            val reader = file.inputStream()
+            val older = launch { store.edit { it[countKey] = (it[countKey] ?: 0) + 1 } }
+            delay(120) // tried at once and 50 ms later, now waiting 200 ms
+            reader.close()
+            val newer = launch { store.edit { it[countKey] = (it[countKey] ?: 0) * 10 } }
+            joinAll(older, newer)
+            // Each change once, the older one first: (0 + 1) * 10.
+            assertEquals(10, store.get(countKey))
+            store.close()
+            val restarted = SettingsStore(file)
+            assertEquals(10, restarted.get(countKey))
+            restarted.close()
         }
 
     @Test

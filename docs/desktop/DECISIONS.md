@@ -734,3 +734,11 @@ Gotchas for tasks 4.1/4.2:
 - Upstream's donation, Telegram and Discord links are not repeated.
 - The list of open-source parts is written by hand: check it when a library is added. Phase 8 should also see that their licence texts travel with the installer.
 - **Done check:** screenshots (`about-credits.png`, `about-licence.png` from the tests, and one from the real app showing version 0.2.0).
+
+## Failed GitHub build after 5.14: shaky tests and one save bug
+
+- **UI tests use Compose's `ui.test.v2` runner.** With the old runner, saved settings and the database reached the screen on a background thread while it was drawing, which the app never does and which can crash a list.
+- **Every wait in the UI tests has 10 s.** The default of 1 s is too short on a busy build server.
+- **Test failures print in full in the build log.**
+- **Real bug, fixed:** a setting that had to be saved a second time (Windows briefly refusing to replace the file) could land after a newer one and undo it. `SettingsStore` now saves one change at a time, in order. A test holds the file open to force this, and fails on the old code.
+- **Not explained:** the `LibraryTabsUiTest` list crash on the build server was not reproduced here; the thread difference above is the probable cause. Under heavy artificial load, one test process also ended once with a Windows memory error (0xC0000374); it did not come back in 12 further loaded runs of the same tests.

@@ -23,7 +23,7 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
-import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.input.key.Key
 import app.yumadesktop.AppContent
 import app.yumadesktop.player.FakeEngine
@@ -147,15 +147,15 @@ class PlayerUiTest {
             assertEquals(RepeatMode.ONE, player.queue.state.value.repeat)
 
             onNodeWithTag("mute").performClick()
-            waitUntil { player.volume.value == 0f }
+            waitUntil(timeoutMillis = 10_000) { player.volume.value == 0f }
             onNodeWithContentDescription("Unmute").performClick()
-            waitUntil { player.volume.value == 1f }
+            waitUntil(timeoutMillis = 10_000) { player.volume.value == 1f }
             onNodeWithTag("volume-slider").performMouseInput { click(Offset(width * 0.25f, height / 2f)) }
-            waitUntil("volume from the slider") { player.volume.value in 0.15f..0.35f }
+            waitUntil("volume from the slider", 10_000) { player.volume.value in 0.15f..0.35f }
 
             // Clicking half way along the seek bar jumps to the middle of the 3:20 song.
             onNodeWithTag("seek-slider").assertIsEnabled().performMouseInput { click(center) }
-            waitUntil("seek") { engine.seeks.isNotEmpty() }
+            waitUntil("seek", 10_000) { engine.seeks.isNotEmpty() }
             assertTrue("seeked to ${engine.seeks}", engine.seeks.last() in 90_000L..110_000L)
         }
 

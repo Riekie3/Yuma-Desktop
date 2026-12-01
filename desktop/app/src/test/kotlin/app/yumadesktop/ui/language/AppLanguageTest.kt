@@ -19,7 +19,7 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import app.yumadesktop.AppContent
 import app.yumadesktop.settings.SYSTEM_DEFAULT
 import app.yumadesktop.settings.SettingsStore
@@ -70,7 +70,7 @@ class AppLanguageTest {
 
     private fun ComposeUiTest.choose(language: String) {
         onNodeWithTag("setting-language").performScrollTo().performClick()
-        waitUntil("menu") { onAllNodes(hasTestTag("setting-language-$language")).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil("menu", 10_000) { onAllNodes(hasTestTag("setting-language-$language")).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("setting-language-$language").performScrollTo().performClick()
     }
 

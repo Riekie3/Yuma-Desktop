@@ -19,7 +19,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import app.yumadesktop.AppContent
 import app.yumadesktop.account.AccountStore
 import app.yumadesktop.account.BrowserRuntime
@@ -131,7 +131,7 @@ class SpotifySettingsUiTest {
             onNodeWithTag("spotify-sign-in").performClick()
             waitForTag("dialog-cancel")
             onNodeWithTag("dialog-cancel").performClick()
-            waitUntil("closed") { signIn.state.value == SignInController.State.Idle }
+            waitUntil("closed", 10_000) { signIn.state.value == SignInController.State.Idle }
 
             // Not a sign-in cookie.
             onNodeWithTag("spotify-paste-cookie").performScrollTo().performClick()
@@ -168,8 +168,8 @@ class SpotifySettingsUiTest {
             shot("spotify-playlists-failed")
             onNodeWithTag("spotify-playlists-retry").performClick()
             waitForTag("spotify-playlists-list")
-            waitUntil("rows") { onAllNodes(hasTestTag("spotify-playlist")).fetchSemanticsNodes().size == 3 }
-            waitUntil("details") { onAllNodes(hasText("by Someone Else  ·  48 songs")).fetchSemanticsNodes().isNotEmpty() }
+            waitUntil("rows", 10_000) { onAllNodes(hasTestTag("spotify-playlist")).fetchSemanticsNodes().size == 3 }
+            waitUntil("details", 10_000) { onAllNodes(hasText("by Someone Else  ·  48 songs")).fetchSemanticsNodes().isNotEmpty() }
             shot("spotify-playlists")
             onNodeWithTag("dialog-confirm").performClick()
 

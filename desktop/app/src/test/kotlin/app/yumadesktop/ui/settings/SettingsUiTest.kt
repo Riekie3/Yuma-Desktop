@@ -30,7 +30,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import app.yumadesktop.AppContent
 import app.yumadesktop.notice.Notice
 import app.yumadesktop.notice.Notices
@@ -85,10 +85,10 @@ class SettingsUiTest {
             assertEquals(Screen.Settings, navigator.current)
             onNodeWithTag("screen-title").assertTextEquals("Settings")
             onNodeWithTag("settings-page-player").performClick()
-            waitUntil("read") { onAllNodes(hasText("Use SponsorBlock")).fetchSemanticsNodes().isNotEmpty() }
+            waitUntil("read", 10_000) { onAllNodes(hasText("Use SponsorBlock")).fetchSemanticsNodes().isNotEmpty() }
             waitForIdle()
             onNodeWithTag("setting-sponsorblock").performScrollTo().assertIsOn().performClick()
-            waitUntil("saved") { saved() == false }
+            waitUntil("saved", 10_000) { saved() == false }
         }
 
     private fun ComposeUiTest.tap(tag: String) = onNodeWithTag(tag).performScrollTo().performClick()
@@ -99,7 +99,7 @@ class SettingsUiTest {
             navigator.navigate(Screen.Settings)
             setContent { AppContent(ThemeSettings(), navigator, settings = settings, notices = notices) }
             onNodeWithTag("settings-page-network").performClick()
-            waitUntil("read") { onAllNodesWithTag("setting-proxy").fetchSemanticsNodes().isNotEmpty() }
+            waitUntil("read", 10_000) { onAllNodesWithTag("setting-proxy").fetchSemanticsNodes().isNotEmpty() }
             tap("setting-proxy")
             tap("proxy-type-SOCKS")
             onNodeWithTag("proxy-host").performScrollTo().performTextInput("10.0.0.1")
@@ -122,8 +122,8 @@ class SettingsUiTest {
                     dnsOn = true,
                     provider = "Quad9",
                 )
-            waitUntil("saved") { saved(NetworkForm::from) == expected }
-            waitUntil("said so") { onAllNodes(hasText("Saved.", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+            waitUntil("saved", 10_000) { saved(NetworkForm::from) == expected }
+            waitUntil("said so", 10_000) { onAllNodes(hasText("Saved.", substring = true)).fetchSemanticsNodes().isNotEmpty() }
 
             // Space typed into a box is text, not play/pause.
             val shot = File("build/screenshots/settings-900.png").apply { parentFile.mkdirs() }
@@ -136,20 +136,20 @@ class SettingsUiTest {
             navigator.navigate(Screen.Settings)
             setContent { AppContent(ThemeSettings(), navigator, settings = settings, notices = notices) }
             onNodeWithTag("settings-page-player").performClick()
-            waitUntil("read") { onAllNodesWithTag("setting-quality-HIGH").fetchSemanticsNodes().isNotEmpty() }
+            waitUntil("read", 10_000) { onAllNodesWithTag("setting-quality-HIGH").fetchSemanticsNodes().isNotEmpty() }
             waitForIdle()
             tap("setting-normalization")
             tap("setting-skip-silence")
             tap("setting-auto-skip")
             tap("setting-quality-HIGH")
             tap("setting-low-data")
-            waitUntil("saved") {
+            waitUntil("saved", 10_000) {
                 saved { p ->
                     p[AudioNormalizationKey] == false && p[SkipSilenceKey] == true && p[AutoSkipNextOnErrorKey] == false &&
                         p[AudioQualityKey] == "HIGH" && p[LowDataModeKey] == true
                 }
             }
-            waitUntil("greyed out") { onAllNodes(hasText("so songs play at low quality", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+            waitUntil("greyed out", 10_000) { onAllNodes(hasText("so songs play at low quality", substring = true)).fetchSemanticsNodes().isNotEmpty() }
             onNodeWithTag("setting-quality-LOW").assertIsNotEnabled()
         }
 
@@ -159,7 +159,7 @@ class SettingsUiTest {
             setContent { AppContent(ThemeSettings(), navigator, settings = settings, notices = notices) }
             waitForIdle()
             notices.show(Notice.SkippedPart(nonMusicOnly = true))
-            waitUntil("shown") { onAllNodes(hasText("Skipped non-music section")).fetchSemanticsNodes().isNotEmpty() }
+            waitUntil("shown", 10_000) { onAllNodes(hasText("Skipped non-music section")).fetchSemanticsNodes().isNotEmpty() }
             onNodeWithTag("notice").assertIsDisplayed()
         }
 }

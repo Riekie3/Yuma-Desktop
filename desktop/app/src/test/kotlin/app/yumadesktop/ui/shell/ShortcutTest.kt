@@ -14,7 +14,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
-import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import app.yumadesktop.AppContent
 import app.yumadesktop.player.FakeEngine
 import app.yumadesktop.player.FakeStreams
@@ -195,14 +195,14 @@ class ShortcutTest {
                 navigator.navigate(Screen.Search)
                 setContent { AppContent(ThemeSettings(), navigator, search, player, shell) }
                 onNodeWithTag("search-box").assertIsFocused()
-                waitUntil("typing") { shell.textFieldFocused }
+                waitUntil("typing", 10_000) { shell.textFieldFocused }
                 onNodeWithTag("search-box").performKeyInput { pressKey(Key.Escape) } // empty box: leave it
-                waitUntil("left") { !shell.textFieldFocused }
+                waitUntil("left", 10_000) { !shell.textFieldFocused }
 
                 onNodeWithTag("search-box").performClick()
-                waitUntil("typing again") { shell.textFieldFocused }
+                waitUntil("typing again", 10_000) { shell.textFieldFocused }
                 runOnIdle { navigator.navigate(Screen.Library) } // the box goes away
-                waitUntil("gone") { !shell.textFieldFocused }
+                waitUntil("gone", 10_000) { !shell.textFieldFocused }
             }
         } finally {
             search.close()
