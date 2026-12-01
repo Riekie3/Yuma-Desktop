@@ -46,8 +46,9 @@ private const val VERY_SLOW_FRAME_MS = 33.4
 /**
  * `-Dyuma.perfScroll=<folder>` turns the mouse wheel over the real window, first on Home and
  * then on a 500-song playlist (made once from searches), and logs how long the frames took
- * (task 5.16). The frame times are also saved to `<folder>/frames-<name>.csv`, with a picture
- * of the window before and after each scroll, which shows that it moved. Use it with
+ * (task 5.16). Each is done twice: the first pass builds the rows and reads their pictures, the
+ * second finds them kept. The frame times are also saved to `<folder>/frames-<name>.csv`, with
+ * pictures of the window before and after the first leg, which show that it moved. Use it with
  * `-Dyuma.dataDir`.
  */
 suspend fun perfScroll(
@@ -68,45 +69,52 @@ suspend fun perfScroll(
     val loaded = withTimeoutOrNull(30_000) { home.feed.first { !it.loading && it.sections.isNotEmpty() } }
     if (loaded == null) Log.w("perf", "Scroll: Home did not load; it is scrolled as it is")
     delay(5_000)
-    scrollThrough("home", folder, wheel, layer, notches = 1, seconds = 15)
+    // Home is short, so it is scrolled down and back several times to keep it moving.
+    scrollThrough("home-first", folder, wheel, layer, steps = 40, legs = 6)
+    delay(3_000)
+    scrollThrough("home-again", folder, wheel, layer, steps = 40, legs = 6)
 
     val playlist = scrollPlaylist(library) ?: return Log.w("perf", "Scroll: no playlist to scroll")
     navigator.navigate(Screen.Playlist(playlist, PLAYLIST_NAME))
     delay(5_000)
-    // The first pass reads the pictures as it goes; the second finds them kept.
-    scrollThrough("playlist-first", folder, wheel, layer, notches = 3, seconds = 25)
+    // One notch at a time, so that 200 turns stay well inside the 500 songs.
+    scrollThrough("playlist-first", folder, wheel, layer, steps = 200, legs = 2)
     delay(3_000)
-    scrollThrough("playlist-again", folder, wheel, layer, notches = 3, seconds = 25)
+    scrollThrough("playlist-again", folder, wheel, layer, steps = 200, legs = 2)
     Log.i("perf", "Scroll: done")
 }
 
-/** Down for half of [seconds] and back up, while every frame's time is noted. */
+/**
+ * [legs] stretches of [steps] wheel turns, down and up by turns, while every frame's time is
+ * noted. The pictures are taken between stretches, so taking them is not counted.
+ */
 private suspend fun scrollThrough(
     name: String,
     folder: File,
     wheel: Component,
     layer: SkiaLayer,
-    notches: Int,
-    seconds: Int,
+    steps: Int,
+    legs: Int,
 ) {
     picture(layer, File(folder, "$name-start.png"))
-    val times = ArrayList<Long>(seconds * 400)
-    coroutineScope {
-        val frames: Job =
-            launch(start = CoroutineStart.UNDISPATCHED) {
-                while (isActive) withFrameNanos { times.add(it) }
-            }
-        val steps = (seconds * 1000 / 2 / WHEEL_EVERY_MS).toInt()
-        for (direction in listOf(1, -1)) {
+    val gaps = ArrayList<Double>(steps * legs * 20)
+    for (leg in 0 until legs) {
+        val direction = if (leg % 2 == 0) 1 else -1
+        val times = ArrayList<Long>(steps * 20)
+        coroutineScope {
+            val frames: Job =
+                launch(start = CoroutineStart.UNDISPATCHED) {
+                    while (isActive) withFrameNanos { times.add(it) }
+                }
             repeat(steps) {
-                turn(wheel, direction * notches)
+                turn(wheel, direction)
                 delay(WHEEL_EVERY_MS)
             }
-            if (direction == 1) picture(layer, File(folder, "$name-down.png"))
+            frames.cancel()
         }
-        frames.cancel()
+        times.zipWithNext { a, b -> gaps.add((b - a) / 1_000_000.0) }
+        if (leg == 0) picture(layer, File(folder, "$name-down.png"))
     }
-    val gaps = times.zipWithNext { a, b -> (b - a) / 1_000_000.0 }
     File(folder, "frames-$name.csv").writeText("ms\n" + gaps.joinToString("\n") { "%.3f".format(java.util.Locale.ROOT, it) })
     if (gaps.isEmpty()) return Log.w("perf", "Scroll $name: no frames")
     val sorted = gaps.sorted()
@@ -136,7 +144,7 @@ private suspend fun scrollThrough(
     )
 }
 
-/** The wheel turned by [notches] over the middle of the page. Only this window gets it. */
+/** The wheel turned by [notches] (down if above zero) over the page. Only this window gets it. */
 private fun turn(
     target: Component,
     notches: Int,

@@ -752,3 +752,13 @@ Repeating the tests in many fresh processes on a busy PC showed the causes.
 - Version 0.3.0, preview notes rewritten for Phases 4 and 5. Same plain zip as before, now about 151 MB (0.2.0: 140 MB), still over the 90 MB installer target (Phase 8).
 - Before publishing: 348 tests passed; the zip, unzipped into an empty folder, played at volume 0 with an empty data folder. Data made by the published 0.2.0 (a like and the queue) was still there in 0.3.0, which showed the first-run setup once, as expected.
 - **Done check passed** after the owner approved: `v0.3.0` was published as a pre-release (tag on 41bf5985), downloaded from GitHub (SHA-256 matched `e2cf13f6…eecf`), unzipped into an empty folder and played with an empty data folder (log PLAYING at 7 s, window minimised, volume 0, so nobody listened). On that first start from the fresh folder the window took 7.7 s to be ready, against about 3 to 4 s in the local runs; the cause was not looked at (task 5.16).
+
+## 5.16 — Performance check #2 (2026-12-01)
+
+Numbers are in PERFORMANCE.md, "Check #2".
+
+- **Java options** in the packaged app and `:app:run`: `-Xmx384m -XX:ParallelGCThreads=4 -XX:ConcGCThreads=1 -XX:TieredStopAtLevel=1`. The app starts about 0.2 to 0.4 s sooner and may use a little less memory (the gain is within the spread between runs); scrolling was not worse. The price: Java's slower, stronger compiler is off, so heavy calculation written in Java would run slower. Audio, drawing and the sign-in browser are not Java. Remove the last option if something turns sluggish, and raise `-Xmx` if the app ever runs out of memory.
+- **Quick-start file (Java class archive): tried and taken out again.** Letting the app write it itself (`-XX:+AutoCreateSharedArchive`) cut later starts from about 3.0 s to 2.0 s (app start to first picture), but the first start of every new copy took 31 to 35 s (4 of 4 runs; 2.9 and 3.1 s without it), because Java builds the file while the app starts. A file made during our build is refused once the folder is somewhere else (Java 21 expects the same full paths). Java's own part alone gave no gain.
+- **For Phase 8:** an installer can build that file once on the user's PC, in its final folder, before the first start. A newer Java may accept moved folders; not checked.
+- **Left over target, deferred by the owner** ("further tuning we can do that later"): start-up, memory while playing, and stutters the first time Home is scrolled.
+- **YouTube bot check during testing.** After a day of automated runs (about 150 songs asked for, plus searches) YouTube asked the signed-out test copy to confirm it is not a bot. The run was stopped and nothing was done to get around it (rule 3). Later checks should ask for less.

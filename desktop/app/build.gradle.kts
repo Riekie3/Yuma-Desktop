@@ -4,7 +4,6 @@ import java.net.URI
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
-import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 
 plugins {
@@ -205,6 +204,16 @@ compose.desktop {
             "--add-opens", "java.desktop/java.awt.peer=ALL-UNNAMED",
             "--add-opens", "java.desktop/sun.awt.windows=ALL-UNNAMED",
         )
+        // Lighter Java (task 5.16, numbers in docs/desktop/PERFORMANCE.md): object memory capped
+        // well above what the app uses (about 50 MB), fewer memory-housekeeping threads, and only
+        // the quick compiler, which starts the app sooner and takes less memory. Raise the cap, or
+        // drop the last option, if the app ever runs short of memory or turns sluggish.
+        jvmArgs(
+            "-Xmx384m",
+            "-XX:ParallelGCThreads=4",
+            "-XX:ConcGCThreads=1",
+            "-XX:TieredStopAtLevel=1",
+        )
         // `./gradlew :app:run -PsmokeTest=8` opens the window and closes it after 8 s.
         providers.gradleProperty("smokeTest").orNull?.let { jvmArgs += "-Dyuma.smokeTest=$it" }
         providers.gradleProperty("smokeShot").orNull?.let { jvmArgs += "-Dyuma.smokeShot=$it" }
@@ -240,54 +249,15 @@ compose.desktop {
     }
 }
 
-// A quicker start and less memory (task 5.16): Java can keep the classes it reads in a ready-made
-// file. The part for Java's own classes is made here. The part for the app's classes is written by
-// the app itself the first time it closes (`app/yuma.jsa`), because Java only accepts that file in
-// the folder it was made in. After the folder is moved, Java ignores the old file and does not write
-// a new one; handling that is still open (docs/desktop/PERFORMANCE.md, 5.16).
-val appFolder = layout.buildDirectory.dir("compose/binaries/main/app/Yuma Desktop")
-
-val classArchive =
-    tasks.register("classArchive") {
-        description = "Prepares the packaged app folder to keep a class archive."
-        group = "distribution"
-        val folder = appFolder
-        doLast {
-            val app = folder.get().asFile
-            val builder = ProcessBuilder(app.resolve("Yuma Desktop.exe").absolutePath)
-            builder.environment()["JAVA_TOOL_OPTIONS"] = "-Xshare:dump" // writes the file and exits
-            builder.redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD)
-            val dump = builder.start()
-            if (!dump.waitFor(5, TimeUnit.MINUTES)) {
-                dump.descendants().forEach { it.destroyForcibly() }
-                dump.destroyForcibly()
-                throw GradleException("Writing Java's class archive did not finish.")
-            }
-            val base = app.resolve("runtime/bin/server/classes.jsa")
-            if (!base.isFile) throw GradleException("Java's class archive was not written: $base")
-            val config = app.resolve("app/Yuma Desktop.cfg")
-            val options =
-                listOf("-XX:+AutoCreateSharedArchive", "-XX:SharedArchiveFile=\$APPDIR\\yuma.jsa")
-                    .map { "java-options=$it" }
-            val lines = config.readLines().filterNot { it in options }
-            val at = lines.indexOf("[JavaOptions]") + 1
-            if (at == 0) throw GradleException("No [JavaOptions] part in $config")
-            config.writeText((lines.take(at) + options + lines.drop(at)).joinToString("\r\n", postfix = "\r\n"))
-        }
-    }
-tasks.matching { it.name == "createDistributable" }.configureEach { finalizedBy(classArchive) }
-classArchive.configure { dependsOn(tasks.matching { it.name == "createDistributable" }) }
-
 // The preview download (task 2.13): the app folder, its notes and the licence in one zip.
 // `./gradlew :app:previewZip` writes build/preview/. The real installer comes in Phase 8.
 tasks.register<Zip>("previewZip") {
     description = "Zips the runnable app folder for a preview release."
     group = "distribution"
-    dependsOn("createDistributable", classArchive)
+    dependsOn("createDistributable")
     archiveFileName = "YumaDesktop-$yumaVersion-preview-windows-x64.zip"
     destinationDirectory = layout.buildDirectory.dir("preview")
     from(layout.buildDirectory.dir("compose/binaries/main/app"))
-    exclude("**/yuma.jsa") // written by a run of the app here; useless in any other folder
     from(layout.projectDirectory.file("../packaging/README.txt")) { into("Yuma Desktop") }
     from(layout.projectDirectory.file("../../LICENSE")) { into("Yuma Desktop") }
 }
