@@ -4,6 +4,7 @@
  */
 package app.yumadesktop.ui.settings
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Icon
@@ -18,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.testTag
-import androidx.compose.foundation.layout.Box
 import app.yumadesktop.lyrics.provider
 import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.arrow_downward
@@ -26,9 +26,17 @@ import app.yumadesktop.resources.arrow_upward
 import app.yumadesktop.resources.desktop_lyrics_order_description
 import app.yumadesktop.resources.desktop_move_down
 import app.yumadesktop.resources.desktop_move_up
+import app.yumadesktop.resources.desktop_preload_queue_lyrics_description
 import app.yumadesktop.resources.lyrics_provider
+import app.yumadesktop.resources.preload_queue_lyrics
+import app.yumadesktop.resources.queue
+import app.yumadesktop.resources.queue_lyrics_preload_count
+import app.yumadesktop.settings.DefaultQueueLyricsPreloadCount
 import app.yumadesktop.settings.LyricsProviderOrderKey
+import app.yumadesktop.settings.MaxQueueLyricsPreloadCount
 import app.yumadesktop.settings.PreferredLyricsProvider
+import app.yumadesktop.settings.PreloadQueueLyricsEnabledKey
+import app.yumadesktop.settings.QueueLyricsPreloadCountKey
 import app.yumadesktop.settings.SettingsStore
 import app.yumadesktop.settings.deserializeLyricsProviderOrder
 import kotlinx.coroutines.flow.map
@@ -40,6 +48,29 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun LyricsSettings(settings: SettingsStore) {
     LyricsProviders(settings)
+    QueueLyrics(settings)
+}
+
+@Composable
+private fun QueueLyrics(settings: SettingsStore) {
+    SettingsSection(stringResource(Res.string.queue))
+    SwitchSetting(
+        settings = settings,
+        key = PreloadQueueLyricsEnabledKey,
+        default = true,
+        title = stringResource(Res.string.preload_queue_lyrics),
+        description = stringResource(Res.string.desktop_preload_queue_lyrics_description),
+        testTag = "lyrics-preload",
+    )
+    if (settings.savedValue(PreloadQueueLyricsEnabledKey, true) != true) return
+    val saved = settings.savedValue(QueueLyricsPreloadCountKey, DefaultQueueLyricsPreloadCount)
+    val scope = rememberCoroutineScope()
+    ChipRow(
+        title = stringResource(Res.string.queue_lyrics_preload_count),
+        choices = (1..MaxQueueLyricsPreloadCount).map { "$it" to "$it" },
+        selected = saved?.toString(),
+        testTag = "lyrics-preload-count",
+    ) { chosen -> scope.launch { settings.set(QueueLyricsPreloadCountKey, chosen.toInt()) } }
 }
 
 @Composable

@@ -193,6 +193,8 @@
     <string name="onboarding_finish">התחל להאזין</string>
     <string name="lyrics_not_found">מילות השיר לא נמצאו</string>
     <string name="refetch">אחזור</string>
+    <string name="preload_queue_lyrics">טעינה מוקדמת של מילות השירים בתור</string>
+    <string name="queue_lyrics_preload_count">מספר שירים לטעינה מראש</string>
     <plurals name="n_time">
         <item quantity="one">פעם אחת</item>
         <item quantity="two">פעמיים</item>

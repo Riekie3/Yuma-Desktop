@@ -167,6 +167,8 @@
     <string name="clear_image_cache_dialog">Ви впевнені, що хочете очистити всю кешовану графіку?</string>
     <string name="lyrics_not_found">Текст пісні не знайдено</string>
     <string name="refetch">Повторити завантаження</string>
+    <string name="preload_queue_lyrics">Завантажувати тексти пісень у черзі завчасно</string>
+    <string name="queue_lyrics_preload_count">Кількість пісень для попереднього завантаження</string>
     <plurals name="n_time">
         <item quantity="one">%1$d раз</item>
         <item quantity="few">%1$d рази</item>

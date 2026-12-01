@@ -215,6 +215,8 @@
     <string name="clear_image_cache_dialog">Sind Sie sicher, dass Sie alle zwischengespeicherten Bilder löschen möchten?</string>
     <string name="lyrics_not_found">Songtext nicht gefunden</string>
     <string name="refetch">Erneut abrufen</string>
+    <string name="preload_queue_lyrics">Songtexte in der Warteschlange laden</string>
+    <string name="queue_lyrics_preload_count">Anzahl der Songs zum Vorausladen</string>
     <plurals name="n_time">
         <item quantity="one">%1$d Mal</item>
         <item quantity="other">%1$d Mal</item>

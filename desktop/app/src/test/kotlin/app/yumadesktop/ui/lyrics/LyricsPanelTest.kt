@@ -13,6 +13,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
@@ -27,6 +28,7 @@ import app.yumadesktop.AppContent
 import app.yumadesktop.data.db.entities.LyricsEntity.Companion.LYRICS_NOT_FOUND
 import app.yumadesktop.library.TestLibrary
 import app.yumadesktop.lyrics.LyricsController
+import app.yumadesktop.lyrics.LyricsPreloader
 import app.yumadesktop.player.FakeEngine
 import app.yumadesktop.player.FakeStreams
 import app.yumadesktop.player.PlayerController
@@ -36,6 +38,7 @@ import app.yumadesktop.ui.shell.Navigator
 import app.yumadesktop.ui.shell.ShellState
 import app.yumadesktop.ui.shell.handleShortcut
 import app.yumadesktop.ui.theme.ThemeSettings
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -238,6 +241,26 @@ class LyricsPanelTest {
             assertEquals(listOf(false, true), askedAgain.toList())
         }
     }
+
+    @Test
+    fun theNextSongsLyricsAreThereAtOnce() =
+        window {
+            waitFor("lyrics-line-0")
+            val preloader = LyricsPreloader(player, saved.settings, lyrics, settleMillis = 0)
+            preloader.use {
+                answer = "[00:01.00]Words of the second song"
+                val second = Track(id = "second", title = "Another Song", artists = "The Examples", durationSeconds = 100)
+                player.queue.add(listOf(second))
+                waitUntil("fetched ahead", 10_000) { askedAgain.size == 2 }
+                waitUntil("saved", 10_000) { runBlocking { saved.database.getLyricsById("second") != null } }
+
+                player.next()
+                waitForIdle()
+                onNodeWithTag("lyrics-loading").assertDoesNotExist()
+                onNodeWithTag("lyrics-line-0").assertTextEquals("Words of the second song")
+                assertEquals("nothing more was asked", 2, askedAgain.size)
+            }
+        }
 
     @Test
     fun ctrlLOpensAndClosesTheLyricsAlsoInASmallWindow() =

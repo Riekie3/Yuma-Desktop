@@ -130,6 +130,8 @@
     <string name="clear_image_cache">تصویراتی کیش کو صاف کریں</string>
     <string name="lyrics_not_found">بول نہ مل سکے</string>
     <string name="refetch">دوبارہ لائیں</string>
+    <string name="preload_queue_lyrics">قطار کے بول کو پہلے سے لادیں</string>
+    <string name="queue_lyrics_preload_count">پہلے سے لادے جانے والے گیت کی تعداد</string>
     <plurals name="n_week">
         <item quantity="one">%1$d ہفتہ</item>
         <item quantity="other">%1$d ہفتے</item>

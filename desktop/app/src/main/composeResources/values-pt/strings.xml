@@ -227,6 +227,8 @@
     <string name="about_contributors">Contribuidores</string>
     <string name="lyrics_not_found">Letra não encontrada</string>
     <string name="refetch">Buscar novamente</string>
+    <string name="preload_queue_lyrics">Pré-carregar letras da fila</string>
+    <string name="queue_lyrics_preload_count">Número de músicas para pré-carregar</string>
     <plurals name="n_time">
         <item quantity="one">%1$d vez</item>
         <item quantity="many">%1$d vezes</item>

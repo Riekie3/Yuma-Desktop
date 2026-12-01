@@ -24,6 +24,7 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import app.yumadesktop.lyrics.LocalLyrics
 import app.yumadesktop.lyrics.LyricsController
+import app.yumadesktop.lyrics.LyricsPreloader
 import app.yumadesktop.di.appModules
 import app.yumadesktop.history.HistoryRecorder
 import app.yumadesktop.library.Library
@@ -452,6 +453,7 @@ fun main() {
                 history = koin.get<HistoryRecorder>() // records what is played from now on
                 savedQueue = koin.get<QueuePersistence>() // brings the last queue back, paused
                 koin.get<BlockedArtistEvictor>() // keeps blocked artists out of the queue
+                koin.get<LyricsPreloader>() // fetches the next songs' lyrics once music plays
                 sync = koin.get<SyncController>()
                 signIn = koin.get<SignInController>()
                 launch(Dispatchers.IO) { runCatching { koin.get<BrowserRuntime>().removeLeftovers() } }

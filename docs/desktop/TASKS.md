@@ -246,8 +246,9 @@ General rule for every screen: copy the composable from `A/ui/screens/<name>/`, 
 - [x] **6.2 Lyrics screen** — synced scrolling, click a line to seek, auto-scroll that pauses when the user scrolls, Ctrl+L toggle.
   **Done check:** lines highlight in time; click-to-seek works.
   ↳ Timed lines light up and follow the song; click seeks; own scrolling pauses following for 5 s; Ctrl+L. Checked with screen tests (stand-in player), 376 tests pass.
-- [ ] **6.3 Lyrics preloading** — `LyricsPreloadManager` for the next N queue songs (`QueueLyricsPreloadCount`).
+- [x] **6.3 Lyrics preloading** — `LyricsPreloadManager` for the next N queue songs (`QueueLyricsPreloadCount`).
   **Done check:** the next song's lyrics appear instantly on skip.
+  ↳ Next 3 songs' lyrics fetched while playing (setting 1-10, off in low data mode); screen test: after Next they show at once. All tests pass.
 - [ ] **6.4 Romanization** — port `A/lyrics/language/Romanizer.kt` (kuromoji for Japanese, Korean, Chinese, Hindi), per-language toggles.
   **Done check:** a Japanese song shows romaji under each line.
 - [ ] **6.5 Built-in translator** — port `LyricsTranslator`/`LyricsTranslationUseCase` (non-AI translator only), target language setting.

@@ -216,6 +216,8 @@
     <string name="clear_image_cache_dialog">Apakah Kowe yakin ingin menghapus semua gambar yang di-cache?</string>
     <string name="lyrics_not_found">Lirik tidak ditemukan</string>
     <string name="refetch">Ambil kembali</string>
+    <string name="preload_queue_lyrics">Pramuat lirik di antrian</string>
+    <string name="queue_lyrics_preload_count">Jumlah lagu yang akan dimuat sebelumnya</string>
     <plurals name="n_time">
         <item quantity="other">%1$d kali</item>
     </plurals>

@@ -18,6 +18,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private const val TAG = "lyrics"
@@ -71,6 +72,16 @@ class LyricsController(
             load(track, state, askAgain = false)
             state.asStateFlow()
         }
+
+    /**
+     * Loads the lyrics of [track] ahead of time and returns when that is done. "Nothing found" is
+     * forgotten again, so that the song is asked about once more when it plays.
+     */
+    suspend fun preload(track: Track) {
+        val new = synchronized(songs) { track.id !in songs }
+        val loaded = lyrics(track).first { it != SongLyrics.Loading }
+        if (new && loaded == SongLyrics.NotFound) synchronized(songs) { songs.remove(track.id) }
+    }
 
     /** Asks the providers again, also when lyrics are saved already. */
     fun searchAgain(track: Track) {

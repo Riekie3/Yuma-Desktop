@@ -227,6 +227,8 @@
     <string name="about_contributors">기여자 목록</string>
     <string name="lyrics_not_found">가사를 찾을 수 없습니다</string>
     <string name="refetch">다시 가져오기</string>
+    <string name="preload_queue_lyrics">대기열 가사 미리 로드</string>
+    <string name="queue_lyrics_preload_count">미리 로드할 노래 수</string>
     <plurals name="n_time">
         <item quantity="other">%1$d회</item>
     </plurals>

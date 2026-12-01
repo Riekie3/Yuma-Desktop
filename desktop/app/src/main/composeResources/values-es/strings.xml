@@ -247,6 +247,8 @@
     <string name="about_contributors">Colaboradores</string>
     <string name="lyrics_not_found">Letras no encontradas</string>
     <string name="refetch">Volver a buscar</string>
+    <string name="preload_queue_lyrics">Cargar previamente la letra de la canción</string>
+    <string name="queue_lyrics_preload_count">Número de canciones que se van a precargar</string>
     <plurals name="n_time">
         <item quantity="one">%1$d vez</item>
         <item quantity="many">%1$d veces</item>

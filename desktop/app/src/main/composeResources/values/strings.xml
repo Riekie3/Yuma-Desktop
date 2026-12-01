@@ -499,6 +499,9 @@
     <string name="lyrics_not_found">Lyrics not found</string>
     <string name="refetch">Refetch</string>
     <string name="desktop_lyrics_follow">Follow the song</string>
+    <string name="preload_queue_lyrics">Preload queue lyrics</string>
+    <string name="queue_lyrics_preload_count">Number of songs to preload</string>
+    <string name="desktop_preload_queue_lyrics_description">Gets the lyrics of the next songs while music plays, so they show at once. Not in low data mode.</string>
     <string name="desktop_lyrics_order_description">All providers switched on are asked at once. Word-by-word lyrics win over line-by-line ones; among equals, the one higher in this list is used.</string>
     <string name="desktop_move_up">Move up</string>
     <string name="desktop_move_down">Move down</string>

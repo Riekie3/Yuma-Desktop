@@ -252,6 +252,8 @@
     <string name="lyrics_provider">Penyedia lirik</string>
     <string name="lyrics_not_found">Lirik tidak ditemukan</string>
     <string name="refetch">Muat ulang</string>
+    <string name="preload_queue_lyrics">Pramuat lirik antrean</string>
+    <string name="queue_lyrics_preload_count">Jumlah lagu yang dipramuat</string>
     <plurals name="n_time">
         <item quantity="other">%1$d kali</item>
     </plurals>

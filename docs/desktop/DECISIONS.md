@@ -778,3 +778,9 @@ Numbers are in PERFORMANCE.md, "Check #2".
 - Lyrics come from the database, or from the providers and are then saved there. The last 30 songs stay ready in memory.
 - Differences from Android: "nothing found" is not written to the database, so a provider that was down or a computer that was offline does not leave a song without lyrics for good (it is asked again after a restart, or with Retry). Before the first line starts, no line is lit. Lines light up whole; word-by-word highlighting is not part of this task. There is no per-song time offset or manual provider choice yet.
 - **Done check:** screen tests with a stand-in player and made-up lyrics (not a real song): the lit line changes with the position, the list follows, a click seeks to the line's time, scrolling pauses the following for 5 seconds, Ctrl+L opens and closes. Pictures at 1400 and 900 wide were checked. All 376 tests pass.
+
+## 6.3 — Lyrics preloading (2026-12-01)
+
+- While music plays, the lyrics of the next songs in the queue (3 unless changed) are fetched one after the other and saved. Settings > Lyrics switches this off or sets the number (1 to 10). The setting names are Android's.
+- Differences from Android: nothing is fetched before music has played once (a queue brought back at the start asks nothing); the queue must stay unchanged for 1.5 seconds, so skipping through songs does not start searches; "nothing found" ahead of time is forgotten, so the song is asked about again when it plays. Low data mode stops preloading. No "is there a network" check.
+- **Done check:** screen test with a stand-in player and made-up lyrics: the next song's lyrics were fetched while the first played, and after Next they showed at once, with no loading circle and no further question to the providers.

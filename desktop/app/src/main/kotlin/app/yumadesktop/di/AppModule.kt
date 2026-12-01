@@ -7,6 +7,7 @@ package app.yumadesktop.di
 import app.yumadesktop.lyrics.LyricsController
 import app.yumadesktop.lyrics.LyricsHelper
 import app.yumadesktop.lyrics.LyricsHttp
+import app.yumadesktop.lyrics.LyricsPreloader
 import app.yumadesktop.account.AccountStore
 import app.yumadesktop.account.BrowserRuntime
 import app.yumadesktop.account.SignInController
@@ -250,6 +251,7 @@ private fun lyricsModule() =
             LyricsHelper(get(), beforeAsking = http::prepare)
         }
         single { LyricsController(get<MusicDatabase>(), get<LyricsHelper>()) } withOptions { onClose { it?.close() } }
+        single { LyricsPreloader(get<PlayerController>(), get(), get()) } withOptions { onClose { it?.close() } }
     }
 
 private fun sponsorBlockModule() =

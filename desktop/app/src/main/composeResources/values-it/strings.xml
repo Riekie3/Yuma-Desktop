@@ -252,6 +252,8 @@
     <string name="lyrics_provider">Provider dei testi</string>
     <string name="lyrics_not_found">Testo non trovato</string>
     <string name="refetch">Ricarica</string>
+    <string name="preload_queue_lyrics">Precarica coda dei testi</string>
+    <string name="queue_lyrics_preload_count">Numero di brani da precaricare</string>
     <plurals name="n_time">
         <item quantity="one">%1$d volta</item>
         <item quantity="many">%1$d volte</item>

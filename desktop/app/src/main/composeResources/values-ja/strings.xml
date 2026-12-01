@@ -250,6 +250,8 @@
     <string name="about_contributors">貢献者</string>
     <string name="lyrics_not_found">歌詞が見つかりません</string>
     <string name="refetch">再取得</string>
+    <string name="preload_queue_lyrics">キューの歌詞をプリロード</string>
+    <string name="queue_lyrics_preload_count">プリロードする曲数</string>
     <plurals name="n_time">
         <item quantity="one">%1$d回</item>
         <item quantity="other">%1$d回</item>

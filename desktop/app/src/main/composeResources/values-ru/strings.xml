@@ -212,6 +212,8 @@
     <string name="lyrics_provider">Источник текста</string>
     <string name="lyrics_not_found">Текст песни не найден</string>
     <string name="refetch">Обновить данные</string>
+    <string name="preload_queue_lyrics">Предварительная загрузка текста песен в очереди</string>
+    <string name="queue_lyrics_preload_count">Количество песен для предварительной загрузки</string>
     <plurals name="n_time">
         <item quantity="one">%1$d раз</item>
         <item quantity="few">%1$d раза</item>

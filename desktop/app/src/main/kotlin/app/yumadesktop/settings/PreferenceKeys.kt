@@ -102,6 +102,12 @@ val EnableLrcLibKey = booleanPreferencesKey("enableLrclib")
 val EnableKugouKey = booleanPreferencesKey("enableKugou")
 val EnableSimpMusicLyricsKey = booleanPreferencesKey("enableSimpMusicLyrics")
 val EnableUnisonLyricsKey = booleanPreferencesKey("enableUnisonLyrics")
+
+/** Get the lyrics of the next songs in the queue ahead of time (task 6.3). */
+val PreloadQueueLyricsEnabledKey = booleanPreferencesKey("preload_queue_lyrics_enabled")
+val QueueLyricsPreloadCountKey = intPreferencesKey("queue_lyrics_preload_count")
+const val DefaultQueueLyricsPreloadCount = 3
+const val MaxQueueLyricsPreloadCount = 10
 val LyricsProviderOrderKey = stringPreferencesKey("lyricsProviderOrder")
 
 enum class PreferredLyricsProvider {
