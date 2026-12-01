@@ -178,8 +178,9 @@ Rules: `/CLAUDE.md`. Why each choice was made: `DESKTOP-PLAN.md`.
 - [x] **4.5 Like/add sync back to YTM** — liking or adding to a synced playlist updates YouTube Music.
   **Done check:** like on desktop → appears liked on the YTM website.
   ↳ 2026-12-01: likes and synced-playlist add/remove are sent. Done check: the owner liked a song on desktop and confirmed it on the website; the app noted the like 2 s after it. Add/remove on your own playlists was blocked by the read-only mark (fixed; the owner then added a song to their own playlist and it worked; removing is tested with a made-up account only). See DECISIONS.md "4.5".
-- [ ] **4.6 Spotify login** [Opus] — port the `spotifycore` session flow (`sp_dc` cookie) via KCEF; show the Spotify account in Settings.
+- [x] **4.6 Spotify login** [Opus] — port the `spotifycore` session flow (`sp_dc` cookie) via KCEF; show the Spotify account in Settings.
   **Done check:** Spotify account name shows; Spotify playlists list loads.
+  ↳ 2026-12-01: Spotify sign-in in Settings (built-in browser, or paste sp_dc), saved encrypted. Done check: the owner signed in to their own Spotify in the packaged app; their name showed and their playlists list loaded. See DECISIONS.md "4.6".
 - [ ] **4.7 Import Android backup** [Opus] — the Android backup is a zip with `settings.xml` + DB files (`A/storage/BackupRestoreViewModel.kt`). Import: copy the DB in (same schema, 3.1; run Room migrations if the version is older), map settings by key name, skip keys for dropped features and **never import tokens/cookies we don't use**. Make a backup of the current desktop DB first.
   **Done check:** a real Android backup (from the owner [Owner]) imports; songs, playlists and likes appear.
 
