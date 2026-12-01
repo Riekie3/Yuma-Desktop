@@ -32,7 +32,8 @@ internal suspend fun smokeKeys(
     fun state() =
         "playing=${player.state.value.showsPause} pos=${player.positionMs.value / 1000}s " +
             "vol=${(player.volume.value * 100).toInt()} song=${player.queue.state.value.currentIndex} " +
-            "queueOpen=${shell.queueOpen} page=${navigator.current.key} typing=${shell.textFieldFocused}"
+            "queueOpen=${shell.queueOpen} playerOpen=${shell.playerOpen} page=${navigator.current.key} " +
+            "typing=${shell.textFieldFocused}"
 
     suspend fun press(
         name: String,
@@ -52,7 +53,10 @@ internal suspend fun smokeKeys(
         Log.i("keys", "$name | before: $before | after: ${state()}")
     }
 
-    player.setVolume(0.2f) // low: this check may be heard
+    // -Dyuma.smokeQuiet: silent, with the window moved off the screen.
+    val quiet = System.getProperty("yuma.smokeQuiet") != null
+    if (quiet) SwingUtilities.invokeLater { (window as? java.awt.Window)?.setLocation(-30_000, 0) }
+    player.setVolume(if (quiet) 0f else 0.2f) // low: this check may be heard
     delay(4_000)
     press("Space", KeyEvent.VK_SPACE)
     press("Space again", KeyEvent.VK_SPACE)
@@ -66,6 +70,8 @@ internal suspend fun smokeKeys(
     press("Ctrl+Q again", KeyEvent.VK_Q, ctrl = true)
     press("Ctrl+L", KeyEvent.VK_L, ctrl = true)
     press("Ctrl+L again", KeyEvent.VK_L, ctrl = true)
+    press("Ctrl+L for the player", KeyEvent.VK_L, ctrl = true)
+    press("Escape closes the player", KeyEvent.VK_ESCAPE)
     press("Ctrl+F", KeyEvent.VK_F, ctrl = true)
     press("Space while typing", KeyEvent.VK_SPACE)
     press("Up while typing", KeyEvent.VK_UP, wait = 300)

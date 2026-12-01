@@ -204,8 +204,9 @@ General rule for every screen: copy the composable from `A/ui/screens/<name>/`, 
 - [x] **5.5 Playlist** — `playlist/` (YTM + local + Spotify playlists; edit for own playlists).
   **Done check:** open, play, edit an own playlist.
   ↳ Opened a real playlist from search, played all 104 songs and saved it (one of five runs failed at playback: YouTube refused a stream request). Editing an own playlist (remove, rename, reorder) checked with a made-up account; not yet tried on a real one. 302 tests pass.
-- [ ] **5.6 Full player** — opens from the bar: big cover/blur background, controls, and **lyrics + queue side by side** on wide windows.
+- [x] **5.6 Full player** — opens from the bar: big cover/blur background, controls, and **lyrics + queue side by side** on wide windows.
   **Done check:** screenshot at 1400 px; Esc closes it.
+  ↳ Opens from the bar; at 1400 px the cover and controls, lyrics (placeholder until Phase 6) and queue sit side by side over the blurred cover (screenshot checked, offline with a drawn cover). In the real window Ctrl+L opened it and Esc closed it. 306 tests pass.
 - [ ] **5.7 Right-click menus** — on every song/album/artist/playlist row: play next, add to queue, add to playlist, like, go to artist/album, share link (copy), block artist.
   **Done check:** menu works on search, library and playlist rows.
 - [ ] **5.8 Library (full)** — `library/` port replacing 3.5's basic version, including YTM + Spotify sections and tags.

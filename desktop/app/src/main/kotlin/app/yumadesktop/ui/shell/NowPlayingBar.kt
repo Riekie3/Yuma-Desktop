@@ -5,6 +5,7 @@
 package app.yumadesktop.ui.shell
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +46,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.yumadesktop.player.PlaybackProblem
 import app.yumadesktop.player.PlaybackStatus
@@ -67,6 +69,8 @@ import app.yumadesktop.resources.widget_previous
 import app.yumadesktop.resources.desktop_seek
 import app.yumadesktop.resources.desktop_shuffle_on
 import app.yumadesktop.resources.desktop_unmute
+import app.yumadesktop.resources.expand_less
+import app.yumadesktop.resources.now_playing
 import app.yumadesktop.resources.next
 import app.yumadesktop.resources.pause
 import app.yumadesktop.resources.play
@@ -105,6 +109,7 @@ fun NowPlayingBar(
     queueOpen: Boolean = false,
     onToggleQueue: () -> Unit = {},
     sleepTimer: SleepTimer? = null,
+    onOpenPlayer: () -> Unit = {},
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -116,7 +121,7 @@ fun NowPlayingBar(
                 if (player == null) {
                     SongInfo(null, null, Modifier.weight(1f))
                 } else {
-                    PlayerControls(player, queueOpen, onToggleQueue, sleepTimer)
+                    PlayerControls(player, queueOpen, onToggleQueue, sleepTimer, onOpenPlayer)
                 }
             }
         }
@@ -129,46 +134,17 @@ private fun RowScope.PlayerControls(
     queueOpen: Boolean,
     onToggleQueue: () -> Unit,
     sleepTimer: SleepTimer?,
+    onOpenPlayer: () -> Unit,
 ) {
     val state by player.state.collectAsState()
     val songs by player.queue.state.collectAsState()
     val current = songs.current
 
-    SongInfo(songs, state.problem, Modifier.weight(1f))
+    SongInfo(songs, state.problem, Modifier.weight(1f), onOpenPlayer)
 
     Box(Modifier.weight(1.6f).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 640.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                ToggleButton(
-                    icon = Res.drawable.shuffle,
-                    label = if (songs.shuffled) Res.string.desktop_shuffle_on else Res.string.shuffle,
-                    active = songs.shuffled,
-                    testTag = "shuffle",
-                    onClick = player.queue::toggleShuffle,
-                )
-                BarButton(Res.drawable.skip_previous, Res.string.widget_previous, "previous", current != null) {
-                    player.previous()
-                }
-                PlayButton(
-                    showsPause = state.showsPause,
-                    loading = state.status == PlaybackStatus.LOADING || state.status == PlaybackStatus.BUFFERING,
-                    enabled = current != null,
-                    onClick = { player.togglePlayPause() },
-                )
-                BarButton(Res.drawable.skip_next, Res.string.next, "next", songs.hasNext) { player.next() }
-                ToggleButton(
-                    icon = if (songs.repeat == RepeatMode.ONE) Res.drawable.repeat_one else Res.drawable.repeat,
-                    label =
-                        when (songs.repeat) {
-                            RepeatMode.OFF -> Res.string.repeat_mode_off
-                            RepeatMode.ALL -> Res.string.repeat_mode_all
-                            RepeatMode.ONE -> Res.string.repeat_mode_one
-                        },
-                    active = songs.repeat != RepeatMode.OFF,
-                    testTag = "repeat",
-                    onClick = player.queue::cycleRepeat,
-                )
-            }
+            TransportRow(player)
             SeekRow(player, enabled = current != null && state.status != PlaybackStatus.LOADING)
         }
     }
@@ -183,7 +159,63 @@ private fun RowScope.PlayerControls(
             testTag = "queue-toggle",
             onClick = onToggleQueue,
         )
+        ToggleButton(
+            icon = Res.drawable.expand_less,
+            label = Res.string.now_playing,
+            active = false,
+            testTag = "open-player",
+            onClick = onOpenPlayer,
+        )
         VolumeControl(player)
+    }
+}
+
+/** Shuffle, previous, play, next and repeat; [large] for the full player. */
+@Composable
+internal fun TransportRow(
+    player: PlayerController,
+    large: Boolean = false,
+    tagPrefix: String = "",
+) {
+    val state by player.state.collectAsState()
+    val songs by player.queue.state.collectAsState()
+    val current = songs.current
+    val button = if (large) 48.dp else 36.dp
+
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (large) 12.dp else 4.dp)) {
+        ToggleButton(
+            icon = Res.drawable.shuffle,
+            label = if (songs.shuffled) Res.string.desktop_shuffle_on else Res.string.shuffle,
+            active = songs.shuffled,
+            testTag = "${tagPrefix}shuffle",
+            onClick = player.queue::toggleShuffle,
+            size = button,
+        )
+        BarButton(Res.drawable.skip_previous, Res.string.widget_previous, "${tagPrefix}previous", current != null, button) {
+            player.previous()
+        }
+        PlayButton(
+            showsPause = state.showsPause,
+            loading = state.status == PlaybackStatus.LOADING || state.status == PlaybackStatus.BUFFERING,
+            enabled = current != null,
+            onClick = { player.togglePlayPause() },
+            size = if (large) 64.dp else 40.dp,
+            tagPrefix = tagPrefix,
+        )
+        BarButton(Res.drawable.skip_next, Res.string.next, "${tagPrefix}next", songs.hasNext, button) { player.next() }
+        ToggleButton(
+            icon = if (songs.repeat == RepeatMode.ONE) Res.drawable.repeat_one else Res.drawable.repeat,
+            label =
+                when (songs.repeat) {
+                    RepeatMode.OFF -> Res.string.repeat_mode_off
+                    RepeatMode.ALL -> Res.string.repeat_mode_all
+                    RepeatMode.ONE -> Res.string.repeat_mode_one
+                },
+            active = songs.repeat != RepeatMode.OFF,
+            testTag = "${tagPrefix}repeat",
+            onClick = player.queue::cycleRepeat,
+            size = button,
+        )
     }
 }
 
@@ -192,11 +224,19 @@ private fun SongInfo(
     songs: QueueState?,
     problem: PlaybackProblem?,
     modifier: Modifier,
+    onOpenPlayer: () -> Unit = {},
 ) {
     val secondary = LocalYumaColors.current.textSecondary
     val track = songs?.current?.track
+    // The cover and the names open the full player.
+    val opens =
+        if (track == null) {
+            Modifier
+        } else {
+            Modifier.clip(MaterialTheme.shapes.small).pointerHoverIcon(PointerIcon.Hand).clickable(onClick = onOpenPlayer)
+        }
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        SongArtwork(track?.thumbnailUrl, 56.dp)
+        SongArtwork(track?.thumbnailUrl, 56.dp, opens.testTag("bar-cover"))
         Spacer(Modifier.width(12.dp))
         if (track == null) {
             Text(
@@ -212,7 +252,8 @@ private fun SongInfo(
                     style = MaterialTheme.typography.bodyLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.testTag("playing-title"),
+                    // On the text itself: a clickable column would swallow the texts' own names.
+                    modifier = opens.testTag("playing-title"),
                 )
                 if (problem == null) {
                     Text(
@@ -240,7 +281,7 @@ private fun SongInfo(
     }
 }
 
-private val PlaybackProblem.message: StringResource
+internal val PlaybackProblem.message: StringResource
     get() =
         when (this) {
             PlaybackProblem.BOT_CHECK -> Res.string.desktop_error_bot_check
@@ -257,24 +298,27 @@ private fun PlayButton(
     loading: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
+    size: Dp,
+    tagPrefix: String,
 ) {
     val loadingLabel = stringResource(Res.string.desktop_loading_song)
-    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size + 8.dp), contentAlignment = Alignment.Center) {
         FilledIconButton(
             onClick = onClick,
             enabled = enabled,
-            modifier = Modifier.size(40.dp).pointerHoverIcon(PointerIcon.Hand).testTag("play-pause"),
+            modifier = Modifier.size(size).pointerHoverIcon(PointerIcon.Hand).testTag("${tagPrefix}play-pause"),
         ) {
             Icon(
                 painterResource(if (showsPause) Res.drawable.pause else Res.drawable.play),
                 contentDescription = stringResource(if (showsPause) Res.string.widget_pause else Res.string.play),
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(size * 0.6f),
             )
         }
         if (loading) {
             CircularProgressIndicator(
                 strokeWidth = 2.dp,
-                modifier = Modifier.size(48.dp).testTag("playback-loading").semantics { contentDescription = loadingLabel },
+                modifier =
+                    Modifier.size(size + 8.dp).testTag("${tagPrefix}playback-loading").semantics { contentDescription = loadingLabel },
             )
         }
     }
@@ -286,14 +330,15 @@ private fun BarButton(
     label: StringResource,
     testTag: String,
     enabled: Boolean,
+    size: Dp,
     onClick: () -> Unit,
 ) {
     IconButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.size(36.dp).pointerHoverIcon(PointerIcon.Hand).testTag(testTag),
+        modifier = Modifier.size(size).pointerHoverIcon(PointerIcon.Hand).testTag(testTag),
     ) {
-        Icon(painterResource(icon), contentDescription = stringResource(label), modifier = Modifier.size(24.dp))
+        Icon(painterResource(icon), contentDescription = stringResource(label), modifier = Modifier.size(size * 2 / 3))
     }
 }
 
@@ -305,21 +350,23 @@ private fun ToggleButton(
     active: Boolean,
     testTag: String,
     onClick: () -> Unit,
+    size: Dp = 36.dp,
 ) {
-    IconButton(onClick = onClick, modifier = Modifier.size(36.dp).pointerHoverIcon(PointerIcon.Hand).testTag(testTag)) {
+    IconButton(onClick = onClick, modifier = Modifier.size(size).pointerHoverIcon(PointerIcon.Hand).testTag(testTag)) {
         Icon(
             painterResource(icon),
             contentDescription = stringResource(label),
             tint = if (active) MaterialTheme.colorScheme.primary else LocalYumaColors.current.textSecondary,
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(size * 0.55f),
         )
     }
 }
 
 @Composable
-private fun SeekRow(
+internal fun SeekRow(
     player: PlayerController,
     enabled: Boolean,
+    tagPrefix: String = "",
 ) {
     val position by
         remember(player) { player.positionMs.map { it - it % PositionStepMs }.distinctUntilChanged() }
@@ -332,7 +379,7 @@ private fun SeekRow(
     val shown = drag?.let { (it * length).toLong() } ?: position
 
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        TimeLabel(shown, "position", TextAlign.End)
+        TimeLabel(shown, "${tagPrefix}position", TextAlign.End)
         CompactSlider(
             value = fraction,
             enabled = enabled && length > 0,
@@ -342,9 +389,9 @@ private fun SeekRow(
                 drag?.let { player.seekTo((it * length).toLong()) }
                 drag = null
             },
-            modifier = Modifier.weight(1f).padding(horizontal = 8.dp).testTag("seek-slider"),
+            modifier = Modifier.weight(1f).padding(horizontal = 8.dp).testTag("${tagPrefix}seek-slider"),
         )
-        TimeLabel(length, "duration", TextAlign.Start)
+        TimeLabel(length, "${tagPrefix}duration", TextAlign.Start)
     }
 }
 
@@ -365,12 +412,15 @@ private fun TimeLabel(
 }
 
 @Composable
-private fun RowScope.VolumeControl(player: PlayerController) {
+internal fun RowScope.VolumeControl(
+    player: PlayerController,
+    tagPrefix: String = "",
+) {
     val volume by player.volume.collectAsState()
     val muted = volume <= 0f
     IconButton(
         onClick = { player.toggleMute() },
-        modifier = Modifier.size(36.dp).pointerHoverIcon(PointerIcon.Hand).testTag("mute"),
+        modifier = Modifier.size(36.dp).pointerHoverIcon(PointerIcon.Hand).testTag("${tagPrefix}mute"),
     ) {
         Icon(
             painterResource(if (muted) Res.drawable.volume_off else Res.drawable.volume_up),
@@ -385,7 +435,7 @@ private fun RowScope.VolumeControl(player: PlayerController) {
         label = stringResource(Res.string.volume),
         onValueChange = { player.setVolume(it) },
         // Shorter in a narrow window, so the buttons always fit.
-        modifier = Modifier.weight(1f, fill = false).widthIn(max = 110.dp).testTag("volume-slider"),
+        modifier = Modifier.weight(1f, fill = false).widthIn(max = 110.dp).testTag("${tagPrefix}volume-slider"),
     )
 }
 

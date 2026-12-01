@@ -42,6 +42,7 @@ import app.yumadesktop.player.Track
 import app.yumadesktop.player.toTrack
 import app.yumadesktop.search.SearchController
 import app.yumadesktop.search.SearchScreen
+import app.yumadesktop.settings.DarkMode
 import app.yumadesktop.settings.SettingsStore
 import app.yumadesktop.sponsorblock.SponsorBlockSkipper
 import app.yumadesktop.sync.SyncController
@@ -51,6 +52,7 @@ import app.yumadesktop.ui.items.LocalOnline
 import app.yumadesktop.ui.items.Online
 import app.yumadesktop.ui.online.OnlineScreens
 import app.yumadesktop.ui.online.isOnline
+import app.yumadesktop.ui.player.FullPlayer
 import app.yumadesktop.ui.language.AppLanguages
 import app.yumadesktop.ui.language.InAppLanguage
 import app.yumadesktop.ui.home.HomeScreen
@@ -69,6 +71,7 @@ import app.yumadesktop.ui.shell.Navigator
 import app.yumadesktop.ui.shell.PlaceholderScreen
 import app.yumadesktop.ui.shell.Screen
 import app.yumadesktop.ui.shell.ShellState
+import app.yumadesktop.ui.shell.handleEscape
 import app.yumadesktop.ui.shell.handleShortcut
 import app.yumadesktop.ui.theme.DefaultThemeColor
 import app.yumadesktop.ui.theme.ThemeSettings
@@ -153,7 +156,8 @@ fun AppContent(
     // Outside the language switch, so that an open dialog's state outlives it.
     val dialogs = remember { LibraryDialogState() }
     InAppLanguage(theme.language) {
-        YumaTheme(theme, seed = themeSeed(theme, player)) {
+        val seed = themeSeed(theme, player)
+        YumaTheme(theme, seed = seed) {
             CompositionLocalProvider(
                 LocalLibrary provides library,
                 LocalLibraryDialogs provides dialogs,
@@ -169,6 +173,15 @@ fun AppContent(
                     shell = shell,
                     notices = notices,
                     sleepTimer = sleepTimer,
+                    fullPlayer =
+                        player?.let { controller ->
+                            {
+                                // Always dark: it lies over the darkened cover.
+                                YumaTheme(theme.copy(darkMode = DarkMode.ON, pureBlack = false), seed = seed) {
+                                    FullPlayer(controller, shell, sleepTimer, navigator::navigate)
+                                }
+                            }
+                        },
                 ) { screen ->
                     when {
                         screen == Screen.Home && library != null ->
@@ -353,6 +366,7 @@ fun main() {
             title = APP_NAME,
             state = state,
             onPreviewKeyEvent = { handleShortcut(it, navigator, search::requestFocus, shell::toggleQueue, player, shell) },
+            onKeyEvent = { handleEscape(it, shell) },
         ) {
             window.minimumSize = java.awt.Dimension(900, 600)
             val theme by remember { settings.themeSettings }.collectAsState(initialTheme)

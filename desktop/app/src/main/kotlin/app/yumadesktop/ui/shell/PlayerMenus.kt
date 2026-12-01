@@ -52,14 +52,17 @@ private val SleepMinutes = listOf(15, 30, 45, 60)
 internal fun speedLabel(speed: Float): String = speed.toString().removeSuffix(".0") + "×"
 
 @Composable
-internal fun SpeedButton(player: PlayerController) {
+internal fun SpeedButton(
+    player: PlayerController,
+    tagPrefix: String = "",
+) {
     val speed by player.speed.collectAsState()
     var open by remember { mutableStateOf(false) }
     val title = stringResource(Res.string.playback_speed_label)
     Box {
         IconButton(
             onClick = { open = true },
-            modifier = Modifier.size(36.dp).pointerHoverIcon(PointerIcon.Hand).testTag("speed"),
+            modifier = Modifier.size(36.dp).pointerHoverIcon(PointerIcon.Hand).testTag("${tagPrefix}speed"),
         ) {
             if (speed == 1f) {
                 Icon(
@@ -94,14 +97,17 @@ internal fun SpeedButton(player: PlayerController) {
 }
 
 @Composable
-internal fun SleepButton(timer: SleepTimer) {
+internal fun SleepButton(
+    timer: SleepTimer,
+    tagPrefix: String = "",
+) {
     val state by timer.state.collectAsState()
     var open by remember { mutableStateOf(false) }
     val title = stringResource(Res.string.sleep_timer)
     Box {
         IconButton(
             onClick = { open = true },
-            modifier = Modifier.size(36.dp).pointerHoverIcon(PointerIcon.Hand).testTag("sleep"),
+            modifier = Modifier.size(36.dp).pointerHoverIcon(PointerIcon.Hand).testTag("${tagPrefix}sleep"),
         ) {
             Icon(
                 painterResource(Res.drawable.ic_sleep_timer),

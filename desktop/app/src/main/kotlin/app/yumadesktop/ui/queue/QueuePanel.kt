@@ -108,8 +108,9 @@ fun QueuePanel(
     }
 }
 
+/** The songs of the queue: the side panel and the full player show it. */
 @Composable
-private fun QueueList(player: PlayerController) {
+internal fun QueueList(player: PlayerController) {
     val songs by player.queue.state.collectAsState()
     if (songs.entries.isEmpty()) {
         Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {

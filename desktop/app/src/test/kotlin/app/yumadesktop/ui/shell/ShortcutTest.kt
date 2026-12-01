@@ -132,9 +132,11 @@ class ShortcutTest {
         assertTrue(tap(Key.F, ctrl = true))
         assertEquals(Screen.Search, navigator.current)
         assertTrue(tap(Key.L, ctrl = true))
-        assertEquals(Screen.Lyrics, navigator.current)
+        assertTrue("Ctrl+L opens the full player", shell.playerOpen)
+        assertEquals(PlayerPane.LYRICS, shell.playerPane)
         tap(Key.L, ctrl = true)
-        assertEquals("Ctrl+L again goes back", Screen.Search, navigator.current)
+        assertFalse("Ctrl+L again closes it", shell.playerOpen)
+        assertEquals(Screen.Search, navigator.current)
         tap(Key.Q, ctrl = true)
         assertTrue(shell.queueOpen)
         tap(Key.Q, ctrl = true)
@@ -142,6 +144,27 @@ class ShortcutTest {
         // Alt+Left still goes back.
         assertTrue(press(Key.DirectionLeft, alt = true))
         assertEquals(Screen.Home, navigator.current)
+    }
+
+    @Test
+    fun escapeAndBackCloseTheFullPlayerFirst() {
+        fun escape(type: KeyEventType = KeyEventType.KeyDown) = handleEscape(KeyEvent(key = Key.Escape, type = type), shell)
+
+        navigator.navigate(Screen.Library)
+        assertFalse("nothing to close", escape())
+        shell.openPlayer()
+        assertFalse(escape(KeyEventType.KeyUp))
+        assertTrue(escape())
+        assertFalse(shell.playerOpen)
+
+        shell.openPlayer()
+        assertTrue(press(Key.DirectionLeft, alt = true))
+        assertFalse(shell.playerOpen)
+        assertEquals("the page under it stays", Screen.Library, navigator.current)
+
+        shell.openPlayer()
+        tap(Key.F, ctrl = true)
+        assertFalse("search shows", shell.playerOpen)
     }
 
     @Test

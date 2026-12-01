@@ -651,3 +651,13 @@ Gotchas for tasks 4.1/4.2:
 - **Spotify playlists:** songs are found on YouTube Music one at a time while the list plays (the matching code of `spotifycore`); songs without a match are left out; matches are remembered. Tested with a made-up Spotify account only. The way in from the Library comes with 5.8.
 - **Paging:** YouTube Music sometimes offers one more page after the last song, holding suggestions; it is no longer followed once the playlist's song count is reached, and repeated entries are dropped. Seen once: 203 songs queued for a 104-song list.
 - Long lists that play as they load use `player/QueueFiller.kt`; it stops adding when something else is played.
+
+## Full player (task 5.6)
+
+- Covers the whole window. Opens from the bar (cover, title or the arrow button) and with **Ctrl+L**; closes with **Esc**, the arrow at the top or Alt+Left. Ctrl+F closes it and opens search.
+- From 1200 wide: cover and controls, lyrics, queue side by side. Narrower: lyrics and queue share one column with two tabs (Ctrl+Q switches).
+- The empty "Lyrics" page is gone: lyrics live in the full player. The words themselves come in Phase 6.
+- Backdrop: the cover, blurred **once per song on a small copy** (so drawing it costs almost nothing), darkened; follows "Blur radius" and, with "Disable blur", becomes a colour gradient. Always dark, whatever the app theme.
+- Artist and album names lead to their pages.
+- Own layout, not a copy of Android's sheet player (swipes, mini-player morph, canvas videos are not part of it).
+- Esc is handled after the window's content, so menus and dialogs take it first. Checked in the real window with `-PsmokeKeys=true -PsmokeQuiet=true` (silent, off-screen).

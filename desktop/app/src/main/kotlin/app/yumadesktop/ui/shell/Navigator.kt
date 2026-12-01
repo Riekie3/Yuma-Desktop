@@ -28,11 +28,6 @@ sealed interface Screen {
         override val key = "history"
     }
 
-    /** Opened with Ctrl+L; the words come in Phase 6. */
-    data object Lyrics : Screen {
-        override val key = "lyrics"
-    }
-
     data object Settings : Screen {
         override val key = "settings"
     }

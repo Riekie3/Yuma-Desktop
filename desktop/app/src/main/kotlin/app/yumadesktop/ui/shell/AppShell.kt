@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -33,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
@@ -56,11 +58,9 @@ import app.yumadesktop.resources.back_button_desc
 import app.yumadesktop.resources.desktop_home_empty
 import app.yumadesktop.resources.filter_library
 import app.yumadesktop.resources.desktop_library_empty
-import app.yumadesktop.resources.desktop_lyrics_empty
 import app.yumadesktop.resources.desktop_playlist_empty
 import app.yumadesktop.resources.history
 import app.yumadesktop.resources.home
-import app.yumadesktop.resources.lyrics
 import app.yumadesktop.resources.search
 import app.yumadesktop.resources.settings
 import app.yumadesktop.ui.library.LocalLibrary
@@ -72,10 +72,22 @@ import org.jetbrains.compose.resources.stringResource
 /** The sidebar shows only icons when the window is narrower than this. */
 val SidebarCollapseBelow = 1000.dp
 
+/** What the full player shows next to the cover when there is room for one of the two. */
+enum class PlayerPane { LYRICS, QUEUE }
+
 /** What is open around the pages, and what the keyboard shortcuts need to know. */
 @Stable
 class ShellState {
     var queueOpen by mutableStateOf(false)
+
+    /** The full player covers the window. */
+    var playerOpen by mutableStateOf(false)
+        private set
+
+    var playerPane by mutableStateOf(PlayerPane.LYRICS)
+
+    /** Set by the full player: the window has room for lyrics and queue next to each other. */
+    internal var playerPanesSideBySide = false
 
     /** While someone is typing, the plain keys belong to the text box. */
     var textFieldFocused by mutableStateOf(false)
@@ -83,8 +95,31 @@ class ShellState {
     /** Space is held down: its auto-repeat must not toggle again. */
     internal var spaceHeld = false
 
+    fun openPlayer() {
+        playerOpen = true
+    }
+
+    fun closePlayer() {
+        playerOpen = false
+    }
+
+    /** Opens or closes the queue: the side panel, or the full player's queue while that is open. */
     fun toggleQueue() {
-        queueOpen = !queueOpen
+        if (!playerOpen) {
+            queueOpen = !queueOpen
+        } else if (!playerPanesSideBySide) {
+            playerPane = if (playerPane == PlayerPane.QUEUE) PlayerPane.LYRICS else PlayerPane.QUEUE
+        }
+    }
+
+    /** Opens the full player at the lyrics; closes it when they are already showing. */
+    fun toggleLyrics() {
+        if (playerOpen && (playerPanesSideBySide || playerPane == PlayerPane.LYRICS)) {
+            closePlayer()
+        } else {
+            playerPane = PlayerPane.LYRICS
+            openPlayer()
+        }
     }
 }
 
@@ -105,6 +140,7 @@ const val VolumeStep = 0.05f
 /**
  * Window-wide keyboard shortcuts (plan section 8). Returns true when the key was used.
  * [onSearch] runs after Ctrl+F has opened the search page; [onQueue] opens or closes the queue.
+ * Esc is handled by [handleEscape].
  * Space and the arrows are left alone while [ShellState.textFieldFocused]; Ctrl+F, Ctrl+L and
  * Ctrl+Q mean nothing in a text box, so they always work.
  */
@@ -135,8 +171,15 @@ fun handleShortcut(
     if (event.type != KeyEventType.KeyDown) return false
 
     return when {
-        event.isAltPressed && event.key == Key.DirectionLeft -> navigator.back()
+        event.isAltPressed && event.key == Key.DirectionLeft ->
+            if (shell?.playerOpen == true) {
+                shell.closePlayer()
+                true
+            } else {
+                navigator.back()
+            }
         ctrlOnly && event.key == Key.F -> {
+            shell?.closePlayer()
             navigator.navigate(Screen.Search)
             onSearch()
             true
@@ -145,8 +188,8 @@ fun handleShortcut(
             onQueue()
             true
         }
-        ctrlOnly && event.key == Key.L -> {
-            if (navigator.current == Screen.Lyrics) navigator.back() else navigator.navigate(Screen.Lyrics)
+        ctrlOnly && event.key == Key.L && shell != null -> {
+            shell.toggleLyrics()
             true
         }
         player == null || typing -> false
@@ -179,8 +222,21 @@ fun handleShortcut(
 }
 
 /**
+ * Esc closes the full player. The window calls this for keys its content did not use, so that an
+ * open menu or dialog takes Esc first. Returns true when the key was used.
+ */
+fun handleEscape(
+    event: KeyEvent,
+    shell: ShellState,
+): Boolean {
+    if (event.type != KeyEventType.KeyDown || event.key != Key.Escape || !shell.playerOpen) return false
+    shell.closePlayer()
+    return true
+}
+
+/**
  * The window layout: sidebar on the left, the current page next to it, now-playing bar below.
- * [screenContent] draws the body of a page.
+ * [screenContent] draws the body of a page; [fullPlayer] covers it all while it is open.
  */
 @Composable
 fun AppShell(
@@ -191,13 +247,18 @@ fun AppShell(
     shell: ShellState = remember { ShellState() },
     notices: Notices? = null,
     sleepTimer: SleepTimer? = null,
+    fullPlayer: (@Composable () -> Unit)? = null,
     screenContent: @Composable (Screen) -> Unit = { PlaceholderScreen(it) },
 ) {
     val focusManager = LocalFocusManager.current
+    val covered = shell.playerOpen && fullPlayer != null
+    // A text box under the full player must not keep taking the keys.
+    LaunchedEffect(covered) { if (covered) focusManager.clearFocus() }
     CompositionLocalProvider(LocalShellState provides shell) {
         // A click on empty space leaves the text box, so the keys control the player again.
         Surface(modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } }) {
-        BoxWithConstraints {
+        // The pages stay as they are under the full player, but are not drawn.
+        BoxWithConstraints(Modifier.drawWithContent { if (!covered) drawContent() }) {
             val collapsed = maxWidth < SidebarCollapseBelow
             Column {
                 Row(Modifier.weight(1f)) {
@@ -209,16 +270,25 @@ fun AppShell(
                     )
                     Box(Modifier.weight(1f)) {
                         ContentArea(navigator, Modifier, screenContent)
-                        if (notices != null) NoticePopup(notices, Modifier.align(Alignment.BottomCenter))
+                        if (notices != null && !covered) NoticePopup(notices, Modifier.align(Alignment.BottomCenter))
                     }
-                    if (shell.queueOpen && player != null) QueuePanel(player, onClose = { shell.queueOpen = false })
+                    if (shell.queueOpen && player != null && !covered) {
+                        QueuePanel(player, onClose = { shell.queueOpen = false })
+                    }
                 }
                 NowPlayingBar(
                     player,
                     queueOpen = shell.queueOpen,
                     onToggleQueue = shell::toggleQueue,
                     sleepTimer = sleepTimer,
+                    onOpenPlayer = shell::openPlayer,
                 )
+            }
+        }
+        if (covered) {
+            Box(Modifier.fillMaxSize()) {
+                fullPlayer?.invoke()
+                if (notices != null) NoticePopup(notices, Modifier.align(Alignment.BottomCenter))
             }
         }
         }
@@ -267,7 +337,6 @@ private fun screenTitle(screen: Screen): String =
         Screen.Search -> stringResource(Res.string.search)
         Screen.Library -> stringResource(Res.string.filter_library)
         Screen.History -> stringResource(Res.string.history)
-        Screen.Lyrics -> stringResource(Res.string.lyrics)
         Screen.Settings -> stringResource(Res.string.settings)
         is Screen.LibraryAlbum -> screen.title
         is Screen.LibraryArtist -> screen.name
@@ -297,7 +366,6 @@ fun PlaceholderScreen(screen: Screen) {
             Screen.Search, Screen.Settings, Screen.History -> ""
             is Screen.LibraryAlbum, is Screen.LibraryArtist -> ""
             Screen.Library -> stringResource(Res.string.desktop_library_empty)
-            Screen.Lyrics -> stringResource(Res.string.desktop_lyrics_empty)
             is Screen.Playlist -> stringResource(Res.string.desktop_playlist_empty)
             is Screen.Album, is Screen.Artist, is Screen.ArtistItems, is Screen.OnlinePlaylist, is Screen.SpotifyPlaylist, is Screen.Browse -> ""
         }

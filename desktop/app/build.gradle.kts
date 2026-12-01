@@ -192,6 +192,7 @@ compose.desktop {
         providers.gradleProperty("smokePlay").orNull?.let { jvmArgs += "-Dyuma.smokePlay=$it" }
         // `-PsmokeKeys=true` (with smokePlay) presses every shortcut in the window (task 2.7 check).
         providers.gradleProperty("smokeKeys").orNull?.let { jvmArgs += "-Dyuma.smokeKeys=$it" }
+        providers.gradleProperty("smokeQuiet").orNull?.let { jvmArgs += "-Dyuma.smokeQuiet=$it" }
         // `-PsmokeSignIn=20` opens the sign-in window off-screen for 20 s (task 4.1 check).
         providers.gradleProperty("smokeSignIn").orNull?.let { jvmArgs += "-Dyuma.smokeSignIn=$it" }
         // `-PsmokePoToken="<search>"` makes tokens, tries the web client and plays 5 songs (task 4.2 check).
