@@ -242,6 +242,9 @@ class BrowserRuntime(
     suspend fun youTubeCookie(currentUrl: String?): String? =
         mergeYouTubeCookies(youTubeCookieUrls(currentUrl).map { cookiesFor(it) })
 
+    /** Every cookie [url] gets, as one header; null if none (the Spotify sign-in, task 4.6). */
+    suspend fun cookiesAt(url: String): String? = cookiesFor(url)
+
     private suspend fun cookiesFor(url: String): String? {
         val parts = Collections.synchronizedList(mutableListOf<String>())
         val done = CompletableDeferred<Unit>()

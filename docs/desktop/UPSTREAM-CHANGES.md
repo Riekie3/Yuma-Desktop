@@ -6,3 +6,4 @@ We avoid editing upstream (MuwMx/YumaPlayer) files so merges stay easy. If one i
 |---|---|---|---|
 | 2026-11-30 | `core/innertube/.../innertube/pages/NewPipe.kt` | Its downloader read the proxy only once, at start; after a change it would have kept connecting the old way (past a newly set proxy). It now asks at each connection. | 2.12 |
 | 2026-12-01 | `core/innertube/.../innertube/models/MusicResponsiveHeaderRenderer.kt` | An empty playlist (such as "Liked music" of an account with no likes) answers without header buttons, and reading it failed. `buttons` now defaults to none. | 4.4 |
+| 2026-12-01 | `spotifycore/.../spotify/net/SpotifyGqlExecutor.kt` | Every Spotify request went out under a new, randomly made-up browser name. That is a way around rate limits, which the desktop rules forbid; one fixed browser name is used instead. | 4.6 |

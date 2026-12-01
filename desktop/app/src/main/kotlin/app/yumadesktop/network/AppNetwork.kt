@@ -33,6 +33,12 @@ class AppNetwork {
     /** For parts that keep what they are given: always uses the current [client]. */
     val calls: Call.Factory = Call.Factory { request -> client.newCall(request) }
 
+    init {
+        // Parts with their own connections (the Spotify module, task 4.6) ask Java's default
+        // proxy chooser; it follows the proxy chosen here.
+        FollowingProxySelector.install()
+    }
+
     /** Returns true when something changed. */
     @Synchronized
     fun apply(chosen: NetworkConfig): Boolean {
@@ -41,6 +47,7 @@ class AppNetwork {
         client = build(chosen)
         config = chosen
         applyToYouTube(chosen, client.dns)
+        FollowingProxySelector.proxy = chosen.proxy?.toJava()
         applySocksLogin(chosen.proxy)
         old.connectionPool.evictAll() // no connection made the old way is used again
         Log.i("network", describe(chosen))

@@ -19,9 +19,12 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
+import java.net.HttpURLConnection
 import java.net.InetSocketAddress
 import java.net.Proxy
+import java.net.ProxySelector
 import java.net.ServerSocket
+import java.net.URI
 import java.util.concurrent.CopyOnWriteArrayList
 
 /** Task 2.12, without the internet: everything asks the chosen proxy, or fails. */
@@ -132,6 +135,30 @@ class ProxyTest {
             assertTrue(hosts.toString(), hosts.containsAll(listOf("sponsor.ajay.app", "stream.test")))
             assertTrue(hosts.toString(), hosts.any { it.endsWith("youtube.com") })
         }
+    }
+
+    /** Task 4.6: the Spotify module makes its own connections (OkHttp and HttpURLConnection). */
+    @Test
+    fun connectionsMadeOutsideTheAppAlsoAskTheProxy() {
+        HttpTestProxy(forward = false).use { proxy ->
+            network.apply(proxy(Proxy.Type.HTTP, proxy.port))
+            runCatching { OkHttpClient().newCall(Request.Builder().url("http://spotify.test/a").build()).execute().close() }
+            runCatching {
+                val connection = URI("http://open.spotify.test/b").toURL().openConnection() as HttpURLConnection
+                connection.connectTimeout = 5_000
+                connection.readTimeout = 5_000
+                connection.responseCode
+            }
+            val hosts = proxy.asked.map { it.substringBeforeLast(':') }.toSet()
+            assertTrue(hosts.toString(), hosts.containsAll(listOf("spotify.test", "open.spotify.test")))
+        }
+        // Without a proxy, Java's own choice stands again; this computer is never proxied.
+        network.apply(NetworkConfig())
+        assertEquals(listOf(Proxy.NO_PROXY), ProxySelector.getDefault().select(URI("http://spotify.test/")))
+        assertTrue(FollowingProxySelector.isLocal("127.0.0.1"))
+        assertTrue(FollowingProxySelector.isLocal("[::1]"))
+        assertTrue(FollowingProxySelector.isLocal("localhost"))
+        assertTrue(!FollowingProxySelector.isLocal("open.spotify.com"))
     }
 
     @Test

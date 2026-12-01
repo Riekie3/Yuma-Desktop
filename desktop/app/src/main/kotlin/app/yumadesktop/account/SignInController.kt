@@ -5,6 +5,8 @@
 package app.yumadesktop.account
 
 import app.yumadesktop.platform.Log
+import app.yumadesktop.spotify.SpotifySession
+import app.yumadesktop.spotify.cleanPastedSpotifyCookie
 import app.yumadesktop.youtube.AccountState
 import app.yumadesktop.youtube.SignInException
 import app.yumadesktop.youtube.YouTubeSession
@@ -35,16 +37,23 @@ enum class SignInProblem {
     SAVE_FAILED,
 }
 
+/** Which account a sign-in is for. */
+enum class SignInService { YOUTUBE, SPOTIFY }
+
 /**
  * Runs the sign-in steps the Settings page shows: asking before the browser download,
  * downloading, the sign-in window, and checking the account with YouTube. Also the
- * "paste cookie" way, switching between saved accounts, and signing out.
+ * "paste cookie" way, switching between saved accounts, and signing out. The same steps sign in
+ * to Spotify (task 4.6), one sign-in at a time.
  */
 class SignInController(
     private val session: YouTubeSession,
     private val runtime: BrowserRuntime,
     /** Called after another account (or none) came into use: the library sync starts or stops. */
     private val onAccountChanged: () -> Unit = {},
+    /** The Spotify account; null where a test leaves Spotify out. */
+    val spotify: SpotifySession? = null,
+    private val spotifyBrowserFactory: suspend (BrowserRuntime) -> SignInBrowser = { SignInBrowser.open(it, SPOTIFY_LOGIN_URL) },
     private val browserFactory: suspend (BrowserRuntime) -> SignInBrowser = { SignInBrowser.open(it) },
 ) {
     sealed interface State {
@@ -79,8 +88,12 @@ class SignInController(
     private var job: Job? = null
     private val mutableState = MutableStateFlow<State>(State.Idle)
     private val mutableBrowser = MutableStateFlow<SignInBrowser?>(null)
+    private val mutableService = MutableStateFlow(SignInService.YOUTUBE)
 
     val state: StateFlow<State> = mutableState.asStateFlow()
+
+    /** Which account the current (or last) sign-in is for: its section shows the progress. */
+    val service: StateFlow<SignInService> = mutableService.asStateFlow()
 
     /** Whether the browser is downloaded (PoTokens are made in it, task 4.2). */
     val browserInstalled: Boolean
@@ -93,8 +106,15 @@ class SignInController(
         get() = state.value !is State.Idle && state.value !is State.Failed
 
     /** "Sign in": the browser, after asking to download it if it isn't here yet. */
-    fun signInWithBrowser() {
+    fun signInWithBrowser() = signInWithBrowser(SignInService.YOUTUBE)
+
+    /** "Sign in to Spotify". */
+    fun signInToSpotify() = signInWithBrowser(SignInService.SPOTIFY)
+
+    private fun signInWithBrowser(service: SignInService) {
         if (isBusy) return
+        if (service == SignInService.SPOTIFY && spotify == null) return
+        mutableService.value = service
         if (runtime.isInstalled) {
             launch { openBrowser() }
         } else {
@@ -117,6 +137,7 @@ class SignInController(
     /** Signs in with a cookie the user pasted. */
     fun signInWithCookie(pasted: String) {
         if (isBusy) return
+        mutableService.value = SignInService.YOUTUBE
         val cookie = cleanPastedCookie(pasted)
         if (cookie == null) {
             mutableState.value = State.Failed(SignInProblem.NO_LOGIN_COOKIE)
@@ -126,6 +147,33 @@ class SignInController(
             mutableState.value = State.Checking
             session.signIn(cookie, SignInMethod.PASTED_COOKIE)
             onAccountChanged()
+        }
+    }
+
+    /** Signs in to Spotify with a pasted `sp_dc` value or cookie header. */
+    fun signInToSpotifyWithCookie(pasted: String) {
+        val spotify = spotify ?: return
+        if (isBusy) return
+        mutableService.value = SignInService.SPOTIFY
+        val cookies = cleanPastedSpotifyCookie(pasted)
+        if (cookies == null) {
+            mutableState.value = State.Failed(SignInProblem.NO_LOGIN_COOKIE)
+            return
+        }
+        launch {
+            mutableState.value = State.Checking
+            spotify.signIn(cookies, SignInMethod.PASTED_COOKIE)
+        }
+    }
+
+    /** Forgets the Spotify account on this PC. */
+    fun signOutOfSpotify() {
+        val spotify = spotify ?: return
+        scope.launch {
+            runCatching {
+                spotify.signOut()
+                runtime.clearCookies()
+            }.onFailure { Log.w(TAG, "Spotify sign-out did not finish", it) }
         }
     }
 
@@ -183,6 +231,11 @@ class SignInController(
         runtime.start()
         // "Add another account" must start on a blank sign-in page.
         runtime.clearCookies()
+        val spotify = spotify
+        if (mutableService.value == SignInService.SPOTIFY && spotify != null) {
+            openSpotifyBrowser(spotify)
+            return
+        }
         val browser = browserFactory(runtime)
         mutableBrowser.value = browser
         mutableState.value = State.InBrowser
@@ -196,6 +249,25 @@ class SignInController(
             mutableState.value = State.Checking
             session.signIn(captured.cookie, SignInMethod.BROWSER, captured.visitorData, captured.dataSyncId)
             onAccountChanged()
+        } finally {
+            // The app keeps its own encrypted copy only; also when this failed or was stopped.
+            withContext(NonCancellable) { runCatching { runtime.clearCookies() } }
+        }
+    }
+
+    private suspend fun openSpotifyBrowser(spotify: SpotifySession) {
+        val browser = spotifyBrowserFactory(runtime)
+        mutableBrowser.value = browser
+        mutableState.value = State.InBrowser
+        try {
+            val cookies =
+                try {
+                    browser.awaitSpotifySignIn()
+                } finally {
+                    closeBrowser()
+                }
+            mutableState.value = State.Checking
+            spotify.signIn(cookies, SignInMethod.BROWSER)
         } finally {
             // The app keeps its own encrypted copy only; also when this failed or was stopped.
             withContext(NonCancellable) { runCatching { runtime.clearCookies() } }

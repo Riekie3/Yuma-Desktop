@@ -12,6 +12,9 @@ import moe.rukamori.archivetune.innertube.utils.hasYouTubeLoginCookie
 import java.net.URI
 
 /** Google's sign-in page, which returns to YouTube Music afterwards. */
+/** Spotify's sign-in page, going on to the web player (upstream's SpotifyAuth.LOGIN_URL). */
+const val SPOTIFY_LOGIN_URL = "https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F"
+
 const val YOUTUBE_LOGIN_URL = "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmusic.youtube.com"
 
 /** Where YouTube Music's cookies are read from, in this order. */

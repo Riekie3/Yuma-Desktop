@@ -21,9 +21,12 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
 import app.yumadesktop.account.SignInBrowser
+import app.yumadesktop.account.SignInService
 import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.desktop_in_browser
 import app.yumadesktop.resources.desktop_sign_in_window_title
+import app.yumadesktop.resources.desktop_spotify_in_browser
+import app.yumadesktop.resources.desktop_spotify_window_title
 import app.yumadesktop.ui.theme.ThemeSettings
 import app.yumadesktop.ui.theme.YumaTheme
 import org.jetbrains.compose.resources.stringResource
@@ -38,7 +41,9 @@ fun SignInWindow(
     theme: ThemeSettings,
     onCloseRequest: () -> Unit,
     offScreen: Boolean = false,
+    service: SignInService = SignInService.YOUTUBE,
 ) {
+    val spotify = service == SignInService.SPOTIFY
     val state =
         rememberWindowState(
             size = DpSize(520.dp, 760.dp),
@@ -46,13 +51,13 @@ fun SignInWindow(
         )
     Window(
         onCloseRequest = onCloseRequest,
-        title = stringResource(Res.string.desktop_sign_in_window_title),
+        title = stringResource(if (spotify) Res.string.desktop_spotify_window_title else Res.string.desktop_sign_in_window_title),
         state = state,
     ) {
         YumaTheme(theme) {
             Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                 Text(
-                    stringResource(Res.string.desktop_in_browser),
+                    stringResource(if (spotify) Res.string.desktop_spotify_in_browser else Res.string.desktop_in_browser),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.fillMaxWidth().padding(12.dp),

@@ -555,3 +555,33 @@ Gotchas for tasks 4.1/4.2:
   after): its own playlist synced as editable.
 - The owner then added a song to their own playlist on the real account: it worked. Removing a
   song has only been tested with the made-up account.
+
+## 4.6 — Spotify sign-in (2026-12-01)
+
+- **How it works (as on Android):** Settings → Spotify → "Sign in to Spotify" opens Spotify's
+  sign-in page in the same downloaded browser as the YouTube sign-in. When Spotify sets its
+  `sp_dc` cookie (and `sp_key` if there), the window closes, the browser's cookies are wiped,
+  and the app asks Spotify for an access token with it. Spotify gives a token for a cookie
+  that is not signed in too, but marks it "anonymous": that counts as refused. Then the name
+  and picture are read. "Paste sp_dc…" takes the value alone or a Cookie header.
+- **What is kept:** the cookies, name and picture in `accounts\spotify.dat`, encrypted for the
+  Windows user like the YouTube accounts. The access token (about an hour) is kept in memory
+  only and renewed from the cookie a minute before it ends, or once when Spotify refuses it.
+  The log shows cookie names and counts only. One Spotify account, as on Android.
+- **"Spotify playlists"** lists the account's library playlists (name, owner, song count),
+  read page by page (at most 2,000). Playing or importing them is later work.
+- **Third-party part, kept as upstream:** the token request needs a one-time code made from a
+  secret that Spotify's web player changes now and then. Upstream's `spotifycore` downloads the
+  current one from a public GitHub gist (`sonic-liberation/.../nuances.json`, cached 5 minutes).
+  Nothing of ours is sent there. If that gist stops being updated, Spotify sign-in and token
+  renewal stop working until upstream changes the source. Checked working on 2026-12-01.
+- **Upstream change:** `spotifycore` used a new random browser name for every request; now one
+  fixed name (hard rule 3, see UPSTREAM-CHANGES.md).
+- **Proxy:** `spotifycore` makes its own connections. Java's default proxy chooser now follows
+  the app's proxy setting, so they go through the chosen proxy too (this computer's own
+  addresses never do). Two limits: DNS over HTTPS does not apply to them, and an HTTP proxy
+  that needs a password is not supported for Spotify (SOCKS with a password is).
+- **Checks:** 9 new tests (encrypted file, refused cookie, no internet, token renewal, one retry
+  after a refused token, sign-out, unreadable file, pasted cookies, Settings screen with
+  screenshots, proxy). `SpotifyNetworkTest` (internet, not in the normal build): a made-up
+  cookie reaches Spotify and is refused.

@@ -319,7 +319,10 @@ fun main() {
             AppContent(theme, navigator, search, player, shell, settings, notices, sleepTimer, library, youTube, signIn, sync)
             signIn?.let { controller ->
                 val browser by controller.browser.collectAsState()
-                browser?.let { SignInWindow(it, theme, onCloseRequest = controller::cancel, offScreen = smokeSignInSeconds != null) }
+                val service by controller.service.collectAsState()
+                browser?.let {
+                    SignInWindow(it, theme, onCloseRequest = controller::cancel, offScreen = smokeSignInSeconds != null, service = service)
+                }
             }
             LaunchedEffect(Unit) {
                 withFrameNanos {} // first frame drawn

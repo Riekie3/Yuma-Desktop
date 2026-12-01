@@ -51,6 +51,7 @@ dependencies {
     implementation(project(":core:innertube"))
     implementation(project(":cipher-api"))
     implementation(project(":morideobfuscator"))
+    implementation(project(":spotifycore")) // Spotify sign-in and library (task 4.6)
 
     testImplementation(libs.junit)
     testImplementation(dlibs.compose.ui.test.junit4)

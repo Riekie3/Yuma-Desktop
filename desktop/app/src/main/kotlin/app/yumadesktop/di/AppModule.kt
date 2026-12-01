@@ -33,6 +33,9 @@ import app.yumadesktop.search.SearchHistory
 import app.yumadesktop.search.SearchSource
 import app.yumadesktop.search.YouTubeSearchSource
 import app.yumadesktop.settings.SettingsStore
+import app.yumadesktop.spotify.SpotifyAccountStore
+import app.yumadesktop.spotify.SpotifyCoreWeb
+import app.yumadesktop.spotify.SpotifySession
 import app.yumadesktop.sponsorblock.SponsorBlockRepository
 import app.yumadesktop.sponsorblock.SponsorBlockSkipper
 import app.yumadesktop.sponsorblock.segmentsToSkip
@@ -101,9 +104,14 @@ private fun youTubeModule() =
             SyncController(get(), YtmSync(get(), YouTubeMusicApi, get(), get()), get())
         } withOptions { onClose { it?.close() } }
         single { YtmWriteBack(get(), get(), YouTubeMusicApi, get(), get(), get()) } withOptions { onClose { it?.close() } }
+        // Spotify (task 4.6): spotifycore's log and query-id refresher are set up here, once.
+        single {
+            SpotifyCoreWeb.install(get<AppPaths>().cache)
+            SpotifySession(SpotifyAccountStore(get<AppPaths>().accounts))
+        }
         single {
             val sync = get<SyncController>()
-            SignInController(get(), get(), onAccountChanged = sync::accountChanged)
+            SignInController(get(), get(), onAccountChanged = sync::accountChanged, spotify = get())
         } withOptions { onClose { it?.close() } }
     }
 

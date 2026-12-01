@@ -10,6 +10,8 @@
 package app.yumadesktop.account
 
 import app.yumadesktop.platform.Log
+import app.yumadesktop.spotify.SpotifyCookies
+import app.yumadesktop.spotify.spotifyCookieMap
 import dev.datlag.kcef.KCEFBrowser
 import dev.datlag.kcef.KCEFClient
 import kotlinx.coroutines.CompletableDeferred
@@ -74,6 +76,26 @@ class SignInBrowser private constructor(
         }
     }
 
+    /**
+     * Waits for Spotify's sign-in cookie `sp_dc`, which Spotify sets when its sign-in page sends
+     * the browser on to the web player (Android's SpotifyLoginSheet does the same with WebView).
+     * `sp_key` is taken too when it is there.
+     */
+    suspend fun awaitSpotifySignIn(): SpotifyCookies {
+        var waitedForPage = 0
+        while (true) {
+            withTimeoutOrNull(POLL_MS) { pageLoaded.receive() }
+            if (closed) error("The sign-in window was closed")
+            val header = runtime.cookiesAt(SPOTIFY_COOKIE_URL) ?: continue
+            val cookies = spotifyCookieMap(header)
+            val spDc = cookies["sp_dc"]?.takeIf { it.isNotBlank() } ?: continue
+            // sp_key can come a moment later, on the web player's own page.
+            if (cookies["sp_key"].isNullOrBlank() && browser.isLoading && waitedForPage++ < PAGE_WAIT_POLLS) continue
+            Log.i(TAG, "Spotify sign-in cookie found; cookie names: ${cookieNames(header)}")
+            return SpotifyCookies(spDc, cookies["sp_key"].orEmpty())
+        }
+    }
+
     private fun found(value: String?) = if (value != null) "found" else "not found"
 
     fun close() {
@@ -120,10 +142,16 @@ class SignInBrowser private constructor(
         private const val PAGE_WAIT_POLLS = 10
         private const val SOURCE_TIMEOUT_MS = 3_000L
 
-        suspend fun open(runtime: BrowserRuntime): SignInBrowser {
+        private const val SPOTIFY_COOKIE_URL = "https://open.spotify.com/"
+
+        /** Opens [startUrl]: Google's sign-in for YouTube Music, or Spotify's ([SPOTIFY_LOGIN_URL]). */
+        suspend fun open(
+            runtime: BrowserRuntime,
+            startUrl: String = YOUTUBE_LOGIN_URL,
+        ): SignInBrowser {
             val signIn = SignInBrowser(runtime, runtime.newClient())
             signIn.listen()
-            signIn.browser = signIn.client.createBrowser(YOUTUBE_LOGIN_URL, CefRendering.DEFAULT, false)
+            signIn.browser = signIn.client.createBrowser(startUrl, CefRendering.DEFAULT, false)
             return signIn
         }
     }

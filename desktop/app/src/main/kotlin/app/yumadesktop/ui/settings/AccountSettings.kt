@@ -42,7 +42,13 @@ import app.yumadesktop.account.SignInController
 import app.yumadesktop.account.SignInController.State
 import app.yumadesktop.account.SignInMethod
 import app.yumadesktop.account.SignInProblem
+import app.yumadesktop.account.SignInService
 import app.yumadesktop.resources.Res
+import app.yumadesktop.resources.desktop_spotify_checking
+import app.yumadesktop.resources.desktop_spotify_in_browser
+import app.yumadesktop.resources.desktop_spotify_network
+import app.yumadesktop.resources.desktop_spotify_no_cookie
+import app.yumadesktop.resources.desktop_spotify_refused
 import app.yumadesktop.resources.account
 import app.yumadesktop.resources.cancel
 import app.yumadesktop.resources.desktop_account_description
@@ -105,6 +111,7 @@ fun AccountSettings(
     val account by session.accountState.collectAsState()
     val saved by session.savedAccounts.collectAsState()
     val state by signIn.state.collectAsState()
+    val service by signIn.service.collectAsState()
     var pasting by remember { mutableStateOf(false) }
     var confirmingSignOut by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<SavedAccount?>(null) }
@@ -159,7 +166,8 @@ fun AccountSettings(
             ) { Text(stringResource(Res.string.desktop_paste_cookie)) }
         }
     }
-    Progress(state, signIn)
+    if (service == SignInService.YOUTUBE) Progress(state, signIn, service)
+    signIn.spotify?.let { SpotifySettings(it, signIn) }
 
     when (val now = state) {
         is State.ConfirmDownload ->
@@ -186,7 +194,7 @@ fun AccountSettings(
             AlertDialog(
                 onDismissRequest = signIn::cancel,
                 title = { Text(stringResource(Res.string.desktop_sign_in_failed)) },
-                text = { Text(stringResource(problemText(now.problem)), Modifier.testTag("account-problem")) },
+                text = { Text(stringResource(problemText(now.problem, service)), Modifier.testTag("account-problem")) },
                 confirmButton = {
                     TextButton(onClick = signIn::cancel, modifier = Modifier.testTag("dialog-confirm")) {
                         Text(stringResource(Res.string.desktop_close))
@@ -197,6 +205,8 @@ fun AccountSettings(
     }
     if (pasting) {
         PasteCookieDialog(
+            title = stringResource(Res.string.desktop_paste_cookie_title),
+            help = stringResource(Res.string.desktop_paste_cookie_help),
             onSignIn = { cookie ->
                 pasting = false
                 signIn.signInWithCookie(cookie)
@@ -254,7 +264,7 @@ private fun SavedAccountRow(
 }
 
 @Composable
-private fun Avatar(
+internal fun Avatar(
     url: String?,
     size: Dp,
     testTag: String,
@@ -321,17 +331,19 @@ private fun SignedInRow(
 
 /** What is going on right now, with a way to stop it. */
 @Composable
-private fun Progress(
+internal fun Progress(
     state: State,
     signIn: SignInController,
+    service: SignInService,
 ) {
+    val spotify = service == SignInService.SPOTIFY
     val text =
         when (state) {
             is State.Downloading ->
                 stringResource(Res.string.desktop_downloading_browser, sizeText(state.doneBytes), sizeText(state.totalBytes))
             State.Preparing -> stringResource(Res.string.desktop_preparing_browser)
-            State.InBrowser -> stringResource(Res.string.desktop_in_browser)
-            State.Checking -> stringResource(Res.string.desktop_checking_account)
+            State.InBrowser -> stringResource(if (spotify) Res.string.desktop_spotify_in_browser else Res.string.desktop_in_browser)
+            State.Checking -> stringResource(if (spotify) Res.string.desktop_spotify_checking else Res.string.desktop_checking_account)
             else -> return
         }
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).testTag("account-progress"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -351,17 +363,19 @@ private fun Progress(
 
 /** The advanced way: paste a cookie header. The box hides what is typed. */
 @Composable
-private fun PasteCookieDialog(
+internal fun PasteCookieDialog(
+    title: String,
+    help: String,
     onSignIn: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var cookie by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.desktop_paste_cookie_title)) },
+        title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(Res.string.desktop_paste_cookie_help), style = MaterialTheme.typography.bodySmall)
+                Text(help, style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(
                     value = cookie,
                     onValueChange = { cookie = it },
@@ -388,9 +402,21 @@ private fun PasteCookieDialog(
 }
 
 @Composable
-private fun Description(text: String) {
+internal fun Description(text: String) {
     Text(text, style = MaterialTheme.typography.bodySmall, color = LocalYumaColors.current.textSecondary)
 }
+
+private fun problemText(
+    problem: SignInProblem,
+    service: SignInService,
+): StringResource =
+    when {
+        service != SignInService.SPOTIFY -> problemText(problem)
+        problem == SignInProblem.NO_LOGIN_COOKIE -> Res.string.desktop_spotify_no_cookie
+        problem == SignInProblem.REFUSED -> Res.string.desktop_spotify_refused
+        problem == SignInProblem.NETWORK -> Res.string.desktop_spotify_network
+        else -> problemText(problem)
+    }
 
 private fun problemText(problem: SignInProblem): StringResource =
     when (problem) {

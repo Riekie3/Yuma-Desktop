@@ -52,12 +52,17 @@ object SpotifyGqlExecutor {
         return "Mozilla/5.0 ($os) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$chromeMajor.0.$chromePatch.0 Safari/537.36"
     }
 
+    // YUMA-DESKTOP: one fixed browser name for every request instead of a new random one each
+    // time (the desktop rules forbid rate-limit evasion).
+    private const val STABLE_USER_AGENT =
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
+
     val restClient by lazy {
         HttpClient(OkHttp) {
             install(ContentNegotiation) { json(json) }
             defaultRequest {
                 url("https://api.spotify.com/v1/")
-                header("User-Agent", randomUserAgent())
+                header("User-Agent", STABLE_USER_AGENT) // YUMA-DESKTOP: was randomUserAgent()
                 header("app-platform", "WebPlayer")
                 header("Origin", "https://open.spotify.com")
                 header("Referer", "https://open.spotify.com/")
@@ -83,7 +88,7 @@ object SpotifyGqlExecutor {
                 }
             }
             defaultRequest {
-                header("User-Agent", randomUserAgent())
+                header("User-Agent", STABLE_USER_AGENT) // YUMA-DESKTOP: was randomUserAgent()
                 header("app-platform", "WebPlayer")
                 header("Origin", "https://open.spotify.com")
                 header("Referer", "https://open.spotify.com/")
