@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by desktop/tools/translations.py from app/src/main/res/values-th. Do not edit by hand. -->
+<resources>
+    <string name="home">บ้าน</string>
+    <string name="search">ค้นหา</string>
+    <string name="songs">เพลง</string>
+    <string name="albums">อัลบั้ม</string>
+    <string name="artists">ศิลปิน</string>
+    <string name="playlists">เพลย์ลิสต์</string>
+    <string name="search_yt_music">ค้นหาบน YouTube Music</string>
+    <string name="filter_songs">เพลง</string>
+    <string name="filter_albums">อัลบั้ม</string>
+    <string name="filter_artists">ศิลปิน</string>
+    <string name="filter_playlists">เพลย์ลิสต์</string>
+    <string name="no_results_found">ไม่พบผลการค้นหา</string>
+    <string name="history">ประวัติ</string>
+    <string name="today">วันนี้</string>
+    <string name="yesterday">เมื่อวาน</string>
+    <string name="filter_liked">ถูกใจแล้ว</string>
+    <string name="speed_dial">เมนูลัด</string>
+    <string name="filter_library">คลังเพลง</string>
+    <string name="account">บัญชีผู้ใช้</string>
+</resources>

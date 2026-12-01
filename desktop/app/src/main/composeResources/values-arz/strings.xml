@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by desktop/tools/translations.py from app/src/main/res/values-arz. Do not edit by hand. -->
+<resources>
+    <string name="home">الرئيسية</string>
+    <string name="search">البحث</string>
+    <string name="songs">الأغاني</string>
+    <string name="albums">الألبومات</string>
+    <string name="artists">الفنانين</string>
+    <string name="playlists">قايمات التشغيل</string>
+    <string name="play">شغل</string>
+    <string name="search_yt_music">دور في يوتيوب ميوزك…</string>
+    <string name="filter_songs">الأغاني</string>
+    <string name="filter_albums">الألبومات</string>
+    <string name="filter_artists">الفنانين</string>
+    <string name="filter_playlists">قايمات</string>
+    <string name="no_results_found">مفيش نتايج لقيناها</string>
+    <string name="retry">جرب تاني</string>
+    <string name="lyrics">الكلمات</string>
+    <string name="play_next">شغل اللي بعده</string>
+    <string name="remove_from_queue">شيل من الدور</string>
+    <string name="shuffle">ترتيب عشوائي</string>
+    <string name="history">السجل</string>
+    <string name="today">النهاردة</string>
+    <string name="yesterday">امبارح</string>
+    <string name="remove_from_history">شيل من السجل</string>
+    <string name="filter_liked">عجبتني</string>
+    <string name="speed_dial">اتصال سريع</string>
+    <string name="pin_to_speed_dial">ثبتها للتشغيل السريع</string>
+    <string name="filter_library">المكتبة</string>
+    <string name="save">حفظ</string>
+    <string name="add_to_playlist">ضيفها لقايمة التشغيل</string>
+    <string name="remove_from_playlist">شيل من القايمة</string>
+    <string name="create_playlist">اعمل قايمة تشغيل</string>
+    <string name="playlist_name">اسم قايمة التشغيل</string>
+    <string name="delete_playlist_confirm">هل انت بجد عايز تمسح قائمة التشغيل "%1$s"؟</string>
+    <string name="custom">حسب ذوقك</string>
+    <string name="account">الحساب</string>
+    <string name="action_download">نزل</string>
+</resources>

@@ -43,8 +43,8 @@ import app.yumadesktop.resources.album
 import app.yumadesktop.resources.artist
 import app.yumadesktop.resources.block_artist
 import app.yumadesktop.resources.desktop_explicit
-import app.yumadesktop.resources.desktop_release_album
-import app.yumadesktop.resources.desktop_release_ep
+import app.yumadesktop.resources.sort_by_album
+import app.yumadesktop.resources.ep
 import app.yumadesktop.resources.desktop_release_single
 import app.yumadesktop.resources.explicit
 import app.yumadesktop.resources.music_note
@@ -203,9 +203,9 @@ private fun subtitle(item: YTItem): String {
                 listOf(
                     stringResource(
                         when (item.releaseType) {
-                            AlbumReleaseType.ALBUM -> Res.string.desktop_release_album
+                            AlbumReleaseType.ALBUM -> Res.string.sort_by_album
                             AlbumReleaseType.SINGLE -> Res.string.desktop_release_single
-                            AlbumReleaseType.EP -> Res.string.desktop_release_ep
+                            AlbumReleaseType.EP -> Res.string.ep
                         },
                     ),
                     item.artists?.joinToString { it.name },

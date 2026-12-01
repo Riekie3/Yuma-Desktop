@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by desktop/tools/translations.py from app/src/main/res/values-hi. Do not edit by hand. -->
+<resources>
+    <string name="home">मुख्य स्क्रीन बटन</string>
+    <string name="search">ढूंढ़े</string>
+    <string name="songs">गानें</string>
+    <string name="albums">एल्बम</string>
+    <string name="artists">कलाकार</string>
+    <string name="playlists">प्लेलिस्ट</string>
+    <string name="search_yt_music">YouTube संगीत ढुंढे…</string>
+    <string name="filter_songs">गीने</string>
+    <string name="filter_albums">एल्बम</string>
+    <string name="filter_artists">कलाकार</string>
+    <string name="filter_playlists">प्लेलिस्ट</string>
+    <string name="no_results_found">कोई परिणाम नहीं मिला</string>
+    <string name="history">इतिहास</string>
+    <string name="today">आज</string>
+    <string name="yesterday">बीता हुआ कल</string>
+    <string name="filter_liked">पसंद किया</string>
+    <string name="speed_dial">गति डायल</string>
+    <string name="filter_library">लाइब्रेरी</string>
+    <string name="playing_desc">चल रहा है</string>
+    <string name="account">खाता</string>
+</resources>

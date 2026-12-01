@@ -45,6 +45,8 @@ import app.yumadesktop.settings.SettingsStore
 import app.yumadesktop.sponsorblock.SponsorBlockSkipper
 import app.yumadesktop.sync.SyncController
 import app.yumadesktop.ui.history.HistoryScreen
+import app.yumadesktop.ui.language.AppLanguages
+import app.yumadesktop.ui.language.InAppLanguage
 import app.yumadesktop.ui.home.HomeScreen
 import app.yumadesktop.ui.library.CollectionScreen
 import app.yumadesktop.ui.library.LibraryDialogState
@@ -140,43 +142,46 @@ fun AppContent(
     signIn: SignInController? = null,
     sync: SyncController? = null,
 ) {
-    YumaTheme(theme, seed = themeSeed(theme, player)) {
-        val dialogs = remember { LibraryDialogState() }
-        CompositionLocalProvider(LocalLibrary provides library, LocalLibraryDialogs provides dialogs, LocalShellState provides shell) {
-            LibraryDialogs(dialogs)
-            AppShell(
-                navigator,
-                pinned = pinnedPlaylists(library),
-                player = player,
-                shell = shell,
-                notices = notices,
-                sleepTimer = sleepTimer,
-            ) { screen ->
-                when {
-                    screen == Screen.Home && library != null ->
-                        Playing(player) { id, play -> HomeScreen(id, play, navigator::navigate) }
-                    screen == Screen.Search && search != null ->
-                        Playing(player) { id, play -> SearchScreen(search, id, play) }
-                    screen == Screen.History && library != null ->
-                        Playing(player) { id, play -> HistoryScreen(id, play) }
-                    screen == Screen.Library && library != null ->
-                        Playing(player) { id, play -> LibraryScreen(id, play, navigator::navigate) }
-                    screen is Screen.LibraryAlbum && library != null ->
-                        Playing(player) { id, play ->
-                            val songs = remember(screen.id) { library.browse.albumSongs(screen.id) }
-                            CollectionScreen(songs, id, play)
-                        }
-                    screen is Screen.LibraryArtist && library != null ->
-                        Playing(player) { id, play ->
-                            val songs = remember(screen.id) { library.browse.artistSongs(screen.id) }
-                            CollectionScreen(songs, id, play)
-                        }
-                    screen is Screen.Playlist && library != null ->
-                        Playing(player) { id, play ->
-                            PlaylistScreen(screen.id, id, play, onDeleted = { navigator.back() })
-                        }
-                    screen == Screen.Settings && settings != null -> SettingsScreen(settings, youTube, signIn, sync)
-                    else -> PlaceholderScreen(screen)
+    // Outside the language switch, so that an open dialog's state outlives it.
+    val dialogs = remember { LibraryDialogState() }
+    InAppLanguage(theme.language) {
+        YumaTheme(theme, seed = themeSeed(theme, player)) {
+            CompositionLocalProvider(LocalLibrary provides library, LocalLibraryDialogs provides dialogs, LocalShellState provides shell) {
+                LibraryDialogs(dialogs)
+                AppShell(
+                    navigator,
+                    pinned = pinnedPlaylists(library),
+                    player = player,
+                    shell = shell,
+                    notices = notices,
+                    sleepTimer = sleepTimer,
+                ) { screen ->
+                    when {
+                        screen == Screen.Home && library != null ->
+                            Playing(player) { id, play -> HomeScreen(id, play, navigator::navigate) }
+                        screen == Screen.Search && search != null ->
+                            Playing(player) { id, play -> SearchScreen(search, id, play) }
+                        screen == Screen.History && library != null ->
+                            Playing(player) { id, play -> HistoryScreen(id, play) }
+                        screen == Screen.Library && library != null ->
+                            Playing(player) { id, play -> LibraryScreen(id, play, navigator::navigate) }
+                        screen is Screen.LibraryAlbum && library != null ->
+                            Playing(player) { id, play ->
+                                val songs = remember(screen.id) { library.browse.albumSongs(screen.id) }
+                                CollectionScreen(songs, id, play)
+                            }
+                        screen is Screen.LibraryArtist && library != null ->
+                            Playing(player) { id, play ->
+                                val songs = remember(screen.id) { library.browse.artistSongs(screen.id) }
+                                CollectionScreen(songs, id, play)
+                            }
+                        screen is Screen.Playlist && library != null ->
+                            Playing(player) { id, play ->
+                                PlaylistScreen(screen.id, id, play, onDeleted = { navigator.back() })
+                            }
+                        screen == Screen.Settings && settings != null -> SettingsScreen(settings, youTube, signIn, sync)
+                        else -> PlaceholderScreen(screen)
+                    }
                 }
             }
         }
@@ -284,6 +289,7 @@ private fun screenNamed(name: String): Screen? =
 
 fun main() {
     val startNanos = System.nanoTime()
+    AppLanguages.system // remember Windows' language before anything changes Java's default
     val paths = AppPaths.resolve().also { it.createDirectories() }
     Log.install(RotatingFileLog(paths.logs))
     Thread.setDefaultUncaughtExceptionHandler { thread, error ->

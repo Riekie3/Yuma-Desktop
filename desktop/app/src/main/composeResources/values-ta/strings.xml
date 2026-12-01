@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by desktop/tools/translations.py from app/src/main/res/values-ta. Do not edit by hand. -->
+<resources>
+    <string name="home">முகப்பு</string>
+    <string name="search">தேடு</string>
+    <string name="songs">பாட்டுகள்</string>
+    <string name="albums">இசைத் தொகுப்பு</string>
+    <string name="artists">கலைஞர்கள்</string>
+    <string name="playlists">இசைப் பட்டியல்கள்</string>
+    <string name="search_yt_music">யூடியூப் மியூசிக்கில் தேடு</string>
+    <string name="filter_songs">பாடல்கள்</string>
+    <string name="filter_albums">ஆல்பங்கள்</string>
+    <string name="filter_artists">கலைஞர்கள்</string>
+    <string name="filter_playlists">பிளேலிஸ்ட்கள்</string>
+    <string name="no_results_found">முடிவுகள் எதுவும் காணப்படவில்லை</string>
+    <string name="retry">மீண்டும் முயற்சிக்கவும்</string>
+    <string name="shuffle">ஷஃபிள்</string>
+    <string name="history">கேட்ட பாடல்கள்</string>
+    <string name="today">இன்று</string>
+    <string name="yesterday">நேற்று</string>
+    <string name="filter_liked">விருப்பமானவை</string>
+    <string name="speed_dial">ஸ்பீட் டயல்</string>
+    <string name="filter_library">லைப்ரரி</string>
+    <string name="delete_playlist_confirm">நீங்கள் "%1$s" பிளேலிஸ்ட்டை நீக்க விரும்புகிறீர்களா?</string>
+    <string name="playing_desc">ஒலிக்கப்படுவது</string>
+    <string name="account">கணக்கு</string>
+</resources>

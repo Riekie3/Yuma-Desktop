@@ -608,3 +608,21 @@ Gotchas for tasks 4.1/4.2:
 - **New settings (Android names):** Dark theme, Pure black, Enable dynamic theme (colours from
   the playing song's cover, on by default), Disable blur effects, Disable animations.
   The blur strength (`blurRadius`) is read but gets its slider with the Settings page (5.12).
+
+## 5.2 — Resources and app language (2026-12-01)
+
+- **Translations:** `desktop/tools/translations.py` rebuilds `composeResources/values-*/` from the
+  Android translations (names shared with Android only). Run it after adding English strings and
+  after each upstream merge. 29 languages have text; Georgian and Sanskrit have none the desktop
+  uses, so they are not offered.
+- **How much gets translated:** 125 of 266 desktop strings are shared with Android. The rest
+  (names starting `desktop_`, mostly desktop-only wording) stay English in every language, and so
+  does anything upstream has not translated (Malay has only about 10 of these strings upstream).
+  18 desktop strings were renamed to Android's names to pick up their translations.
+- **App language:** Settings → Appearance → App language (Android's `appLanguage` key; "System
+  default" follows Windows). The change applies at once: Java's default locale is set and the
+  screen rebuilt. Arabic, Egyptian Arabic, Hebrew and Urdu mirror the layout. The language chosen
+  here does not change the YouTube Music content language.
+- **Fonts:** Chinese, Japanese and Korean use the Windows UI font of that language; picking letter
+  by letter mixed fonts of different weights within one word.
+- **Icons:** copied from upstream as screens need them.

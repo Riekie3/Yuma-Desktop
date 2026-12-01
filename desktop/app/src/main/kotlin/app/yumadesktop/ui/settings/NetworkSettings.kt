@@ -28,7 +28,7 @@ import app.yumadesktop.network.CUSTOM_DNS_PROVIDER
 import app.yumadesktop.network.DnsProviders
 import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.desktop_apply
-import app.yumadesktop.resources.desktop_dns_custom
+import app.yumadesktop.resources.custom
 import app.yumadesktop.resources.desktop_dns_incomplete
 import app.yumadesktop.resources.desktop_dns_with_proxy
 import app.yumadesktop.resources.desktop_network
@@ -130,7 +130,7 @@ internal fun NetworkSettings(settings: SettingsStore) {
             title = stringResource(Res.string.dns_provider),
             choices =
                 DnsProviders.keys.map { it to it } +
-                    (CUSTOM_DNS_PROVIDER to stringResource(Res.string.desktop_dns_custom)),
+                    (CUSTOM_DNS_PROVIDER to stringResource(Res.string.custom)),
             selected = form.provider,
             testTag = "dns-provider",
         ) { change(form.copy(provider = it)) }

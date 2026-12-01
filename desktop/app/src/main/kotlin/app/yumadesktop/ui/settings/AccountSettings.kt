@@ -62,9 +62,9 @@ import app.yumadesktop.sync.SyncController
 import app.yumadesktop.resources.desktop_browser_download_text
 import app.yumadesktop.resources.desktop_browser_download_title
 import app.yumadesktop.resources.desktop_checking_account
-import app.yumadesktop.resources.desktop_close
+import app.yumadesktop.resources.close
 import app.yumadesktop.resources.desktop_cookie
-import app.yumadesktop.resources.desktop_download
+import app.yumadesktop.resources.action_download
 import app.yumadesktop.resources.desktop_downloading_browser
 import app.yumadesktop.resources.desktop_in_browser
 import app.yumadesktop.resources.desktop_paste_cookie
@@ -181,7 +181,7 @@ fun AccountSettings(
                 },
                 confirmButton = {
                     TextButton(onClick = signIn::confirmDownload, modifier = Modifier.testTag("dialog-confirm")) {
-                        Text(stringResource(Res.string.desktop_download))
+                        Text(stringResource(Res.string.action_download))
                     }
                 },
                 dismissButton = {
@@ -197,7 +197,7 @@ fun AccountSettings(
                 text = { Text(stringResource(problemText(now.problem, service)), Modifier.testTag("account-problem")) },
                 confirmButton = {
                     TextButton(onClick = signIn::cancel, modifier = Modifier.testTag("dialog-confirm")) {
-                        Text(stringResource(Res.string.desktop_close))
+                        Text(stringResource(Res.string.close))
                     }
                 },
             )

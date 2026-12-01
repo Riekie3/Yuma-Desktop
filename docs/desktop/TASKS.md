@@ -192,8 +192,9 @@ General rule for every screen: copy the composable from `A/ui/screens/<name>/`, 
 - [x] **5.1 Design system port** — `designsystem/` → `desktop/.../ui/yds/`: shapes, cover border, glass/blur (Haze), shimmer, palette from artwork (kmpalette), animations (Compottie). Option "Disable blur" and "Disable animations" (lightweight mode).
   **Done check:** gallery test screen shows every YDS component; screenshot.
   ↳ 2026-12-01: design system in desktop/.../ui/yds/ with blur, shimmer, album-art colours and the switches Disable blur / Disable animations. Done check: the gallery test draws every component (dark, light, lightweight); screenshots checked. Compose-shimmer crashed with Compose 1.12 so the shimmer is our own; no Lottie (unused upstream). See DECISIONS.md "5.1".
-- [ ] **5.2 Resources** — strings → Compose Multiplatform resources, starting with English + the languages upstream has, plus icons/fonts. App language setting.
+- [x] **5.2 Resources** — strings → Compose Multiplatform resources, starting with English + the languages upstream has, plus icons/fonts. App language setting.
   **Done check:** switching app language changes the UI text.
+  ↳ 2026-12-01: Android translations reused for 29 languages (desktop/tools/translations.py); App language setting applies at once, with right-to-left layout. Done check: the test switches to Chinese, German and Arabic and reads the new text; screenshots checked. Desktop-only wording stays English; Malay has few strings upstream. See DECISIONS.md "5.2".
 - [ ] **5.3 Home** — `A/ui/screens/home/` (quick picks, mixes, sections, chips).
   **Done check:** home loads real sections; screenshot.
 - [ ] **5.4 Album + Artist** — `album/`, `artist/`.

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by desktop/tools/translations.py from app/src/main/res/values-ms. Do not edit by hand. -->
+<resources>
+    <string name="now_playing">Kini memainkan</string>
+    <string name="cancel">Batal</string>
+    <string name="manage_tags">Urus Tanda</string>
+    <string name="add_tag">Tambah Tanda</string>
+    <string name="tag_name">Nama Tanda</string>
+    <string name="edit_tag">Sunting Tanda</string>
+    <string name="sort_by_last_updated">Tarikh dimuat naik</string>
+    <string name="more_options">Tetapan tambahan</string>
+    <string name="back_button_desc">Kembali</string>
+    <string name="close">Tutup</string>
+</resources>

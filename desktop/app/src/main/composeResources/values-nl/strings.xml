@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by desktop/tools/translations.py from app/src/main/res/values-nl. Do not edit by hand. -->
+<resources>
+    <string name="home">Startpagina</string>
+    <string name="search">Zoeken</string>
+    <string name="songs">Liedjes</string>
+    <string name="albums">Albums</string>
+    <string name="artists">Artiesten</string>
+    <string name="playlists">Afspeellijst</string>
+    <string name="play">Afspelen</string>
+    <string name="search_yt_music">Zoeken op YouTube Music</string>
+    <string name="filter_songs">Liedjes</string>
+    <string name="filter_albums">Albums</string>
+    <string name="filter_artists">Artiesten</string>
+    <string name="filter_playlists">Afspeellijsten</string>
+    <string name="no_results_found">Geen resultaten gevonden</string>
+    <string name="retry">Opnieuw proberen</string>
+    <string name="play_next">Volgende afspelen</string>
+    <string name="remove_from_queue">Verwijderen uit wachtrij</string>
+    <string name="shuffle">Shuffle</string>
+    <string name="volume">Volume</string>
+    <string name="history">Geschiedenis</string>
+    <string name="today">Vandaag</string>
+    <string name="yesterday">Gisteren</string>
+    <string name="remove_from_history">Verwijderen uit geschiedenis</string>
+    <string name="filter_liked">Leuk gevonden</string>
+    <string name="speed_dial">Sneltoets</string>
+    <string name="pin_to_speed_dial">Toevoegen aan sneltoets</string>
+    <string name="remove_from_speed_dial">Verwijderen van sneltoets</string>
+    <string name="filter_library">Bibliotheek</string>
+    <string name="sort_by_create_date">Toevoegdatum</string>
+    <string name="sort_by_name">Naam</string>
+    <string name="sort_by_artist">Artiest</string>
+    <string name="sort_by_play_time">Luistertijd</string>
+    <string name="save">Opslaan</string>
+    <string name="delete">Verwijderen</string>
+    <string name="add_to_playlist">Toevoegen aan afspeellijst</string>
+    <string name="remove_from_playlist">Verwijderen uit afspeellijst</string>
+    <string name="create_playlist">Afspeellijst samenstellen</string>
+    <string name="playlist_name">Afspeellijstnaam</string>
+    <string name="delete_playlist_confirm">Wil je de afspeellijst “%1$s” echt verwijderen?</string>
+    <string name="widget_previous">Vorige</string>
+    <string name="widget_pause">Pauzeren</string>
+    <string name="playing_desc">Spelen</string>
+    <string name="account">Account</string>
+    <string name="action_download">Downloaden</string>
+</resources>

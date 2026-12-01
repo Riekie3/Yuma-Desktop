@@ -43,14 +43,14 @@ import app.yumadesktop.account.SignInMethod
 import app.yumadesktop.account.SignInService
 import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.desktop_account_reading
-import app.yumadesktop.resources.desktop_close
+import app.yumadesktop.resources.close
 import app.yumadesktop.resources.desktop_sign_out
 import app.yumadesktop.resources.desktop_signed_in_browser
 import app.yumadesktop.resources.desktop_signed_in_cookie
 import app.yumadesktop.resources.desktop_spotify
 import app.yumadesktop.resources.desktop_spotify_description
 import app.yumadesktop.resources.desktop_spotify_loading
-import app.yumadesktop.resources.desktop_spotify_no_name
+import app.yumadesktop.resources.spotify_account
 import app.yumadesktop.resources.desktop_spotify_paste
 import app.yumadesktop.resources.desktop_spotify_paste_help
 import app.yumadesktop.resources.desktop_spotify_paste_title
@@ -151,7 +151,7 @@ private fun SpotifyAccountRow(
         Avatar(profile.avatarUrl, 48.dp, "spotify-avatar")
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                profile.name.ifBlank { stringResource(Res.string.desktop_spotify_no_name) },
+                profile.name.ifBlank { stringResource(Res.string.spotify_account) },
                 style = MaterialTheme.typography.bodyLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -220,7 +220,7 @@ private fun SpotifyPlaylistsDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss, modifier = Modifier.testTag("dialog-confirm")) {
-                Text(stringResource(Res.string.desktop_close))
+                Text(stringResource(Res.string.close))
             }
         },
         dismissButton = {

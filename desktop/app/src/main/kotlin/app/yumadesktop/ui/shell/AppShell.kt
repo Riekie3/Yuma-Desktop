@@ -52,9 +52,9 @@ import app.yumadesktop.player.PlayerController
 import app.yumadesktop.player.SleepTimer
 import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.arrow_back
-import app.yumadesktop.resources.desktop_back
+import app.yumadesktop.resources.back_button_desc
 import app.yumadesktop.resources.desktop_home_empty
-import app.yumadesktop.resources.desktop_library
+import app.yumadesktop.resources.filter_library
 import app.yumadesktop.resources.desktop_library_empty
 import app.yumadesktop.resources.desktop_lyrics_empty
 import app.yumadesktop.resources.desktop_playlist_empty
@@ -243,7 +243,7 @@ private fun ContentArea(
         Row(Modifier.height(64.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             if (navigator.canGoBack) {
                 IconButton(onClick = { navigator.back() }, modifier = Modifier.testTag("nav-back")) {
-                    Icon(painterResource(Res.drawable.arrow_back), contentDescription = stringResource(Res.string.desktop_back))
+                    Icon(painterResource(Res.drawable.arrow_back), contentDescription = stringResource(Res.string.back_button_desc))
                 }
                 Spacer(Modifier.width(4.dp))
             }
@@ -265,7 +265,7 @@ private fun screenTitle(screen: Screen): String =
     when (screen) {
         Screen.Home -> stringResource(Res.string.home)
         Screen.Search -> stringResource(Res.string.search)
-        Screen.Library -> stringResource(Res.string.desktop_library)
+        Screen.Library -> stringResource(Res.string.filter_library)
         Screen.History -> stringResource(Res.string.history)
         Screen.Lyrics -> stringResource(Res.string.lyrics)
         Screen.Settings -> stringResource(Res.string.settings)

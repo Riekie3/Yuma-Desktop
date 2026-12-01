@@ -61,9 +61,9 @@ import app.yumadesktop.resources.desktop_error_sign_in
 import app.yumadesktop.resources.desktop_error_unavailable
 import app.yumadesktop.resources.desktop_loading_song
 import app.yumadesktop.resources.desktop_mute
-import app.yumadesktop.resources.desktop_nothing_playing
-import app.yumadesktop.resources.desktop_pause
-import app.yumadesktop.resources.desktop_previous
+import app.yumadesktop.resources.together_playback_empty
+import app.yumadesktop.resources.widget_pause
+import app.yumadesktop.resources.widget_previous
 import app.yumadesktop.resources.desktop_seek
 import app.yumadesktop.resources.desktop_shuffle_on
 import app.yumadesktop.resources.desktop_unmute
@@ -146,7 +146,7 @@ private fun RowScope.PlayerControls(
                     testTag = "shuffle",
                     onClick = player.queue::toggleShuffle,
                 )
-                BarButton(Res.drawable.skip_previous, Res.string.desktop_previous, "previous", current != null) {
+                BarButton(Res.drawable.skip_previous, Res.string.widget_previous, "previous", current != null) {
                     player.previous()
                 }
                 PlayButton(
@@ -200,7 +200,7 @@ private fun SongInfo(
         Spacer(Modifier.width(12.dp))
         if (track == null) {
             Text(
-                stringResource(Res.string.desktop_nothing_playing),
+                stringResource(Res.string.together_playback_empty),
                 style = MaterialTheme.typography.bodyMedium,
                 color = secondary,
                 maxLines = 1,
@@ -267,7 +267,7 @@ private fun PlayButton(
         ) {
             Icon(
                 painterResource(if (showsPause) Res.drawable.pause else Res.drawable.play),
-                contentDescription = stringResource(if (showsPause) Res.string.desktop_pause else Res.string.play),
+                contentDescription = stringResource(if (showsPause) Res.string.widget_pause else Res.string.play),
                 modifier = Modifier.size(24.dp),
             )
         }

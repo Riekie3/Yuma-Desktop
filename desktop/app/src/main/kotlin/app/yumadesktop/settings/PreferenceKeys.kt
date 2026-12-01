@@ -34,6 +34,8 @@ val DisableAnimationsKey = booleanPreferencesKey("disableAnimations")
 val DisableBlurKey = booleanPreferencesKey("disableBlur")
 val BlurRadiusKey = floatPreferencesKey("blurRadius")
 
+/** The language of the app's own text; SYSTEM_DEFAULT follows Windows. */
+val AppLanguageKey = stringPreferencesKey("appLanguage")
 val ContentLanguageKey = stringPreferencesKey("contentLanguage")
 val ContentCountryKey = stringPreferencesKey("contentCountry")
 val VisitorDataKey = stringPreferencesKey("visitorData")

@@ -49,6 +49,7 @@ import app.yumadesktop.sync.SyncRecordStore
 import app.yumadesktop.sync.YouTubeMusicApi
 import app.yumadesktop.sync.YtmSync
 import app.yumadesktop.sync.YtmWriteBack
+import app.yumadesktop.ui.language.AppLanguages
 import app.yumadesktop.ui.images.createImageLoader
 import app.yumadesktop.youtube.YouTubeSession
 import kotlinx.coroutines.flow.filterNotNull
@@ -92,7 +93,8 @@ private fun platformModule(paths: AppPaths) =
 
 private fun youTubeModule() =
     module {
-        single { YouTubeSession(get(), accounts = AccountStore(get<AppPaths>().accounts)) }
+        // Windows' language, not the app language chosen in Settings, decides "system default".
+        single { YouTubeSession(get(), AppLanguages.system, AccountStore(get<AppPaths>().accounts)) }
         // The sign-in browser (KCEF) loads only when someone signs in.
         single {
             val network = get<AppNetwork>()

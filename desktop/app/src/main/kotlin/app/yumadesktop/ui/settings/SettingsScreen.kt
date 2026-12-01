@@ -25,7 +25,7 @@ import app.yumadesktop.resources.desktop_auto_skip_description
 import app.yumadesktop.resources.desktop_low_data_description
 import app.yumadesktop.resources.desktop_normalization_description
 import app.yumadesktop.resources.desktop_pause_history_description
-import app.yumadesktop.resources.desktop_playback
+import app.yumadesktop.resources.settings_playback_title
 import app.yumadesktop.resources.desktop_quality_description
 import app.yumadesktop.resources.desktop_quality_high
 import app.yumadesktop.resources.desktop_quality_low
@@ -74,7 +74,7 @@ fun SettingsScreen(
                 TokenSettings(settings) { signIn.browserInstalled }
             }
             AppearanceSettings(settings)
-            SettingsSection(stringResource(Res.string.desktop_playback))
+            SettingsSection(stringResource(Res.string.settings_playback_title))
             SwitchSetting(
                 settings = settings,
                 key = AudioNormalizationKey,

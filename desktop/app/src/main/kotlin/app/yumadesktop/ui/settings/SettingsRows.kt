@@ -5,6 +5,7 @@
 package app.yumadesktop.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -12,16 +13,22 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerIcon
@@ -32,10 +39,13 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.Preferences
+import app.yumadesktop.resources.Res
+import app.yumadesktop.resources.check
 import app.yumadesktop.settings.SettingsStore
 import app.yumadesktop.ui.shell.reportsTextFocus
 import app.yumadesktop.ui.theme.LocalYumaColors
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.painterResource
 
 /** The saved value of [key], or [default]; null until it has been read. */
 @Composable
@@ -112,6 +122,56 @@ internal fun ChipRow(
                     label = { Text(name) },
                     modifier = Modifier.pointerHoverIcon(PointerIcon.Hand).testTag("$testTag-$value"),
                 )
+            }
+        }
+    }
+}
+
+/** One of many [choices] (saved value to shown name), picked from a drop-down list. */
+@Composable
+internal fun PickerSetting(
+    settings: SettingsStore,
+    key: Preferences.Key<String>,
+    default: String,
+    choices: List<Pair<String, String>>,
+    title: String,
+    testTag: String,
+    description: String? = null,
+) {
+    val saved = settings.savedValue(key, default)
+    val scope = rememberCoroutineScope()
+    var open by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        SettingTexts(title, description, Modifier.weight(1f))
+        Box {
+            OutlinedButton(
+                onClick = { open = true },
+                enabled = saved != null,
+                modifier = Modifier.pointerHoverIcon(PointerIcon.Hand).testTag(testTag),
+            ) {
+                Text(choices.firstOrNull { it.first == saved }?.second ?: choices.first().second)
+            }
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                for ((value, name) in choices) {
+                    DropdownMenuItem(
+                        text = { Text(name) },
+                        onClick = {
+                            open = false
+                            scope.launch { settings.set(key, value) }
+                        },
+                        trailingIcon =
+                            if (value == saved) {
+                                { Icon(painterResource(Res.drawable.check), null) }
+                            } else {
+                                null
+                            },
+                        modifier = Modifier.pointerHoverIcon(PointerIcon.Hand).testTag("$testTag-$value"),
+                    )
+                }
             }
         }
     }

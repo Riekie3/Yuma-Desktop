@@ -74,7 +74,7 @@ import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.arrow_top_left
 import app.yumadesktop.resources.clear_search_history
 import app.yumadesktop.resources.close
-import app.yumadesktop.resources.desktop_clear
+import app.yumadesktop.resources.clear
 import app.yumadesktop.resources.desktop_edit_search
 import app.yumadesktop.resources.desktop_remove
 import app.yumadesktop.resources.desktop_search_error
@@ -186,7 +186,7 @@ private fun SearchBox(
                     },
                     modifier = Modifier.pointerHoverIcon(PointerIcon.Hand).testTag("search-clear"),
                 ) {
-                    RowIcon(Res.drawable.close, stringResource(Res.string.desktop_clear))
+                    RowIcon(Res.drawable.close, stringResource(Res.string.clear))
                 }
             }
         },

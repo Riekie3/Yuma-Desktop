@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by desktop/tools/translations.py from app/src/main/res/values-ml. Do not edit by hand. -->
+<resources>
+    <string name="home">ഹോം</string>
+    <string name="search">തിരയുക</string>
+    <string name="songs">പാട്ടുകൾ</string>
+    <string name="albums">ആൽബങ്ങൾ</string>
+    <string name="artists">കലാകാരന്മാർ</string>
+    <string name="playlists">പ്ലേലിസ്റ്റുകൾ</string>
+    <string name="search_yt_music">യൂട്യൂബ് മ്യൂസിക്കിൽ തിരയുക</string>
+    <string name="filter_songs">പാട്ടുകൾ</string>
+    <string name="filter_albums">ആൽബങ്ങൾ</string>
+    <string name="filter_artists">ആർട്ടിസ്റ്റുകൾ</string>
+    <string name="filter_playlists">പ്ലേലിസ്റ്റുകൾ</string>
+    <string name="no_results_found">ഫലങ്ങളൊന്നും കണ്ടെത്തിയില്ല</string>
+    <string name="history">ഹിസ്റ്ററി</string>
+    <string name="today">ഇന്ന്</string>
+    <string name="yesterday">ഇന്നലെ</string>
+    <string name="filter_liked">ഇഷ്ടപ്പെട്ടവ</string>
+    <string name="speed_dial">സ്പീഡ് ഡയൽ</string>
+    <string name="filter_library">ലൈബ്രറി</string>
+    <string name="account">അക്കൗണ്ട്</string>
+</resources>

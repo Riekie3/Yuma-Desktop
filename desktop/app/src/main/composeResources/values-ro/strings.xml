@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by desktop/tools/translations.py from app/src/main/res/values-ro. Do not edit by hand. -->
+<resources>
+    <string name="home">Acasă</string>
+    <string name="search">Caută</string>
+    <string name="songs">Melodii</string>
+    <string name="albums">Albume</string>
+    <string name="artists">Artiști</string>
+    <string name="playlists">Playlisturi</string>
+    <string name="play">Play</string>
+    <string name="search_yt_music">Caută pe YouTube Music</string>
+    <string name="filter_songs">Căntece</string>
+    <string name="filter_albums">Albume</string>
+    <string name="filter_artists">Artiști</string>
+    <string name="filter_playlists">Playlisturi</string>
+    <string name="no_results_found">Nici un rezultat găsit</string>
+    <string name="retry">Reîncearcă</string>
+    <string name="play_next">Redă următorul</string>
+    <string name="remove_from_queue">Remove from queue</string>
+    <string name="shuffle">Shuffle</string>
+    <string name="volume">Volum</string>
+    <string name="history">Istoric</string>
+    <string name="today">Astăzi</string>
+    <string name="yesterday">Ieri</string>
+    <string name="remove_from_history">Elimină din istoric</string>
+    <string name="filter_liked">Apreciate</string>
+    <string name="speed_dial">Acces rapid</string>
+    <string name="pin_to_speed_dial">Adaugă în Acces Rapid</string>
+    <string name="remove_from_speed_dial">Elimină din Acces Rapid</string>
+    <string name="filter_library">Librărie</string>
+    <string name="sort_by_create_date">Data adăugării</string>
+    <string name="sort_by_name">Nume</string>
+    <string name="sort_by_artist">Artiști</string>
+    <string name="sort_by_play_time">Timp de redare</string>
+    <string name="save">Salvează</string>
+    <string name="delete">Elimină</string>
+    <string name="add_to_playlist">Adaugă în playlist</string>
+    <string name="remove_from_playlist">Elimină din istoric</string>
+    <string name="delete_playlist_confirm">Chiar dorești să ștergi playlistul „%1$s”?</string>
+    <string name="widget_previous">Precedent</string>
+    <string name="widget_pause">Pauză</string>
+    <string name="playing_desc">Redare</string>
+    <string name="account">Cont</string>
+    <string name="action_download">Descarcă</string>
+</resources>

@@ -23,7 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.desktop_blocked_artists
-import app.yumadesktop.resources.desktop_content
+import app.yumadesktop.resources.content
 import app.yumadesktop.resources.desktop_hide_explicit_description
 import app.yumadesktop.resources.desktop_hide_video_description
 import app.yumadesktop.resources.desktop_no_blocked_artists
@@ -39,7 +39,7 @@ import org.jetbrains.compose.resources.stringResource
 /** What to leave out: explicit songs, music videos and blocked artists. */
 @Composable
 internal fun ContentSettings(settings: SettingsStore) {
-    SettingsSection(stringResource(Res.string.desktop_content))
+    SettingsSection(stringResource(Res.string.content))
     SwitchSetting(
         settings = settings,
         key = HideExplicitKey,

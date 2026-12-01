@@ -54,9 +54,8 @@ import app.yumadesktop.player.PlayerController
 import app.yumadesktop.player.QueueEntry
 import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.close
-import app.yumadesktop.resources.desktop_close
 import app.yumadesktop.resources.desktop_drag_to_reorder
-import app.yumadesktop.resources.desktop_playing
+import app.yumadesktop.resources.playing_desc
 import app.yumadesktop.resources.desktop_queue_empty
 import app.yumadesktop.resources.drag_handle
 import app.yumadesktop.resources.play
@@ -98,7 +97,7 @@ fun QueuePanel(
                     IconButton(onClick = onClose, modifier = Modifier.pointerHoverIcon(PointerIcon.Hand).testTag("queue-close")) {
                         Icon(
                             painterResource(Res.drawable.close),
-                            contentDescription = stringResource(Res.string.desktop_close),
+                            contentDescription = stringResource(Res.string.close),
                             modifier = Modifier.size(20.dp),
                         )
                     }
@@ -241,7 +240,7 @@ private fun QueueRow(
         if (current) {
             Icon(
                 painterResource(Res.drawable.play),
-                contentDescription = stringResource(Res.string.desktop_playing),
+                contentDescription = stringResource(Res.string.playing_desc),
                 tint = colors.primary,
                 modifier = Modifier.size(18.dp),
             )

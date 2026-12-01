@@ -42,7 +42,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.yumadesktop.resources.Res
-import app.yumadesktop.resources.desktop_library
+import app.yumadesktop.resources.filter_library
 import app.yumadesktop.resources.desktop_no_pinned_playlists
 import app.yumadesktop.resources.desktop_pinned_playlists
 import app.yumadesktop.resources.home
@@ -99,7 +99,7 @@ fun Sidebar(
                 onClick = { onSelect(Screen.Search) },
             )
             SidebarItem(
-                label = stringResource(Res.string.desktop_library),
+                label = stringResource(Res.string.filter_library),
                 icon = if (current == Screen.Library) Res.drawable.ic_library else Res.drawable.ic_library_outline,
                 selected = current == Screen.Library,
                 collapsed = collapsed,

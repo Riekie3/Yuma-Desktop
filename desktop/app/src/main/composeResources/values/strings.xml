@@ -75,7 +75,7 @@
     <string name="manage_tags">Manage Tags</string>
     <string name="add_tag">Add Tag</string>
     <string name="tag_name">Tag Name</string>
-    <string name="desktop_edit_tag">Edit tag</string>
+    <string name="edit_tag">Edit tag</string>
     <string name="desktop_no_tagged_playlists">No playlist has the chosen tags.</string>
     <string name="desktop_speed_dial_full">Speed dial is full. Remove something to pin more.</string>
     <string name="desktop_speed_dial_empty">Your home feed will show here later. Until then, right-click a song, album, artist or playlist and pin it to speed dial.</string>
@@ -84,7 +84,7 @@
     <string name="hide_video">Hide music videos</string>
     <string name="desktop_block_named">Block %1$s</string>
     <string name="desktop_artist_blocked">Blocked %1$s. You can unblock them in Settings.</string>
-    <string name="desktop_content">Content</string>
+    <string name="content">Content</string>
     <string name="desktop_hide_explicit_description">Leaves explicit songs out of search results and your lists.</string>
     <string name="desktop_hide_video_description">Leaves music videos out of search results.</string>
     <string name="desktop_blocked_artists">Blocked artists</string>
@@ -121,34 +121,33 @@
     <string name="desktop_playlist_not_changed">%1$s was not changed: YouTube Music did not accept it.</string>
     <string name="desktop_history_empty">Songs you listen to for a while will show here.</string>
     <string name="desktop_pause_history_description">While on, nothing new is added to the history.</string>
-    <string name="desktop_more_options">More options</string>
-    <string name="desktop_library">Library</string>
-    <string name="desktop_back">Back</string>
-    <string name="desktop_previous">Previous</string>
+    <string name="more_options">More options</string>
+    <string name="back_button_desc">Back</string>
+    <string name="widget_previous">Previous</string>
     <string name="desktop_pinned_playlists">Pinned playlists</string>
     <string name="desktop_no_pinned_playlists">Playlists you pin will show here.</string>
-    <string name="desktop_nothing_playing">Nothing playing</string>
+    <string name="together_playback_empty">Nothing playing</string>
     <string name="desktop_home_empty">Your home feed will show here.</string>
     <string name="desktop_library_empty">Your songs, albums and playlists will show here.</string>
     <string name="desktop_playlist_empty">The songs in this playlist will show here.</string>
     <string name="desktop_search_error">Search did not work. Check your internet connection.</string>
-    <string name="desktop_clear">Clear</string>
+    <string name="clear">Clear</string>
     <string name="desktop_remove">Remove</string>
     <string name="desktop_edit_search">Edit this search</string>
     <string name="desktop_explicit">Explicit</string>
-    <string name="desktop_release_album">Album</string>
+    <string name="sort_by_album">Album</string>
     <string name="desktop_release_single">Single</string>
-    <string name="desktop_release_ep">EP</string>
-    <string name="desktop_pause">Pause</string>
+    <string name="ep">EP</string>
+    <string name="widget_pause">Pause</string>
     <string name="desktop_shuffle_on">Shuffle is on</string>
     <string name="desktop_mute">Mute</string>
     <string name="desktop_unmute">Unmute</string>
     <string name="desktop_seek">Seek</string>
     <string name="desktop_loading_song">Loading the song</string>
-    <string name="desktop_close">Close</string>
+    <string name="close">Close</string>
     <string name="desktop_queue_empty">The queue is empty. Search for a song and click it to start.</string>
     <string name="desktop_drag_to_reorder">Drag to reorder</string>
-    <string name="desktop_playing">Playing</string>
+    <string name="playing_desc">Playing</string>
     <string name="desktop_error_bot_check">YouTube asked to confirm you are not a bot. Signing in will fix this once it is available.</string>
     <string name="desktop_error_sign_in">This song needs you to sign in.</string>
     <string name="desktop_error_unavailable">This song is not available.</string>
@@ -156,7 +155,7 @@
     <string name="desktop_error_no_stream">No playable audio was found for this song.</string>
     <string name="desktop_error_player">The player could not play this song.</string>
     <string name="desktop_lyrics_empty">Lyrics will show here in a later version.</string>
-    <string name="desktop_playback">Playback</string>
+    <string name="settings_playback_title">Playback</string>
     <string name="desktop_sponsorblock_description">Skips the parts of music videos that are not music, as marked by other listeners.</string>
     <string name="desktop_skipped_non_music">Skipped non-music section</string>
     <string name="desktop_skipped_part">Skipped a marked section</string>
@@ -175,7 +174,7 @@
     <string name="desktop_low_data_description">Always streams at low quality to use less internet data.</string>
     <string name="desktop_network">Network</string>
     <string name="desktop_apply">Apply</string>
-    <string name="desktop_dns_custom">Custom</string>
+    <string name="custom">Custom</string>
     <string name="desktop_network_saved">Saved. Connections use these settings from now on.</string>
     <string name="desktop_proxy_incomplete">The proxy is not used yet: enter a host and a port from 1 to 65535.</string>
     <string name="desktop_dns_incomplete">DNS over HTTPS is not used yet: the address must start with https://</string>
@@ -196,7 +195,6 @@
     <string name="desktop_choose_playlists">Choose playlists to sync</string>
     <string name="desktop_choose_playlists_help">Songs are copied for the ticked playlists. With none ticked, all of them are synced.</string>
     <string name="desktop_choose_playlists_none">No playlists yet. Run a sync first.</string>
-    <string name="desktop_save">Save</string>
     <string name="desktop_sync_starting">Starting the sync…</string>
     <string name="desktop_sync_running">Syncing %1$s…</string>
     <string name="desktop_sync_done">Synced. Liked songs: %1$d, library songs: %2$d, albums: %3$d, artists: %4$d, playlists: %5$d.</string>
@@ -215,7 +213,7 @@
     <string name="desktop_sign_out_confirm">Sign out of this account on this computer? It is removed from the saved accounts; your YouTube account itself does not change.</string>
     <string name="desktop_browser_download_title">Download the sign-in browser?</string>
     <string name="desktop_browser_download_text">Signing in uses a built-in Chromium browser, downloaded once from JetBrains: %1$s to download, about %2$s on disk in the app’s data folder. If you would rather not, use “Paste cookie” instead.</string>
-    <string name="desktop_download">Download</string>
+    <string name="action_download">Download</string>
     <string name="desktop_downloading_browser">Downloading the sign-in browser: %1$s of %2$s</string>
     <string name="desktop_preparing_browser">Getting the sign-in browser ready…</string>
     <string name="desktop_in_browser">Sign in with your Google account in the window that opened. It closes by itself when you are done.</string>
@@ -242,7 +240,7 @@
     <string name="desktop_spotify_window_title">Sign in to Spotify</string>
     <string name="desktop_spotify_in_browser">Sign in to Spotify in the window that opened. It closes by itself when you are done.</string>
     <string name="desktop_spotify_checking">Checking your account with Spotify…</string>
-    <string name="desktop_spotify_no_name">Spotify account</string>
+    <string name="spotify_account">Spotify account</string>
     <string name="desktop_spotify_sign_out_confirm">Sign out of Spotify on this computer? Your Spotify account itself does not change.</string>
     <string name="desktop_spotify_paste_title">Sign in to Spotify with a cookie</string>
     <string name="desktop_spotify_paste_help">Advanced. In a browser where you are signed in to open.spotify.com, open the developer tools and copy the value of the sp_dc cookie (Application tab, Cookies). Paste it here, or paste a Cookie header that holds sp_dc. It is saved encrypted on this computer and never shown again.</string>
@@ -274,4 +272,7 @@
     <string name="disable_blur_desc">Disable blur effects throughout the app</string>
     <string name="disable_animations">Disable animations</string>
     <string name="disable_animations_desc">Disable most app animations. Recommended for low-end devices</string>
+
+    <string name="app_language">App language</string>
+    <string name="system_default">System default</string>
 </resources>

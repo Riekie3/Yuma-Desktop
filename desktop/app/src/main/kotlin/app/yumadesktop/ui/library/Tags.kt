@@ -50,8 +50,7 @@ import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.add_tag
 import app.yumadesktop.resources.close
 import app.yumadesktop.resources.delete
-import app.yumadesktop.resources.desktop_close
-import app.yumadesktop.resources.desktop_edit_tag
+import app.yumadesktop.resources.edit_tag
 import app.yumadesktop.resources.edit
 import app.yumadesktop.resources.manage_tags
 import app.yumadesktop.resources.save
@@ -139,7 +138,7 @@ fun ManageTagsDialog(
                             TagDot(tag)
                             Spacer(Modifier.width(8.dp))
                             Text(tag.name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                            HeaderIcon(Res.drawable.edit, stringResource(Res.string.desktop_edit_tag), "tag-edit") {
+                            HeaderIcon(Res.drawable.edit, stringResource(Res.string.edit_tag), "tag-edit") {
                                 editing = tag
                                 name = tag.name
                                 color = tag.color
@@ -162,7 +161,7 @@ fun ManageTagsDialog(
                             null
                         } else {
                             {
-                                HeaderIcon(Res.drawable.close, stringResource(Res.string.desktop_close), "tag-edit-cancel") {
+                                HeaderIcon(Res.drawable.close, stringResource(Res.string.close), "tag-edit-cancel") {
                                     clearForm()
                                 }
                             }
@@ -196,7 +195,7 @@ fun ManageTagsDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss, modifier = Modifier.testTag("dialog-cancel")) {
-                Text(stringResource(Res.string.desktop_close))
+                Text(stringResource(Res.string.close))
             }
         },
     )

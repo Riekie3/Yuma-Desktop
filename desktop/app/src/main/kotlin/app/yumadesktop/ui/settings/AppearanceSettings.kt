@@ -6,6 +6,7 @@ package app.yumadesktop.ui.settings
 
 import androidx.compose.runtime.Composable
 import app.yumadesktop.resources.Res
+import app.yumadesktop.resources.app_language
 import app.yumadesktop.resources.appearance
 import app.yumadesktop.resources.dark_theme
 import app.yumadesktop.resources.dark_theme_follow_system
@@ -18,19 +19,32 @@ import app.yumadesktop.resources.disable_blur
 import app.yumadesktop.resources.disable_blur_desc
 import app.yumadesktop.resources.enable_dynamic_theme
 import app.yumadesktop.resources.pure_black
+import app.yumadesktop.resources.system_default
+import app.yumadesktop.settings.AppLanguageKey
 import app.yumadesktop.settings.DarkMode
 import app.yumadesktop.settings.DarkModeKey
 import app.yumadesktop.settings.DisableAnimationsKey
 import app.yumadesktop.settings.DisableBlurKey
 import app.yumadesktop.settings.DynamicThemeKey
 import app.yumadesktop.settings.PureBlackKey
+import app.yumadesktop.settings.SYSTEM_DEFAULT
 import app.yumadesktop.settings.SettingsStore
+import app.yumadesktop.ui.language.AppLanguages
 import org.jetbrains.compose.resources.stringResource
 
 /** Colours and effects. Turning off animations and blur is the "lightweight mode". */
 @Composable
 internal fun AppearanceSettings(settings: SettingsStore) {
     SettingsSection(stringResource(Res.string.appearance))
+    val systemName = stringResource(Res.string.system_default)
+    PickerSetting(
+        settings = settings,
+        key = AppLanguageKey,
+        default = SYSTEM_DEFAULT,
+        choices = listOf(SYSTEM_DEFAULT to systemName) + AppLanguages.choices,
+        title = stringResource(Res.string.app_language),
+        testTag = "setting-language",
+    )
     ChoiceSetting(
         settings = settings,
         key = DarkModeKey,

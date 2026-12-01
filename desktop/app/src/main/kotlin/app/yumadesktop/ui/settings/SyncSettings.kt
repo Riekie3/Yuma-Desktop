@@ -37,7 +37,7 @@ import app.yumadesktop.resources.cancel
 import app.yumadesktop.resources.desktop_choose_playlists
 import app.yumadesktop.resources.desktop_choose_playlists_help
 import app.yumadesktop.resources.desktop_choose_playlists_none
-import app.yumadesktop.resources.desktop_save
+import app.yumadesktop.resources.save
 import app.yumadesktop.resources.desktop_sync_description
 import app.yumadesktop.resources.desktop_sync_done
 import app.yumadesktop.resources.desktop_sync_failed
@@ -206,7 +206,7 @@ private fun PlaylistChoiceDialog(
                 onClick = { onSave(ticked.intersect(found.orEmpty().mapTo(HashSet()) { it.browseId })) },
                 enabled = !found.isNullOrEmpty(),
                 modifier = Modifier.testTag("dialog-confirm"),
-            ) { Text(stringResource(Res.string.desktop_save)) }
+            ) { Text(stringResource(Res.string.save)) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, modifier = Modifier.testTag("dialog-cancel")) {
