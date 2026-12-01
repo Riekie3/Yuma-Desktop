@@ -4,6 +4,8 @@
  */
 package app.yumadesktop.di
 
+import app.yumadesktop.lyrics.LyricsHelper
+import app.yumadesktop.lyrics.LyricsHttp
 import app.yumadesktop.account.AccountStore
 import app.yumadesktop.account.BrowserRuntime
 import app.yumadesktop.account.SignInController
@@ -88,6 +90,7 @@ fun appModules(paths: AppPaths): List<Module> =
         playerModule(),
         streamModule(),
         sponsorBlockModule(),
+        lyricsModule(),
         libraryModule(),
         onlineModule(),
     )
@@ -235,6 +238,16 @@ private fun onlineModule() =
             val settings = get<SettingsStore>()
             HomeController(get(), get(), reloadOn = combine(youTube.accountState, settings.contentChoices, ::Pair))
         } withOptions { onClose { it?.close() } }
+    }
+
+/** Lyrics (Phase 6). Nothing connects until lyrics are asked for. */
+private fun lyricsModule() =
+    module {
+        single { LyricsHttp(get()) } withOptions { onClose { it?.close() } }
+        single {
+            val http = get<LyricsHttp>()
+            LyricsHelper(get(), beforeAsking = http::prepare)
+        }
     }
 
 private fun sponsorBlockModule() =

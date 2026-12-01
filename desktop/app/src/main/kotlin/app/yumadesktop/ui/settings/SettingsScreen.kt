@@ -43,6 +43,7 @@ import app.yumadesktop.resources.appearance
 import app.yumadesktop.resources.content
 import app.yumadesktop.resources.desktop_network
 import app.yumadesktop.resources.integration
+import app.yumadesktop.resources.lyrics
 import app.yumadesktop.resources.player_and_audio
 import app.yumadesktop.resources.storage
 import app.yumadesktop.settings.SettingsStore
@@ -64,6 +65,7 @@ enum class SettingsPage(
     APPEARANCE(Res.string.appearance),
     CONTENT(Res.string.content),
     PLAYER(Res.string.player_and_audio),
+    LYRICS(Res.string.lyrics),
     NETWORK(Res.string.desktop_network),
     ACCOUNTS(Res.string.account),
     STORAGE(Res.string.storage),
@@ -131,6 +133,7 @@ fun SettingsScreen(
                         SettingsPage.APPEARANCE -> AppearanceSettings(settings)
                         SettingsPage.CONTENT -> ContentSettings(settings)
                         SettingsPage.PLAYER -> PlayerSettings(settings)
+                        SettingsPage.LYRICS -> LyricsSettings(settings)
                         SettingsPage.NETWORK -> NetworkSettings(settings)
                         SettingsPage.ACCOUNTS ->
                             if (youTube != null && signIn != null) {

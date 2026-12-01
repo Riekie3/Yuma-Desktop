@@ -762,3 +762,11 @@ Numbers are in PERFORMANCE.md, "Check #2".
 - **For Phase 8:** an installer can build that file once on the user's PC, in its final folder, before the first start. A newer Java may accept moved folders; not checked.
 - **Left over target, deferred by the owner** ("further tuning we can do that later"): start-up, memory while playing, and stutters the first time Home is scrolled.
 - **YouTube bot check during testing.** After a day of automated runs (about 150 songs asked for, plus searches) YouTube asked the signed-out test copy to confirm it is not a bot. The run was stopped and nothing was done to get around it (rule 3). Later checks should ask for less.
+
+## 6.1 — Lyrics engine (2026-12-01)
+
+- Copied into `desktop/.../lyrics/`: the line and word parser, the provider interface with all nine providers, the helper that picks the best answer, and the candidates manager. The six `lyrics/*` modules are used unchanged.
+- Settings > Lyrics switches each provider on or off and puts them in order (arrows instead of Android's dragging). The setting names are Android's.
+- Differences from Android: no "is there a network" check (a request just fails); a failed provider is logged by the kind of error only, as messages can hold the address with the song's name; BetterLyrics gets a connection that follows the app's proxy and DNS settings. The other lyrics modules make their own connections: the OkHttp ones follow the proxy, LrcLib and SimpMusic do not (as on Android), and none of them uses DNS-over-HTTPS.
+- The candidates manager (what each provider has for a song) has no screen yet; choosing a provider by hand was not part of this task.
+- **Done check:** live test for Adele "Hello": word-synced from YouLyPlus and BetterLyrics, line-synced from LrcLib, Kugou and SimpMusic; nothing from Portato and Unison. YouTube's two providers were not asked in the test.

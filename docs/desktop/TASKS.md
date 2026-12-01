@@ -240,8 +240,9 @@ General rule for every screen: copy the composable from `A/ui/screens/<name>/`, 
 
 ## Phase 6 — Lyrics
 
-- [ ] **6.1 Lyrics engine** — port `A/lyrics/` (`LyricsHelper`, `LyricsProvider`, providers, `LrcParser`, `LyricsCandidatesManager`) using the `lyrics/*` modules; provider enable + order settings.
+- [x] **6.1 Lyrics engine** — port `A/lyrics/` (`LyricsHelper`, `LyricsProvider`, providers, `LrcParser`, `LyricsCandidatesManager`) using the `lyrics/*` modules; provider enable + order settings.
   **Done check:** test fetches synced lyrics for a well-known song from at least 2 providers.
+  ↳ Engine and Settings > Lyrics (providers on/off and order). Live test: synced lyrics for a well-known song from 5 providers.
 - [ ] **6.2 Lyrics screen** — synced scrolling, click a line to seek, auto-scroll that pauses when the user scrolls, Ctrl+L toggle.
   **Done check:** lines highlight in time; click-to-seek works.
 - [ ] **6.3 Lyrics preloading** — `LyricsPreloadManager` for the next N queue songs (`QueueLyricsPreloadCount`).

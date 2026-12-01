@@ -94,6 +94,64 @@ val SponsorBlockEnabledKey = booleanPreferencesKey("sponsorBlockEnabled")
 val SponsorBlockCategoriesKey = stringSetPreferencesKey("sponsorBlockCategories")
 val SponsorBlockApiUrlKey = stringPreferencesKey("sponsorBlockApiUrl")
 
+/** Lyrics (Phase 6): which places are asked, and in what order. */
+val EnableBetterLyricsKey = booleanPreferencesKey("enableBetterLyrics")
+val EnablePortatoLyricsKey = booleanPreferencesKey("enablePortatoLyrics")
+val EnableYouLyPlusLyricsKey = booleanPreferencesKey("enableYouLyPlusLyrics")
+val EnableLrcLibKey = booleanPreferencesKey("enableLrclib")
+val EnableKugouKey = booleanPreferencesKey("enableKugou")
+val EnableSimpMusicLyricsKey = booleanPreferencesKey("enableSimpMusicLyrics")
+val EnableUnisonLyricsKey = booleanPreferencesKey("enableUnisonLyrics")
+val LyricsProviderOrderKey = stringPreferencesKey("lyricsProviderOrder")
+
+enum class PreferredLyricsProvider {
+    BETTER_LYRICS,
+    PORTATO,
+    YOULY_PLUS,
+    LRCLIB,
+    KUGOU,
+    SIMPMUSIC,
+    UNISON,
+}
+
+val DefaultLyricsProviderOrder =
+    listOf(
+        PreferredLyricsProvider.BETTER_LYRICS,
+        PreferredLyricsProvider.PORTATO,
+        PreferredLyricsProvider.YOULY_PLUS,
+        PreferredLyricsProvider.LRCLIB,
+        PreferredLyricsProvider.KUGOU,
+        PreferredLyricsProvider.SIMPMUSIC,
+        PreferredLyricsProvider.UNISON,
+    )
+
+fun deserializeLyricsProviderOrder(orderStr: String?): List<PreferredLyricsProvider> {
+    if (orderStr.isNullOrBlank()) return DefaultLyricsProviderOrder
+
+    val parsed =
+        orderStr
+            .split(",")
+            .mapNotNull { name ->
+                PreferredLyricsProvider.entries.find { it.name == name.trim() }
+            }.distinct()
+
+    val normalized =
+        when {
+            parsed.take(3) ==
+                listOf(
+                    PreferredLyricsProvider.LRCLIB,
+                    PreferredLyricsProvider.KUGOU,
+                    PreferredLyricsProvider.BETTER_LYRICS,
+                )
+            -> listOf(PreferredLyricsProvider.BETTER_LYRICS) + parsed.filterNot { it == PreferredLyricsProvider.BETTER_LYRICS }
+
+            else -> parsed
+        }
+
+    val missing = DefaultLyricsProviderOrder.filterNot { it in normalized }
+    return normalized + missing
+}
+
 /** Desktop only (Android keeps search history in its database): JSON list, newest first. */
 val DesktopSearchHistoryKey = stringPreferencesKey("desktopSearchHistory")
 

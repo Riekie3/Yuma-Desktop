@@ -339,9 +339,10 @@ class SettingsEffectTest {
         runDesktopComposeUiTest(width = 900, height = 600) {
             setContent { AppContent(ThemeSettings(), navigator, settings = settings) }
             waitForTag("settings-page-about")
-            for (absent in listOf("accounts", "storage", "integrations", "lyrics")) {
+            for (absent in listOf("accounts", "storage", "integrations")) {
                 assertEquals(absent, 0, onAllNodesWithTag("settings-page-$absent").fetchSemanticsNodes().size)
             }
+            waitForTag("settings-page-lyrics")
             openPage("about")
             onNodeWithTag("about-unofficial").assertTextContains("not affiliated", substring = true)
             shot("settings-about-900")

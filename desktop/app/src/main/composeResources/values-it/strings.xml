@@ -249,6 +249,7 @@
     <string name="onboarding_customization_title">Rendilo tuo</string>
     <string name="onboarding_finish">Inizia ad ascoltare</string>
     <string name="about_contributors">Collaboratori</string>
+    <string name="lyrics_provider">Provider dei testi</string>
     <plurals name="n_time">
         <item quantity="one">%1$d volta</item>
         <item quantity="many">%1$d volte</item>

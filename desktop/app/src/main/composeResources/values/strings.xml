@@ -494,4 +494,10 @@
     <string name="desktop_all_contributors">All YumaPlayer contributors on GitHub</string>
     <string name="desktop_translators">Translated by volunteers on Hosted Weblate</string>
     <string name="desktop_open_source_parts">Open-source parts</string>
+
+    <!-- Lyrics (Phase 6) -->
+    <string name="lyrics_provider">Lyrics provider</string>
+    <string name="desktop_lyrics_order_description">All providers switched on are asked at once. Word-by-word lyrics win over line-by-line ones; among equals, the one higher in this list is used.</string>
+    <string name="desktop_move_up">Move up</string>
+    <string name="desktop_move_down">Move down</string>
 </resources>

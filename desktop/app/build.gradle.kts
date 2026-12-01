@@ -57,6 +57,16 @@ dependencies {
     implementation(project(":cipher-api"))
     implementation(project(":morideobfuscator"))
     implementation(project(":spotifycore")) // Spotify sign-in and library (task 4.6)
+    // Lyrics (task 6.1): the six provider modules, and what BetterLyrics' connection needs.
+    implementation(project(":lyrics:betterlyrics"))
+    implementation(project(":lyrics:kugou"))
+    implementation(project(":lyrics:lrclib"))
+    implementation(project(":lyrics:simpmusic"))
+    implementation(project(":lyrics:unison"))
+    implementation(project(":lyrics:youlyplus"))
+    implementation(libs.ktor.client.okhttp)
+    implementation(libs.ktor.client.content.negotiation)
+    implementation(libs.ktor.serialization.json)
 
     testImplementation(libs.junit)
     testImplementation(dlibs.compose.ui.test.junit4)
