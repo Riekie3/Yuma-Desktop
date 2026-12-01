@@ -168,4 +168,34 @@
     <string name="news_no_results_desc">נסה מונח חיפוש אחר.</string>
     <string name="news_important_badge">חשוב</string>
     <string name="news_author_on_date">%1$s · %2$s</string>
+    <string name="continuous">רציף</string>
+    <string name="months">חודשים</string>
+    <string name="stats">נתונים</string>
+    <string name="weeks">שבועות</string>
+    <string name="years">שנים</string>
+    <plurals name="n_song">
+        <item quantity="one">שיר אחד</item>
+        <item quantity="two">שני שירים</item>
+        <item quantity="other">%1$d שירים</item>
+    </plurals>
+    <plurals name="n_time">
+        <item quantity="one">פעם אחת</item>
+        <item quantity="two">פעמיים</item>
+        <item quantity="other">%1$d פעמים</item>
+    </plurals>
+    <plurals name="n_week">
+        <item quantity="one">שבוע אחד</item>
+        <item quantity="two">שבועיים</item>
+        <item quantity="other">%1$d שבועות</item>
+    </plurals>
+    <plurals name="n_month">
+        <item quantity="one">חודש אחד</item>
+        <item quantity="two">חודשיים</item>
+        <item quantity="other">%1$d חודשים</item>
+    </plurals>
+    <plurals name="n_year">
+        <item quantity="one">שנה אחת</item>
+        <item quantity="two">שנתיים</item>
+        <item quantity="other">%1$d שנים</item>
+    </plurals>
 </resources>

@@ -170,4 +170,55 @@
     <string name="news_no_results_desc">다른 검색어를 사용해 보세요.</string>
     <string name="news_important_badge">중요</string>
     <string name="news_author_on_date">%1$s · %2$s</string>
+    <string name="continuous">연속 재생</string>
+    <string name="day_fri">금</string>
+    <string name="day_mon">월</string>
+    <string name="day_sat">토</string>
+    <string name="day_sun">일</string>
+    <string name="day_thu">목</string>
+    <string name="day_tue">화</string>
+    <string name="day_wed">수</string>
+    <string name="months">개월</string>
+    <string name="stats">통계</string>
+    <string name="stats_favourite_artist">가장 좋아하는 아티스트</string>
+    <string name="stats_favourite_song">가장 좋아하는 노래</string>
+    <string name="stats_listening_by_day">요일별 재생 빈도</string>
+    <string name="stats_listening_by_hour">시간별 재생 빈도</string>
+    <string name="stats_peak_hour">가장 활발한 시간: %1$s</string>
+    <string name="stats_total_plays">총 재생 횟수</string>
+    <string name="stats_total_time_listened">총 누적 감상 시간</string>
+    <string name="stats_unique_artists">감상한 아티스트</string>
+    <string name="stats_unique_songs">감상한 곡</string>
+    <string name="top_artists">인기 아티스트</string>
+    <string name="top_songs">인기 곡</string>
+    <string name="weeks">주</string>
+    <string name="year_in_music">Year in Music</string>
+    <string name="year_in_music_empty_subtitle">%1$d년에 음악을 더 많이 감상하시면 연말 요약이 여기에 나타납니다.</string>
+    <string name="year_in_music_empty_title">아직 보여드릴 요약이 없습니다</string>
+    <string name="year_in_music_intro_details">가장 많이 들은 노래, 아티스트, 앨범 및 총 감상 시간을 한눈에 확인해 보세요.</string>
+    <string name="year_in_music_intro_hero">드디어 공개합니다! 당신만의 올해의 음악</string>
+    <string name="year_in_music_minutes_label">총 재생 시간</string>
+    <string name="year_in_music_minutes_unit">분</string>
+    <string name="year_in_music_plays_label">총 재생 횟수</string>
+    <string name="year_in_music_ranked_albums">자주 찾은 앨범</string>
+    <string name="year_in_music_ranked_artists">자주 들은 아티스트</string>
+    <string name="year_in_music_recap">Recap</string>
+    <string name="year_in_music_top_track">가장 많이 들은 노래</string>
+    <string name="year_in_music_totals_title">당신이 채워온 음악 속 일상</string>
+    <string name="years">년</string>
+    <plurals name="n_song">
+        <item quantity="other">%1$d곡</item>
+    </plurals>
+    <plurals name="n_time">
+        <item quantity="other">%1$d회</item>
+    </plurals>
+    <plurals name="n_week">
+        <item quantity="other">%1$d주</item>
+    </plurals>
+    <plurals name="n_month">
+        <item quantity="other">%1$d개월</item>
+    </plurals>
+    <plurals name="n_year">
+        <item quantity="other">%1$d년</item>
+    </plurals>
 </resources>

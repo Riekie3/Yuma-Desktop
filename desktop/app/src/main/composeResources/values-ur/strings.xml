@@ -116,4 +116,21 @@
     <string name="list_view">لسٹ ویو</string>
     <string name="grid_view">گرڈ ویو</string>
     <string name="mood_and_genres">رنگ و انداز</string>
+    <string name="stats">اَعْداد و شُمار</string>
+    <plurals name="n_song">
+        <item quantity="one">%1$d گیت</item>
+        <item quantity="other">%1$d گیت</item>
+    </plurals>
+    <plurals name="n_week">
+        <item quantity="one">%1$d ہفتہ</item>
+        <item quantity="other">%1$d ہفتے</item>
+    </plurals>
+    <plurals name="n_month">
+        <item quantity="one">%1$d مہینہ</item>
+        <item quantity="other">%1$d مہینے</item>
+    </plurals>
+    <plurals name="n_year">
+        <item quantity="one">%1$d سال</item>
+        <item quantity="other">%1$d سال</item>
+    </plurals>
 </resources>

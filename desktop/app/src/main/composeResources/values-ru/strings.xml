@@ -167,4 +167,45 @@
     <string name="news_no_results_desc">Попробуйте ввести другой поисковый запрос.</string>
     <string name="news_important_badge">Важно</string>
     <string name="news_author_on_date">%1$s · %2$s</string>
+    <string name="continuous">По порядку</string>
+    <string name="months">Месяцы</string>
+    <string name="stats">Статистика</string>
+    <string name="stats_axis_12am">00:00</string>
+    <string name="stats_axis_12pm">12:00</string>
+    <string name="stats_axis_6am">06:00</string>
+    <string name="stats_axis_6pm">18:00</string>
+    <string name="top_artists">Топ Исполнителей</string>
+    <string name="weeks">Недели</string>
+    <string name="year_in_music">Год в Музыке</string>
+    <string name="years">Годы</string>
+    <plurals name="n_song">
+        <item quantity="one">%1$d песня</item>
+        <item quantity="few">%1$d песни</item>
+        <item quantity="many">%1$d песен</item>
+        <item quantity="other">%1$d песен</item>
+    </plurals>
+    <plurals name="n_time">
+        <item quantity="one">%1$d раз</item>
+        <item quantity="few">%1$d раза</item>
+        <item quantity="many">%1$d раз</item>
+        <item quantity="other">%1$d раз</item>
+    </plurals>
+    <plurals name="n_week">
+        <item quantity="one">%1$d неделя</item>
+        <item quantity="few">%1$d недели</item>
+        <item quantity="many">%1$d недель</item>
+        <item quantity="other">%1$d недель</item>
+    </plurals>
+    <plurals name="n_month">
+        <item quantity="one">%1$d месяц</item>
+        <item quantity="few">%1$d месяца</item>
+        <item quantity="many">%1$d месяцев</item>
+        <item quantity="other">%1$d месяцев</item>
+    </plurals>
+    <plurals name="n_year">
+        <item quantity="one">%1$d год</item>
+        <item quantity="few">%1$d года</item>
+        <item quantity="many">%1$d лет</item>
+        <item quantity="other">%1$d лет</item>
+    </plurals>
 </resources>

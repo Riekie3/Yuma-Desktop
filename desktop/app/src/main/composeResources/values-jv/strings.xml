@@ -164,4 +164,55 @@
     <string name="news_no_results_desc">Coba istilah pencarian lain.</string>
     <string name="news_important_badge">Penting</string>
     <string name="news_author_on_date">%1$s · %2$s</string>
+    <string name="continuous">Kontinu</string>
+    <string name="day_fri">Jum</string>
+    <string name="day_mon">Sen</string>
+    <string name="day_sat">Sab</string>
+    <string name="day_sun">Min</string>
+    <string name="day_thu">Kam</string>
+    <string name="day_tue">Sel</string>
+    <string name="day_wed">Rab</string>
+    <string name="months">Bulan</string>
+    <string name="stats">Statistik</string>
+    <string name="stats_favourite_artist">Artis Favorit Kowe</string>
+    <string name="stats_favourite_song">Lagu Favorit Kowe</string>
+    <string name="stats_listening_by_day">Ngrungokake di Siang Hari</string>
+    <string name="stats_listening_by_hour">Ngrungokake per Jam</string>
+    <string name="stats_peak_hour">Paling aktif: %1$s</string>
+    <string name="stats_total_plays">Jumlah Pemutaran</string>
+    <string name="stats_total_time_listened">Total Waktu Ngrungokake</string>
+    <string name="stats_unique_artists">Artis Unik</string>
+    <string name="stats_unique_songs">Lagu Unik</string>
+    <string name="top_artists">Artis Teratas</string>
+    <string name="top_songs">Lagu Teratas</string>
+    <string name="weeks">Minggu</string>
+    <string name="year_in_music">Setahun di Musik</string>
+    <string name="year_in_music_empty_subtitle">Puter lebih banyak musik selama %1$d dan kilas balikmu akan muncul di sini.</string>
+    <string name="year_in_music_empty_title">Durung ana kilas balik untukmu</string>
+    <string name="year_in_music_intro_details">Ungkap lagu, artis, album teratas, dan total waktu mendengarmu.</string>
+    <string name="year_in_music_intro_hero">Ini dia! Tahunmu dalam dunia musik.</string>
+    <string name="year_in_music_minutes_label">Waktu mendengarkan</string>
+    <string name="year_in_music_minutes_unit">menit</string>
+    <string name="year_in_music_plays_label">Total diputer</string>
+    <string name="year_in_music_ranked_albums">Album tempat kembalimu</string>
+    <string name="year_in_music_ranked_artists">Artis yang sering diputer</string>
+    <string name="year_in_music_recap">Recap Musik</string>
+    <string name="year_in_music_top_track">Lagu teratasmu</string>
+    <string name="year_in_music_totals_title">Kamu menjaga musiknya terus mengalir</string>
+    <string name="years">Tahun</string>
+    <plurals name="n_song">
+        <item quantity="other">%1$d lagu</item>
+    </plurals>
+    <plurals name="n_time">
+        <item quantity="other">%1$d kali</item>
+    </plurals>
+    <plurals name="n_week">
+        <item quantity="other">%1$d minggu</item>
+    </plurals>
+    <plurals name="n_month">
+        <item quantity="other">%1$d bulan</item>
+    </plurals>
+    <plurals name="n_year">
+        <item quantity="other">%1$d tahun</item>
+    </plurals>
 </resources>

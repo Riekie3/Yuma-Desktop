@@ -16,4 +16,8 @@
     <string name="explore">Teroka</string>
     <string name="charts">Carta</string>
     <string name="top_music_videos">Video muzik teratas</string>
+    <string name="continuous">Berterusan</string>
+    <string name="months">Bulan</string>
+    <string name="weeks">Minggu</string>
+    <string name="years">Tahun</string>
 </resources>

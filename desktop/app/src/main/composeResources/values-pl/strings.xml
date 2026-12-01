@@ -78,4 +78,33 @@
     <string name="list_view">Widok listy</string>
     <string name="grid_view">Widok siatki</string>
     <string name="mood_and_genres">Nastroje i gatunki</string>
+    <string name="stats">Statystyki</string>
+    <string name="stats_axis_12am">0</string>
+    <string name="stats_axis_12pm">12</string>
+    <string name="stats_axis_6am">6</string>
+    <string name="stats_axis_6pm">18</string>
+    <plurals name="n_song">
+        <item quantity="one">%1$d piosenka</item>
+        <item quantity="few">%1$d piosenki</item>
+        <item quantity="many">%1$d piosenek</item>
+        <item quantity="other">%1$d piosenek</item>
+    </plurals>
+    <plurals name="n_week">
+        <item quantity="one">%1$d tydzień</item>
+        <item quantity="few">%1$d tygodnie</item>
+        <item quantity="many">%1$d tygodni</item>
+        <item quantity="other">%1$d tygodni</item>
+    </plurals>
+    <plurals name="n_month">
+        <item quantity="one">%1$d miesiąc</item>
+        <item quantity="few">%1$d miesiące</item>
+        <item quantity="many">%1$d miesięcy</item>
+        <item quantity="other">%1$d miesięcy</item>
+    </plurals>
+    <plurals name="n_year">
+        <item quantity="one">%1$d rok</item>
+        <item quantity="few">%1$d lata</item>
+        <item quantity="many">%1$d lat</item>
+        <item quantity="other">%1$d lat</item>
+    </plurals>
 </resources>

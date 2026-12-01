@@ -82,6 +82,8 @@ import app.yumadesktop.ui.shell.ShellState
 import app.yumadesktop.ui.shell.handleEscape
 import app.yumadesktop.ui.shell.handleShortcut
 import app.yumadesktop.ui.theme.DefaultThemeColor
+import app.yumadesktop.ui.stats.StatsScreen
+import app.yumadesktop.ui.stats.YearInMusicScreen
 import app.yumadesktop.ui.theme.ThemeSettings
 import app.yumadesktop.ui.theme.YumaTheme
 import app.yumadesktop.ui.theme.themeSettings
@@ -228,6 +230,10 @@ fun AppContent(
                             Playing(player) { id, play ->
                                 PlaylistScreen(screen.id, id, play, onDeleted = { navigator.back() })
                             }
+                        screen == Screen.Stats && library != null ->
+                            Playing(player) { id, play -> StatsScreen(id, play, navigator::navigate) }
+                        screen == Screen.YearInMusic && library != null ->
+                            Playing(player) { _, play -> YearInMusicScreen(play) }
                         screen == Screen.News && news != null ->
                             NewsScreen { navigator.navigate(Screen.NewsArticle(it.id, it.title)) }
                         screen is Screen.NewsArticle && news != null -> NewsArticleScreen(screen.id)
@@ -342,6 +348,8 @@ private fun screenNamed(name: String): Screen? =
         "newreleases" -> Screen.NewReleases
         "charts" -> Screen.Charts
         "news" -> Screen.News
+        "stats" -> Screen.Stats
+        "year" -> Screen.YearInMusic
         else -> null
     }
 

@@ -695,3 +695,14 @@ Gotchas for tasks 4.1/4.2:
 - Opening the list marks everything read.
 - A small Markdown reader of our own instead of a library: headings, lists, bold, italic, code, links and pictures. Tables and HTML show as written. Only `http(s)` addresses become links or pictures.
 - Animated pictures show their first frame.
+
+## Stats and Year in Music (task 5.11)
+
+- A new "Stats" entry in the sidebar; Year in Music opens from it. Both read only the local history.
+- Android labels an artist's number "songs", but the query counts plays. Desktop says "times".
+- Android's hour and weekday queries ask SQLite for local time although times are already saved as local time, which moves plays by the time zone. Fixed in the desktop copy (`HistoryDao`).
+- The first year offered comes from the earliest play (`earliestPlay`), not the first one written.
+- Pictures of the artists shown are read from their pages once, as on Android.
+- Year in Music is one scrolling page of cards instead of Android's swipe-through story; sharing as a picture is left out.
+- Top artists are rows with a bar instead of Android's segmented ring chart.
+- The translation script now carries plurals too.

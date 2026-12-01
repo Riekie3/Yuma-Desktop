@@ -105,4 +105,31 @@
     <string name="charts">Edetabelid</string>
     <string name="mood_and_genres">Meeleolu ja žanrid</string>
     <string name="top_music_videos">Populaarsed muusikavideod</string>
+    <string name="continuous">Järjepidev</string>
+    <string name="months">Kuid</string>
+    <string name="stats">Statistika</string>
+    <string name="top_artists">Populaarsemad esitajad</string>
+    <string name="weeks">Nädalaid</string>
+    <string name="year_in_music">Aasta muusikas</string>
+    <string name="years">Aastaid</string>
+    <plurals name="n_song">
+        <item quantity="one">%1$d lugu</item>
+        <item quantity="other">%1$d lugu</item>
+    </plurals>
+    <plurals name="n_time">
+        <item quantity="one">%1$d kord</item>
+        <item quantity="other">%1$d korda</item>
+    </plurals>
+    <plurals name="n_week">
+        <item quantity="one">%1$d nädal</item>
+        <item quantity="other">%1$d nädalat</item>
+    </plurals>
+    <plurals name="n_month">
+        <item quantity="one">%1$d kuu</item>
+        <item quantity="other">%1$d kuud</item>
+    </plurals>
+    <plurals name="n_year">
+        <item quantity="one">%1$d aasta</item>
+        <item quantity="other">%1$d aastat</item>
+    </plurals>
 </resources>

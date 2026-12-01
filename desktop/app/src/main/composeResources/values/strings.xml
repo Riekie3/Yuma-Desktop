@@ -359,4 +359,63 @@
     <string name="news_important_badge">Important</string>
     <string name="news_author_on_date">%1$s · %2$s</string>
     <string name="desktop_news">News</string>
+
+    <string name="continuous">Continuous</string>
+    <string name="day_fri">Fri</string>
+    <string name="day_mon">Mon</string>
+    <string name="day_sat">Sat</string>
+    <string name="day_sun">Sun</string>
+    <string name="day_thu">Thu</string>
+    <string name="day_tue">Tue</string>
+    <string name="day_wed">Wed</string>
+    <string name="months">Months</string>
+    <string name="stats">Stats</string>
+    <string name="stats_axis_12am">12AM</string>
+    <string name="stats_axis_12pm">12PM</string>
+    <string name="stats_axis_6am">6AM</string>
+    <string name="stats_axis_6pm">6PM</string>
+    <string name="stats_favourite_artist">Your Favourite Artist</string>
+    <string name="stats_favourite_song">Your Favourite Song</string>
+    <string name="stats_listening_by_day">Listening by Day</string>
+    <string name="stats_listening_by_hour">Listening by Hour</string>
+    <string name="stats_peak_hour">Most active: %1$s</string>
+    <string name="stats_total_plays">Total Plays</string>
+    <string name="stats_total_time_listened">Total Time Listened</string>
+    <string name="stats_unique_artists">Unique Artists</string>
+    <string name="stats_unique_songs">Unique Songs</string>
+    <string name="top_artists">Top Artists</string>
+    <string name="top_songs">Top Songs</string>
+    <string name="weeks">Weeks</string>
+    <string name="year_in_music">Year in Music</string>
+    <string name="year_in_music_empty_subtitle">Play more music during %1$d and your recap will appear here.</string>
+    <string name="year_in_music_empty_title">Nothing to recap yet</string>
+    <string name="year_in_music_intro_details">Reveal your top songs, artists, albums, and listening time.</string>
+    <string name="year_in_music_intro_hero">It's here! Your year in music.</string>
+    <string name="year_in_music_minutes_label">Listening time</string>
+    <string name="year_in_music_minutes_unit">minutes</string>
+    <string name="year_in_music_plays_label">Total plays</string>
+    <string name="year_in_music_ranked_albums">Albums you returned to</string>
+    <string name="year_in_music_ranked_artists">Artists on repeat</string>
+    <string name="year_in_music_recap">Music Recap</string>
+    <string name="year_in_music_top_track">Your top track</string>
+    <string name="year_in_music_totals_title">You kept the music moving</string>
+    <string name="years">Years</string>
+    <string name="desktop_no_stats">Play some music and your statistics show here.</string>
+    <string name="desktop_show_all">Show all</string>
+    <plurals name="n_time">
+        <item quantity="one">%1$d time</item>
+        <item quantity="other">%1$d times</item>
+    </plurals>
+    <plurals name="n_week">
+        <item quantity="one">%1$d week</item>
+        <item quantity="other">%1$d weeks</item>
+    </plurals>
+    <plurals name="n_month">
+        <item quantity="one">%1$d month</item>
+        <item quantity="other">%1$d months</item>
+    </plurals>
+    <plurals name="n_year">
+        <item quantity="one">%1$d year</item>
+        <item quantity="other">%1$d years</item>
+    </plurals>
 </resources>

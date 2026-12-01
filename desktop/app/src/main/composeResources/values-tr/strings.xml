@@ -133,4 +133,31 @@
     <string name="charts">Grafikler</string>
     <string name="mood_and_genres">Ruh Hali &amp; Türler</string>
     <string name="top_music_videos">En iyi müzik videoları</string>
+    <string name="continuous">Sürekli</string>
+    <string name="months">Aylar</string>
+    <string name="stats">İstatistikler</string>
+    <string name="top_artists">En İyi Sanatçılar</string>
+    <string name="weeks">Haftalar</string>
+    <string name="year_in_music">Müzik Yılı</string>
+    <string name="years">Yıllar</string>
+    <plurals name="n_song">
+        <item quantity="one">%1$d şarkı</item>
+        <item quantity="other">%1$d şarkı</item>
+    </plurals>
+    <plurals name="n_time">
+        <item quantity="one">%1$d kere</item>
+        <item quantity="other">%1$d kere</item>
+    </plurals>
+    <plurals name="n_week">
+        <item quantity="one">%1$d hafta</item>
+        <item quantity="other">%1$d hafta</item>
+    </plurals>
+    <plurals name="n_month">
+        <item quantity="one">%1$d ay</item>
+        <item quantity="other">%1$d ay</item>
+    </plurals>
+    <plurals name="n_year">
+        <item quantity="one">%1$d yıl</item>
+        <item quantity="other">%1$d yıl</item>
+    </plurals>
 </resources>

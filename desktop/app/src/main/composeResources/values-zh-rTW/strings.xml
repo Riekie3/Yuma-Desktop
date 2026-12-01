@@ -147,4 +147,21 @@
     <string name="news_no_results_desc">嘗試使用其他關鍵字。</string>
     <string name="news_important_badge">重要</string>
     <string name="news_author_on_date">%1$s · %2$s</string>
+    <string name="continuous">繼續</string>
+    <string name="months">月</string>
+    <string name="stats">統計數據</string>
+    <string name="weeks">週</string>
+    <string name="years">年</string>
+    <plurals name="n_song">
+        <item quantity="other">%1$d首歌曲</item>
+    </plurals>
+    <plurals name="n_week">
+        <item quantity="other">%1$d週</item>
+    </plurals>
+    <plurals name="n_month">
+        <item quantity="other">%1$d個月</item>
+    </plurals>
+    <plurals name="n_year">
+        <item quantity="other">%1$d年</item>
+    </plurals>
 </resources>

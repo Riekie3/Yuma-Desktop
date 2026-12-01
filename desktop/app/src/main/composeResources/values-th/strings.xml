@@ -28,4 +28,5 @@
     <string name="play_all">เล่นทั้งหมด</string>
     <string name="filter_all">ทั้งหมด</string>
     <string name="mood_and_genres">อารมณ์และแนวเพลง</string>
+    <string name="stats">สถิติ</string>
 </resources>

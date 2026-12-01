@@ -126,4 +126,52 @@
     <string name="charts">القوائم</string>
     <string name="mood_and_genres">المزاج والأنواع</string>
     <string name="top_music_videos">مقاطع موسيقية رائجة</string>
+    <string name="continuous">مستمر</string>
+    <string name="months">اشهر</string>
+    <string name="stats">الإحصائيات</string>
+    <string name="top_artists">أفضل الفنانين</string>
+    <string name="top_songs">أفضل الأغاني</string>
+    <string name="weeks">أسابيع</string>
+    <string name="year_in_music">عامك الموسيقي</string>
+    <string name="years">سنوات</string>
+    <plurals name="n_song">
+        <item quantity="zero">لا توجد أغانٍ</item>
+        <item quantity="one">أغنية واحدة</item>
+        <item quantity="two">أغنيتان</item>
+        <item quantity="few">%1$d أغانٍ</item>
+        <item quantity="many">%1$d أغنية</item>
+        <item quantity="other">%1$d أغنية</item>
+    </plurals>
+    <plurals name="n_time">
+        <item quantity="zero">0 مرة</item>
+        <item quantity="one">مرة واحدة</item>
+        <item quantity="two">مرتان</item>
+        <item quantity="few">%1$d مرات</item>
+        <item quantity="many">%1$d مرة</item>
+        <item quantity="other">%1$d مرة</item>
+    </plurals>
+    <plurals name="n_week">
+        <item quantity="zero">0 أسبوع</item>
+        <item quantity="one">أسبوع واحد</item>
+        <item quantity="two">أسبوعان</item>
+        <item quantity="few">%1$d أسابيع</item>
+        <item quantity="many">%1$d أسبوعاً</item>
+        <item quantity="other">%1$d أسبوع</item>
+    </plurals>
+    <plurals name="n_month">
+        <item quantity="zero">0 شهر</item>
+        <item quantity="one">شهر واحد</item>
+        <item quantity="two">شهران</item>
+        <item quantity="few">%1$d أشهر</item>
+        <item quantity="many">%1$d شهراً</item>
+        <item quantity="other">%1$d شهر</item>
+    </plurals>
+    <plurals name="n_year">
+        <item quantity="zero">0 سنة</item>
+        <item quantity="one">سنة واحدة</item>
+        <item quantity="two">سنتين</item>
+        <item quantity="few">%1$d سنوات</item>
+        <item quantity="many">%1$d سنة</item>
+        <item quantity="other">%1$d سنة</item>
+    </plurals>
 </resources>

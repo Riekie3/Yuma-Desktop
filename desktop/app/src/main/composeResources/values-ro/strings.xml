@@ -62,4 +62,9 @@
     <string name="list_view">Listă</string>
     <string name="grid_view">Grilă</string>
     <string name="mood_and_genres">Mood &amp; Genuri</string>
+    <string name="stats">Statistici</string>
+    <string name="stats_axis_12am">12AM</string>
+    <string name="stats_axis_12pm">12PM</string>
+    <string name="stats_axis_6am">6AM</string>
+    <string name="stats_axis_6pm">6PM</string>
 </resources>

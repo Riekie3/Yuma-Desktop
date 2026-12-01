@@ -144,4 +144,41 @@
     <string name="charts">Чарти</string>
     <string name="mood_and_genres">Настрій та жанри</string>
     <string name="top_music_videos">Топ музичних кліпів</string>
+    <string name="continuous">Безперервний</string>
+    <string name="months">Місяці</string>
+    <string name="stats">Статистика</string>
+    <string name="top_artists">Топ виконавців</string>
+    <string name="weeks">Тижні</string>
+    <string name="year_in_music">Рік у музиці</string>
+    <string name="years">Роки</string>
+    <plurals name="n_song">
+        <item quantity="one">%1$d пісня</item>
+        <item quantity="few">%1$d пісні</item>
+        <item quantity="many">%1$d пісень</item>
+        <item quantity="other">%1$d пісень</item>
+    </plurals>
+    <plurals name="n_time">
+        <item quantity="one">%1$d раз</item>
+        <item quantity="few">%1$d рази</item>
+        <item quantity="many">%1$d разів</item>
+        <item quantity="other">%1$d разів</item>
+    </plurals>
+    <plurals name="n_week">
+        <item quantity="one">%1$d тиждень</item>
+        <item quantity="few">%1$d тижні</item>
+        <item quantity="many">%1$d тижнів</item>
+        <item quantity="other">%1$d тижнів</item>
+    </plurals>
+    <plurals name="n_month">
+        <item quantity="one">%1$d місяць</item>
+        <item quantity="few">%1$d місяці</item>
+        <item quantity="many">%1$d місяців</item>
+        <item quantity="other">%1$d місяців</item>
+    </plurals>
+    <plurals name="n_year">
+        <item quantity="one">%1$d рік</item>
+        <item quantity="few">%1$d роки</item>
+        <item quantity="many">%1$d років</item>
+        <item quantity="other">%1$d років</item>
+    </plurals>
 </resources>

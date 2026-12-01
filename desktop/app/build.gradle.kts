@@ -197,6 +197,8 @@ compose.desktop {
         providers.gradleProperty("smokeSignIn").orNull?.let { jvmArgs += "-Dyuma.smokeSignIn=$it" }
         // `-PsmokePoToken="<search>"` makes tokens, tries the web client and plays 5 songs (task 4.2 check).
         providers.gradleProperty("smokePoToken").orNull?.let { jvmArgs += "-Dyuma.smokePoToken=$it" }
+        // `-PsmokeData="wait:30;shot:stats:<file.png>"` runs scripted steps, then closes (SmokeData.kt).
+        providers.gradleProperty("smokeData").orNull?.let { jvmArgs += "-Dyuma.smokeData=$it" }
         // `-PdataDir=<folder>` keeps a check run's settings and logs away from the real ones.
         providers.gradleProperty("dataDir").orNull?.let { jvmArgs += "-Dyuma.dataDir=$it" }
         nativeDistributions {

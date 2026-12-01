@@ -172,4 +172,65 @@
     <string name="news_no_results_desc">Essayez un autre terme de recherche.</string>
     <string name="news_important_badge">Important</string>
     <string name="news_author_on_date">%1$s · %2$s</string>
+    <string name="continuous">Continu</string>
+    <string name="day_fri">Ven</string>
+    <string name="day_mon">Lun</string>
+    <string name="day_sat">Sam</string>
+    <string name="day_sun">Dim</string>
+    <string name="day_thu">Jeu</string>
+    <string name="day_tue">Mar</string>
+    <string name="day_wed">Mer</string>
+    <string name="months">Mois</string>
+    <string name="stats">Statistiques</string>
+    <string name="stats_favourite_artist">Votre Artiste Préféré</string>
+    <string name="stats_favourite_song">Ton Titre Préféré</string>
+    <string name="stats_listening_by_day">Écoute par Jour</string>
+    <string name="stats_listening_by_hour">Écoute par Heure</string>
+    <string name="stats_peak_hour">Les Plus Actifs : %1$s</string>
+    <string name="stats_total_plays">Nombre Total de Lectures</string>
+    <string name="stats_total_time_listened">Durée Totale d'Écoute</string>
+    <string name="stats_unique_artists">Artistes Uniques</string>
+    <string name="stats_unique_songs">Titres Uniques</string>
+    <string name="top_artists">Meilleurs Artistes</string>
+    <string name="top_songs">Meilleurs Titres</string>
+    <string name="weeks">Semaines</string>
+    <string name="year_in_music">Année en Musique</string>
+    <string name="year_in_music_empty_subtitle">Écoutez davantage de musique pendant %1$d et votre récapitulatif s'affichera ici.</string>
+    <string name="year_in_music_empty_title">Rien à résumer pour l'instant</string>
+    <string name="year_in_music_intro_details">Découvrez vos titres, artistes et albums préférés, ainsi que le temps que vous passez à les écouter.</string>
+    <string name="year_in_music_intro_hero">Le voici enfin ! Votre bilan musical de l'année.</string>
+    <string name="year_in_music_minutes_label">Durée d'écoute</string>
+    <string name="year_in_music_minutes_unit">minutes</string>
+    <string name="year_in_music_plays_label">Nombre total de lectures</string>
+    <string name="year_in_music_ranked_albums">Les albums que vous avez réécoutés</string>
+    <string name="year_in_music_ranked_artists">Les artistes que vous écoutez en boucle</string>
+    <string name="year_in_music_recap">Récapitulatif Musical</string>
+    <string name="year_in_music_top_track">Votre titre préféré</string>
+    <string name="year_in_music_totals_title">Vous avez fait vivre la musique</string>
+    <string name="years">Années</string>
+    <plurals name="n_song">
+        <item quantity="one">%1$d titre</item>
+        <item quantity="many">%1$d titres</item>
+        <item quantity="other">%1$d titres</item>
+    </plurals>
+    <plurals name="n_time">
+        <item quantity="one">%1$d fois</item>
+        <item quantity="many">%1$d fois</item>
+        <item quantity="other">%1$d fois</item>
+    </plurals>
+    <plurals name="n_week">
+        <item quantity="one">%1$d semaine</item>
+        <item quantity="many">%1$d semaines</item>
+        <item quantity="other">%1$d semaines</item>
+    </plurals>
+    <plurals name="n_month">
+        <item quantity="one">%1$d mois</item>
+        <item quantity="many">%1$d mois</item>
+        <item quantity="other">%1$d mois</item>
+    </plurals>
+    <plurals name="n_year">
+        <item quantity="one">%1$d an</item>
+        <item quantity="many">%1$d ans</item>
+        <item quantity="other">%1$d ans</item>
+    </plurals>
 </resources>

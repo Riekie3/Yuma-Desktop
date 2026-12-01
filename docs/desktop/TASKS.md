@@ -219,8 +219,9 @@ General rule for every screen: copy the composable from `A/ui/screens/<name>/`, 
 - [x] **5.10 News** — `news/` (upstream announcements feed).
   **Done check:** loads, shows an unread badge.
   ↳ Real feed 1 Dec: 1 announcement loads, unread dot shows and clears, the article opens. 322 tests pass.
-- [ ] **5.11 Stats + Year in Music** — `stats/`, `yearinmusic/` from the local history DB.
+- [x] **5.11 Stats + Year in Music** — `stats/`, `yearinmusic/` from the local history DB.
   **Done check:** stats show top songs/artists from your history.
+  ↳ A real song played in the app shows in Stats (Adele, Hello, 0:47); tests cover top songs and artists, periods, charts and the year recap. 327 tests pass.
 - [ ] **5.12 Settings** — `settings/` port, desktop-relevant sections only: Appearance, Content (language/country, hide explicit/videos), Player (quality, normalization, skip silence, SponsorBlock categories), Lyrics, Network (proxy/DoH), Accounts, Storage (cache sizes), Integrations, About. Leave out dropped features.
   **Done check:** every setting changes behaviour or is removed.
 - [ ] **5.13 Onboarding** — first-run: language, theme, optional sign-in.

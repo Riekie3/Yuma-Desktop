@@ -33,4 +33,9 @@
     <string name="grid_view">ग्रिड व्यू</string>
     <string name="explore">समन्वेषन करिए</string>
     <string name="mood_and_genres">भाव और शैलियाँ</string>
+    <string name="stats">आँकड़े</string>
+    <string name="stats_axis_12am">12 AM</string>
+    <string name="stats_axis_12pm">20PM</string>
+    <string name="stats_axis_6am">6AM</string>
+    <string name="stats_axis_6pm">6PM</string>
 </resources>

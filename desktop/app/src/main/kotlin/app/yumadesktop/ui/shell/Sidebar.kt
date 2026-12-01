@@ -47,6 +47,8 @@ import app.yumadesktop.resources.desktop_no_pinned_playlists
 import app.yumadesktop.resources.desktop_pinned_playlists
 import app.yumadesktop.resources.explore
 import app.yumadesktop.resources.shortcut_explore
+import app.yumadesktop.resources.trending_up
+import app.yumadesktop.resources.stats
 import app.yumadesktop.ui.news.LocalNews
 import app.yumadesktop.resources.newspaper
 import app.yumadesktop.resources.desktop_news
@@ -129,6 +131,14 @@ fun Sidebar(
                 collapsed = collapsed,
                 testTag = "nav-history",
                 onClick = { onSelect(Screen.History) },
+            )
+            SidebarItem(
+                label = stringResource(Res.string.stats),
+                icon = Res.drawable.trending_up,
+                selected = current == Screen.Stats || current == Screen.YearInMusic,
+                collapsed = collapsed,
+                testTag = "nav-stats",
+                onClick = { onSelect(Screen.Stats) },
             )
             val news = LocalNews.current
             if (news != null) {

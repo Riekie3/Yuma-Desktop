@@ -77,7 +77,7 @@ interface HistoryDao {
 
     @Query(
         """
-        SELECT CAST(strftime('%H', datetime(timestamp / 1000, 'unixepoch', 'localtime')) AS INTEGER) AS slot,
+        SELECT CAST(strftime('%H', datetime(timestamp / 1000, 'unixepoch')) AS INTEGER) AS slot,
                SUM(playTime) AS timeListened
         FROM event
         WHERE timestamp > :fromTimestamp AND timestamp <= :toTimestamp
@@ -85,6 +85,7 @@ interface HistoryDao {
         ORDER BY slot
         """,
     )
+    // YUMA-DESKTOP: upstream adds 'localtime', which shifts each play by the time zone twice.
     fun listeningByHour(
         fromTimestamp: Long,
         toTimestamp: Long,
@@ -92,7 +93,7 @@ interface HistoryDao {
 
     @Query(
         """
-        SELECT CAST(strftime('%w', datetime(timestamp / 1000, 'unixepoch', 'localtime')) AS INTEGER) AS slot,
+        SELECT CAST(strftime('%w', datetime(timestamp / 1000, 'unixepoch')) AS INTEGER) AS slot,
                SUM(playTime) AS timeListened
         FROM event
         WHERE timestamp > :fromTimestamp AND timestamp <= :toTimestamp
@@ -121,6 +122,10 @@ interface HistoryDao {
     @Transaction
     @Query("SELECT * FROM event ORDER BY rowId ASC LIMIT 1")
     fun firstEvent(): Flow<EventWithSong?>
+
+    // YUMA-DESKTOP: the earliest by its time; [firstEvent] is only the first one written.
+    @Query("SELECT timestamp FROM event ORDER BY timestamp ASC LIMIT 1")
+    fun earliestPlay(): Flow<LocalDateTime?>
 
     @Query("SELECT songId FROM event ORDER BY rowId DESC LIMIT 1")
     fun lastEventSongId(): Flow<String?>

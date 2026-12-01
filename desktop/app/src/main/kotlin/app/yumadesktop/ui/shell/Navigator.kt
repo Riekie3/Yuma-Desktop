@@ -46,6 +46,15 @@ sealed interface Screen {
         override val key = "charts"
     }
 
+    /** Statistics of the local listening history. */
+    data object Stats : Screen {
+        override val key = "stats"
+    }
+
+    data object YearInMusic : Screen {
+        override val key = "year-in-music"
+    }
+
     /** The announcements of the app's makers. */
     data object News : Screen {
         override val key = "news"

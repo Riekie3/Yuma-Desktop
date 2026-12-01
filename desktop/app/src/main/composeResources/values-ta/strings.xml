@@ -38,4 +38,9 @@
     <string name="list_view">பட்டியல் காட்சி</string>
     <string name="grid_view">கட்டக் காட்சி</string>
     <string name="mood_and_genres">மூட்ஸ் &amp; ஜென்ரேஸ்</string>
+    <string name="stats">புள்ளிவிவரங்கள்</string>
+    <string name="stats_axis_12am">நள்ளிரவு 12 மணி</string>
+    <string name="stats_axis_12pm">மதியம் 12 மணி</string>
+    <string name="stats_axis_6am">காலை 6 மணி</string>
+    <string name="stats_axis_6pm">மாலை 6 மணி</string>
 </resources>

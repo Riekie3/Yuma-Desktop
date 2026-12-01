@@ -100,4 +100,32 @@
     <string name="list_view">Zobrazenie zoznamu</string>
     <string name="grid_view">Zobrazenie v mriežke</string>
     <string name="mood_and_genres">Nálada a žánre</string>
+    <string name="stats">Štatistiky</string>
+    <string name="stats_axis_12am">12:30</string>
+    <string name="stats_axis_12pm">12:30</string>
+    <string name="stats_axis_6am">6AM</string>
+    <plurals name="n_song">
+        <item quantity="one">%1$d skladba</item>
+        <item quantity="few">%1$d skladby</item>
+        <item quantity="many">%1$d skladieb</item>
+        <item quantity="other">%1$d skladieb</item>
+    </plurals>
+    <plurals name="n_week">
+        <item quantity="one">%1$d týždeň</item>
+        <item quantity="few">%1$d tyždne</item>
+        <item quantity="many">%1$d týždňov</item>
+        <item quantity="other">%1$d týždňov</item>
+    </plurals>
+    <plurals name="n_month">
+        <item quantity="one">%1$d mesiac</item>
+        <item quantity="few">%1$d mesiace</item>
+        <item quantity="many">%1$d mesiacov</item>
+        <item quantity="other">%1$d mesiacov</item>
+    </plurals>
+    <plurals name="n_year">
+        <item quantity="one">%1$d rok</item>
+        <item quantity="few">‘%1$d roky</item>
+        <item quantity="many">%1$d rokov</item>
+        <item quantity="other">%1$d rokov</item>
+    </plurals>
 </resources>

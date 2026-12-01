@@ -174,4 +174,60 @@
     <string name="news_no_results_desc">別の検索語を試してね。</string>
     <string name="news_important_badge">重要</string>
     <string name="news_author_on_date">%1$s · %2$s</string>
+    <string name="continuous">連続</string>
+    <string name="day_fri">金</string>
+    <string name="day_mon">月</string>
+    <string name="day_sat">土</string>
+    <string name="day_sun">日</string>
+    <string name="day_thu">木</string>
+    <string name="day_tue">火</string>
+    <string name="day_wed">水</string>
+    <string name="months">か月</string>
+    <string name="stats">統計</string>
+    <string name="stats_axis_12am">午前12時</string>
+    <string name="stats_axis_12pm">午後12時</string>
+    <string name="stats_axis_6am">午前6時</string>
+    <string name="stats_axis_6pm">午後6時</string>
+    <string name="stats_favourite_artist">お気に入りアーティスト</string>
+    <string name="stats_favourite_song">お気に入り曲</string>
+    <string name="stats_listening_by_day">曜日別リスニング</string>
+    <string name="stats_listening_by_hour">時間帯別リスニング</string>
+    <string name="stats_peak_hour">最もアクティブ: %1$s</string>
+    <string name="stats_total_plays">総再生数</string>
+    <string name="stats_total_time_listened">総リスニング時間</string>
+    <string name="stats_unique_artists">ユニークアーティスト数</string>
+    <string name="stats_unique_songs">ユニーク曲数</string>
+    <string name="top_artists">トップアーティスト</string>
+    <string name="top_songs">トップ曲</string>
+    <string name="weeks">週間</string>
+    <string name="year_in_music">年間音楽まとめ</string>
+    <string name="year_in_music_empty_subtitle">%1$d年中にもっと音楽を再生すると、ここにまとめが表示される。</string>
+    <string name="year_in_music_empty_title">まだまとめるものがない</string>
+    <string name="year_in_music_intro_details">トップ曲、アーティスト、アルバム、リスニング時間を見よう。</string>
+    <string name="year_in_music_intro_hero">できた！あなたの年間音楽まとめ。</string>
+    <string name="year_in_music_minutes_label">リスニング時間</string>
+    <string name="year_in_music_minutes_unit">分</string>
+    <string name="year_in_music_plays_label">総再生数</string>
+    <string name="year_in_music_ranked_albums">何度も戻ったアルバム</string>
+    <string name="year_in_music_ranked_artists">リピートしたアーティスト</string>
+    <string name="year_in_music_recap">音楽まとめ</string>
+    <string name="year_in_music_top_track">一番聴いた曲</string>
+    <string name="year_in_music_totals_title">音楽をずっと流してたね</string>
+    <string name="years">年</string>
+    <plurals name="n_song">
+        <item quantity="other">%1$d曲</item>
+    </plurals>
+    <plurals name="n_time">
+        <item quantity="one">%1$d回</item>
+        <item quantity="other">%1$d回</item>
+    </plurals>
+    <plurals name="n_week">
+        <item quantity="other">%1$d週間</item>
+    </plurals>
+    <plurals name="n_month">
+        <item quantity="other">%1$dか月</item>
+    </plurals>
+    <plurals name="n_year">
+        <item quantity="other">%1$d年</item>
+    </plurals>
 </resources>

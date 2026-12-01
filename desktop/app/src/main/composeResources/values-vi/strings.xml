@@ -170,4 +170,55 @@
     <string name="news_no_results_desc">Hãy thử một cụm từ tìm kiếm khác.</string>
     <string name="news_important_badge">Quan trọng</string>
     <string name="news_author_on_date">%1$s · %2$s</string>
+    <string name="continuous">Liên tục</string>
+    <string name="day_fri">T6</string>
+    <string name="day_mon">T2</string>
+    <string name="day_sat">T7</string>
+    <string name="day_sun">CN</string>
+    <string name="day_thu">T5</string>
+    <string name="day_tue">T3</string>
+    <string name="day_wed">T4</string>
+    <string name="months">Tháng</string>
+    <string name="stats">Thống kê</string>
+    <string name="stats_favourite_artist">Nghệ sĩ yêu thích của bạn</string>
+    <string name="stats_favourite_song">Bài hát yêu thích của bạn</string>
+    <string name="stats_listening_by_day">Nghe theo ngày</string>
+    <string name="stats_listening_by_hour">Nghe theo giờ</string>
+    <string name="stats_peak_hour">Tích cực nhất: %1$s</string>
+    <string name="stats_total_plays">Tổng lượt phát</string>
+    <string name="stats_total_time_listened">Tổng thời gian đã nghe</string>
+    <string name="stats_unique_artists">Nghệ sĩ riêng biệt</string>
+    <string name="stats_unique_songs">Bài hát riêng biệt</string>
+    <string name="top_artists">Nghệ sĩ Hàng đầu</string>
+    <string name="top_songs">Bài hát hàng đầu</string>
+    <string name="weeks">Tuần</string>
+    <string name="year_in_music">Năm âm nhạc</string>
+    <string name="year_in_music_empty_subtitle">Nghe nhiều nhạc hơn trong %1$d và bản tổng kết của bạn sẽ xuất hiện ở đây.</string>
+    <string name="year_in_music_empty_title">Chưa có gì để tổng kết</string>
+    <string name="year_in_music_intro_details">Khám phá bài hát, nghệ sĩ, album và thời gian nghe hàng đầu của bạn.</string>
+    <string name="year_in_music_intro_hero">Đã đến lúc! Năm âm nhạc của bạn.</string>
+    <string name="year_in_music_minutes_label">Thời gian nghe</string>
+    <string name="year_in_music_minutes_unit">phút</string>
+    <string name="year_in_music_plays_label">Tổng lượt phát</string>
+    <string name="year_in_music_ranked_albums">Album bạn đã nghe lại</string>
+    <string name="year_in_music_ranked_artists">Nghệ sĩ được nghe nhiều</string>
+    <string name="year_in_music_recap">Tổng kết Âm nhạc</string>
+    <string name="year_in_music_top_track">Bài hát hàng đầu của bạn</string>
+    <string name="year_in_music_totals_title">Bạn đã giữ cho âm nhạc chuyển động</string>
+    <string name="years">Năm</string>
+    <plurals name="n_song">
+        <item quantity="other">%1$d bài hát</item>
+    </plurals>
+    <plurals name="n_time">
+        <item quantity="other">%1$d lần</item>
+    </plurals>
+    <plurals name="n_week">
+        <item quantity="other">%1$d tuần</item>
+    </plurals>
+    <plurals name="n_month">
+        <item quantity="other">%1$d tháng</item>
+    </plurals>
+    <plurals name="n_year">
+        <item quantity="other">%1$d năm</item>
+    </plurals>
 </resources>

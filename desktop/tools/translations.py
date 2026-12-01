@@ -76,6 +76,15 @@ def read(folder):
     return strings
 
 
+def read_plurals(folder):
+    """name -> {quantity: text} for all plurals of one resource folder."""
+    plurals = {}
+    for path in sorted(glob.glob(os.path.join(folder, "*.xml"))):
+        for element in ET.parse(path).getroot().findall("plurals"):
+            plurals[element.get("name")] = {i.get("quantity"): android_text(i) for i in element.findall("item")}
+    return plurals
+
+
 def places(text):
     return sorted(m.group(0) for m in PLACE.finditer(text))
 
@@ -99,6 +108,10 @@ def main():
     )
     own = sorted(n for n in english if n not in upstream_english and not n.startswith("desktop_"))
 
+    english_plurals = read_plurals(os.path.dirname(english_path))
+    upstream_plurals = read_plurals(os.path.join(UPSTREAM, "values"))
+    differing += sorted(n for n, items in english_plurals.items() if n in upstream_plurals and items != upstream_plurals[n])
+
     for source in sorted(glob.glob(os.path.join(UPSTREAM, "values-*"))):
         if not os.path.isfile(os.path.join(source, "strings.xml")):
             continue
@@ -113,6 +126,18 @@ def main():
                 skipped += 1
                 continue
             lines.append('    <string name="%s">%s</string>' % (key, xml_escape(text.replace("\n", "\\n"))))
+        translated_plurals = read_plurals(source)
+        for key, original in english_plurals.items():
+            items = translated_plurals.get(key, {})
+            wanted = places(original.get("other", ""))
+            # "One song" may leave the number out; "other" must keep it.
+            fitting = {q: t for q, t in items.items() if t and (places(t) == wanted or (q != "other" and not places(t)))}
+            if "other" not in fitting:
+                skipped += 1 if items else 0
+                continue
+            lines.append('    <plurals name="%s">' % key)
+            lines += ['        <item quantity="%s">%s</item>' % (q, xml_escape(t)) for q, t in fitting.items()]
+            lines.append("    </plurals>")
         target = os.path.join(RESOURCES, FOLDERS.get(name, name))
         if not lines:  # nothing the desktop uses: no folder, and not offered as a language
             print("%-16s nothing translated" % os.path.basename(target))
@@ -122,7 +147,8 @@ def main():
             out.write('<?xml version="1.0" encoding="utf-8"?>\n')
             out.write("<!-- Made by desktop/tools/translations.py from app/src/main/res/%s. Do not edit by hand. -->\n" % name)
             out.write("<resources>\n%s\n</resources>\n" % "\n".join(lines))
-        print("%-16s %3d translated%s" % (os.path.basename(target), len(lines), ", %d skipped" % skipped if skipped else ""))
+        count = sum(1 for line in lines if line.startswith(("    <string ", "    <plurals ")))
+        print("%-16s %3d translated%s" % (os.path.basename(target), count, ", %d skipped" % skipped if skipped else ""))
 
     shared = [n for n in english if not n.startswith("desktop_")]
     print("%d English strings, %d shared with Android" % (len(english), len(shared)))

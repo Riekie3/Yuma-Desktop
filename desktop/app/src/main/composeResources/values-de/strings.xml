@@ -165,4 +165,58 @@
     <string name="news_no_results_desc">Versuch einen anderen Suchbegriff.</string>
     <string name="news_important_badge">Wichtig</string>
     <string name="news_author_on_date">%1$s · %2$s</string>
+    <string name="continuous">Kontinuierlich</string>
+    <string name="day_fri">Fr</string>
+    <string name="day_mon">Mo</string>
+    <string name="day_sat">Sa</string>
+    <string name="day_sun">So</string>
+    <string name="day_thu">Do</string>
+    <string name="day_tue">Di</string>
+    <string name="day_wed">Mi</string>
+    <string name="months">Monate</string>
+    <string name="stats">Statistiken</string>
+    <string name="stats_axis_12am">12AM</string>
+    <string name="stats_axis_12pm">12PM</string>
+    <string name="stats_axis_6am">6AM</string>
+    <string name="stats_axis_6pm">6PM</string>
+    <string name="stats_favourite_artist">Dein Lieblingskünstler</string>
+    <string name="stats_favourite_song">Dein Lieblingslied</string>
+    <string name="stats_total_plays">Gesamtanzahl der Wiedergaben</string>
+    <string name="stats_total_time_listened">Gesamthörzeit</string>
+    <string name="stats_unique_artists">Einzigartige Künstler</string>
+    <string name="stats_unique_songs">Einzigartige Songs</string>
+    <string name="top_artists">Top Künstler</string>
+    <string name="top_songs">Top Songs</string>
+    <string name="weeks">Wochen</string>
+    <string name="year_in_music">Ein Jahr in Musik</string>
+    <string name="year_in_music_empty_subtitle">Spiele während %1$d noch mehr Musik, dann wird dein Rückblick hier angezeigt.</string>
+    <string name="year_in_music_empty_title">Noch gibt es nichts zum Zurückblicken</string>
+    <string name="year_in_music_intro_details">Offenbare deine beliebtesten Songs, Interpreten, Alben und deine Hörzeit.</string>
+    <string name="year_in_music_intro_hero">Es ist da! Dein Jahr in Musik.</string>
+    <string name="year_in_music_minutes_label">Hörzeit</string>
+    <string name="year_in_music_minutes_unit">Minuten</string>
+    <string name="year_in_music_plays_label">Gesamtanzahl der Wiedergaben</string>
+    <string name="year_in_music_recap">Musikrückblick</string>
+    <string name="year_in_music_top_track">Dein Toptitel</string>
+    <string name="years">Jahre</string>
+    <plurals name="n_song">
+        <item quantity="one">%1$d Lied</item>
+        <item quantity="other">%1$d Lieder</item>
+    </plurals>
+    <plurals name="n_time">
+        <item quantity="one">%1$d Mal</item>
+        <item quantity="other">%1$d Mal</item>
+    </plurals>
+    <plurals name="n_week">
+        <item quantity="one">%1$d Woche</item>
+        <item quantity="other">%1$d Wochen</item>
+    </plurals>
+    <plurals name="n_month">
+        <item quantity="one">%1$d Monat</item>
+        <item quantity="other">%1$d Monate</item>
+    </plurals>
+    <plurals name="n_year">
+        <item quantity="one">%1$d Jahr</item>
+        <item quantity="other">%1$d Jahre</item>
+    </plurals>
 </resources>
