@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import app.yumadesktop.account.SignInController
 import app.yumadesktop.playlistcopy.PlaylistCopyController
 import app.yumadesktop.scrobble.ScrobbleServices
+import app.yumadesktop.update.UpdateChecker
 import app.yumadesktop.youtube.AccountState
 import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.about
@@ -94,6 +95,7 @@ fun SettingsScreen(
     storage: AppStorage? = null,
     scrobbling: ScrobbleServices? = null,
     playlistCopy: PlaylistCopyController? = null,
+    updates: UpdateChecker? = null,
 ) {
     val pages =
         SettingsPage.entries.filter {
@@ -153,7 +155,7 @@ fun SettingsScreen(
                             signIn?.spotify?.let { SpotifySettings(it, signIn, playlistCopy, youTubeSignedIn) }
                             if (scrobbling != null) ScrobbleSettings(scrobbling, settings)
                         }
-                        SettingsPage.ABOUT -> AboutSettings()
+                        SettingsPage.ABOUT -> AboutSettings(settings = settings, updates = updates)
                     }
                 }
             }

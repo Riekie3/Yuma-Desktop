@@ -4,6 +4,8 @@
  */
 package app.yumadesktop
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -15,6 +17,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -28,6 +31,8 @@ import app.yumadesktop.lyrics.LyricsPreloader
 import app.yumadesktop.playlistcopy.PlaylistCopyController
 import app.yumadesktop.scrobble.ScrobbleServices
 import app.yumadesktop.scrobble.Scrobbler
+import app.yumadesktop.ui.update.UpdateBanner
+import app.yumadesktop.update.UpdateChecker
 import app.yumadesktop.di.appModules
 import app.yumadesktop.history.HistoryRecorder
 import app.yumadesktop.library.Library
@@ -185,6 +190,7 @@ fun AppContent(
     lyrics: LyricsController? = null,
     scrobbling: ScrobbleServices? = null,
     playlistCopy: PlaylistCopyController? = null,
+    updates: UpdateChecker? = null,
 ) {
     // Outside the language switch, so that an open dialog's state outlives it.
     val dialogs = remember { LibraryDialogState() }
@@ -228,6 +234,9 @@ fun AppContent(
                             }
                         },
                 ) { screen ->
+                  Column {
+                    if (updates != null) UpdateBanner(updates)
+                    Box(Modifier.weight(1f)) {
                     when {
                         screen == Screen.Home && library != null ->
                             Playing(player) { id, play ->
@@ -268,11 +277,13 @@ fun AppContent(
                             NewsScreen { navigator.navigate(Screen.NewsArticle(it.id, it.title)) }
                         screen is Screen.NewsArticle && news != null -> NewsArticleScreen(screen.id)
                         screen == Screen.Settings && settings != null ->
-                            SettingsScreen(settings, youTube, signIn, sync, storage, scrobbling, playlistCopy)
+                            SettingsScreen(settings, youTube, signIn, sync, storage, scrobbling, playlistCopy, updates)
                         online != null && screen.isOnline ->
                             Playing(player) { id, play -> OnlineScreens(screen, id, play, navigator::navigate) }
                         else -> PlaceholderScreen(screen)
                     }
+                    }
+                  }
                 }
             }
         }
@@ -430,6 +441,7 @@ fun main() {
     val lyrics = koin.get<LyricsController>() // asks only while lyrics are shown
     val scrobbling = koin.get<ScrobbleServices>() // reads its saved accounts once the window shows
     val playlistCopy = koin.get<PlaylistCopyController>() // copies only when asked
+    val updates = koin.get<UpdateChecker>() // asks GitHub once the window shows, at most once a day
     // Connect to YouTube Music in the background so the first search is quick.
     CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
         runCatching { youTube.prepare() }
@@ -452,7 +464,7 @@ fun main() {
             FirstRun(settings, needsSetup, setup = { SetupScreen(theme, settings, youTube, signIn) }) {
                 AppContent(
                     theme, navigator, search, player, shell, settings, notices, sleepTimer, library, youTube, signIn, sync, home, online,
-                    news, storage, lyrics, scrobbling, playlistCopy,
+                    news, storage, lyrics, scrobbling, playlistCopy, updates,
                 )
             }
             signIn?.let { controller ->
@@ -473,6 +485,7 @@ fun main() {
                 koin.get<LyricsPreloader>() // fetches the next songs' lyrics once music plays
                 withContext(Dispatchers.IO) { scrobbling.load() }
                 koin.get<Scrobbler>() // tells Last.fm and ListenBrainz what is played, if switched on
+                updates.checkOnStart()
                 sync = koin.get<SyncController>()
                 signIn = koin.get<SignInController>()
                 launch(Dispatchers.IO) { runCatching { koin.get<BrowserRuntime>().removeLeftovers() } }

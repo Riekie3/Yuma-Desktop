@@ -584,4 +584,14 @@
     <string name="quick_picks_hero_rolling">Choosing…</string>
     <string name="quick_picks_hero_roll_again">Roll again</string>
     <string name="quick_picks_hero_roll_result">Your pick</string>
+    <!-- Update check (task 7.5) -->
+    <string name="desktop_update_available">Update available: Yuma Desktop %1$s</string>
+    <string name="desktop_update_download">Download</string>
+    <string name="desktop_update_dismiss">Dismiss</string>
+    <string name="desktop_update_title">Updates</string>
+    <string name="desktop_update_check">Check for updates</string>
+    <string name="desktop_update_check_description">Once a day, when the app starts, it asks GitHub for the newest release of Yuma Desktop. Nothing about you is sent, and nothing is ever installed by itself.</string>
+    <string name="desktop_update_check_now">Check now</string>
+    <string name="desktop_update_up_to_date">You have the newest version.</string>
+    <string name="desktop_update_failed">Could not check. Try again later.</string>
 </resources>

@@ -209,3 +209,13 @@ enum class QuickPicksDisplayMode {
 }
 
 val QuickPicksDisplayModeKey = stringPreferencesKey("quickPicksDisplayMode")
+
+/**
+ * The update check (task 7.5), desktop only. On by default; [UpdateCheckedAtKey] is when GitHub
+ * was last asked (ms), [UpdateFoundKey] the newest release tag found, [UpdateDismissedKey] the
+ * tag the user closed the banner for.
+ */
+val UpdateCheckEnabledKey = booleanPreferencesKey("desktopUpdateCheck")
+val UpdateCheckedAtKey = longPreferencesKey("desktopUpdateCheckedAt")
+val UpdateFoundKey = stringPreferencesKey("desktopUpdateFound")
+val UpdateDismissedKey = stringPreferencesKey("desktopUpdateDismissed")

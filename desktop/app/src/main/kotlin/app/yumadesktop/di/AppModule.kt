@@ -79,6 +79,9 @@ import app.yumadesktop.ui.images.createImageLoader
 import app.yumadesktop.ui.images.imageCacheBytes
 import app.yumadesktop.ui.items.Online
 import app.yumadesktop.ui.language.AppLanguages
+import app.yumadesktop.ui.settings.appVersion
+import app.yumadesktop.update.GitHubUpdateApi
+import app.yumadesktop.update.UpdateChecker
 import app.yumadesktop.ui.settings.AppStorage
 import app.yumadesktop.youtube.YouTubeSession
 import app.yumadesktop.youtube.contentChoices
@@ -106,6 +109,7 @@ fun appModules(paths: AppPaths): List<Module> =
         sponsorBlockModule(),
         lyricsModule(),
         scrobbleModule(),
+        updateModule(),
         libraryModule(),
         onlineModule(),
     )
@@ -278,6 +282,12 @@ private fun lyricsModule() =
         }
         single { LyricsController(get<MusicDatabase>(), get<LyricsHelper>(), get<SettingsStore>(), get<LyricsTranslator>()) } withOptions { onClose { it?.close() } }
         single { LyricsPreloader(get<PlayerController>(), get(), get()) } withOptions { onClose { it?.close() } }
+    }
+
+/** The update check (task 7.5). Nothing is asked until the window has shown. */
+private fun updateModule() =
+    module {
+        single { UpdateChecker(GitHubUpdateApi(get<AppNetwork>().calls), get(), appVersion) } withOptions { onClose { it?.close() } }
     }
 
 /** Last.fm and ListenBrainz (Phase 7). Nothing connects until the user signs in and plays music. */

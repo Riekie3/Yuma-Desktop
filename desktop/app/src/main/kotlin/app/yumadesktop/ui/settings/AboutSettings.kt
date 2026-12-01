@@ -52,6 +52,8 @@ import app.yumadesktop.resources.desktop_translators
 import app.yumadesktop.resources.desktop_unofficial
 import app.yumadesktop.resources.desktop_version
 import app.yumadesktop.resources.yuma_chill
+import app.yumadesktop.settings.SettingsStore
+import app.yumadesktop.update.UpdateChecker
 import app.yumadesktop.ui.yds.SettingsGroup
 import app.yumadesktop.ui.yds.SettingsGroupRow
 import kotlinx.coroutines.Dispatchers
@@ -67,7 +69,11 @@ val appVersion: String? = System.getProperty("yuma.version")
  * made what it is built from.
  */
 @Composable
-internal fun AboutSettings(version: String? = appVersion) {
+internal fun AboutSettings(
+    version: String? = appVersion,
+    settings: SettingsStore? = null,
+    updates: UpdateChecker? = null,
+) {
     val links = LocalUriHandler.current
     var reading by remember { mutableStateOf(false) }
 
@@ -85,6 +91,8 @@ internal fun AboutSettings(version: String? = appVersion) {
         }
     }
     Text(stringResource(Res.string.desktop_unofficial), modifier = Modifier.padding(top = 12.dp).testTag("about-unofficial"))
+
+    if (settings != null && updates != null) UpdateSettings(settings, updates)
 
     SettingsSection(stringResource(Res.string.desktop_licence_title))
     Text(
