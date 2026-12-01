@@ -536,10 +536,14 @@ Gotchas for tasks 4.1/4.2:
 
 ## 4.4 and 4.5 — the owner's checks (2026-12-01)
 
-- The owner ran the packaged app and reported the checks passed. What the PC shows: a synced
-  playlist with its songs in the database, and a like noted in `ytm-sync.json` two seconds after
-  it was made. The account file was never rewritten, so no second account was added or switched
-  to: **4.3 stays open.**
+- The owner ran the packaged app and reported all three checks passed (4.3 too). The database
+  showed a synced playlist with its songs, and a like noted two seconds after it was made.
+- **Correction:** 4.3 was first left open because the account file looked unchanged. That was a
+  stale copy: the Claude desktop app keeps a private `%APPDATA%` for everything it starts
+  (under `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming`), and files there hide the real
+  ones from its tools. The owner's own runs write to the real folder. So: the app started from
+  Claude and the app started from Windows have **separate sign-ins and libraries**, and a file
+  read by Claude's tools may not be the owner's. Check dates against the log before trusting one.
 - **Bug found and fixed:** YouTube's list of saved playlists no longer offers "Edit" in the
   menu of your own playlist, so upstream's reader (and the sync) took it for someone else's:
   it was missing from "Add to playlist", and removals stayed on this PC. The playlist's own
@@ -547,3 +551,5 @@ Gotchas for tasks 4.1/4.2:
   read that time, and drops it when the page stops saying so. The upstream reader is unchanged.
   A playlist whose songs are not synced (not ticked) stays read-only until it is synced once.
 - Run "Sync now" once with the new build to unlock playlists synced before the fix.
+- Fix checked with the rebuilt app on a temporary copy of a saved account (read only, deleted
+  after): its own playlist synced as editable.

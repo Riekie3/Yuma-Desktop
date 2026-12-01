@@ -169,9 +169,9 @@ Rules: `/CLAUDE.md`. Why each choice was made: `DESKTOP-PLAN.md`.
 - [x] **4.2 PoToken** [Opus] — port `A/utils/potoken/` + `app/src/main/assets/po_token.html`, running BotGuard in the KCEF page. Respect the upstream settings (`WebClientPoTokenEnabled`, `UseVisitorData`).
   **Done check:** signed-in playback works for 5 songs in a row without 403 errors.
   ↳ 2026-12-01: BotGuard runs in a hidden page of the sign-in browser (started only when a web/TV client is about to be asked); keys read from YouTube's player script, none in the code; upstream's two switches in Settings. Done check: tokens for 5 songs (first 1.2 s, then 2-9 ms), web client said OK with them but still can't be deciphered (0.7); 5 of 5 songs played in a row signed in, no 403s (via visionOS). Peak 481 MB + 63 MB helpers when tokens are made. See DECISIONS.md "4.2".
-- [ ] **4.3 Multiple accounts** — account switcher (upstream `SavedAccounts`), per-account cookies.
+- [x] **4.3 Multiple accounts** — account switcher (upstream `SavedAccounts`), per-account cookies.
   **Done check:** switch between 2 accounts and the library changes.
-  ↳ 2026-12-01: code and tests done (switcher, per-account cookies). Still open: only one account has been saved on this PC, so switching between two real accounts has not been run.
+  ↳ 2026-12-01: account switcher (add, switch, remove), per-account cookies. Done check: the owner switched between two accounts and confirmed the library changed. (Held open for a while by mistake, see DECISIONS.md "4.3".)
 - [x] **4.4 YouTube Music library sync** — liked songs, saved albums/artists, playlists (`YtmSync`, `SelectedYtmPlaylists`); manual "Sync now" + on login.
   **Done check:** your real YTM playlists show in Library.
   ↳ 2026-12-01: Sync now, sync after sign-in, auto sync switch, playlist choice; only what a sync added can be un-marked. Done check: the owner confirmed it, and the app's database held a synced playlist with its songs. Fixed after the check: the owner's own playlist came through read-only. See DECISIONS.md "4.4".
