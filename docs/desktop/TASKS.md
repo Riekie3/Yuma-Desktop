@@ -201,8 +201,9 @@ General rule for every screen: copy the composable from `A/ui/screens/<name>/`, 
 - [x] **5.4 Album + Artist** — `album/`, `artist/`.
   **Done check:** open an album and an artist from search; play all.
   ↳ Opened an album ('30', 12 songs) and an artist (Adele) from real search results and played all (12 and 50 songs queued, volume 0). Save to library and subscribe checked with a made-up account only. 292 tests pass.
-- [ ] **5.5 Playlist** — `playlist/` (YTM + local + Spotify playlists; edit for own playlists).
+- [x] **5.5 Playlist** — `playlist/` (YTM + local + Spotify playlists; edit for own playlists).
   **Done check:** open, play, edit an own playlist.
+  ↳ Opened a real playlist from search, played all 104 songs and saved it (one of five runs failed at playback: YouTube refused a stream request). Editing an own playlist (remove, rename, reorder) checked with a made-up account; not yet tried on a real one. 302 tests pass.
 - [ ] **5.6 Full player** — opens from the bar: big cover/blur background, controls, and **lyrics + queue side by side** on wide windows.
   **Done check:** screenshot at 1400 px; Esc closes it.
 - [ ] **5.7 Right-click menus** — on every song/album/artist/playlist row: play next, add to queue, add to playlist, like, go to artist/album, share link (copy), block artist.

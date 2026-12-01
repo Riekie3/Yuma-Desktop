@@ -3,8 +3,9 @@
  * GPL-3.0 License | Contributors: see git history
  *
  * The playlist rules follow upstream @ 525b6cf (CreatePlaylistDialog.kt, LocalPlaylistViewModel.kt
- * and LocalPlaylistWiring.kt). Adding and removing songs also changes a synced playlist on
- * YouTube Music (task 4.5); making, renaming, reordering and deleting stay on this computer.
+ * and LocalPlaylistWiring.kt). Adding, removing (task 4.5), renaming and reordering songs also
+ * change a synced playlist of the account on YouTube Music (task 5.5); making and deleting
+ * playlists stay on this computer.
  */
 package app.yumadesktop.library
 
@@ -14,6 +15,7 @@ import app.yumadesktop.data.db.entities.Playlist
 import app.yumadesktop.data.db.entities.PlaylistEntity
 import app.yumadesktop.data.db.entities.PlaylistSong
 import app.yumadesktop.data.db.entities.PlaylistSongMap
+import app.yumadesktop.data.models.toMediaMetadata
 import app.yumadesktop.notice.Notice
 import app.yumadesktop.notice.Notices
 import app.yumadesktop.platform.Log
@@ -23,7 +25,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import moe.rukamori.archivetune.innertube.models.PlaylistItem
+import moe.rukamori.archivetune.innertube.models.SongItem
 import java.time.LocalDateTime
 
 /** The saved playlists: made on this computer, or synced from the account. */
@@ -43,6 +48,53 @@ class PlaylistController(
         get() = database.editablePlaylistsByCreateDateAsc()
 
     fun playlist(id: String): Flow<Playlist?> = database.playlist(id)
+
+    /** The library's copy of a YouTube Music playlist, if there is one. */
+    fun savedCopy(browseId: String): Flow<Playlist?> = database.playlistByBrowseId(browseId)
+
+    /**
+     * Saves a YouTube Music playlist to the library with [songs] (upstream's bookmark), and
+     * returns the copy's id. Someone else's playlist is saved to the account too.
+     */
+    suspend fun saveOnline(
+        playlist: PlaylistItem,
+        songs: List<SongItem>,
+    ): String {
+        database.playlistByBrowseId(playlist.id).first()?.let { return it.id }
+        val copy =
+            PlaylistEntity(
+                name = playlist.title,
+                browseId = playlist.id,
+                bookmarkedAt = LocalDateTime.now(),
+                isEditable = playlist.isEditable,
+                thumbnailUrl = playlist.thumbnail,
+                remoteSongCount = songs.size,
+                playEndpointParams = playlist.playEndpoint?.params,
+                shuffleEndpointParams = playlist.shuffleEndpoint?.params,
+                radioEndpointParams = playlist.radioEndpoint?.params,
+            )
+        database.withTransaction {
+            insert(copy)
+            songs.forEachIndexed { position, song ->
+                val metadata = song.toMediaMetadata()
+                insert(metadata)
+                insert(PlaylistSongMap(playlistId = copy.id, songId = song.id, position = position, setVideoId = song.setVideoId))
+            }
+        }
+        if (!playlist.isEditable) writeBack?.playlistSaved(playlist.id, true)
+        return copy.id
+    }
+
+    /** Takes the library's copy of someone else's playlist out again. */
+    fun removeSaved(copy: PlaylistEntity): Job =
+        jobs.launch("take a playlist out of the library") {
+            database.withTransaction {
+                removeAllPlaylistTags(copy.id)
+                delete(copy)
+            }
+            val browseId = copy.browseId
+            if (browseId != null && !copy.isEditable) writeBack?.playlistSaved(browseId, false)
+        }
 
     /** The songs of a playlist, in its order. */
     fun songs(id: String): Flow<List<PlaylistSong>> = database.playlistSongs(id)
@@ -70,6 +122,10 @@ class PlaylistController(
         jobs.launch("rename a playlist") {
             val title = name.trim()
             if (title.isEmpty()) return@launch
+            val before = database.getPlaylistById(id)?.playlist ?: return@launch
+            if (before.name == title) return@launch
+            val sent = onYouTube(before, songId = null) { remote, browseId -> remote.renamePlaylist(browseId, title) }
+            if (!sent) return@launch
             database.withTransaction {
                 val current = getPlaylistById(id)?.playlist ?: return@withTransaction
                 update(current.copy(name = title, lastUpdateTime = LocalDateTime.now()))
@@ -147,7 +203,16 @@ class PlaylistController(
     ): Job =
         jobs.launch("reorder a playlist") {
             if (from == to) return@launch
+            val playlist = database.getPlaylistById(id)?.playlist ?: return@launch
+            val before = database.playlistSongMaps(id, 0)
+            // Here first, so the dragged song stays where it was dropped.
             database.withTransaction { move(id, from, to) }
+            val moved = before.firstOrNull { it.position == from } ?: return@launch
+            val entry = moved.setVideoId ?: return@launch
+            // The entry it now stands in front of, counted before the move (as upstream).
+            val next = before.firstOrNull { it.position == if (from > to) to else to + 1 }?.setVideoId
+            val sent = onYouTube(playlist, moved.songId) { remote, browseId -> remote.moveInPlaylist(browseId, entry, next) }
+            if (!sent) database.withTransaction { move(id, to, from) }
         }
 
     /**
@@ -156,11 +221,12 @@ class PlaylistController(
      */
     private suspend fun onYouTube(
         playlist: PlaylistEntity,
-        songId: String,
+        songId: String?,
         change: suspend (YtmWriteBack, String) -> Unit,
     ): Boolean {
         val remote = writeBack ?: return true
-        if (database.getSongById(songId)?.song?.isLocal == true || !remote.handles(playlist)) return true
+        val localSong = songId != null && database.getSongById(songId)?.song?.isLocal == true
+        if (localSong || !remote.handles(playlist)) return true
         return try {
             change(remote, checkNotNull(playlist.browseId))
             true

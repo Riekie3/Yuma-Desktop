@@ -210,10 +210,10 @@ class WriteBackTest {
         signedIn {
             val page = AlbumPage(fakeAlbum("x"), listOf(fakeSong("s1")), emptyList())
             library.bookmarks.toggleAlbum(page).join()
-            waitFor("album saved") { edits() == listOf("album OLx true") }
+            waitFor("album saved") { edits() == listOf("list OLx true") }
             assertEquals(true, library.bookmarks.albumSaved("MPREx").first())
             library.bookmarks.toggleAlbum(page).join()
-            waitFor("album removed") { edits().last() == "album OLx false" }
+            waitFor("album removed") { edits().last() == "list OLx false" }
 
             val artist = fakeArtist("band")
             library.bookmarks.toggleArtist(artist).join()
@@ -232,5 +232,38 @@ class WriteBackTest {
             library.bookmarks.toggleArtist(fakeArtist("band")).join()
             assertEquals(Notice.SaveNotSent, withTimeout(10_000) { notice.await() })
             assertEquals(true, library.bookmarks.artistSaved("UCband").first())
+        }
+
+    @Test
+    fun renamingAndReorderingASyncedPlaylistAreSent() =
+        signedIn {
+            api.playlists = listOf(playlistItem("PLroad"))
+            api.contents["PLroad"] = listOf(songItem("one", "set1"), songItem("two", "set2"), songItem("three", "set3"))
+            sync.sync(SyncTarget(accountId()))
+            val id = database.playlistEntityByBrowseId("PLroad")!!.id
+
+            library.playlists.rename(id, "Long drive").join()
+            assertEquals(listOf("rename PLroad Long drive"), edits())
+            library.playlists.move(id, 0, 2).join()
+            assertEquals("move PLroad set1 before null", edits().last())
+            library.playlists.move(id, 2, 0).join()
+            assertEquals("move PLroad set1 before set2", edits().last())
+
+            api.failing += listOf("rename", "move")
+            library.playlists.rename(id, "Not accepted").join()
+            library.playlists.move(id, 0, 1).join()
+            assertEquals("Long drive", database.getPlaylistById(id)!!.playlist.name)
+            assertEquals(listOf("one", "two", "three"), entries(id).map { it.first })
+        }
+
+    @Test
+    fun savingSomeoneElsesPlaylistIsSent() =
+        signedIn {
+            val id = library.playlists.saveOnline(playlistItem("PLtheirs").copy(isEditable = false), listOf(songItem("a", "s")))
+            waitFor("saved") { edits() == listOf("list PLtheirs true") }
+            assertEquals(listOf("a" to "s"), entries(id))
+            library.playlists.removeSaved(database.getPlaylistById(id)!!.playlist).join()
+            waitFor("removed") { edits().last() == "list PLtheirs false" }
+            assertEquals(null, database.getPlaylistById(id))
         }
 }

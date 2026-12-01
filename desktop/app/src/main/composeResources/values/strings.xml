@@ -302,4 +302,9 @@
     <string name="desktop_from_your_library">From your library</string>
     <string name="desktop_save_not_sent">Saved here, but YouTube Music did not get the change.</string>
     <string name="desktop_empty_page">There is nothing to show here.</string>
+
+    <string name="desktop_edit_playlist">Edit playlist</string>
+    <string name="desktop_loading_all">Reading the whole playlist…</string>
+    <string name="desktop_spotify_matching">Songs are found on YouTube Music as the list plays.</string>
+    <string name="desktop_spotify_no_match">None of these songs could be found on YouTube Music.</string>
 </resources>

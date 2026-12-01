@@ -93,6 +93,14 @@ sealed interface Screen {
         override val key = "online-playlist-$playlistId"
     }
 
+    /** A playlist of the signed-in Spotify account. */
+    data class SpotifyPlaylist(
+        val playlistId: String,
+        val title: String,
+    ) : Screen {
+        override val key = "spotify-playlist-$playlistId"
+    }
+
     /** Any other YouTube Music page of rows: "more" of a section, a mood or a genre. */
     data class Browse(
         val browseId: String,

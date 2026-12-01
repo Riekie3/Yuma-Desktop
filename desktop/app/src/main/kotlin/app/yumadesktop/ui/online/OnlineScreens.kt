@@ -17,7 +17,7 @@ import app.yumadesktop.ui.shell.Screen
 val Screen.isOnline: Boolean
     get() =
         when (this) {
-            is Screen.Album, is Screen.Artist, is Screen.ArtistItems -> true
+            is Screen.Album, is Screen.Artist, is Screen.ArtistItems, is Screen.OnlinePlaylist, is Screen.SpotifyPlaylist -> true
             else -> false
         }
 
@@ -34,6 +34,8 @@ fun OnlineScreens(
             is Screen.Album -> AlbumScreen(screen.browseId)
             is Screen.Artist -> ArtistScreen(screen.browseId)
             is Screen.ArtistItems -> ArtistItemsScreen(screen)
+            is Screen.OnlinePlaylist -> OnlinePlaylistScreen(screen.playlistId)
+            is Screen.SpotifyPlaylist -> SpotifyPlaylistScreen(screen.playlistId, screen.title)
             else -> PlaceholderScreen(screen)
         }
     }

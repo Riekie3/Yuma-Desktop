@@ -17,6 +17,7 @@ import moe.rukamori.archivetune.spotify.SpotifyAuth
 import moe.rukamori.archivetune.spotify.SpotifyGraphqlClient
 import moe.rukamori.archivetune.spotify.SpotifyHashDiscovery
 import moe.rukamori.archivetune.spotify.SpotifyHashRefresher
+import moe.rukamori.archivetune.spotify.mapping.SpotifyEntityMapper
 import java.io.File
 
 /** An access token and when it stops working. [toString] hides it. */
@@ -55,7 +56,21 @@ interface SpotifyWeb {
 
     /** Every playlist of the library, read to the end. */
     suspend fun playlists(accessToken: String): Result<List<SpotifyPlaylistSummary>>
+
+    /** The songs of a playlist from [offset] on. */
+    suspend fun playlistTracks(
+        accessToken: String,
+        playlistId: String,
+        offset: Int,
+    ): Result<SpotifyTrackPage> = Result.failure(UnsupportedOperationException("No Spotify songs here"))
 }
+
+/** Some songs of a playlist; [total] counts all its entries, [read] those this page covers. */
+data class SpotifyTrackPage(
+    val songs: List<SpotifySong>,
+    val total: Int,
+    val read: Int,
+)
 
 /** The account's name and picture. */
 data class SpotifyProfileDetails(
@@ -70,6 +85,7 @@ object SpotifyCoreWeb : SpotifyWeb {
     // 50 a page, as upstream asks; 40 pages are 2,000 playlists.
     private const val PAGE = 50
     private const val MAX_PAGES = 40
+    private const val TRACK_PAGE = 100
 
     override suspend fun token(
         spDc: String,
@@ -109,6 +125,31 @@ object SpotifyCoreWeb : SpotifyWeb {
             }
             throw IllegalStateException("The Spotify library has too many pages")
         }
+
+    override suspend fun playlistTracks(
+        accessToken: String,
+        playlistId: String,
+        offset: Int,
+    ) = call(accessToken) {
+        val answer = Spotify.playlistTracks(playlistId, limit = TRACK_PAGE, offset = offset).getOrThrow()
+        val songs =
+            answer.items.mapNotNull { item ->
+                val track = item.track ?: return@mapNotNull null
+                // Files on the listener's own devices have no match to look for.
+                if (item.isLocal || track.isLocal || track.id.isBlank() || track.name.isBlank()) return@mapNotNull null
+                SpotifySong(
+                    id = track.id,
+                    title = track.name,
+                    artists = track.artists.map { it.name }.filter { it.isNotBlank() },
+                    album = track.album?.name?.takeIf { it.isNotBlank() },
+                    durationMs = track.durationMs,
+                    explicit = track.explicit,
+                    imageUrl = SpotifyEntityMapper.getTrackThumbnail(track),
+                    isrc = track.externalIds?.isrc,
+                )
+            }
+        SpotifyTrackPage(songs, answer.total, answer.items.size)
+    }
 
     private suspend fun <T> call(
         accessToken: String,

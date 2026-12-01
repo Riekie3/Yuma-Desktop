@@ -643,3 +643,11 @@ Gotchas for tasks 4.1/4.2:
 - **Save and subscribe** are saved here and sent to the signed-in account, like likes. Tested with a made-up account only; nothing was written to a real account.
 - **Not ported:** downloads, Spotify album pages (5.8), the artist page's online/library switch (the saved songs show on the same page).
 - Pages looked at are kept in memory (30 at most) and forgotten when another account is used.
+
+## Playlist pages (task 5.5)
+
+- **YouTube Music playlists:** play all (reads further pages while playing), shuffle (reads the whole list first), radio, save to library, copy link. The account's own playlist has "Edit playlist", which opens its copy in the library.
+- **Editing reaches YouTube Music:** besides add and remove (4.5), **renaming and reordering** a synced own playlist are now sent too, as on Android; if YouTube Music refuses, the change is undone here. Without this the next sync would put the old name and order back. Making and deleting playlists still stay on this PC. Checked with a made-up account only, not on a real one.
+- **Spotify playlists:** songs are found on YouTube Music one at a time while the list plays (the matching code of `spotifycore`); songs without a match are left out; matches are remembered. Tested with a made-up Spotify account only. The way in from the Library comes with 5.8.
+- **Paging:** YouTube Music sometimes offers one more page after the last song, holding suggestions; it is no longer followed once the playlist's song count is reached, and repeated entries are dropped. Seen once: 203 songs queued for a 104-song list.
+- Long lists that play as they load use `player/QueueFiller.kt`; it stops adding when something else is played.

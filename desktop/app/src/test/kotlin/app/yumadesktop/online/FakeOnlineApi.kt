@@ -19,6 +19,8 @@ import moe.rukamori.archivetune.innertube.pages.ArtistPage
 import moe.rukamori.archivetune.innertube.pages.ArtistSection
 import moe.rukamori.archivetune.innertube.pages.ArtistSectionLayout
 import moe.rukamori.archivetune.innertube.pages.HomePage
+import moe.rukamori.archivetune.innertube.pages.PlaylistContinuationPage
+import moe.rukamori.archivetune.innertube.pages.PlaylistPage
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -125,6 +127,32 @@ open class FakeOnlineApi : OnlineApi {
             songs = List(6) { fakeSong("al$it", "Track ${it + 1}") } + fakeSong("rude", "Rude track", explicit = true),
             otherVersions = listOf(fakeAlbum("v2", "Blue Hours (Deluxe)")),
         )
+    }
+
+    /** "PLmine" is the account's own playlist; any other is someone else's, in three pages. */
+    override suspend fun playlist(playlistId: String): PlaylistPage {
+        ask("playlist $playlistId")
+        val own = playlistId == "PLmine"
+        return PlaylistPage(
+            playlist =
+                fakePlaylist(playlistId, if (own) "My mix" else "Long list")
+                    .copy(isEditable = own, songCountText = if (own) "3 songs" else "10 songs"),
+            songs = List(if (own) 3 else 5) { fakeSong("p$it", "Part one $it").copy(setVideoId = "entry$it") },
+            songsContinuation = if (own) null else "page-2",
+            continuation = null,
+        )
+    }
+
+    override suspend fun playlistMore(
+        continuation: String,
+        playlistId: String,
+    ): PlaylistContinuationPage {
+        ask("playlist more $continuation")
+        return when (continuation) {
+            "page-2" -> PlaylistContinuationPage(List(3) { fakeSong("q$it", "Part two $it") }, "page-3")
+            "page-3" -> PlaylistContinuationPage(List(2) { fakeSong("r$it", "Part three $it") }, "suggestions")
+            else -> PlaylistContinuationPage(List(4) { fakeSong("s$it", "Suggested $it") }, null)
+        }
     }
 
     override suspend fun artist(browseId: String): ArtistPage {

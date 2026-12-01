@@ -127,6 +127,25 @@ class SpotifySession(
             Result.failure(error)
         }
 
+    /** The songs of one playlist, read to the end. */
+    suspend fun playlistTracks(playlistId: String): Result<List<SpotifySong>> =
+        try {
+            val all = mutableListOf<SpotifySong>()
+            var offset = 0
+            for (page in 0 until MAX_TRACK_PAGES) {
+                val answer = withToken { web.playlistTracks(it, playlistId, offset).getOrThrow() }
+                all += answer.songs
+                offset += answer.read
+                if (answer.read == 0 || offset >= answer.total) break
+            }
+            Result.success(all)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.w(TAG, "Spotify playlist songs could not be loaded: ${describe(error)}")
+            Result.failure(error)
+        }
+
     /**
      * Runs [block] with a valid access token. A token Spotify refuses is renewed once from the
      * cookie (Android's `spotifyCallWithTokenRetry`).
@@ -190,6 +209,9 @@ class SpotifySession(
     private companion object {
         const val TAG = "spotify"
         const val EXPIRY_MARGIN_MS = 60_000L
+
+        // 100 songs a page: 100 pages are 10,000 songs.
+        const val MAX_TRACK_PAGES = 100
     }
 }
 

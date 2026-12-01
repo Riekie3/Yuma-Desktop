@@ -106,6 +106,8 @@ class PlayerController(
     private var loadStartMs = 0L
     private var lastPlayedMs = 0L
 
+    private var queueCount = 0
+
     private val mutableState = MutableStateFlow(PlayerState())
     private val mutablePosition = MutableStateFlow(0L)
     private val mutableDuration = MutableStateFlow<Long?>(null)
@@ -168,6 +170,7 @@ class PlayerController(
     fun restore(saved: SavedQueue): Boolean =
         synchronized(lock) {
             if (playNumber > 0 || queue.state.value.current != null) return@synchronized false
+            queueCount++
             queue.restore(saved)
             if (queue.state.value.current != null) {
                 val start = saved.positionMs.coerceAtLeast(0)
@@ -185,10 +188,62 @@ class PlayerController(
         tracks: List<Track>,
         startIndex: Int = 0,
     ) = synchronized(lock) {
+        queueCount++
         queue.setQueue(tracks, startIndex)
         songsSkippedInRow = 0
         loadCurrent()
     }
+
+    /** Goes up every time the queue is replaced. */
+    val queueNumber: Int get() = synchronized(lock) { queueCount }
+
+    /** [play], only if the queue is still the one numbered [number]. Returns the new number. */
+    fun playIfUnchanged(
+        number: Int,
+        tracks: List<Track>,
+        startIndex: Int = 0,
+    ): Int? =
+        synchronized(lock) {
+            if (queueCount != number) return@synchronized null
+            play(tracks, startIndex)
+            queueCount
+        }
+
+    /** Adds songs to the end of the queue; with nothing queued, they start playing. */
+    fun addToQueue(tracks: List<Track>) =
+        synchronized(lock) {
+            if (tracks.isEmpty()) return@synchronized
+            if (queue.state.value.current == null) {
+                play(tracks)
+            } else {
+                queue.add(tracks)
+                publish()
+            }
+        }
+
+    /** Adds to the end, only if the queue is still the one numbered [number]. */
+    fun addToQueue(
+        tracks: List<Track>,
+        number: Int,
+    ): Boolean =
+        synchronized(lock) {
+            if (queueCount != number) return@synchronized false
+            queue.add(tracks)
+            publish()
+            true
+        }
+
+    /** Puts songs right after the playing one; with nothing queued, they start playing. */
+    fun playNext(tracks: List<Track>) =
+        synchronized(lock) {
+            if (tracks.isEmpty()) return@synchronized
+            if (queue.state.value.current == null) {
+                play(tracks)
+            } else {
+                queue.playNext(tracks)
+                publish()
+            }
+        }
 
     fun togglePlayPause() =
         synchronized(lock) {

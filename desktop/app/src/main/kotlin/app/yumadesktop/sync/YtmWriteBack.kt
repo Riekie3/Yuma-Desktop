@@ -74,7 +74,7 @@ class YtmWriteBack(
             val playlistId = album.playlistId
             if (album.isLocal || playlistId == null || session.accountChanges != changes) return@send
             val saved = album.bookmarkedAt != null
-            api.saveAlbum(playlistId, saved).getOrThrow()
+            api.saveList(playlistId, saved).getOrThrow()
             remember(SyncPart.ALBUMS, account, albumId, saved)
         }
 
@@ -87,6 +87,28 @@ class YtmWriteBack(
             api.subscribe(artistId, artist.channelId, subscribed).getOrThrow()
             remember(SyncPart.ARTISTS, account, artistId, subscribed)
         }
+
+    /** Someone else's playlist was saved to or taken out of the library here. Returns at once. */
+    fun playlistSaved(
+        browseId: String,
+        saved: Boolean,
+    ): Job =
+        send("A playlist") { (account, changes) ->
+            if (session.accountChanges != changes) return@send
+            api.saveList(browseId, saved).getOrThrow()
+            remember(SyncPart.PLAYLISTS, account, browseId, saved)
+        }
+
+    suspend fun renamePlaylist(
+        browseId: String,
+        name: String,
+    ) = api.renamePlaylist(browseId, name).getOrThrow()
+
+    suspend fun moveInPlaylist(
+        browseId: String,
+        entryId: String,
+        beforeEntryId: String?,
+    ) = api.moveInPlaylist(browseId, entryId, beforeEntryId).getOrThrow()
 
     /** One change at a time, each sending what is saved by then: the last change wins. */
     private fun send(

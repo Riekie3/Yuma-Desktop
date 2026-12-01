@@ -67,10 +67,22 @@ interface YtmEdits {
         entryId: String,
     ): Result<Unit>
 
-    /** Saves an album (by the id of its playlist) to the account's library, or takes it out. */
-    suspend fun saveAlbum(
+    /** Saves a playlist, or an album by the id of its playlist, to the account, or takes it out. */
+    suspend fun saveList(
         playlistId: String,
         saved: Boolean,
+    ): Result<Unit>
+
+    suspend fun renamePlaylist(
+        playlistId: String,
+        name: String,
+    ): Result<Unit>
+
+    /** Moves an entry in front of the entry [beforeEntryId]; null moves it to the end. */
+    suspend fun moveInPlaylist(
+        playlistId: String,
+        entryId: String,
+        beforeEntryId: String?,
     ): Result<Unit>
 
     /** Subscribes to an artist, or stops. [channelId] is looked up from [artistId] when null. */
@@ -141,10 +153,21 @@ object YouTubeMusicApi : YtmApi, YtmEdits {
         entryId: String,
     ) = fetch<Unit> { YouTube.removeFromPlaylist(playlistId, songId, entryId).getOrThrow() }
 
-    override suspend fun saveAlbum(
+    override suspend fun saveList(
         playlistId: String,
         saved: Boolean,
     ) = fetch<Unit> { YouTube.likePlaylist(playlistId, saved).getOrThrow() }
+
+    override suspend fun renamePlaylist(
+        playlistId: String,
+        name: String,
+    ) = fetch<Unit> { YouTube.renamePlaylist(playlistId, name).getOrThrow() }
+
+    override suspend fun moveInPlaylist(
+        playlistId: String,
+        entryId: String,
+        beforeEntryId: String?,
+    ) = fetch<Unit> { YouTube.moveSongPlaylist(playlistId, entryId, beforeEntryId).getOrThrow() }
 
     override suspend fun subscribe(
         artistId: String,

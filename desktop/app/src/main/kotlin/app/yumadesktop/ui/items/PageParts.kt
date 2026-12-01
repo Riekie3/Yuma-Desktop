@@ -43,12 +43,15 @@ import app.yumadesktop.online.Load
 import app.yumadesktop.online.OnlineApi
 import app.yumadesktop.online.OnlinePages
 import app.yumadesktop.online.PageLoader
+import app.yumadesktop.player.QueueFiller
 import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.copy_link
 import app.yumadesktop.resources.desktop_load_failed
 import app.yumadesktop.resources.desktop_load_failed_hint
 import app.yumadesktop.resources.link
 import app.yumadesktop.resources.retry
+import app.yumadesktop.spotify.SpotifyMatcher
+import app.yumadesktop.spotify.SpotifySession
 import app.yumadesktop.ui.library.LocalLibrary
 import app.yumadesktop.ui.yds.ListItemPlaceholder
 import app.yumadesktop.ui.yds.ShimmerHost
@@ -59,10 +62,13 @@ import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
-/** What the online pages are read with. */
+/** What the online pages are read with, and what plays long lists. */
 class Online(
     val api: OnlineApi,
     val pages: OnlinePages,
+    val filler: QueueFiller? = null,
+    val spotify: SpotifySession? = null,
+    val spotifyMatcher: SpotifyMatcher? = null,
 )
 
 /** Null where there is nothing to read online (some tests). */

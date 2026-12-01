@@ -17,6 +17,8 @@ import moe.rukamori.archivetune.innertube.pages.ArtistItemsContinuationPage
 import moe.rukamori.archivetune.innertube.pages.ArtistItemsPage
 import moe.rukamori.archivetune.innertube.pages.ArtistPage
 import moe.rukamori.archivetune.innertube.pages.HomePage
+import moe.rukamori.archivetune.innertube.pages.PlaylistContinuationPage
+import moe.rukamori.archivetune.innertube.pages.PlaylistPage
 import moe.rukamori.archivetune.innertube.pages.RelatedPage
 import moe.rukamori.archivetune.innertube.utils.completed
 
@@ -33,6 +35,14 @@ interface OnlineApi {
     suspend fun artist(browseId: String): ArtistPage = refuse("artist")
 
     suspend fun album(browseId: String): AlbumPage = refuse("album")
+
+    /** A playlist with its first songs. */
+    suspend fun playlist(playlistId: String): PlaylistPage = refuse("playlist")
+
+    suspend fun playlistMore(
+        continuation: String,
+        playlistId: String,
+    ): PlaylistContinuationPage = refuse("playlist songs")
 
     /** The full list behind a row of an artist's page ("see all"). */
     suspend fun artistItems(endpoint: BrowseEndpoint): ArtistItemsPage = refuse("artist items")
@@ -70,6 +80,13 @@ open class YouTubeOnlineApi(
     override suspend fun artist(browseId: String): ArtistPage = onYouTube { YouTube.artist(browseId) }
 
     override suspend fun album(browseId: String): AlbumPage = onYouTube { YouTube.album(browseId) }
+
+    override suspend fun playlist(playlistId: String): PlaylistPage = onYouTube { YouTube.playlist(playlistId) }
+
+    override suspend fun playlistMore(
+        continuation: String,
+        playlistId: String,
+    ): PlaylistContinuationPage = onYouTube { YouTube.playlistContinuation(continuation, playlistId) }
 
     override suspend fun artistItems(endpoint: BrowseEndpoint): ArtistItemsPage = onYouTube { YouTube.artistItems(endpoint) }
 

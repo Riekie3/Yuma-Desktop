@@ -25,6 +25,7 @@ import app.yumadesktop.player.BlockedArtistEvictor
 import app.yumadesktop.player.MpvPlayerEngine
 import app.yumadesktop.player.PlayerController
 import app.yumadesktop.player.PlayerEngine
+import app.yumadesktop.player.QueueFiller
 import app.yumadesktop.player.QueuePersistence
 import app.yumadesktop.player.SleepTimer
 import app.yumadesktop.potoken.BrowserBotGuardFactory
@@ -39,6 +40,7 @@ import app.yumadesktop.search.YouTubeSearchSource
 import app.yumadesktop.settings.SettingsStore
 import app.yumadesktop.spotify.SpotifyAccountStore
 import app.yumadesktop.spotify.SpotifyCoreWeb
+import app.yumadesktop.spotify.SpotifyMatcher
 import app.yumadesktop.spotify.SpotifySession
 import app.yumadesktop.sponsorblock.SponsorBlockRepository
 import app.yumadesktop.sponsorblock.SponsorBlockSkipper
@@ -58,6 +60,9 @@ import app.yumadesktop.ui.images.createImageLoader
 import app.yumadesktop.ui.items.Online
 import app.yumadesktop.youtube.YouTubeSession
 import kotlinx.coroutines.flow.filterNotNull
+import moe.rukamori.archivetune.innertube.SearchFilter
+import moe.rukamori.archivetune.innertube.YouTube
+import moe.rukamori.archivetune.innertube.models.SongItem
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.onClose
 import org.koin.core.module.dsl.withOptions
@@ -185,7 +190,19 @@ private fun onlineModule() =
             val youTube = get<YouTubeSession>()
             OnlinePages().apply { clearOn(youTube.accountState) }
         } withOptions { onClose { it?.close() } }
-        single { Online(get(), get()) }
+        single { QueueFiller(get()) } withOptions { onClose { it?.close() } }
+        single {
+            val youTube = get<YouTubeSession>()
+            SpotifyMatcher(get()) { query ->
+                youTube.prepare()
+                YouTube
+                    .search(query, SearchFilter.FILTER_SONG)
+                    .getOrThrow()
+                    .items
+                    .filterIsInstance<SongItem>()
+            }
+        }
+        single { Online(get(), get(), get(), get(), get()) }
         single {
             val youTube = get<YouTubeSession>()
             HomeController(get(), get(), accountChanges = youTube.accountState)

@@ -68,10 +68,21 @@ class FakeYtmApi :
         entryId: String,
     ) = change("remove", "remove $playlistId $songId $entryId", Unit)
 
-    override suspend fun saveAlbum(
+    override suspend fun saveList(
         playlistId: String,
         saved: Boolean,
-    ) = change("album-save", "album $playlistId $saved", Unit)
+    ) = change("list", "list $playlistId $saved", Unit)
+
+    override suspend fun renamePlaylist(
+        playlistId: String,
+        name: String,
+    ) = change("rename", "rename $playlistId $name", Unit)
+
+    override suspend fun moveInPlaylist(
+        playlistId: String,
+        entryId: String,
+        beforeEntryId: String?,
+    ) = change("move", "move $playlistId $entryId before $beforeEntryId", Unit)
 
     override suspend fun subscribe(
         artistId: String,

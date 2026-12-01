@@ -11,6 +11,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -116,8 +117,10 @@ class HomeScreenTest {
             waitUntil("more", 5_000) { home.feed.value.continuation == null && home.feed.value.sections.size == 3 }
             onNodeWithTag("home-chips-0").performClick()
             waitUntil("filtered", 5_000) { home.feed.value.selected != null && !home.feed.value.loading }
-            onNodeWithText("Slow evening").assertExists()
-            onNodeWithText("Fresh songs").assertDoesNotExist()
+            waitUntil("the filtered rows", 5_000) {
+                onAllNodesWithText("Slow evening").fetchSemanticsNodes().isNotEmpty() &&
+                    onAllNodesWithText("Fresh songs").fetchSemanticsNodes().isEmpty()
+            }
         }
     }
 
