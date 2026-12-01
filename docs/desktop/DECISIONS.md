@@ -456,3 +456,21 @@ Gotchas for tasks 4.1/4.2:
   scripts and bridge addresses, and the two switches in Settings (picture in
   `build/screenshots/settings-po-token.png`).
 - 4.1's CI run was green (run 46450033941).
+
+## 4.3 — Multiple accounts (2026-12-01)
+
+- **What:** Settings → Account lists the account in use and the other saved ones, with
+  "Add another account" (browser or pasted cookie), "Switch" and "Remove account".
+- **Storage:** all accounts are in the same DPAPI-encrypted `accounts\youtube.dat` (new header
+  `YUMA-ACCOUNT-2`). The one-account file of 4.1 is read as it is, so nobody has to sign in
+  again. Each account keeps its own cookie, visitor data, account id and sync settings.
+  Switching needs no network.
+- **Sign out** removes the account in use from this PC (as in 4.1); the other saved accounts
+  stay and none is chosen until you switch to one. Signing in to a saved account again replaces
+  its cookie. The browser's cookies are cleared before every sign-in, so adding an account
+  starts on a blank Google page.
+- **Not ported:** upstream's switching between the channels (brand accounts) of one Google
+  login. Its account-list request does not answer usefully for the owner's account (see 4.1).
+  A brand channel can still be added by signing in and choosing it on Google's page.
+- Saved accounts are in the order they were added; upstream keeps them in its settings file,
+  unencrypted, which the desktop does not do.

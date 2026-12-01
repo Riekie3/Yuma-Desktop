@@ -6,14 +6,16 @@
  * Ported from app/src/main/kotlin/moe/rukamori/archivetune/App.kt and
  * app/init/AppAsyncInitializer.kt @ 525b6cf (locale and visitor data setup), and
  * app/src/main/kotlin/moe/rukamori/archivetune/auth/YouTubeLoginRepository.kt @ 525b6cf
- * (completeLogin, resolveRequiredDataSyncId).
+ * (completeLogin, resolveRequiredDataSyncId, switchSavedAccount).
  */
 package app.yumadesktop.youtube
 
+import app.yumadesktop.account.AccountBook
 import app.yumadesktop.account.AccountProfile
 import app.yumadesktop.account.AccountStore
 import app.yumadesktop.account.SignInMethod
 import app.yumadesktop.account.YouTubeAccount
+import app.yumadesktop.account.accountId
 import app.yumadesktop.platform.Log
 import app.yumadesktop.settings.ContentCountryKey
 import app.yumadesktop.settings.ContentLanguageKey
@@ -82,9 +84,18 @@ sealed interface AccountState {
     data object SignedOut : AccountState
 
     data class SignedIn(
+        val id: String,
         val profile: AccountProfile,
     ) : AccountState
 }
+
+/** An account saved on this PC, as the screen shows it. */
+data class SavedAccount(
+    val id: String,
+    val profile: AccountProfile,
+    /** The one in use. */
+    val isActive: Boolean,
+)
 
 class SignInException(
     val reason: Reason,
@@ -110,9 +121,10 @@ class SignInException(
 }
 
 /**
- * Gets the shared [YouTube] client ready: signed in with the saved account (task 4.1), or as
+ * Gets the shared [YouTube] client ready: signed in with the account in use (task 4.1), or as
  * an anonymous visitor. Call [prepare] before every request: it is cheap once done.
- * Signing in and out goes through here too, so the account never changes mid-preparation.
+ * Signing in, switching accounts (task 4.3) and signing out go through here too, so the
+ * account never changes mid-preparation.
  */
 class YouTubeSession(
     private val settings: SettingsStore,
@@ -122,12 +134,16 @@ class YouTubeSession(
     private val fetchVisitorData: suspend () -> Result<String> = { YouTube.visitorData() },
 ) {
     private val mutex = Mutex()
-    private var accountRead = false
-    private var account: YouTubeAccount? = null
+    private var accountsRead = false
+    private var book = AccountBook()
     private val mutableAccountState = MutableStateFlow<AccountState>(AccountState.Unknown)
+    private val mutableSavedAccounts = MutableStateFlow<List<SavedAccount>>(emptyList())
 
     /** Who is signed in; [AccountState.Unknown] until [prepare] or [loadAccount] ran. */
     val accountState: StateFlow<AccountState> = mutableAccountState.asStateFlow()
+
+    /** Every account saved on this PC, in the order they were added. */
+    val savedAccounts: StateFlow<List<SavedAccount>> = mutableSavedAccounts.asStateFlow()
 
     suspend fun prepare() {
         mutex.withLock {
@@ -146,7 +162,7 @@ class YouTubeSession(
         }
     }
 
-    /** Reads the saved account (the first time only) and signs the client in with it. No network. */
+    /** Reads the saved accounts (the first time only) and signs the client in with the one in use. No network. */
     suspend fun loadAccount() {
         mutex.withLock { withContext(Dispatchers.IO) { applySavedAccount() } }
     }
@@ -154,8 +170,9 @@ class YouTubeSession(
     /**
      * Signs in with a YouTube [cookie] header, as Android's `completeLogin` does: asks YouTube
      * which account it belongs to and for the account's name and picture, then saves it
-     * (encrypted). On failure nothing changes. [visitorData] and [dataSyncId] are what the
-     * sign-in page said, if it said anything.
+     * (encrypted) next to the other saved accounts and uses it. Signing in to a saved account
+     * again replaces its cookie and keeps its settings. On failure nothing changes.
+     * [visitorData] and [dataSyncId] are what the sign-in page said, if it said anything.
      */
     suspend fun signIn(
         cookie: String,
@@ -180,7 +197,7 @@ class YouTubeSession(
                                 dataSyncId = dataSyncId,
                             ).normalized()
                     YouTube.authState = initial
-                    val accountId =
+                    val youTubeId =
                         accountApi
                             .dataSyncId()
                             .getOrElse { error ->
@@ -190,7 +207,7 @@ class YouTubeSession(
                             }.normalizedDataSyncId()
                             ?: initial.dataSyncId?.also { Log.i(TAG, "Using the account id from the sign-in page") }
                             ?: throw SignInException(SignInException.Reason.NO_ACCOUNT_ID, "YouTube did not name the account")
-                    val resolved = initial.copy(dataSyncId = accountId).normalized()
+                    val resolved = initial.copy(dataSyncId = youTubeId).normalized()
                     YouTube.authState = resolved
                     val info =
                         accountApi.accountInfo().getOrElse { error ->
@@ -202,25 +219,22 @@ class YouTubeSession(
                                 SignInException(SignInException.Reason.REFUSED, "YouTube did not accept the sign-in", error)
                             }
                         }
+                    val known = book.find(accountId(youTubeId))
                     val signedIn =
                         YouTubeAccount(
                             cookie = cleanCookie,
                             visitorData = resolved.visitorData,
-                            dataSyncId = accountId,
+                            dataSyncId = youTubeId,
                             name = info.name,
                             email = info.email?.takeIf { it.isNotBlank() },
                             channelHandle = info.channelHandle?.takeIf { it.isNotBlank() },
                             thumbnailUrl = info.thumbnailUrl?.takeIf { it.isNotBlank() },
                             method = method,
                             signedInAtMs = System.currentTimeMillis(),
+                            ytmSync = known?.ytmSync ?: true,
+                            selectedYtmPlaylists = known?.selectedYtmPlaylists.orEmpty(),
                         )
-                    try {
-                        accounts?.save(signedIn)
-                    } catch (error: IOException) {
-                        throw SignInException(SignInException.Reason.SAVE_FAILED, "Could not save the account", error)
-                    }
-                    account = signedIn
-                    publish()
+                    keep(book.signedIn(signedIn))
                     Log.i(TAG, "Signed in to YouTube Music (${method.name.lowercase()})")
                     signedIn.profile
                 } catch (error: Throwable) {
@@ -230,29 +244,74 @@ class YouTubeSession(
             }
         }
 
-    /** Forgets the account on this PC and goes back to the anonymous visitor. */
+    /** Uses another saved account from now on. No network: its cookie is already here. */
+    suspend fun switchTo(id: String) {
+        mutex.withLock {
+            withContext(Dispatchers.IO) {
+                applySavedAccount()
+                if (book.activeId == id || book.find(id) == null) return@withContext
+                keep(book.copy(activeId = id))
+                applySavedAccount()
+                Log.i(TAG, "Switched YouTube Music account")
+            }
+        }
+    }
+
+    /**
+     * Signs out: forgets the account in use on this PC and goes back to the anonymous visitor.
+     * Other saved accounts stay, to switch to.
+     */
     suspend fun signOut() {
         mutex.withLock {
             withContext(Dispatchers.IO) {
-                accounts?.delete()
-                account = null
-                accountRead = true
-                publish()
-                val visitor = settings.get(VisitorDataKey)?.takeIf { it.isUsable() }
-                YouTube.authState = YouTube.authState.copy(cookie = null, dataSyncId = null, visitorData = visitor)
+                applySavedAccount()
+                book.activeId?.let { forget(it) }
+                becomeVisitor()
                 Log.i(TAG, "Signed out of YouTube Music")
             }
         }
     }
 
-    /** Signs the client in with the saved account, if there is one. Holds [mutex]. */
+    /** Forgets a saved account on this PC; if it is the one in use, this signs out. */
+    suspend fun remove(id: String) {
+        mutex.withLock {
+            withContext(Dispatchers.IO) {
+                applySavedAccount()
+                if (book.find(id) == null) return@withContext
+                val wasActive = book.activeId == id
+                forget(id)
+                if (wasActive) becomeVisitor()
+                Log.i(TAG, "Removed a saved YouTube Music account")
+            }
+        }
+    }
+
+    private fun forget(id: String) = keep(book.without(id))
+
+    /** Saves the accounts, then uses and shows them; nothing changes if saving fails. */
+    private fun keep(updated: AccountBook) {
+        try {
+            accounts?.save(updated)
+        } catch (error: IOException) {
+            throw SignInException(SignInException.Reason.SAVE_FAILED, "Could not save the account", error)
+        }
+        book = updated
+        publish()
+    }
+
+    private suspend fun becomeVisitor() {
+        val visitor = settings.get(VisitorDataKey)?.takeIf { it.isUsable() }
+        YouTube.authState = YouTube.authState.copy(cookie = null, dataSyncId = null, visitorData = visitor)
+    }
+
+    /** Signs the client in with the account in use, if there is one. Holds [mutex]. */
     private fun applySavedAccount(): Boolean {
-        if (!accountRead) {
-            account = accounts?.load()
-            accountRead = true
+        if (!accountsRead) {
+            book = accounts?.load() ?: AccountBook()
+            accountsRead = true
             publish()
         }
-        val saved = account ?: return false
+        val saved = book.active ?: return false
         val wanted =
             YouTube.authState
                 .copy(cookie = saved.cookie, visitorData = saved.visitorData, dataSyncId = saved.dataSyncId)
@@ -262,7 +321,9 @@ class YouTubeSession(
     }
 
     private fun publish() {
-        mutableAccountState.value = account?.let { AccountState.SignedIn(it.profile) } ?: AccountState.SignedOut
+        mutableSavedAccounts.value = book.accounts.map { SavedAccount(it.id, it.profile, it.id == book.activeId) }
+        mutableAccountState.value =
+            book.active?.let { AccountState.SignedIn(it.id, it.profile) } ?: AccountState.SignedOut
     }
 
     /**

@@ -35,6 +35,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.yumadesktop.account.AccountProfile
 import app.yumadesktop.account.SignInController
@@ -46,6 +47,11 @@ import app.yumadesktop.resources.account
 import app.yumadesktop.resources.cancel
 import app.yumadesktop.resources.desktop_account_description
 import app.yumadesktop.resources.desktop_account_reading
+import app.yumadesktop.resources.add_another_account
+import app.yumadesktop.resources.desktop_remove_account_confirm
+import app.yumadesktop.resources.desktop_switch_account
+import app.yumadesktop.resources.remove_account
+import app.yumadesktop.resources.saved_accounts
 import app.yumadesktop.resources.desktop_browser_download_text
 import app.yumadesktop.resources.desktop_browser_download_title
 import app.yumadesktop.resources.desktop_checking_account
@@ -78,12 +84,16 @@ import app.yumadesktop.ui.library.ConfirmDialog
 import app.yumadesktop.ui.shell.reportsTextFocus
 import app.yumadesktop.ui.theme.LocalYumaColors
 import app.yumadesktop.youtube.AccountState
+import app.yumadesktop.youtube.SavedAccount
 import app.yumadesktop.youtube.YouTubeSession
 import coil3.compose.AsyncImage
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** The "Account" part of Settings: who is signed in, signing in and out (task 4.1). */
+/**
+ * The "Account" part of Settings: who is signed in, signing in and out (task 4.1), and the
+ * other saved accounts to switch to (task 4.3).
+ */
 @Composable
 fun AccountSettings(
     session: YouTubeSession,
@@ -91,29 +101,57 @@ fun AccountSettings(
 ) {
     LaunchedEffect(session) { runCatching { session.loadAccount() } }
     val account by session.accountState.collectAsState()
+    val saved by session.savedAccounts.collectAsState()
     val state by signIn.state.collectAsState()
     var pasting by remember { mutableStateOf(false) }
     var confirmingSignOut by remember { mutableStateOf(false) }
+    var removing by remember { mutableStateOf<SavedAccount?>(null) }
 
     SettingsSection(stringResource(Res.string.account))
     when (val current = account) {
         AccountState.Unknown -> Description(stringResource(Res.string.desktop_account_reading))
-        AccountState.SignedOut -> {
-            Description(stringResource(Res.string.desktop_account_description))
-            Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        AccountState.SignedOut -> Description(stringResource(Res.string.desktop_account_description))
+        is AccountState.SignedIn -> SignedInRow(current.profile) { confirmingSignOut = true }
+    }
+    val others = saved.filterNot { it.isActive }
+    if (others.isNotEmpty()) {
+        Text(
+            stringResource(Res.string.saved_accounts),
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        others.forEach { other ->
+            SavedAccountRow(
+                other,
+                enabled = !signIn.isBusy,
+                onSwitch = { signIn.switchAccount(other.id) },
+                onRemove = { removing = other },
+            )
+        }
+    }
+    if (account != AccountState.Unknown) {
+        // Signed out these sign in; signed in they add a further account.
+        val signedIn = account is AccountState.SignedIn
+        Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (signedIn) {
+                OutlinedButton(
+                    onClick = signIn::signInWithBrowser,
+                    enabled = !signIn.isBusy,
+                    modifier = Modifier.testTag("account-add"),
+                ) { Text(stringResource(Res.string.add_another_account)) }
+            } else {
                 Button(
                     onClick = signIn::signInWithBrowser,
                     enabled = !signIn.isBusy,
                     modifier = Modifier.testTag("account-sign-in"),
                 ) { Text(stringResource(Res.string.desktop_sign_in)) }
-                TextButton(
-                    onClick = { pasting = true },
-                    enabled = !signIn.isBusy,
-                    modifier = Modifier.testTag("account-paste-cookie"),
-                ) { Text(stringResource(Res.string.desktop_paste_cookie)) }
             }
+            TextButton(
+                onClick = { pasting = true },
+                enabled = !signIn.isBusy,
+                modifier = Modifier.testTag("account-paste-cookie"),
+            ) { Text(stringResource(Res.string.desktop_paste_cookie)) }
         }
-        is AccountState.SignedIn -> SignedInRow(current.profile) { confirmingSignOut = true }
     }
     Progress(state, signIn)
 
@@ -168,6 +206,73 @@ fun AccountSettings(
             onDismiss = { confirmingSignOut = false },
         )
     }
+    removing?.let { account ->
+        ConfirmDialog(
+            text = stringResource(Res.string.desktop_remove_account_confirm, account.profile.name),
+            confirm = stringResource(Res.string.remove_account),
+            onConfirm = { signIn.removeAccount(account.id) },
+            onDismiss = { removing = null },
+        )
+    }
+}
+
+@Composable
+private fun SavedAccountRow(
+    account: SavedAccount,
+    enabled: Boolean,
+    onSwitch: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp).testTag("saved-account"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Avatar(account.profile.thumbnailUrl, 36.dp, "saved-account-avatar")
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                account.profile.name,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Detail(account.profile)
+        }
+        OutlinedButton(onClick = onSwitch, enabled = enabled, modifier = Modifier.testTag("account-switch")) {
+            Text(stringResource(Res.string.desktop_switch_account))
+        }
+        TextButton(onClick = onRemove, enabled = enabled, modifier = Modifier.testTag("account-remove")) {
+            Text(stringResource(Res.string.remove_account))
+        }
+    }
+}
+
+@Composable
+private fun Avatar(
+    url: String?,
+    size: Dp,
+    testTag: String,
+) {
+    val placeholder = MaterialTheme.colorScheme.surfaceVariant
+    Box(Modifier.size(size).clip(CircleShape).background(placeholder)) {
+        if (url != null) {
+            AsyncImage(
+                model = url,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(size).testTag(testTag),
+            )
+        }
+    }
+}
+
+/** The email and channel name under an account's name. */
+@Composable
+private fun Detail(profile: AccountProfile) {
+    val detail = listOfNotNull(profile.email, profile.channelHandle).joinToString("  ·  ")
+    if (detail.isNotEmpty()) {
+        Text(detail, style = MaterialTheme.typography.bodySmall, color = LocalYumaColors.current.textSecondary, maxLines = 1)
+    }
 }
 
 @Composable
@@ -180,17 +285,7 @@ private fun SignedInRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        val placeholder = MaterialTheme.colorScheme.surfaceVariant
-        Box(Modifier.size(48.dp).clip(CircleShape).background(placeholder)) {
-            if (profile.thumbnailUrl != null) {
-                AsyncImage(
-                    model = profile.thumbnailUrl,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(48.dp).testTag("account-avatar"),
-                )
-            }
-        }
+        Avatar(profile.thumbnailUrl, 48.dp, "account-avatar")
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 profile.name,
@@ -199,10 +294,7 @@ private fun SignedInRow(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.testTag("account-name"),
             )
-            val detail = listOfNotNull(profile.email, profile.channelHandle).joinToString("  ·  ")
-            if (detail.isNotEmpty()) {
-                Text(detail, style = MaterialTheme.typography.bodySmall, color = LocalYumaColors.current.textSecondary, maxLines = 1)
-            }
+            Detail(profile)
             Text(
                 stringResource(
                     if (profile.method == SignInMethod.BROWSER) {

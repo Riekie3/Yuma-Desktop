@@ -58,11 +58,21 @@ class AccountSettingsUiTest {
     private val settings by lazy { SettingsStore(File(temp.root, "s.preferences_pb")) }
     private val accounts by lazy { File(temp.root, "accounts") }
     private val session by lazy {
+        // The cookie decides which made-up account answers.
         val api =
             object : AccountApi {
-                override suspend fun dataSyncId() = Result.success("fake-channel")
+                private fun second() = YouTube.authState.cookie.orEmpty().contains("second")
 
-                override suspend fun accountInfo() = Result.success(AccountInfo("Test Listener", "listener@example.com", "@listener", null))
+                override suspend fun dataSyncId() = Result.success(if (second()) "fake-second" else "fake-channel")
+
+                override suspend fun accountInfo() =
+                    Result.success(
+                        if (second()) {
+                            AccountInfo("Second Listener", "second@example.com", "@second", null)
+                        } else {
+                            AccountInfo("Test Listener", "listener@example.com", "@listener", null)
+                        },
+                    )
             }
         YouTubeSession(settings, Locale.US, AccountStore(accounts), api) { Result.success("visitor") }
     }
@@ -134,6 +144,47 @@ class AccountSettingsUiTest {
             waitForTag("account-sign-in")
             assertFalse(File(accounts, AccountStore.FILE_NAME).exists())
             assertNull(YouTube.authState.cookie)
+        }
+
+    @Test
+    fun addASecondAccountSwitchAndRemove() =
+        runDesktopComposeUiTest(width = 1000, height = 900) {
+            val navigator = Navigator().apply { navigate(Screen.Settings) }
+            setContent { AppContent(ThemeSettings(), navigator, settings = settings, youTube = session, signIn = signIn) }
+            waitForTag("account-paste-cookie")
+
+            fun paste(cookie: String) {
+                onNodeWithTag("account-paste-cookie").performScrollTo().performClick()
+                waitForTag("account-cookie-field")
+                onNodeWithTag("account-cookie-field").performTextInput(cookie)
+                onNodeWithTag("dialog-confirm").performClick()
+            }
+
+            fun waitForName(name: String) =
+                waitUntil(name, 10_000) {
+                    onAllNodes(androidx.compose.ui.test.hasTestTag("account-name") and hasText(name)).fetchSemanticsNodes().isNotEmpty()
+                }
+
+            paste("SAPISID=fake; SID=fake")
+            waitForName("Test Listener")
+            waitForTag("account-add")
+            paste("SAPISID=second; SID=second")
+            waitForName("Second Listener")
+            waitForTag("saved-account")
+            shot("account-two")
+
+            onNodeWithTag("account-switch").performScrollTo().performClick()
+            waitForName("Test Listener")
+            assertEquals("SAPISID=fake; SID=fake", YouTube.authState.cookie)
+
+            onNodeWithTag("account-remove").performScrollTo().performClick()
+            waitForTag("dialog-confirm")
+            onNodeWithTag("dialog-confirm").performClick()
+            waitUntil("removed") { session.savedAccounts.value.size == 1 }
+            waitUntil("row gone") {
+                onAllNodes(androidx.compose.ui.test.hasTestTag("saved-account")).fetchSemanticsNodes().isEmpty()
+            }
+            assertEquals("SAPISID=fake; SID=fake", YouTube.authState.cookie)
         }
 
     @Test

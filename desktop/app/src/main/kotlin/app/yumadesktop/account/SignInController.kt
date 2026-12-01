@@ -37,7 +37,7 @@ enum class SignInProblem {
 /**
  * Runs the sign-in steps the Settings page shows: asking before the browser download,
  * downloading, the sign-in window, and checking the account with YouTube. Also the
- * "paste cookie" way and signing out.
+ * "paste cookie" way, switching between saved accounts, and signing out.
  */
 class SignInController(
     private val session: YouTubeSession,
@@ -137,12 +137,27 @@ class SignInController(
         mutableState.value = State.Idle
     }
 
+    /** Uses another saved account (task 4.3). */
+    fun switchAccount(id: String) {
+        if (isBusy) return
+        launch { session.switchTo(id) }
+    }
+
+    /** Signs out of the account in use; other saved accounts stay. */
     fun signOut() {
         scope.launch {
             runCatching {
                 session.signOut()
                 runtime.clearCookies()
             }.onFailure { Log.w(TAG, "Sign-out did not finish", it) }
+        }
+    }
+
+    /** Forgets a saved account on this PC. */
+    fun removeAccount(id: String) {
+        scope.launch {
+            runCatching { session.remove(id) }
+                .onFailure { Log.w(TAG, "Account was not removed", it) }
         }
     }
 
@@ -155,6 +170,8 @@ class SignInController(
     private suspend fun openBrowser() {
         mutableState.value = State.Preparing
         runtime.start()
+        // "Add another account" must start on a blank sign-in page.
+        runtime.clearCookies()
         val browser = browserFactory(runtime)
         mutableBrowser.value = browser
         mutableState.value = State.InBrowser

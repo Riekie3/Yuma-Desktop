@@ -171,6 +171,7 @@ Rules: `/CLAUDE.md`. Why each choice was made: `DESKTOP-PLAN.md`.
   ↳ 2026-12-01: BotGuard runs in a hidden page of the sign-in browser (started only when a web/TV client is about to be asked); keys read from YouTube's player script, none in the code; upstream's two switches in Settings. Done check: tokens for 5 songs (first 1.2 s, then 2-9 ms), web client said OK with them but still can't be deciphered (0.7); 5 of 5 songs played in a row signed in, no 403s (via visionOS). Peak 481 MB + 63 MB helpers when tokens are made. See DECISIONS.md "4.2".
 - [ ] **4.3 Multiple accounts** — account switcher (upstream `SavedAccounts`), per-account cookies.
   **Done check:** switch between 2 accounts and the library changes.
+  ↳ 2026-12-01: code and tests done (switcher, per-account cookies). Done check waits for the owner: add a second account and switch (needs 4.4's sync to see the library change).
 - [ ] **4.4 YouTube Music library sync** — liked songs, saved albums/artists, playlists (`YtmSync`, `SelectedYtmPlaylists`); manual "Sync now" + on login.
   **Done check:** your real YTM playlists show in Library.
 - [ ] **4.5 Like/add sync back to YTM** — liking or adding to a synced playlist updates YouTube Music.

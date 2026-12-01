@@ -184,10 +184,15 @@
     <string name="desktop_account_reading">Reading your account…</string>
     <string name="desktop_sign_in">Sign in</string>
     <string name="desktop_sign_out">Sign out</string>
+    <string name="saved_accounts">Saved accounts</string>
+    <string name="add_another_account">Add another account</string>
+    <string name="remove_account">Remove account</string>
+    <string name="desktop_switch_account">Switch</string>
+    <string name="desktop_remove_account_confirm">Remove %1$s from this computer? The YouTube account itself does not change.</string>
     <string name="desktop_paste_cookie">Paste cookie…</string>
     <string name="desktop_signed_in_browser">Signed in with the browser</string>
     <string name="desktop_signed_in_cookie">Signed in with a pasted cookie</string>
-    <string name="desktop_sign_out_confirm">Sign out of YouTube Music on this computer? Your YouTube account itself does not change.</string>
+    <string name="desktop_sign_out_confirm">Sign out of this account on this computer? It is removed from the saved accounts; your YouTube account itself does not change.</string>
     <string name="desktop_browser_download_title">Download the sign-in browser?</string>
     <string name="desktop_browser_download_text">Signing in uses a built-in Chromium browser, downloaded once from JetBrains: %1$s to download, about %2$s on disk in the app’s data folder. If you would rather not, use “Paste cookie” instead.</string>
     <string name="desktop_download">Download</string>

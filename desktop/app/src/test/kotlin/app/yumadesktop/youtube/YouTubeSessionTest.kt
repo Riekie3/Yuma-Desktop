@@ -42,12 +42,13 @@ class YouTubeSessionTest {
     private class FakeAccountApi(
         var info: Result<AccountInfo> =
             Result.success(AccountInfo("Test Listener", "listener@example.com", "@listener", "https://example.com/a.jpg")),
+        var channel: String = "fake-channel||fake-user",
     ) : AccountApi {
         var cookieSeen: String? = null
 
         override suspend fun dataSyncId(): Result<String> {
             cookieSeen = YouTube.authState.cookie
-            return Result.success("fake-channel||fake-user")
+            return Result.success(channel)
         }
 
         override suspend fun accountInfo() = info
@@ -130,14 +131,15 @@ class YouTubeSessionTest {
             assertEquals("page-visitor", YouTube.authState.visitorData)
             assertTrue(YouTube.authState.hasPlaybackLoginContext)
             assertTrue(File(folder, AccountStore.FILE_NAME).isFile)
-            assertEquals(AccountState.SignedIn(profile), session.accountState.value)
+            val id = session.savedAccounts.value.single().id
+            assertEquals(AccountState.SignedIn(id, profile), session.accountState.value)
 
             // "Restart": a new session reads the saved account, with no visitor lookup.
             YouTube.authState = PlaybackAuthState()
             val restarted = YouTubeSession(settings, Locale.US, AccountStore(folder), api) { error("no fetch") }
             assertEquals(AccountState.Unknown, restarted.accountState.value)
             restarted.prepare()
-            assertEquals(AccountState.SignedIn(profile), restarted.accountState.value)
+            assertEquals(AccountState.SignedIn(id, profile), restarted.accountState.value)
             assertEquals(cookie, YouTube.authState.cookie)
             assertEquals("page-visitor", YouTube.authState.visitorData)
             assertTrue(YouTube.authState.hasPlaybackLoginContext)
@@ -148,6 +150,64 @@ class YouTubeSessionTest {
             assertNull(YouTube.authState.cookie)
             assertNull(YouTube.authState.dataSyncId)
             assertEquals("anonymous-visitor", YouTube.authState.visitorData)
+            settings.close()
+        }
+
+    @Test
+    fun keepsSeveralAccountsAndSwitchesBetweenThem() =
+        runBlocking {
+            val settings = SettingsStore(File(temp.root, "two.preferences_pb"))
+            settings.set(VisitorDataKey, "anonymous-visitor")
+            val folder = File(temp.root, "accounts")
+            val api = FakeAccountApi(channel = "fake-first")
+            val session = YouTubeSession(settings, Locale.US, AccountStore(folder), api) { error("no fetch") }
+            session.prepare()
+
+            session.signIn("SAPISID=first; SID=1", SignInMethod.BROWSER, visitorData = "visitor-first")
+            val first = session.savedAccounts.value.single().id
+            api.channel = "fake-second"
+            api.info = Result.success(AccountInfo("Second Listener", null, null, null))
+            session.signIn("SAPISID=second; SID=2", SignInMethod.PASTED_COOKIE, visitorData = "visitor-second")
+
+            val saved = session.savedAccounts.value
+            assertEquals(listOf("Test Listener", "Second Listener"), saved.map { it.profile.name })
+            assertEquals(listOf(false, true), saved.map { it.isActive })
+            val second = saved.last().id
+
+            session.switchTo(first)
+            assertEquals(first, (session.accountState.value as AccountState.SignedIn).id)
+            assertEquals("SAPISID=first; SID=1", YouTube.authState.cookie)
+            assertEquals("fake-first", YouTube.authState.dataSyncId)
+            assertEquals("visitor-first", YouTube.authState.visitorData)
+            session.switchTo("no-such-account")
+            assertEquals(first, (session.accountState.value as AccountState.SignedIn).id)
+
+            // The choice is still there after a "restart".
+            YouTube.authState = PlaybackAuthState()
+            val restarted = YouTubeSession(settings, Locale.US, AccountStore(folder), api) { error("no fetch") }
+            restarted.prepare()
+            assertEquals("SAPISID=first; SID=1", YouTube.authState.cookie)
+
+            // Signing out forgets the account in use only, and uses none.
+            restarted.signOut()
+            assertEquals(AccountState.SignedOut, restarted.accountState.value)
+            assertEquals(listOf(second), restarted.savedAccounts.value.map { it.id })
+            assertNull(YouTube.authState.cookie)
+            assertEquals("anonymous-visitor", YouTube.authState.visitorData)
+            restarted.prepare()
+            assertEquals(AccountState.SignedOut, restarted.accountState.value)
+
+            restarted.switchTo(second)
+            assertEquals("SAPISID=second; SID=2", YouTube.authState.cookie)
+            // Signing in to a saved account again replaces its cookie.
+            restarted.signIn("SAPISID=second-new; SID=3", SignInMethod.BROWSER)
+            assertEquals(1, restarted.savedAccounts.value.size)
+
+            restarted.remove(second)
+            assertEquals(AccountState.SignedOut, restarted.accountState.value)
+            assertTrue(restarted.savedAccounts.value.isEmpty())
+            assertNull(YouTube.authState.cookie)
+            assertFalse(File(folder, AccountStore.FILE_NAME).exists())
             settings.close()
         }
 

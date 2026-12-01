@@ -5,6 +5,7 @@
 package app.yumadesktop.account
 
 import app.yumadesktop.platform.Dpapi
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -52,20 +53,62 @@ class AccountStoreTest {
     fun savesEncryptedAndReadsBack() {
         val folder = File(temp.root, "accounts")
         val store = AccountStore(folder)
-        assertNull(store.load())
+        assertEquals(AccountBook(), store.load())
 
-        store.save(account)
+        val book = AccountBook().signedIn(account)
+        store.save(book)
         val file = File(folder, AccountStore.FILE_NAME)
         val raw = String(file.readBytes(), Charsets.ISO_8859_1)
         // Neither the cookie nor the name is readable in the file.
         listOf("fake-sapisid-value", "fake-sid-value", "Test Listener", "listener@example.com").forEach {
             assertFalse("'$it' is in the file", raw.contains(it))
         }
-        assertEquals(account, AccountStore(folder).load())
+        assertEquals(book, AccountStore(folder).load())
 
-        store.delete()
+        // No accounts left: no file.
+        store.save(book.without(account.id))
         assertFalse(file.exists())
-        assertNull(store.load())
+        assertEquals(AccountBook(), store.load())
+    }
+
+    @Test
+    fun keepsSeveralAccountsAndWhichOneIsUsed() {
+        val second = account.copy(cookie = "SAPISID=fake-second", dataSyncId = "fake-second", name = "Second", ytmSync = false)
+        val both = AccountBook().signedIn(account).signedIn(second)
+        assertEquals(listOf(account, second), both.accounts)
+        assertEquals(second, both.active)
+        assertTrue(account.id != second.id)
+
+        // Signing in again replaces the account where it is.
+        val again = both.signedIn(account.copy(name = "Renamed"))
+        assertEquals(listOf("Renamed", "Second"), again.accounts.map { it.name })
+        assertEquals("Renamed", again.active?.name)
+
+        val signedOut = both.without(second.id)
+        assertEquals(listOf(account), signedOut.accounts)
+        assertNull(signedOut.active)
+        // Removing another account keeps the one in use.
+        assertEquals(second, both.without(account.id).active)
+
+        val store = AccountStore(File(temp.root, "several"))
+        store.save(both)
+        assertEquals(both, store.load())
+        assertFalse(both.toString().contains("fake-sapisid-value"))
+    }
+
+    @Test
+    fun readsTheOneAccountFileOfTask41() {
+        val folder = temp.newFolder("old")
+        val sealed = DpapiBox.seal(Json.encodeToString(YouTubeAccount.serializer(), account).toByteArray())
+        File(folder, AccountStore.FILE_NAME).writeBytes("YUMA-ACCOUNT-1\n".toByteArray() + sealed)
+
+        val store = AccountStore(folder)
+        val book = store.load()
+        assertEquals(listOf(account), book.accounts)
+        assertEquals(account, book.active)
+        // The next save writes the new format, which reads the same.
+        store.save(book)
+        assertEquals(book, store.load())
     }
 
     @Test
@@ -74,12 +117,12 @@ class AccountStoreTest {
         val file = File(folder, AccountStore.FILE_NAME)
         file.writeText("YUMA-ACCOUNT-1\nnot encrypted data")
         val store = AccountStore(folder)
-        assertNull(store.load())
+        assertEquals(AccountBook(), store.load())
         assertFalse(file.exists())
         assertTrue(File(folder, "${AccountStore.FILE_NAME}.unreadable").exists())
 
         file.writeText("something else entirely")
-        assertNull(store.load())
+        assertEquals(AccountBook(), store.load())
     }
 
     @Test
