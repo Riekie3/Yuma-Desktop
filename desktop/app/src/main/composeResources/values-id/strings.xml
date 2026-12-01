@@ -263,6 +263,26 @@
     <string name="translation_failed">Terjemahan gagal</string>
     <string name="preload_queue_lyrics">Pramuat lirik antrean</string>
     <string name="queue_lyrics_preload_count">Jumlah lagu yang dipramuat</string>
+    <string name="scrobbling">Scrobbling</string>
+    <string name="enable_scrobbling">Aktifkan Scrobbling</string>
+    <string name="lastfm_now_playing">Perbarui Sedang Diputar</string>
+    <string name="scrobble_min_track_duration">Durasi Lagu Minimum</string>
+    <string name="scrobble_delay_percent">Persen Penundaan Scrobble</string>
+    <string name="scrobble_delay_minutes">Penundaan Scrobble (Detik)</string>
+    <string name="lastfm_api_key_override">Kunci API</string>
+    <string name="lastfm_secret_override">Rahasia bersama</string>
+    <string name="listenbrainz_scrobbling">Scrobble ListenBrainz</string>
+    <string name="listenbrainz_scrobbling_description">Aktifkan pengiriman lagu yang sedang diputar dan yang sudah selesai ke ListenBrainz</string>
+    <string name="copy_choose_target">Pilih lokasi untuk menyalin playlist ini</string>
+    <string name="copy_new_youtube">Playlist YouTube baru</string>
+    <string name="copy_reading">Membaca playlist…</string>
+    <string name="copy_matching">Mencocokkan %1$d dari %2$d</string>
+    <string name="copy_writing">Menulis playlist…</string>
+    <string name="copy_failed">Tidak dapat menyalin playlist</string>
+    <string name="copy_failure_item">%1$s - %2$s: %3$s</string>
+    <string name="copy_retry_missing">Coba lagi yang hilang</string>
+    <string name="copy_reason_no_match">tidak ada yang cocok di YouTube Music</string>
+    <string name="copy_reason_search_failed">pencarian gagal</string>
     <plurals name="n_time">
         <item quantity="other">%1$d kali</item>
     </plurals>
@@ -274,5 +294,11 @@
     </plurals>
     <plurals name="n_year">
         <item quantity="other">%1$d tahun</item>
+    </plurals>
+    <plurals name="copy_complete">
+        <item quantity="other">%1$d lagu disalin</item>
+    </plurals>
+    <plurals name="copy_missing">
+        <item quantity="other">%1$d lagu tidak disalin</item>
     </plurals>
 </resources>

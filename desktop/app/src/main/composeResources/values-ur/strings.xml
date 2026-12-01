@@ -133,6 +133,16 @@
     <string name="romanization">رومنائز کرنا</string>
     <string name="preload_queue_lyrics">قطار کے بول کو پہلے سے لادیں</string>
     <string name="queue_lyrics_preload_count">پہلے سے لادے جانے والے گیت کی تعداد</string>
+    <string name="scrobbling">سکروبلنگ</string>
+    <string name="enable_scrobbling">سکروبلنگ کو فعال کریں</string>
+    <string name="lastfm_now_playing">اب سنا جا رہا ہے کی پیش رفت کریں</string>
+    <string name="scrobble_min_track_duration">کم سے کم گانے کی دورانیہ</string>
+    <string name="scrobble_delay_percent">سکروبل کو درنگ کرنے کی شرح فی صد</string>
+    <string name="scrobble_delay_minutes">سکروبل کی درنگ (سکنڈ)</string>
+    <string name="lastfm_api_key_override">API کی چابی</string>
+    <string name="lastfm_secret_override">مشترکہ راز</string>
+    <string name="listenbrainz_scrobbling">ListenBrainz کی سکروبلنگ</string>
+    <string name="listenbrainz_scrobbling_description">اب سنا جا رہا ہے اور سننے کے اختتامات کو ListenBrainz کو بھیجنے کے لئے فعال کریں</string>
     <plurals name="n_week">
         <item quantity="one">%1$d ہفتہ</item>
         <item quantity="other">%1$d ہفتے</item>

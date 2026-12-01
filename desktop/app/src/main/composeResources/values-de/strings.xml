@@ -225,6 +225,23 @@
     <string name="translation_failed">Die Übersetzung ist fehlgeschlagen</string>
     <string name="preload_queue_lyrics">Songtexte in der Warteschlange laden</string>
     <string name="queue_lyrics_preload_count">Anzahl der Songs zum Vorausladen</string>
+    <string name="scrobbling">Scrobbling</string>
+    <string name="enable_scrobbling">Scrobbling aktivieren</string>
+    <string name="lastfm_now_playing">Aktuellen Titel aktualisieren</string>
+    <string name="scrobble_min_track_duration">Minimale Titel­dauer</string>
+    <string name="scrobble_delay_percent">Scrobble-Verzögerung (Prozent)</string>
+    <string name="scrobble_delay_minutes">Scrobble-Verzögerung (Sekunden)</string>
+    <string name="listenbrainz_scrobbling">ListenBrainz-Scrobbling</string>
+    <string name="listenbrainz_scrobbling_description">Übermitteln von „Jetzt läuft“ und abgeschlossenen Wiedergaben an ListenBrainz aktivieren</string>
+    <string name="copy_choose_target">Wähle Ziel</string>
+    <string name="copy_new_youtube">Neue YouTube-Playlist</string>
+    <string name="copy_reading">Playlist lesen…</string>
+    <string name="copy_writing">Wird beschrieben…</string>
+    <string name="copy_failed">Die Wiedergabeliste konnte nicht kopiert werden</string>
+    <string name="copy_failure_item">%1$s - %2$s: %3$s</string>
+    <string name="copy_retry_missing">Fehlende nochmal versuchen</string>
+    <string name="copy_reason_no_match">Keine Übereinstimmung auf YouTube Music</string>
+    <string name="copy_reason_search_failed">Suche fehlgeschlagen</string>
     <plurals name="n_time">
         <item quantity="one">%1$d Mal</item>
         <item quantity="other">%1$d Mal</item>
@@ -240,5 +257,13 @@
     <plurals name="n_year">
         <item quantity="one">%1$d Jahr</item>
         <item quantity="other">%1$d Jahre</item>
+    </plurals>
+    <plurals name="copy_complete">
+        <item quantity="one">Ein track kopiert</item>
+        <item quantity="other">%1$d tracks kopiert</item>
+    </plurals>
+    <plurals name="copy_missing">
+        <item quantity="one">Ein track wurde nicht kopiert</item>
+        <item quantity="other">%1$d Tracks wurden nicht kopiert</item>
     </plurals>
 </resources>

@@ -261,6 +261,16 @@
     <string name="translation_failed">翻訳に失敗</string>
     <string name="preload_queue_lyrics">キューの歌詞をプリロード</string>
     <string name="queue_lyrics_preload_count">プリロードする曲数</string>
+    <string name="scrobbling">Scrobbling</string>
+    <string name="enable_scrobbling">Scrobblingを有効化</string>
+    <string name="lastfm_now_playing">再生中を更新</string>
+    <string name="scrobble_min_track_duration">最小トラック長</string>
+    <string name="scrobble_delay_percent">Scrobble遅延率</string>
+    <string name="scrobble_delay_minutes">Scrobble遅延（秒）</string>
+    <string name="lastfm_api_key_override">APIキー</string>
+    <string name="lastfm_secret_override">共有シークレット</string>
+    <string name="listenbrainz_scrobbling">ListenBrainz Scrobbling</string>
+    <string name="listenbrainz_scrobbling_description">ListenBrainzに再生中と再生完了を送信できるようにする</string>
     <plurals name="n_time">
         <item quantity="one">%1$d回</item>
         <item quantity="other">%1$d回</item>

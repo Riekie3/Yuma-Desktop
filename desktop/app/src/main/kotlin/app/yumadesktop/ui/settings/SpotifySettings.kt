@@ -44,6 +44,7 @@ import app.yumadesktop.account.SignInService
 import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.desktop_account_reading
 import app.yumadesktop.resources.close
+import app.yumadesktop.resources.desktop_copy_to_playlist
 import app.yumadesktop.resources.desktop_sign_out
 import app.yumadesktop.resources.desktop_signed_in_browser
 import app.yumadesktop.resources.desktop_signed_in_cookie
@@ -62,6 +63,8 @@ import app.yumadesktop.resources.desktop_spotify_playlists_none
 import app.yumadesktop.resources.desktop_spotify_sign_in
 import app.yumadesktop.resources.desktop_spotify_sign_out_confirm
 import app.yumadesktop.resources.retry
+import app.yumadesktop.playlistcopy.PlaylistCopyController
+import app.yumadesktop.playlistcopy.PlaylistCopySource
 import app.yumadesktop.spotify.SpotifyPlaylistSummary
 import app.yumadesktop.spotify.SpotifyProfile
 import app.yumadesktop.spotify.SpotifySession
@@ -76,6 +79,8 @@ import org.jetbrains.compose.resources.stringResource
 internal fun SpotifySettings(
     spotify: SpotifySession,
     signIn: SignInController,
+    copy: PlaylistCopyController? = null,
+    youTubeSignedIn: Boolean = false,
 ) {
     LaunchedEffect(spotify) { runCatching { spotify.load() } }
     val account by spotify.state.collectAsState()
@@ -133,7 +138,7 @@ internal fun SpotifySettings(
         )
     }
     if (showingPlaylists && account is SpotifyState.SignedIn) {
-        SpotifyPlaylistsDialog(spotify, onDismiss = { showingPlaylists = false })
+        SpotifyPlaylistsDialog(spotify, copy, youTubeSignedIn, onDismiss = { showingPlaylists = false })
     }
 }
 
@@ -185,8 +190,11 @@ private sealed interface PlaylistsLoad {
 @Composable
 private fun SpotifyPlaylistsDialog(
     spotify: SpotifySession,
+    copy: PlaylistCopyController?,
+    youTubeSignedIn: Boolean,
     onDismiss: () -> Unit,
 ) {
+    var copying by remember { mutableStateOf<SpotifyPlaylistSummary?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
     var load by remember { mutableStateOf<PlaylistsLoad>(PlaylistsLoad.Loading) }
     LaunchedEffect(attempt) {
@@ -213,7 +221,7 @@ private fun SpotifyPlaylistsDialog(
                             Modifier.heightIn(max = 420.dp).testTag("spotify-playlists-list"),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            items(now.playlists, key = { it.id }) { PlaylistRow(it) }
+                            items(now.playlists, key = { it.id }) { PlaylistRow(it, onCopy = if (copy != null) ({ copying = it }) else null) }
                         }
                     }
             }
@@ -231,10 +239,17 @@ private fun SpotifyPlaylistsDialog(
             }
         },
     )
+    val chosen = copying
+    if (chosen != null && copy != null) {
+        PlaylistCopyDialog(PlaylistCopySource(chosen.id, chosen.name, chosen.imageUrl), copy, youTubeSignedIn) { copying = null }
+    }
 }
 
 @Composable
-private fun PlaylistRow(playlist: SpotifyPlaylistSummary) {
+private fun PlaylistRow(
+    playlist: SpotifyPlaylistSummary,
+    onCopy: (() -> Unit)?,
+) {
     Row(
         Modifier.fillMaxWidth().testTag("spotify-playlist"),
         verticalAlignment = Alignment.CenterVertically,
@@ -260,6 +275,11 @@ private fun PlaylistRow(playlist: SpotifyPlaylistSummary) {
                 ).joinToString("  ·  ")
             if (detail.isNotEmpty()) {
                 Text(detail, style = MaterialTheme.typography.bodySmall, color = LocalYumaColors.current.textSecondary, maxLines = 1)
+            }
+        }
+        if (onCopy != null) {
+            TextButton(onClick = onCopy, modifier = Modifier.testTag("spotify-playlist-copy")) {
+                Text(stringResource(Res.string.desktop_copy_to_playlist))
             }
         }
     }

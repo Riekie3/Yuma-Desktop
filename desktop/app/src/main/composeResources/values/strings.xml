@@ -516,4 +516,63 @@
     <string name="desktop_lyrics_order_description">All providers switched on are asked at once. Word-by-word lyrics win over line-by-line ones; among equals, the one higher in this list is used.</string>
     <string name="desktop_move_up">Move up</string>
     <string name="desktop_move_down">Move down</string>
+
+    <!-- Last.fm, ListenBrainz and playlist copy (Phase 7) -->
+    <string name="scrobbling">Scrobbling</string>
+    <string name="enable_scrobbling">Enable Scrobbling</string>
+    <string name="lastfm_now_playing">Update Now Playing</string>
+    <string name="scrobble_min_track_duration">Minimum Track Duration</string>
+    <string name="scrobble_delay_percent">Scrobble Delay Percent</string>
+    <string name="scrobble_delay_minutes">Scrobble Delay (Seconds)</string>
+    <string name="lastfm_api_key_override">API key</string>
+    <string name="lastfm_secret_override">Shared secret</string>
+    <string name="listenbrainz_scrobbling">ListenBrainz scrobbling</string>
+    <string name="listenbrainz_scrobbling_description">Enable submitting now-playing and finished listens to ListenBrainz</string>
+    <string name="desktop_lastfm">Last.fm</string>
+    <string name="desktop_listenbrainz">ListenBrainz</string>
+    <string name="desktop_lastfm_description">Sends what you listen to your Last.fm profile. You need your own Last.fm API account (last.fm/api/account/create): enter its key and shared secret here. They stay on this PC, encrypted.</string>
+    <string name="desktop_lastfm_save_keys">Save keys</string>
+    <string name="desktop_lastfm_keys_saved">Keys saved</string>
+    <string name="desktop_lastfm_connect">Connect to Last.fm</string>
+    <string name="desktop_lastfm_connect_help">Last.fm opened in your browser. Allow access there, then come back and press the button.</string>
+    <string name="desktop_lastfm_finish">I have allowed it</string>
+    <string name="desktop_lastfm_connected">Connected as %1$s</string>
+    <string name="desktop_lastfm_disconnect">Disconnect</string>
+    <string name="desktop_lastfm_bad_key">Last.fm did not accept the API key or secret.</string>
+    <string name="desktop_lastfm_not_allowed">It is not allowed yet. Allow access on the Last.fm page, then press the button again.</string>
+    <string name="desktop_lastfm_no_connection">Could not reach Last.fm. Check your connection.</string>
+    <string name="desktop_lastfm_failed">Last.fm said no. Try again.</string>
+    <string name="desktop_lastfm_options_need_connection">Connect to Last.fm to choose what is sent.</string>
+    <string name="desktop_listenbrainz_description">Sends your listens to ListenBrainz. Copy your user token from listenbrainz.org/settings and paste it here. It stays on this PC, encrypted.</string>
+    <string name="desktop_listenbrainz_token">User token</string>
+    <string name="desktop_listenbrainz_connect">Check and save</string>
+    <string name="desktop_listenbrainz_connected">Connected as %1$s</string>
+    <string name="desktop_listenbrainz_invalid">ListenBrainz did not accept this token.</string>
+    <string name="desktop_listenbrainz_no_connection">Could not reach ListenBrainz. Check your connection.</string>
+    <string name="desktop_n_seconds">%1$d s</string>
+    <string name="copy_choose_target">Choose where to copy this playlist</string>
+    <string name="copy_new_youtube">New YouTube playlist</string>
+    <string name="copy_reading">Reading playlist…</string>
+    <string name="copy_matching">Matching %1$d of %2$d</string>
+    <string name="copy_writing">Writing playlist…</string>
+    <plurals name="copy_complete">
+        <item quantity="one">Copied %1$d track</item>
+        <item quantity="other">Copied %1$d tracks</item>
+    </plurals>
+    <string name="copy_failed">The playlist could not be copied</string>
+    <plurals name="copy_missing">
+        <item quantity="one">%1$d track was not copied</item>
+        <item quantity="other">%1$d tracks were not copied</item>
+    </plurals>
+    <string name="copy_failure_item">%1$s - %2$s: %3$s</string>
+    <string name="copy_retry_missing">Retry missing</string>
+    <string name="copy_reason_no_match">no match on YouTube Music</string>
+    <string name="copy_reason_search_failed">the search failed</string>
+    <string name="desktop_copy_to_playlist">Copy to a playlist</string>
+    <string name="desktop_copy_new_local">New playlist on this computer</string>
+    <string name="desktop_copy_new_youtube_description">Made in your YouTube Music account, and saved here too.</string>
+    <string name="desktop_copy_new_local_description">Songs are matched on YouTube Music; the playlist stays on this computer.</string>
+    <string name="desktop_copy_needs_sign_in">Sign in to YouTube Music (in Accounts) to copy into your account.</string>
+    <string name="desktop_copy_matched">%1$d of %2$d songs found on YouTube Music</string>
+    <string name="desktop_copy_more">…and %1$d more</string>
 </resources>

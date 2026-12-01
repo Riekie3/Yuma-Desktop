@@ -127,6 +127,9 @@
     <string name="refetch">Laadi uuesti</string>
     <string name="lyrics_romanize_japanese">Latiniseeri jaapanikeelsed laulusõnad</string>
     <string name="lyrics_romanize_korean">Latiniseeri koreakeelsed laulusõnad</string>
+    <string name="scrobbling">Kraasimine</string>
+    <string name="enable_scrobbling">Lülita kraasimine sisse</string>
+    <string name="lastfm_now_playing">Uuenda hetkel esitamisel loo andmeid</string>
     <plurals name="n_time">
         <item quantity="one">%1$d kord</item>
         <item quantity="other">%1$d korda</item>

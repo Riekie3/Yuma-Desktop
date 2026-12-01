@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +37,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.yumadesktop.account.SignInController
+import app.yumadesktop.playlistcopy.PlaylistCopyController
+import app.yumadesktop.scrobble.ScrobbleServices
+import app.yumadesktop.youtube.AccountState
 import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.about
 import app.yumadesktop.resources.account
@@ -56,8 +60,8 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The parts of Settings, in the order listed. Lyrics settings arrive with the lyrics
- * themselves (Phase 6); Last.fm and ListenBrainz join Integrations in Phase 7.
+ * The parts of Settings, in the order listed. Integrations holds Spotify (with the playlist
+ * copy), Last.fm and ListenBrainz.
  */
 enum class SettingsPage(
     val title: StringResource,
@@ -88,13 +92,15 @@ fun SettingsScreen(
     signIn: SignInController? = null,
     sync: SyncController? = null,
     storage: AppStorage? = null,
+    scrobbling: ScrobbleServices? = null,
+    playlistCopy: PlaylistCopyController? = null,
 ) {
     val pages =
         SettingsPage.entries.filter {
             when (it) {
                 SettingsPage.ACCOUNTS -> youTube != null && signIn != null
                 SettingsPage.STORAGE -> storage != null
-                SettingsPage.INTEGRATIONS -> signIn?.spotify != null
+                SettingsPage.INTEGRATIONS -> signIn?.spotify != null || scrobbling != null
                 else -> true
             }
         }
@@ -141,8 +147,12 @@ fun SettingsScreen(
                                 TokenSettings(settings) { signIn.browserInstalled }
                             }
                         SettingsPage.STORAGE -> if (storage != null) StorageSettings(settings, storage)
-                        SettingsPage.INTEGRATIONS ->
-                            signIn?.spotify?.let { SpotifySettings(it, signIn) }
+                        SettingsPage.INTEGRATIONS -> {
+                            val youTubeSignedIn =
+                                youTube?.accountState?.collectAsState()?.value is AccountState.SignedIn
+                            signIn?.spotify?.let { SpotifySettings(it, signIn, playlistCopy, youTubeSignedIn) }
+                            if (scrobbling != null) ScrobbleSettings(scrobbling, settings)
+                        }
                         SettingsPage.ABOUT -> AboutSettings()
                     }
                 }

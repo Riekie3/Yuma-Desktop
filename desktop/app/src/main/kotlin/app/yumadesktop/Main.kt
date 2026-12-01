@@ -25,6 +25,9 @@ import androidx.compose.ui.window.rememberWindowState
 import app.yumadesktop.lyrics.LocalLyrics
 import app.yumadesktop.lyrics.LyricsController
 import app.yumadesktop.lyrics.LyricsPreloader
+import app.yumadesktop.playlistcopy.PlaylistCopyController
+import app.yumadesktop.scrobble.ScrobbleServices
+import app.yumadesktop.scrobble.Scrobbler
 import app.yumadesktop.di.appModules
 import app.yumadesktop.history.HistoryRecorder
 import app.yumadesktop.library.Library
@@ -177,6 +180,8 @@ fun AppContent(
     news: NewsController? = null,
     storage: AppStorage? = null,
     lyrics: LyricsController? = null,
+    scrobbling: ScrobbleServices? = null,
+    playlistCopy: PlaylistCopyController? = null,
 ) {
     // Outside the language switch, so that an open dialog's state outlives it.
     val dialogs = remember { LibraryDialogState() }
@@ -253,7 +258,7 @@ fun AppContent(
                             NewsScreen { navigator.navigate(Screen.NewsArticle(it.id, it.title)) }
                         screen is Screen.NewsArticle && news != null -> NewsArticleScreen(screen.id)
                         screen == Screen.Settings && settings != null ->
-                            SettingsScreen(settings, youTube, signIn, sync, storage)
+                            SettingsScreen(settings, youTube, signIn, sync, storage, scrobbling, playlistCopy)
                         online != null && screen.isOnline ->
                             Playing(player) { id, play -> OnlineScreens(screen, id, play, navigator::navigate) }
                         else -> PlaceholderScreen(screen)
@@ -413,6 +418,8 @@ fun main() {
     val news = koin.get<NewsController>() // asks once the sidebar shows
     val storage = koin.get<AppStorage>()
     val lyrics = koin.get<LyricsController>() // asks only while lyrics are shown
+    val scrobbling = koin.get<ScrobbleServices>() // reads its saved accounts once the window shows
+    val playlistCopy = koin.get<PlaylistCopyController>() // copies only when asked
     // Connect to YouTube Music in the background so the first search is quick.
     CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
         runCatching { youTube.prepare() }
@@ -435,7 +442,7 @@ fun main() {
             FirstRun(settings, needsSetup, setup = { SetupScreen(theme, settings, youTube, signIn) }) {
                 AppContent(
                     theme, navigator, search, player, shell, settings, notices, sleepTimer, library, youTube, signIn, sync, home, online,
-                    news, storage, lyrics,
+                    news, storage, lyrics, scrobbling, playlistCopy,
                 )
             }
             signIn?.let { controller ->
@@ -454,6 +461,8 @@ fun main() {
                 savedQueue = koin.get<QueuePersistence>() // brings the last queue back, paused
                 koin.get<BlockedArtistEvictor>() // keeps blocked artists out of the queue
                 koin.get<LyricsPreloader>() // fetches the next songs' lyrics once music plays
+                withContext(Dispatchers.IO) { scrobbling.load() }
+                koin.get<Scrobbler>() // tells Last.fm and ListenBrainz what is played, if switched on
                 sync = koin.get<SyncController>()
                 signIn = koin.get<SignInController>()
                 launch(Dispatchers.IO) { runCatching { koin.get<BrowserRuntime>().removeLeftovers() } }

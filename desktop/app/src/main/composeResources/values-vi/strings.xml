@@ -237,6 +237,16 @@
     <string name="translation_failed">Bản dịch thất bại</string>
     <string name="preload_queue_lyrics">Tải trước lời Queue</string>
     <string name="queue_lyrics_preload_count">Số lượng bài hát được tải trước</string>
+    <string name="scrobbling">Scrobbling</string>
+    <string name="enable_scrobbling">Bật Scrobbling</string>
+    <string name="lastfm_now_playing">Cập nhật Đang phát</string>
+    <string name="scrobble_min_track_duration">Thời lượng bài hát tối thiểu</string>
+    <string name="scrobble_delay_percent">Phần trăm trễ Scrobble</string>
+    <string name="scrobble_delay_minutes">Trễ Scrobble (Giây)</string>
+    <string name="lastfm_api_key_override">Khóa API</string>
+    <string name="lastfm_secret_override">Mã bí mật</string>
+    <string name="listenbrainz_scrobbling">Scrobbling ListenBrainz</string>
+    <string name="listenbrainz_scrobbling_description">Bật gửi trạng thái đang phát và đã phát xong cho ListenBrainz</string>
     <plurals name="n_time">
         <item quantity="other">%1$d lần</item>
     </plurals>

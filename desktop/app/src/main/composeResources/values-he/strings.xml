@@ -203,6 +203,16 @@
     <string name="translation_failed">התרגום נכשל</string>
     <string name="preload_queue_lyrics">טעינה מוקדמת של מילות השירים בתור</string>
     <string name="queue_lyrics_preload_count">מספר שירים לטעינה מראש</string>
+    <string name="scrobbling">סקרובלינג</string>
+    <string name="enable_scrobbling">הפעלת סקרובלינג</string>
+    <string name="lastfm_now_playing">עדכון "מתנגן כעת"</string>
+    <string name="scrobble_min_track_duration">משך מינימלי של הרצועה</string>
+    <string name="scrobble_delay_percent">אחוז עיכוב Scrobble</string>
+    <string name="scrobble_delay_minutes">עיכוב Scrobble (שניות)</string>
+    <string name="lastfm_api_key_override">מפתח API</string>
+    <string name="lastfm_secret_override">סוד משותף</string>
+    <string name="listenbrainz_scrobbling">סקרובלינג של ListenBrainz</string>
+    <string name="listenbrainz_scrobbling_description">אפשר שליחת האזנות מושמעות והאזנות שהושלמו ל-ListenBrainz</string>
     <plurals name="n_time">
         <item quantity="one">פעם אחת</item>
         <item quantity="two">פעמיים</item>

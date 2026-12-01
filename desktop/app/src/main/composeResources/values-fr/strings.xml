@@ -239,6 +239,16 @@
     <string name="translation_failed">Échec de la traduction</string>
     <string name="preload_queue_lyrics">Précharger les paroles de la file d'attente</string>
     <string name="queue_lyrics_preload_count">Nombre de titres à précharger</string>
+    <string name="scrobbling">Scrobbling</string>
+    <string name="enable_scrobbling">Activer le scrobbling</string>
+    <string name="lastfm_now_playing">Mise à jour de la lecture en cours</string>
+    <string name="scrobble_min_track_duration">Durée minimale du morceau</string>
+    <string name="scrobble_delay_percent">Pourcentage de délai de scrobble</string>
+    <string name="scrobble_delay_minutes">Délai de scrobble (secondes)</string>
+    <string name="lastfm_api_key_override">Clé API</string>
+    <string name="lastfm_secret_override">Secret partagé</string>
+    <string name="listenbrainz_scrobbling">Scrobbling ListenBrainz</string>
+    <string name="listenbrainz_scrobbling_description">Activez l'envoi des titres en cours d'écoute et des titres terminés à ListenBrainz</string>
     <plurals name="n_time">
         <item quantity="one">%1$d fois</item>
         <item quantity="many">%1$d fois</item>

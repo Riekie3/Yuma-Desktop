@@ -258,12 +258,15 @@ General rule for every screen: copy the composable from `A/ui/screens/<name>/`, 
 
 ## Phase 7 — Integrations
 
-- [ ] **7.1 Last.fm** — port `A/scrobbling/` with the `lastfm` module. The user enters **their own API key + secret** in Settings (nothing bundled). Scrobble rules from upstream keys (`ScrobbleDelayPercent`, `ScrobbleMinSongDuration`).
+- [x] **7.1 Last.fm** — port `A/scrobbling/` with the `lastfm` module. The user enters **their own API key + secret** in Settings (nothing bundled). Scrobble rules from upstream keys (`ScrobbleDelayPercent`, `ScrobbleMinSongDuration`).
   **Done check:** a play appears on the user's Last.fm profile [Owner: provide test account/key locally, never committed].
-- [ ] **7.2 ListenBrainz** — user token in Settings; submit listens.
+  ↳ Last.fm in Settings > Integrations (own key and secret, sign-in on Last.fm's page, scrobble rules as Android); tested with a made-up Last.fm. Not tried with a real account: needs the owner's key.
+- [x] **7.2 ListenBrainz** — user token in Settings; submit listens.
   **Done check:** a play appears on ListenBrainz.
-- [ ] **7.3 Playlist copy Spotify ↔ YTM** — port `A/playlistcopy/` (most files have no Android imports).
+  ↳ ListenBrainz token checked and saved, listens sent when a song counts; tested with a made-up ListenBrainz. Not tried with a real token.
+- [x] **7.3 Playlist copy Spotify ↔ YTM** — port `A/playlistcopy/` (most files have no Android imports).
   **Done check:** copy a small Spotify playlist to YTM; match report shown.
+  ↳ Settings > Integrations > Spotify > Playlists > Copy: new YouTube Music or local playlist, match report, retry missing; tested with made-up Spotify and YouTube Music. Not tried against the real account. 452 tests pass.
 - [ ] **7.4 Quick picks** — `QuickPicks` + display mode on Home.
   **Done check:** quick picks change after listening history grows.
 - [ ] **7.5 Update check** — on start (max once a day) query GitHub Releases for `Riekie3/Yuma-Desktop`; show "Update available" with a link (no silent install in v1).

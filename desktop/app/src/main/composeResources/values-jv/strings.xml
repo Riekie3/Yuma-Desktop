@@ -226,6 +226,14 @@
     <string name="translation_failed">Terjemahan gagal</string>
     <string name="preload_queue_lyrics">Pramuat lirik di antrian</string>
     <string name="queue_lyrics_preload_count">Jumlah lagu yang akan dimuat sebelumnya</string>
+    <string name="scrobbling">Scrobbling</string>
+    <string name="enable_scrobbling">Aktifkan Scrobbling</string>
+    <string name="lastfm_now_playing">Perbarui Lagi Diputar</string>
+    <string name="scrobble_min_track_duration">Durasi Trek Minimum</string>
+    <string name="scrobble_delay_percent">Persen Penundaan Scrobble</string>
+    <string name="scrobble_delay_minutes">Penundaan Scrobble (Detik)</string>
+    <string name="listenbrainz_scrobbling">Scrobbling ListenBrainz</string>
+    <string name="listenbrainz_scrobbling_description">Aktifkan pengiriman lagu yang sedang diputer dan yang sudah selesai ke ListenBrainz</string>
     <plurals name="n_time">
         <item quantity="other">%1$d kali</item>
     </plurals>

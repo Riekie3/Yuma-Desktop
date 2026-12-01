@@ -189,3 +189,14 @@ val MaxImageCacheSizeKey = intPreferencesKey("maxImageCacheSize")
 
 /** Date of the newest announcement looked at (task 5.10), as Android names it. */
 val NewsLastReadKey = longPreferencesKey("news_last_read_timestamp")
+
+/**
+ * Last.fm and ListenBrainz (Phase 7), under Android's names. Only the options live here: the
+ * API key, secret, session and token are secrets and are kept encrypted (see `scrobble/`).
+ */
+val EnableLastFMScrobblingKey = booleanPreferencesKey("lastfmScrobblingEnable")
+val LastFMUseNowPlaying = booleanPreferencesKey("lastfmUseNowPlaying")
+val ScrobbleDelayPercentKey = floatPreferencesKey("scrobbleDelayPercent")
+val ScrobbleMinSongDurationKey = intPreferencesKey("scrobbleMinSongDuration")
+val ScrobbleDelaySecondsKey = intPreferencesKey("scrobbleDelaySeconds")
+val ListenBrainzEnabledKey = booleanPreferencesKey("listenbrainz_enabled")

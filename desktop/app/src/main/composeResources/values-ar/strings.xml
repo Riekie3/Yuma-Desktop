@@ -155,6 +155,14 @@
     <string name="translation_failed">فشلت عملية الترجمة</string>
     <string name="preload_queue_lyrics">تحميل كلمات الأغاني في قائمة الانتظار مسبقًا</string>
     <string name="queue_lyrics_preload_count">عدد الأغاني المطلوب تحميلها مسبقًا</string>
+    <string name="scrobbling">سجل الإستماع</string>
+    <string name="enable_scrobbling">تفعيل سجل الإستماع</string>
+    <string name="lastfm_now_playing">تحديث التشغيل الحالي</string>
+    <string name="scrobble_min_track_duration">الحد الأدني لمدة المقطع</string>
+    <string name="scrobble_delay_percent">نسبة تأخير سجل الإستماع</string>
+    <string name="scrobble_delay_minutes">تأخير سجل الإستماع (ثواني)</string>
+    <string name="listenbrainz_scrobbling">سجل استماع ListenBrainz</string>
+    <string name="listenbrainz_scrobbling_description">تفعيل إرسال بيانات التشغيل الحالي والمقاطع التي تم الاستماع إليها إلى ListenBrainz</string>
     <plurals name="n_time">
         <item quantity="zero">0 مرة</item>
         <item quantity="one">مرة واحدة</item>

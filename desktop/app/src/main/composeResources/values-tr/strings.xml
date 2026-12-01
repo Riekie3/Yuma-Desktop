@@ -159,6 +159,14 @@
     <string name="lyrics_romanize_korean">Korece şarkı sözlerini romanlaştırın</string>
     <string name="translate">Çevir</string>
     <string name="translation_failed">Çeviri başarısız oldu</string>
+    <string name="scrobbling">Skrobling</string>
+    <string name="enable_scrobbling">Scrobbling'i Etkinleştir</string>
+    <string name="lastfm_now_playing">Şimdi Oynatılıyor Güncellemesi</string>
+    <string name="scrobble_min_track_duration">Minimum Parça Süresi</string>
+    <string name="scrobble_delay_percent">Scrobble Gecikme Yüzdesi</string>
+    <string name="scrobble_delay_minutes">Scrobble Gecikmesi (Saniye)</string>
+    <string name="listenbrainz_scrobbling">ListenBrainz skrobling yapıyor</string>
+    <string name="listenbrainz_scrobbling_description">Şu anda çalınan ve biten dinlemelerin ListenBrainz'e gönderilmesini etkinleştirin</string>
     <plurals name="n_time">
         <item quantity="one">%1$d kere</item>
         <item quantity="other">%1$d kere</item>

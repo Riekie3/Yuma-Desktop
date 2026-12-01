@@ -237,6 +237,16 @@
     <string name="translation_failed">번역 실패</string>
     <string name="preload_queue_lyrics">대기열 가사 미리 로드</string>
     <string name="queue_lyrics_preload_count">미리 로드할 노래 수</string>
+    <string name="scrobbling">스크로블링</string>
+    <string name="enable_scrobbling">감상 기록 전송 (스크로블) 활성화</string>
+    <string name="lastfm_now_playing">재생 중 정보 전송</string>
+    <string name="scrobble_min_track_duration">전송 기준 곡 최소 시간</string>
+    <string name="scrobble_delay_percent">전송 기준 대기 비율</string>
+    <string name="scrobble_delay_minutes">전송 대기 시간 (초)</string>
+    <string name="lastfm_api_key_override">API 키 재정의</string>
+    <string name="lastfm_secret_override">Secret(보안 비밀) 재정의</string>
+    <string name="listenbrainz_scrobbling">ListenBrainz 음악 전송</string>
+    <string name="listenbrainz_scrobbling_description">지금 듣는 노래 및 감상 기록을 ListenBrainz 서비스로 실시간 전송합니다.</string>
     <plurals name="n_time">
         <item quantity="other">%1$d회</item>
     </plurals>

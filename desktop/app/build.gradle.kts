@@ -57,6 +57,7 @@ dependencies {
     implementation(project(":cipher-api"))
     implementation(project(":morideobfuscator"))
     implementation(project(":spotifycore")) // Spotify sign-in and library (task 4.6)
+    implementation(project(":lastfm")) // Last.fm scrobbling (task 7.1)
     // Lyrics (task 6.1): the six provider modules, and what BetterLyrics' connection needs.
     implementation(project(":lyrics:betterlyrics"))
     implementation(project(":lyrics:kugou"))

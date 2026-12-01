@@ -173,6 +173,16 @@
     <string name="translation_failed">翻譯失敗</string>
     <string name="preload_queue_lyrics">預先載入佇列歌詞</string>
     <string name="queue_lyrics_preload_count">預先載入歌曲數量</string>
+    <string name="scrobbling">歌曲同步紀錄（Scrobbling）</string>
+    <string name="enable_scrobbling">啟用歌曲同步紀錄（Scrobbling）</string>
+    <string name="lastfm_now_playing">更新"正在播放"</string>
+    <string name="scrobble_min_track_duration">最低歌曲時長</string>
+    <string name="scrobble_delay_percent">Scrobble 延遲百分比</string>
+    <string name="scrobble_delay_minutes">Scrobble 延遲（秒）</string>
+    <string name="lastfm_api_key_override">API 金鑰</string>
+    <string name="lastfm_secret_override">共享金鑰</string>
+    <string name="listenbrainz_scrobbling">ListenBrainz歌曲同步紀錄（Scrobbling）</string>
+    <string name="listenbrainz_scrobbling_description">啟用向 ListenBrainz 提交目前播放和已完成收聽記錄的功能</string>
     <plurals name="n_week">
         <item quantity="other">%1$d週</item>
     </plurals>

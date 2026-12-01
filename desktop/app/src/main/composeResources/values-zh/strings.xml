@@ -156,6 +156,14 @@
     <string name="translation_failed">翻译失败</string>
     <string name="preload_queue_lyrics">预加载队列歌词</string>
     <string name="queue_lyrics_preload_count">预加载歌曲数量</string>
+    <string name="scrobbling">Last.fm</string>
+    <string name="enable_scrobbling">启用 Scrobbling</string>
+    <string name="lastfm_now_playing">更新「正在播放」状态</string>
+    <string name="scrobble_min_track_duration">最低轨道时长</string>
+    <string name="scrobble_delay_percent">拼字延迟百分比</string>
+    <string name="scrobble_delay_minutes">Scrobble 延迟（秒数）</string>
+    <string name="listenbrainz_scrobbling">ListenBrainz 记录</string>
+    <string name="listenbrainz_scrobbling_description">启用提交正在播放和已完成的聆听记录到 ListenBrainz</string>
     <plurals name="n_time">
         <item quantity="other">%1$d 倍</item>
     </plurals>

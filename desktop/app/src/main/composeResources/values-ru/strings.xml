@@ -223,6 +223,16 @@
     <string name="translation_failed">Ошибка при переводе</string>
     <string name="preload_queue_lyrics">Предварительная загрузка текста песен в очереди</string>
     <string name="queue_lyrics_preload_count">Количество песен для предварительной загрузки</string>
+    <string name="scrobbling">Скробблинг</string>
+    <string name="enable_scrobbling">Включить скробблинг</string>
+    <string name="lastfm_now_playing">Обновлять "Сейчас играет"</string>
+    <string name="scrobble_min_track_duration">Минимальная длина трека</string>
+    <string name="scrobble_delay_percent">Процент задержки скробблинга</string>
+    <string name="scrobble_delay_minutes">Задержка скробблинга (в секундах)</string>
+    <string name="lastfm_api_key_override">Ключ API</string>
+    <string name="lastfm_secret_override">Общий секрет</string>
+    <string name="listenbrainz_scrobbling">Скробблинг ListenBrainz</string>
+    <string name="listenbrainz_scrobbling_description">Отправлять данные о прослушиваниях в ListenBrainz</string>
     <plurals name="n_time">
         <item quantity="one">%1$d раз</item>
         <item quantity="few">%1$d раза</item>

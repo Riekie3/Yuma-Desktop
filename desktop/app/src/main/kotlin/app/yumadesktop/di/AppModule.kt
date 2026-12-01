@@ -29,6 +29,10 @@ import app.yumadesktop.online.OnlineApi
 import app.yumadesktop.online.OnlinePages
 import app.yumadesktop.online.YouTubeOnlineApi
 import app.yumadesktop.platform.AppPaths
+import app.yumadesktop.playlistcopy.InnerTubePlaylists
+import app.yumadesktop.playlistcopy.PlaylistCopier
+import app.yumadesktop.playlistcopy.PlaylistCopyController
+import app.yumadesktop.playlistcopy.PlaylistCopyWriter
 import app.yumadesktop.player.BlockedArtistEvictor
 import app.yumadesktop.player.MpvPlayerEngine
 import app.yumadesktop.player.PlayerController
@@ -36,6 +40,13 @@ import app.yumadesktop.player.PlayerEngine
 import app.yumadesktop.player.QueueFiller
 import app.yumadesktop.player.QueuePersistence
 import app.yumadesktop.player.SleepTimer
+import app.yumadesktop.scrobble.ListenBrainzClient
+import app.yumadesktop.scrobble.ListenBrainzTarget
+import app.yumadesktop.scrobble.LastFmTarget
+import app.yumadesktop.scrobble.ScrobbleAccountStore
+import app.yumadesktop.scrobble.ScrobbleServices
+import app.yumadesktop.scrobble.Scrobbler
+import app.yumadesktop.scrobble.scrobbleSettings
 import app.yumadesktop.potoken.BrowserBotGuardFactory
 import app.yumadesktop.potoken.GeneratorPoTokenSource
 import app.yumadesktop.potoken.PoTokenGenerator
@@ -94,6 +105,7 @@ fun appModules(paths: AppPaths): List<Module> =
         streamModule(),
         sponsorBlockModule(),
         lyricsModule(),
+        scrobbleModule(),
         libraryModule(),
         onlineModule(),
     )
@@ -233,6 +245,18 @@ private fun onlineModule() =
             }
         }
         single { Online(get(), get(), get(), get(), get()) }
+        // Copying a Spotify playlist (task 7.3). Nothing is read until someone asks for a copy.
+        single {
+            val spotify = get<SpotifySession>()
+            val matcher = get<SpotifyMatcher>()
+            PlaylistCopyController(
+                PlaylistCopier(
+                    reader = { id -> spotify.playlistTracks(id).getOrThrow() },
+                    resolve = matcher::match,
+                    writer = PlaylistCopyWriter(get(), InnerTubePlaylists(get())),
+                ),
+            )
+        } withOptions { onClose { it?.close() } }
         // The announcements (task 5.10); nothing is asked until the sidebar or the page wants them.
         single<NewsApi> { GitHubNewsApi(get<AppNetwork>().calls) }
         single { NewsController(get(), get()) } withOptions { onClose { it?.close() } }
@@ -254,6 +278,20 @@ private fun lyricsModule() =
         }
         single { LyricsController(get<MusicDatabase>(), get<LyricsHelper>(), get<SettingsStore>(), get<LyricsTranslator>()) } withOptions { onClose { it?.close() } }
         single { LyricsPreloader(get<PlayerController>(), get(), get()) } withOptions { onClose { it?.close() } }
+    }
+
+/** Last.fm and ListenBrainz (Phase 7). Nothing connects until the user signs in and plays music. */
+private fun scrobbleModule() =
+    module {
+        single { ScrobbleServices(ScrobbleAccountStore(get<AppPaths>().accounts), ListenBrainzClient(get<AppNetwork>().calls)) }
+        single {
+            val services = get<ScrobbleServices>()
+            Scrobbler(
+                states = get<PlayerController>().state,
+                settings = get<SettingsStore>().scrobbleSettings,
+                targets = listOf(LastFmTarget(services), ListenBrainzTarget(services)),
+            )
+        } withOptions { onClose { it?.close() } }
     }
 
 private fun sponsorBlockModule() =

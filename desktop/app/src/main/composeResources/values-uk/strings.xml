@@ -176,6 +176,14 @@
     <string name="translation_failed">Помилка перекладу</string>
     <string name="preload_queue_lyrics">Завантажувати тексти пісень у черзі завчасно</string>
     <string name="queue_lyrics_preload_count">Кількість пісень для попереднього завантаження</string>
+    <string name="scrobbling">Скроблінг</string>
+    <string name="enable_scrobbling">Увімкнути скроблінг</string>
+    <string name="lastfm_now_playing">Оновити Now Playing</string>
+    <string name="scrobble_min_track_duration">Мінімальна тривалість треку</string>
+    <string name="scrobble_delay_percent">Відсоток затримки скроблінгу</string>
+    <string name="scrobble_delay_minutes">Затримка скроблінгу (секунди)</string>
+    <string name="listenbrainz_scrobbling">Скроблінг у ListenBrainz</string>
+    <string name="listenbrainz_scrobbling_description">Увімкнути надсилання інформації про пісні, що зараз звучать, та про прослухані композиції до ListenBrainz</string>
     <plurals name="n_time">
         <item quantity="one">%1$d раз</item>
         <item quantity="few">%1$d рази</item>
