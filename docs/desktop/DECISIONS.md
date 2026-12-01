@@ -746,3 +746,8 @@ Repeating the tests in many fresh processes on a busy PC showed the causes.
 - **UI tests** use Compose's `ui.test.v2` runner (the old one delivered saved data on a background thread while the screen was drawing, which can crash a list), wait up to 10 s, and wait for a new language to show before the next click. One test now waits for the Home feed's second request.
 - **The build log** names each test as it starts and prints failures in full. If Java crashes in native code, the build keeps a Windows dump on the build machine and prints where it happened.
 - **Not proven:** the one `LibraryTabsUiTest` list crash on the build server was never reproduced; the old test runner's threading is the probable cause.
+
+## 5.15 — v0.3 preview (2026-12-01)
+
+- Version 0.3.0, preview notes rewritten for Phases 4 and 5. Same plain zip as before, now about 151 MB (0.2.0: 140 MB), still over the 90 MB installer target (Phase 8).
+- Before publishing: 348 tests passed; the zip, unzipped into an empty folder, played at volume 0 with an empty data folder. Data made by the published 0.2.0 (a like and the queue) was still there in 0.3.0, which showed the first-run setup once, as expected.
