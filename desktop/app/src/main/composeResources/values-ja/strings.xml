@@ -256,6 +256,9 @@
     <string name="lyrics_romanize_chinese">中国語歌詞をローマ字化</string>
     <string name="lyrics_romanize_hindi">ヒンディー語歌詞をローマ字化</string>
     <string name="lyrics_romanize_other_languages">その他の非ラテン文字歌詞をローマ字化</string>
+    <string name="translate">翻訳</string>
+    <string name="translate_lyrics">歌詞を翻訳</string>
+    <string name="translation_failed">翻訳に失敗</string>
     <string name="preload_queue_lyrics">キューの歌詞をプリロード</string>
     <string name="queue_lyrics_preload_count">プリロードする曲数</string>
     <plurals name="n_time">

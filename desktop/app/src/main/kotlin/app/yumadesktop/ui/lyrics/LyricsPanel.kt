@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -25,6 +26,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -55,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import app.yumadesktop.lyrics.LocalLyrics
 import app.yumadesktop.lyrics.LrcParser
 import app.yumadesktop.lyrics.LyricsEntry
+import app.yumadesktop.lyrics.LyricsTranslation
 import app.yumadesktop.lyrics.SongLyrics
 import app.yumadesktop.player.PlayerController
 import app.yumadesktop.player.Track
@@ -65,14 +68,17 @@ import app.yumadesktop.resources.refetch
 import app.yumadesktop.resources.retry
 import app.yumadesktop.resources.sync
 import app.yumadesktop.resources.together_playback_empty
+import app.yumadesktop.resources.translate
+import app.yumadesktop.resources.translate_lyrics
+import app.yumadesktop.resources.translation_failed
 import app.yumadesktop.ui.theme.LocalYumaColors
-import org.jetbrains.compose.resources.painterResource
-import org.jetbrains.compose.resources.stringResource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 
 /** How long the words stay where the user scrolled them before they follow the song again. */
 const val FollowAgainAfterMs = 5_000L
@@ -113,9 +119,32 @@ fun LyricsPanel(
                 }
             is SongLyrics.Found -> {
                 val latin by remember(shown) { controller.romanizations(shown) }.collectAsState(emptyMap())
+                val translation by
+                    remember(shown) { controller.translation(track, shown) }.collectAsState(LyricsTranslation.Off)
+                val translated = (translation as? LyricsTranslation.Done)?.lines.orEmpty()
                 Column(Modifier.fillMaxSize()) {
-                    Lines(player, shown, latin, Modifier.weight(1f))
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
+                    Lines(player, shown, latin, translated, Modifier.weight(1f))
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TranslationState(translation, Modifier.weight(1f))
+                        val translating = translation != LyricsTranslation.Off
+                        IconButton(
+                            onClick = { controller.setTranslating(!translating) },
+                            modifier =
+                                Modifier
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .semantics { selected = translating }
+                                    .testTag("lyrics-translate"),
+                        ) {
+                            Icon(
+                                painterResource(Res.drawable.translate),
+                                contentDescription = stringResource(Res.string.translate_lyrics),
+                                tint = if (translating) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                            )
+                        }
                         IconButton(
                             onClick = { controller.searchAgain(track) },
                             modifier = Modifier.pointerHoverIcon(PointerIcon.Hand).testTag("lyrics-search-again"),
@@ -125,6 +154,23 @@ fun LyricsPanel(
                     }
                 }
             }
+        }
+    }
+}
+
+/** Says that a translation is on its way, or that it did not come. */
+@Composable
+private fun TranslationState(
+    translation: LyricsTranslation,
+    modifier: Modifier,
+) {
+    Box(modifier.padding(start = 8.dp)) {
+        when (translation) {
+            LyricsTranslation.Working ->
+                CircularProgressIndicator(Modifier.size(18.dp).testTag("lyrics-translating"), strokeWidth = 2.dp)
+            LyricsTranslation.Failed ->
+                Quiet(stringResource(Res.string.translation_failed), Modifier.testTag("lyrics-translation-failed"))
+            else -> Unit
         }
     }
 }
@@ -147,6 +193,7 @@ private fun Lines(
     player: PlayerController,
     lyrics: SongLyrics.Found,
     latin: Map<Int, String>,
+    translated: Map<Int, String>,
     modifier: Modifier,
 ) {
     val lines = lyrics.lines
@@ -199,6 +246,7 @@ private fun Lines(
                 Line(
                     line = line,
                     latin = latin[index],
+                    translation = translated[index],
                     index = index,
                     synced = lyrics.synced,
                     current = index == current,
@@ -240,6 +288,7 @@ private fun Lines(
 private fun Line(
     line: LyricsEntry,
     latin: String?,
+    translation: String?,
     index: Int,
     synced: Boolean,
     current: Boolean,
@@ -275,6 +324,14 @@ private fun Line(
                 style = if (synced) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
                 color = bright.copy(alpha = if (!synced || current) 0.75f else 0.35f),
                 modifier = Modifier.testTag("lyrics-latin-$index"),
+            )
+        }
+        if (translation != null) {
+            Text(
+                translation,
+                style = if (synced) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary.copy(alpha = if (!synced || current) 1f else 0.5f),
+                modifier = Modifier.testTag("lyrics-translation-$index"),
             )
         }
     }

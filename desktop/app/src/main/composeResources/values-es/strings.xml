@@ -253,6 +253,9 @@
     <string name="lyrics_romanize_chinese">Transcribir letras en chino</string>
     <string name="lyrics_romanize_hindi">Transcribir letras en hindi</string>
     <string name="lyrics_romanize_other_languages">Transcribir en alfabeto latino otras letras que no estén en latín</string>
+    <string name="translate">Traducir</string>
+    <string name="translate_lyrics">Traducir letras</string>
+    <string name="translation_failed">Fallo al traducir</string>
     <string name="preload_queue_lyrics">Cargar previamente la letra de la canción</string>
     <string name="queue_lyrics_preload_count">Número de canciones que se van a precargar</string>
     <plurals name="n_time">

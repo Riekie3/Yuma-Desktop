@@ -252,8 +252,9 @@ General rule for every screen: copy the composable from `A/ui/screens/<name>/`, 
 - [x] **6.4 Romanization** — port `A/lyrics/language/Romanizer.kt` (kuromoji for Japanese, Korean, Chinese, Hindi), per-language toggles.
   **Done check:** a Japanese song shows romaji under each line.
   ↳ Latin-letter readings under lines, per-language switches; screen test with made-up Japanese lines shows romaji. Kuromoji memory/package size not measured yet. All tests pass.
-- [ ] **6.5 Built-in translator** — port `LyricsTranslator`/`LyricsTranslationUseCase` (non-AI translator only), target language setting.
+- [x] **6.5 Built-in translator** — port `LyricsTranslator`/`LyricsTranslationUseCase` (non-AI translator only), target language setting.
   **Done check:** a non-English song shows translated lines.
+  ↳ Translate button and setting (off by default; Unison, then Google); real services translated made-up Spanish lines, screen test shows them under each line. All tests pass.
 
 ## Phase 7 — Integrations
 

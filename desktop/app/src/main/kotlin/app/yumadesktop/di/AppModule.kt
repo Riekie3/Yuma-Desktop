@@ -4,10 +4,6 @@
  */
 package app.yumadesktop.di
 
-import app.yumadesktop.lyrics.LyricsController
-import app.yumadesktop.lyrics.LyricsHelper
-import app.yumadesktop.lyrics.LyricsHttp
-import app.yumadesktop.lyrics.LyricsPreloader
 import app.yumadesktop.account.AccountStore
 import app.yumadesktop.account.BrowserRuntime
 import app.yumadesktop.account.SignInController
@@ -16,13 +12,18 @@ import app.yumadesktop.history.DatabaseHistoryStore
 import app.yumadesktop.history.HistoryRecorder
 import app.yumadesktop.history.historySettings
 import app.yumadesktop.library.Library
+import app.yumadesktop.lyrics.LyricsController
+import app.yumadesktop.lyrics.LyricsHelper
+import app.yumadesktop.lyrics.LyricsHttp
+import app.yumadesktop.lyrics.LyricsPreloader
+import app.yumadesktop.lyrics.language.LyricsTranslator
 import app.yumadesktop.network.AppNetwork
 import app.yumadesktop.network.NetworkWatcher
 import app.yumadesktop.network.StreamRelay
-import app.yumadesktop.notice.Notices
-import app.yumadesktop.news.NewsController
-import app.yumadesktop.news.NewsApi
 import app.yumadesktop.news.GitHubNewsApi
+import app.yumadesktop.news.NewsApi
+import app.yumadesktop.news.NewsController
+import app.yumadesktop.notice.Notices
 import app.yumadesktop.online.HomeController
 import app.yumadesktop.online.OnlineApi
 import app.yumadesktop.online.OnlinePages
@@ -44,15 +45,16 @@ import app.yumadesktop.search.SearchController
 import app.yumadesktop.search.SearchHistory
 import app.yumadesktop.search.SearchSource
 import app.yumadesktop.search.YouTubeSearchSource
+import app.yumadesktop.settings.MaxImageCacheSizeKey
 import app.yumadesktop.settings.SettingsStore
-import app.yumadesktop.spotify.SpotifyAccountStore
-import app.yumadesktop.spotify.SpotifyCoreWeb
-import app.yumadesktop.spotify.SpotifyMatcher
-import app.yumadesktop.spotify.SpotifySession
 import app.yumadesktop.sponsorblock.SponsorBlockRepository
 import app.yumadesktop.sponsorblock.SponsorBlockSkipper
 import app.yumadesktop.sponsorblock.segmentsToSkip
 import app.yumadesktop.sponsorblock.sponsorBlockSettings
+import app.yumadesktop.spotify.SpotifyAccountStore
+import app.yumadesktop.spotify.SpotifyCoreWeb
+import app.yumadesktop.spotify.SpotifyMatcher
+import app.yumadesktop.spotify.SpotifySession
 import app.yumadesktop.stream.OkHttpStreamProbe
 import app.yumadesktop.stream.SettingsStreamSource
 import app.yumadesktop.stream.StreamResolver
@@ -62,18 +64,17 @@ import app.yumadesktop.sync.SyncRecordStore
 import app.yumadesktop.sync.YouTubeMusicApi
 import app.yumadesktop.sync.YtmSync
 import app.yumadesktop.sync.YtmWriteBack
-import app.yumadesktop.ui.language.AppLanguages
 import app.yumadesktop.ui.images.createImageLoader
 import app.yumadesktop.ui.images.imageCacheBytes
+import app.yumadesktop.ui.items.Online
+import app.yumadesktop.ui.language.AppLanguages
 import app.yumadesktop.ui.settings.AppStorage
-import app.yumadesktop.settings.MaxImageCacheSizeKey
+import app.yumadesktop.youtube.YouTubeSession
 import app.yumadesktop.youtube.contentChoices
 import coil3.ImageLoader
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.runBlocking
-import app.yumadesktop.ui.items.Online
-import app.yumadesktop.youtube.YouTubeSession
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.runBlocking
 import moe.rukamori.archivetune.innertube.SearchFilter
 import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.models.SongItem
@@ -246,11 +247,12 @@ private fun onlineModule() =
 private fun lyricsModule() =
     module {
         single { LyricsHttp(get()) } withOptions { onClose { it?.close() } }
+        single { LyricsTranslator(get<AppNetwork>().calls, get<AppPaths>().cache) }
         single {
             val http = get<LyricsHttp>()
             LyricsHelper(get(), beforeAsking = http::prepare)
         }
-        single { LyricsController(get<MusicDatabase>(), get<LyricsHelper>(), get<SettingsStore>()) } withOptions { onClose { it?.close() } }
+        single { LyricsController(get<MusicDatabase>(), get<LyricsHelper>(), get<SettingsStore>(), get<LyricsTranslator>()) } withOptions { onClose { it?.close() } }
         single { LyricsPreloader(get<PlayerController>(), get(), get()) } withOptions { onClose { it?.close() } }
     }
 

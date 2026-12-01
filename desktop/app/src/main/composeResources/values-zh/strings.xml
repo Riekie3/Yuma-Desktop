@@ -152,6 +152,8 @@
     <string name="lyrics_romanize_korean">韩文歌词罗马音</string>
     <string name="lyrics_romanize_chinese">歌词标注拼音</string>
     <string name="lyrics_romanize_hindi">印地语歌词罗马音</string>
+    <string name="translate">翻译</string>
+    <string name="translation_failed">翻译失败</string>
     <string name="preload_queue_lyrics">预加载队列歌词</string>
     <string name="queue_lyrics_preload_count">预加载歌曲数量</string>
     <plurals name="n_time">

@@ -14,6 +14,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
@@ -36,6 +37,7 @@ import app.yumadesktop.player.PlayerController
 import app.yumadesktop.player.Track
 import app.yumadesktop.settings.DarkMode
 import app.yumadesktop.settings.LyricsRomanizeJapaneseKey
+import app.yumadesktop.settings.TranslatorTargetLangKey
 import app.yumadesktop.ui.shell.Navigator
 import app.yumadesktop.ui.shell.ShellState
 import app.yumadesktop.ui.shell.handleShortcut
@@ -48,6 +50,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
 import javax.imageio.ImageIO
@@ -64,6 +67,10 @@ class LyricsPanelTest {
     private val navigator = Navigator()
     private val shell = ShellState()
     private val askedAgain = CopyOnWriteArrayList<Boolean>()
+    private val askedToTranslate = CopyOnWriteArrayList<String>()
+
+    @Volatile
+    private var translatorBroken = false
 
     /** Forty lines, five seconds apart, the first at 1 s. */
     private val timed =
@@ -83,6 +90,11 @@ class LyricsPanelTest {
                 answer
             },
             settings = saved.settings,
+            translate = { lines, target, _ ->
+                askedToTranslate += target
+                if (translatorBroken) throw IOException("offline")
+                lines.mapIndexedNotNull { index, text -> if (text.isBlank()) null else index to "In $target: $text" }.toMap()
+            },
         )
     }
 
@@ -146,6 +158,9 @@ class LyricsPanelTest {
     /** A reading is part of its line, so it is only found in the unmerged tree. */
     private fun ComposeUiTest.latinLines(index: Int) =
         onAllNodesWithTag("lyrics-latin-$index", useUnmergedTree = true).fetchSemanticsNodes().size
+
+    private fun ComposeUiTest.translatedLines(index: Int) =
+        onAllNodesWithTag("lyrics-translation-$index", useUnmergedTree = true).fetchSemanticsNodes().size
 
     /** How far down the list [index] sits: 0 at the top, 1 at the bottom. */
     private fun ComposeUiTest.place(index: Int): Float {
@@ -291,6 +306,32 @@ class LyricsPanelTest {
 
             runBlocking { saved.settings.set(LyricsRomanizeJapaneseKey, false) }
             waitUntil("no romaji", 10_000) { latinLines(0) == 0 }
+        }
+    }
+
+    @Test
+    fun aSongInAnotherLanguageShowsTranslatedLines() {
+        val spanish = listOf("El gato duerme en la casa", "Mañana vamos a la playa")
+        answer = "[00:01.00]${spanish[0]}\n[00:04.00]${spanish[1]}"
+        runBlocking { saved.settings.set(TranslatorTargetLangKey, "GERMAN") }
+        window {
+            waitFor("lyrics-line-1")
+            assertTrue("nothing is sent before it is switched on", askedToTranslate.isEmpty())
+            onNodeWithTag("lyrics-translate").performClick()
+            waitUntil("translated", 10_000) { translatedLines(1) == 1 }
+            onNodeWithTag("lyrics-line-1").assertTextContains("In de: ${spanish[1]}")
+            at(1_000)
+            waitLit(0)
+            screenshot("lyrics-translated")
+            assertEquals(listOf("de"), askedToTranslate.toList())
+
+            onNodeWithTag("lyrics-translate").performClick()
+            waitUntil("switched off", 10_000) { translatedLines(0) == 0 }
+
+            translatorBroken = true
+            onNodeWithTag("lyrics-translate").performClick()
+            waitFor("lyrics-translation-failed")
+            assertEquals(0, translatedLines(0))
         }
     }
 

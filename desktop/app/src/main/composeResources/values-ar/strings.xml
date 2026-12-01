@@ -151,6 +151,8 @@
     <string name="refetch">تحديث</string>
     <string name="lyrics_romanize_japanese">كتابة كلمات الأغاني اليابانية بالحروف اللاتينية</string>
     <string name="lyrics_romanize_korean">كلمات الأغاني الكورية بالحروف اللاتينية</string>
+    <string name="translate">ترجمة</string>
+    <string name="translation_failed">فشلت عملية الترجمة</string>
     <string name="preload_queue_lyrics">تحميل كلمات الأغاني في قائمة الانتظار مسبقًا</string>
     <string name="queue_lyrics_preload_count">عدد الأغاني المطلوب تحميلها مسبقًا</string>
     <plurals name="n_time">

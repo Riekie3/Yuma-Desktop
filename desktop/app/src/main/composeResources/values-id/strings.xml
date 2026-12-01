@@ -258,6 +258,9 @@
     <string name="lyrics_romanize_chinese">Romanisasi lirik bahasa Mandarin</string>
     <string name="lyrics_romanize_hindi">Romanisasi lirik bahasa Hindi</string>
     <string name="lyrics_romanize_other_languages">Romanisasi lirik non-Latin lainnya</string>
+    <string name="translate">Terjemahkan</string>
+    <string name="translate_lyrics">Terjemahkan Lirik</string>
+    <string name="translation_failed">Terjemahan gagal</string>
     <string name="preload_queue_lyrics">Pramuat lirik antrean</string>
     <string name="queue_lyrics_preload_count">Jumlah lagu yang dipramuat</string>
     <plurals name="n_time">

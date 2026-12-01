@@ -199,6 +199,8 @@
     <string name="lyrics_romanize_chinese">בצע "רומניזיציה" למילות שיר סיניות</string>
     <string name="lyrics_romanize_hindi">בצע "רומניזיציה" למילות שיר הודיות</string>
     <string name="lyrics_romanize_other_languages">בצע "רומניזציה" למילות שיר של שפות אחרות שאינן לטיניות (כמו עברית וערבית)</string>
+    <string name="translate">תרגום</string>
+    <string name="translation_failed">התרגום נכשל</string>
     <string name="preload_queue_lyrics">טעינה מוקדמת של מילות השירים בתור</string>
     <string name="queue_lyrics_preload_count">מספר שירים לטעינה מראש</string>
     <plurals name="n_time">

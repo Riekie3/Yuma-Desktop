@@ -12,6 +12,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -19,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.testTag
+import app.yumadesktop.lyrics.language.translatorLanguages
 import app.yumadesktop.lyrics.provider
 import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.arrow_downward
@@ -27,6 +29,8 @@ import app.yumadesktop.resources.desktop_lyrics_order_description
 import app.yumadesktop.resources.desktop_move_down
 import app.yumadesktop.resources.desktop_move_up
 import app.yumadesktop.resources.desktop_preload_queue_lyrics_description
+import app.yumadesktop.resources.desktop_translate_into
+import app.yumadesktop.resources.desktop_translate_lyrics_description
 import app.yumadesktop.resources.lyrics_provider
 import app.yumadesktop.resources.lyrics_romanize_chinese
 import app.yumadesktop.resources.lyrics_romanize_hindi
@@ -37,6 +41,9 @@ import app.yumadesktop.resources.preload_queue_lyrics
 import app.yumadesktop.resources.queue
 import app.yumadesktop.resources.queue_lyrics_preload_count
 import app.yumadesktop.resources.romanization
+import app.yumadesktop.resources.system_default
+import app.yumadesktop.resources.translate
+import app.yumadesktop.resources.translate_lyrics
 import app.yumadesktop.settings.DefaultQueueLyricsPreloadCount
 import app.yumadesktop.settings.LyricsProviderOrderKey
 import app.yumadesktop.settings.LyricsRomanizeChineseKey
@@ -49,9 +56,13 @@ import app.yumadesktop.settings.PreferredLyricsProvider
 import app.yumadesktop.settings.PreloadQueueLyricsEnabledKey
 import app.yumadesktop.settings.QueueLyricsPreloadCountKey
 import app.yumadesktop.settings.SettingsStore
+import app.yumadesktop.settings.TranslateLyricsKey
+import app.yumadesktop.settings.TranslatorTargetLangKey
 import app.yumadesktop.settings.deserializeLyricsProviderOrder
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -60,7 +71,32 @@ import org.jetbrains.compose.resources.stringResource
 internal fun LyricsSettings(settings: SettingsStore) {
     LyricsProviders(settings)
     Romanization(settings)
+    Translation(settings)
     QueueLyrics(settings)
+}
+
+@Composable
+private fun Translation(settings: SettingsStore) {
+    SettingsSection(stringResource(Res.string.translate))
+    SwitchSetting(
+        settings = settings,
+        key = TranslateLyricsKey,
+        default = false,
+        title = stringResource(Res.string.translate_lyrics),
+        description = stringResource(Res.string.desktop_translate_lyrics_description),
+        testTag = "lyrics-translate-setting",
+    )
+    val system = stringResource(Res.string.system_default)
+    val languages by
+        produceState(emptyList<Pair<String, String>>()) { value = withContext(Dispatchers.IO) { translatorLanguages() } }
+    PickerSetting(
+        settings = settings,
+        key = TranslatorTargetLangKey,
+        default = "",
+        choices = listOf("" to system) + languages,
+        title = stringResource(Res.string.desktop_translate_into),
+        testTag = "lyrics-translate-language",
+    )
 }
 
 @Composable

@@ -195,6 +195,8 @@ tasks.processResources {
         rename { "LICENSE.txt" }
     }
     from(layout.projectDirectory.file("../../.github/contributors.json")) { into("about") }
+    // The languages lyrics can be translated into (task 6.5).
+    from(layout.projectDirectory.file("../../app/src/main/assets/translator_languages.json")) { into("lyrics") }
 }
 
 // Strings, icons and fonts live in src/main/composeResources (generated class: Res).

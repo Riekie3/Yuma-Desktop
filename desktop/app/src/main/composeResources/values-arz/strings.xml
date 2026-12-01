@@ -55,4 +55,6 @@
     <string name="mood_and_genres">المود والأنواع</string>
     <string name="stats">إحصائيات</string>
     <string name="integration">ربط</string>
+    <string name="translate">ترجم</string>
+    <string name="translation_failed">الترجمة فشلت</string>
 </resources>

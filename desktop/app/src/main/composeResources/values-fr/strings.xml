@@ -235,6 +235,8 @@
     <string name="lyrics_romanize_chinese">Paroles chinoises romanisées</string>
     <string name="lyrics_romanize_hindi">Paroles hindi romanisées</string>
     <string name="lyrics_romanize_other_languages">Romaniser les autres paroles non latines</string>
+    <string name="translate">Traduire</string>
+    <string name="translation_failed">Échec de la traduction</string>
     <string name="preload_queue_lyrics">Précharger les paroles de la file d'attente</string>
     <string name="queue_lyrics_preload_count">Nombre de titres à précharger</string>
     <plurals name="n_time">

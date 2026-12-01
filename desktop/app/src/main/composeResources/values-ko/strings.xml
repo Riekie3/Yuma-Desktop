@@ -233,6 +233,8 @@
     <string name="lyrics_romanize_chinese">중국어 가사 로마자 표기</string>
     <string name="lyrics_romanize_hindi">힌디어 가사 로마자 표기</string>
     <string name="lyrics_romanize_other_languages">기타 비라틴어 가사 로마자 표기</string>
+    <string name="translate">번역</string>
+    <string name="translation_failed">번역 실패</string>
     <string name="preload_queue_lyrics">대기열 가사 미리 로드</string>
     <string name="queue_lyrics_preload_count">미리 로드할 노래 수</string>
     <plurals name="n_time">

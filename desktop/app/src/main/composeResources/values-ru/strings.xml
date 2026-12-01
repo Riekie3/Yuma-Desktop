@@ -218,6 +218,9 @@
     <string name="lyrics_romanize_chinese">Романизировать китайский текст</string>
     <string name="lyrics_romanize_hindi">Романизировать текст на хинди</string>
     <string name="lyrics_romanize_other_languages">Романизировать остальной не латинский текст</string>
+    <string name="translate">Перевести</string>
+    <string name="translate_lyrics">Перевести текст</string>
+    <string name="translation_failed">Ошибка при переводе</string>
     <string name="preload_queue_lyrics">Предварительная загрузка текста песен в очереди</string>
     <string name="queue_lyrics_preload_count">Количество песен для предварительной загрузки</string>
     <plurals name="n_time">

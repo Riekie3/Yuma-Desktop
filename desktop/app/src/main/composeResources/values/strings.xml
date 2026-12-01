@@ -505,6 +505,11 @@
     <string name="lyrics_romanize_chinese">Romanize chinese lyrics</string>
     <string name="lyrics_romanize_hindi">Romanize hindi lyrics</string>
     <string name="lyrics_romanize_other_languages">Romanize other non-latin lyrics</string>
+    <string name="translate">Translate</string>
+    <string name="translate_lyrics">Translate Lyrics</string>
+    <string name="translation_failed">Translation failed</string>
+    <string name="desktop_translate_lyrics_description">Shows a translation under each line. The words of the song are sent to Unison (betterlyrics.org) or Google Translate.</string>
+    <string name="desktop_translate_into">Translate into</string>
     <string name="preload_queue_lyrics">Preload queue lyrics</string>
     <string name="queue_lyrics_preload_count">Number of songs to preload</string>
     <string name="desktop_preload_queue_lyrics_description">Gets the lyrics of the next songs while music plays, so they show at once. Not in low data mode.</string>

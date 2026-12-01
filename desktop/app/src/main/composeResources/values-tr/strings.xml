@@ -157,6 +157,8 @@
     <string name="refetch">Yeniden getir</string>
     <string name="lyrics_romanize_japanese">Japonca şarkı sözlerini romanlaştır</string>
     <string name="lyrics_romanize_korean">Korece şarkı sözlerini romanlaştırın</string>
+    <string name="translate">Çevir</string>
+    <string name="translation_failed">Çeviri başarısız oldu</string>
     <plurals name="n_time">
         <item quantity="one">%1$d kere</item>
         <item quantity="other">%1$d kere</item>

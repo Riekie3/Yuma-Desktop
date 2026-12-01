@@ -258,6 +258,9 @@
     <string name="lyrics_romanize_chinese">Converti in alfabeto latino i testi cinesi</string>
     <string name="lyrics_romanize_hindi">Converti in alfabeto latino i testi hindi</string>
     <string name="lyrics_romanize_other_languages">Converti in alfabeto latino altri testi non latini</string>
+    <string name="translate">Traduci</string>
+    <string name="translate_lyrics">Traduci Testo</string>
+    <string name="translation_failed">Traduzione fallita</string>
     <string name="preload_queue_lyrics">Precarica coda dei testi</string>
     <string name="queue_lyrics_preload_count">Numero di brani da precaricare</string>
     <plurals name="n_time">

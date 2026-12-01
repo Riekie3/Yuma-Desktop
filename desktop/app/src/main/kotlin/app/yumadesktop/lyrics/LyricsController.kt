@@ -8,11 +8,16 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import app.yumadesktop.data.db.LyricsDao
 import app.yumadesktop.data.db.entities.LyricsEntity
 import app.yumadesktop.data.db.entities.LyricsEntity.Companion.LYRICS_NOT_FOUND
+import app.yumadesktop.lyrics.language.LyricsTranslator
+import app.yumadesktop.lyrics.language.Romanizer
 import app.yumadesktop.lyrics.language.romanizationPreferences
 import app.yumadesktop.lyrics.language.romanizeLines
+import app.yumadesktop.lyrics.language.systemLanguageCode
 import app.yumadesktop.platform.Log
 import app.yumadesktop.player.Track
 import app.yumadesktop.settings.SettingsStore
+import app.yumadesktop.settings.TranslateLyricsKey
+import app.yumadesktop.settings.TranslatorTargetLangKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +32,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 
 private const val TAG = "lyrics"
@@ -59,12 +65,76 @@ class LyricsController(
     private val kept: Int = 30,
     /** Needed for what the settings switch on: Latin letters (6.4) and translations (6.5). */
     private val settings: SettingsStore? = null,
+    /** Lines into a language, by place in the list; the last value names the saved copy. */
+    private val translate: (suspend (List<String>, String, String) -> Map<Int, String>)? = null,
 ) : AutoCloseable {
     constructor(
         dao: LyricsDao,
         helper: LyricsHelper,
         settings: SettingsStore,
-    ) : this(dao, { song, forceRefresh -> helper.getLyrics(song, forceRefresh = forceRefresh) }, settings = settings)
+        translator: LyricsTranslator,
+    ) : this(
+        dao,
+        { song, forceRefresh -> helper.getLyrics(song, forceRefresh = forceRefresh) },
+        settings = settings,
+        translate = translator::translate,
+    )
+
+    /**
+     * The translation of [lyrics], following the settings. The lyrics themselves are left as they
+     * are, also in the database.
+     */
+    fun translation(
+        track: Track,
+        lyrics: SongLyrics.Found,
+    ): Flow<LyricsTranslation> {
+        val settings = settings ?: return flowOf(LyricsTranslation.Off)
+        return settings.data
+            .map { (it[TranslateLyricsKey] == true) to it[TranslatorTargetLangKey].orEmpty() }
+            .distinctUntilChanged()
+            .transformLatest { (on, chosen) ->
+                if (!on) {
+                    emit(LyricsTranslation.Off)
+                } else {
+                    emit(LyricsTranslation.Working)
+                    emit(translated(track, lyrics.lines, chosen.ifBlank { systemLanguageCode() }))
+                }
+            }.flowOn(Dispatchers.Default)
+    }
+
+    /** Switches the translations on or off, for all songs. */
+    fun setTranslating(on: Boolean) {
+        scope.launch { settings?.set(TranslateLyricsKey, on) }
+    }
+
+    private suspend fun translated(
+        track: Track,
+        lines: List<LyricsEntry>,
+        target: String,
+    ): LyricsTranslation =
+        try {
+            val translate = checkNotNull(translate)
+            val code = LyricsTranslator.resolveTargetLanguageCode(target)
+            // What the provider sent in this language needs no translator.
+            val provided =
+                lines.indices
+                    .mapNotNull { index ->
+                        // A second line of unknown language is not taken for a translation.
+                        val tagged = lines[index].copy(providerTranslationText = null)
+                        Romanizer.providedTranslationTextForEntry(tagged, code)?.let { index to it }
+                    }.toMap()
+            val ask = lines.mapIndexed { index, line -> if (index in provided || line.isInstrumental) "" else line.text }
+            val machine =
+                if (ask.all { it.isBlank() }) emptyMap() else translate(ask, code, "${track.id}_${ask.hashCode()}")
+            // A line that comes back as it was is in that language already.
+            val changed = machine.filter { (index, text) -> !text.equals(lines[index].text.trim(), ignoreCase = true) }
+            LyricsTranslation.Done(changed + provided)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Lyrics could not be translated (${e.javaClass.simpleName})")
+            LyricsTranslation.Failed
+        }
 
     /**
      * The lines of [lyrics] in Latin letters, by their place in the list, following the settings.
@@ -154,6 +224,21 @@ class LyricsController(
     override fun close() {
         scope.cancel()
     }
+}
+
+/** Where the translation of the lyrics on screen stands. */
+sealed interface LyricsTranslation {
+    /** Switched off. */
+    data object Off : LyricsTranslation
+
+    data object Working : LyricsTranslation
+
+    /** By the line's place in the list; lines without one need none. */
+    data class Done(
+        val lines: Map<Int, String>,
+    ) : LyricsTranslation
+
+    data object Failed : LyricsTranslation
 }
 
 /** The song as the providers are asked for it. */

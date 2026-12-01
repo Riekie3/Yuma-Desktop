@@ -172,6 +172,8 @@
     <string name="lyrics_romanize_chinese">Транскрибувати тексти пісень на китайській мові</string>
     <string name="lyrics_romanize_hindi">Транскрибувати тексти пісень на хінді</string>
     <string name="lyrics_romanize_other_languages">Переписати інші тексти пісень, що не містять латинських літер</string>
+    <string name="translate">Перекласти</string>
+    <string name="translation_failed">Помилка перекладу</string>
     <string name="preload_queue_lyrics">Завантажувати тексти пісень у черзі завчасно</string>
     <string name="queue_lyrics_preload_count">Кількість пісень для попереднього завантаження</string>
     <plurals name="n_time">

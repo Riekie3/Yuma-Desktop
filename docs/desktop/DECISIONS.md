@@ -792,3 +792,11 @@ Numbers are in PERFORMANCE.md, "Check #2".
 - Chinese, Hindi and other scripts use Windows' own `icu.dll` through JNA instead of adding ICU4J (about 14 MB). Windows 10 of 2019 or later; where it is missing, those lines get no reading.
 - Differences from Android: a kanji-only line in a song that has kana is read as Japanese, not Chinese; whole lines only (no word-by-word readings).
 - **Done check:** screen test with made-up Japanese lines: romaji under each line, gone when Japanese is switched off. Not tried with a real song.
+
+## 6.5 — Built-in translator (2026-12-02)
+
+- A button under the lyrics (and a switch in Settings > Lyrics) shows a translation under each line, in Windows' language unless another is chosen from upstream's list. Off until switched on, because the words are sent to Unison (betterlyrics.org) or Google Translate. No AI service is ported.
+- Order as on Android: Unison first, Google Translate for what it leaves, a second Google address if the first fails. Finished translations are kept in `cache/lyrics_translations`. The setting names are Android's.
+- Differences from Android: the translation is shown beside the lyrics and the saved lyrics are not overwritten; a translation sent by the provider in the chosen language is used first; "too many requests" from Google ends the attempt (the second address and the line-by-line retries are not used for it), to keep to hard rule 3; kotlinx.serialization instead of org.json; the app's own connection (proxy and DNS settings apply).
+- Provider translations without a language label (a second line with the same time in an LRC file) are not shown, here or with translation off.
+- **Done check:** the real services translated two made-up Spanish lines into English (network test); a screen test with a stand-in translator shows the translated line under each line, switching off, and "Translation failed". Not tried with a real song.

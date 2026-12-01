@@ -169,6 +169,8 @@
     <string name="lyrics_not_found">找不到歌詞</string>
     <string name="refetch">重新獲取</string>
     <string name="romanization">羅馬化</string>
+    <string name="translate">翻譯</string>
+    <string name="translation_failed">翻譯失敗</string>
     <string name="preload_queue_lyrics">預先載入佇列歌詞</string>
     <string name="queue_lyrics_preload_count">預先載入歌曲數量</string>
     <plurals name="n_week">
