@@ -54,6 +54,13 @@ val ArtistSortTypeKey = stringPreferencesKey("artistSortType")
 val ArtistSortDescendingKey = booleanPreferencesKey("artistSortDescending")
 val PlaylistSortTypeKey = stringPreferencesKey("playlistSortType")
 val PlaylistSortDescendingKey = booleanPreferencesKey("playlistSortDescending")
+val AlbumFilterKey = stringPreferencesKey("albumFilter")
+val ArtistFilterKey = stringPreferencesKey("artistFilter")
+val AlbumViewTypeKey = stringPreferencesKey("albumViewType")
+val ArtistViewTypeKey = stringPreferencesKey("artistViewType")
+val PlaylistViewTypeKey = stringPreferencesKey("playlistViewType")
+val PlaylistSourceKey = stringPreferencesKey("desktopPlaylistSource")
+val TopPeriodKey = stringPreferencesKey("desktopTopPeriod")
 
 /** What is pinned to speed dial ("type:id", comma separated). Android's name, which says songs. */
 val SpeedDialSongIdsKey = stringPreferencesKey("speedDialSongIds")

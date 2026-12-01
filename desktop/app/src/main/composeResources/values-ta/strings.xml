@@ -33,4 +33,8 @@
     <string name="radio">வானொலி</string>
     <string name="other_versions">பிற பதிப்புகள்</string>
     <string name="see_all">அனைத்தையும் காண்க</string>
+    <string name="liked_songs">பிடித்த பாடல்கள்</string>
+    <string name="filter_all">அனைத்தும்</string>
+    <string name="list_view">பட்டியல் காட்சி</string>
+    <string name="grid_view">கட்டக் காட்சி</string>
 </resources>

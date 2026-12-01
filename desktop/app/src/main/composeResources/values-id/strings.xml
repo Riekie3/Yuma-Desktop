@@ -146,4 +146,16 @@
     <string name="view_album">Lihat album</string>
     <string name="add_to_library">Tambahkan ke koleksi</string>
     <string name="remove_from_library">Hapus dari koleksi</string>
+    <string name="liked_songs">Lagu yang disukai</string>
+    <string name="my_top">Teratas saya</string>
+    <string name="all_time">Sepanjang waktu</string>
+    <string name="past_24_hours">24 jam terakhir</string>
+    <string name="past_week">Seminggu terakhir</string>
+    <string name="past_month">Sebulan terakhir</string>
+    <string name="past_year">Setahun terakhir</string>
+    <string name="filter_all">Semua</string>
+    <string name="list_view">Tampilan Daftar</string>
+    <string name="grid_view">Tampilan Petak</string>
+    <string name="spotify_integration">Spotify</string>
+    <string name="spotify_liked_songs">Lagu yang Disukai</string>
 </resources>

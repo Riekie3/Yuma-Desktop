@@ -95,4 +95,8 @@
     <string name="view_album">Zobraziť album</string>
     <string name="add_to_library">Pridať do knižnice</string>
     <string name="remove_from_library">Odstrániť z knižnice</string>
+    <string name="liked_songs">Obľúbené pesničky</string>
+    <string name="filter_all">Všetko</string>
+    <string name="list_view">Zobrazenie zoznamu</string>
+    <string name="grid_view">Zobrazenie v mriežke</string>
 </resources>

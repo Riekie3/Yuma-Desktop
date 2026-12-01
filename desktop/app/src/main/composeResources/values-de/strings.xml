@@ -138,4 +138,14 @@
     <string name="view_album">Album ansehen</string>
     <string name="add_to_library">Zur Bibliothek hinzufügen</string>
     <string name="remove_from_library">Aus der Bibliothek entfernen</string>
+    <string name="liked_songs">Gefallene Lieder</string>
+    <string name="my_top">Meine Top</string>
+    <string name="all_time">Alle Zeiten</string>
+    <string name="past_24_hours">Letzte 24 Stunden</string>
+    <string name="past_week">Letzte Woche</string>
+    <string name="past_month">Letzten Monat</string>
+    <string name="past_year">Letztes Jahr</string>
+    <string name="filter_all">Alle</string>
+    <string name="list_view">Listenansicht</string>
+    <string name="grid_view">Rasteransicht</string>
 </resources>

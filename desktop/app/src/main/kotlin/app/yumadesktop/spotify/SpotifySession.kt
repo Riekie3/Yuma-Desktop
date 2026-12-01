@@ -127,13 +127,20 @@ class SpotifySession(
             Result.failure(error)
         }
 
-    /** The songs of one playlist, read to the end. */
+    /** The songs of one playlist ([SPOTIFY_LIKED_ID]: the liked songs), read to the end. */
     suspend fun playlistTracks(playlistId: String): Result<List<SpotifySong>> =
         try {
             val all = mutableListOf<SpotifySong>()
             var offset = 0
             for (page in 0 until MAX_TRACK_PAGES) {
-                val answer = withToken { web.playlistTracks(it, playlistId, offset).getOrThrow() }
+                val answer =
+                    withToken {
+                        if (playlistId == SPOTIFY_LIKED_ID) {
+                            web.likedTracks(it, offset).getOrThrow()
+                        } else {
+                            web.playlistTracks(it, playlistId, offset).getOrThrow()
+                        }
+                    }
                 all += answer.songs
                 offset += answer.read
                 if (answer.read == 0 || offset >= answer.total) break

@@ -12,4 +12,5 @@
     <string name="back_button_desc">Kembali</string>
     <string name="close">Tutup</string>
     <string name="link_copied">Pautan disalin ke clipboard</string>
+    <string name="my_top">Teratas saya</string>
 </resources>

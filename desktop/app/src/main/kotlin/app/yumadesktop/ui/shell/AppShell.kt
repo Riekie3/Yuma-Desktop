@@ -49,6 +49,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import app.yumadesktop.library.AutoPlaylistKind
 import app.yumadesktop.notice.Notices
 import app.yumadesktop.player.PlayerController
 import app.yumadesktop.player.SleepTimer
@@ -60,6 +61,8 @@ import app.yumadesktop.resources.filter_library
 import app.yumadesktop.resources.desktop_library_empty
 import app.yumadesktop.resources.desktop_playlist_empty
 import app.yumadesktop.resources.history
+import app.yumadesktop.resources.liked_songs
+import app.yumadesktop.resources.my_top
 import app.yumadesktop.resources.home
 import app.yumadesktop.resources.search
 import app.yumadesktop.resources.settings
@@ -341,6 +344,8 @@ private fun screenTitle(screen: Screen): String =
         is Screen.LibraryAlbum -> screen.title
         is Screen.LibraryArtist -> screen.name
         is Screen.Playlist -> playlistTitle(screen)
+        is Screen.AutoPlaylist ->
+            stringResource(if (screen.kind == AutoPlaylistKind.LIKED) Res.string.liked_songs else Res.string.my_top)
         is Screen.Album -> screen.title
         is Screen.Artist -> screen.name
         is Screen.ArtistItems -> screen.title
@@ -364,7 +369,7 @@ fun PlaceholderScreen(screen: Screen) {
         when (screen) {
             Screen.Home -> stringResource(Res.string.desktop_home_empty)
             Screen.Search, Screen.Settings, Screen.History -> ""
-            is Screen.LibraryAlbum, is Screen.LibraryArtist -> ""
+            is Screen.LibraryAlbum, is Screen.LibraryArtist, is Screen.AutoPlaylist -> ""
             Screen.Library -> stringResource(Res.string.desktop_library_empty)
             is Screen.Playlist -> stringResource(Res.string.desktop_playlist_empty)
             is Screen.Album, is Screen.Artist, is Screen.ArtistItems, is Screen.OnlinePlaylist, is Screen.SpotifyPlaylist, is Screen.Browse -> ""

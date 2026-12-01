@@ -318,4 +318,25 @@
     <string name="desktop_added_to_queue">Added to queue</string>
     <string name="desktop_playing_next">Playing next</string>
     <string name="desktop_songs_not_read">Could not read the songs. Check your connection and try again.</string>
+
+    <string name="liked_songs">Liked songs</string>
+    <string name="my_top">My top</string>
+    <string name="all_time">All time</string>
+    <string name="past_24_hours">Past 24 hours</string>
+    <string name="past_week">Past week</string>
+    <string name="past_month">Past month</string>
+    <string name="past_year">Past year</string>
+    <string name="filter_all">All</string>
+    <string name="list_view">List View</string>
+    <string name="grid_view">Grid View</string>
+    <string name="spotify_integration">Spotify</string>
+    <string name="spotify_liked_songs">Liked Songs</string>
+    <string name="desktop_source_this_pc">On this PC</string>
+    <string name="desktop_source_ytm">YouTube Music</string>
+    <string name="desktop_open_settings">Open Settings</string>
+    <string name="desktop_ytm_sign_in">Sign in to YouTube Music in Settings to see your playlists.</string>
+    <string name="desktop_no_synced_playlists">No playlists from YouTube Music yet. Press “Sync now”.</string>
+    <string name="desktop_no_saved_albums">No saved albums yet.</string>
+    <string name="desktop_no_subscriptions">No subscriptions yet.</string>
+    <string name="desktop_no_top_songs">Nothing played in this time yet.</string>
 </resources>

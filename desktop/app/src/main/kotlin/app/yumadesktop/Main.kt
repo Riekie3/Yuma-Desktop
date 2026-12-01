@@ -59,6 +59,7 @@ import app.yumadesktop.ui.player.FullPlayer
 import app.yumadesktop.ui.language.AppLanguages
 import app.yumadesktop.ui.language.InAppLanguage
 import app.yumadesktop.ui.home.HomeScreen
+import app.yumadesktop.ui.library.AutoPlaylistScreen
 import app.yumadesktop.ui.library.CollectionScreen
 import app.yumadesktop.ui.library.LibraryDialogState
 import app.yumadesktop.ui.library.LibraryDialogs
@@ -204,7 +205,9 @@ fun AppContent(
                         screen == Screen.History && library != null ->
                             Playing(player) { id, play -> HistoryScreen(id, play) }
                         screen == Screen.Library && library != null ->
-                            Playing(player) { id, play -> LibraryScreen(id, play, navigator::navigate) }
+                            Playing(player) { id, play -> LibraryScreen(id, play, navigator::navigate, sync, youTube) }
+                        screen is Screen.AutoPlaylist && library != null ->
+                            Playing(player) { id, play -> AutoPlaylistScreen(screen.kind, id, play) }
                         screen is Screen.LibraryAlbum && library != null ->
                             Playing(player) { id, play ->
                                 val songs = remember(screen.id) { library.browse.albumSongs(screen.id) }

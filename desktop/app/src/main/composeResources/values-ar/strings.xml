@@ -114,4 +114,12 @@
     <string name="view_album">عرض الألبوم</string>
     <string name="add_to_library">إضافة إلى المكتبة</string>
     <string name="remove_from_library">حذف من المكتبة</string>
+    <string name="liked_songs">الأغاني المفضلة</string>
+    <string name="my_top">الأفضل بالنسبة لي</string>
+    <string name="all_time">جميع الأوقات</string>
+    <string name="past_24_hours">آخر 24 ساعة</string>
+    <string name="past_week">الأسبوع الماضي</string>
+    <string name="past_month">الشهر الماضي</string>
+    <string name="past_year">السنة الماضية</string>
+    <string name="filter_all">الكل</string>
 </resources>

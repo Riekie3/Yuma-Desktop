@@ -198,11 +198,13 @@ class MusicDatabase(
         /** Opens (or creates) the database in [folder]. Opening is lazy: the file is read on first use. */
         fun open(folder: File): MusicDatabase {
             folder.mkdirs()
+            val queries = QueryDispatcher()
             val database =
                 Room
                     .databaseBuilder<InternalDatabase>(name = File(folder, DB_NAME).absolutePath)
-                    .setDriver(BundledSQLiteDriver())
-                    .setQueryCoroutineContext(Dispatchers.IO)
+                    // YUMA-DESKTOP: connections close only between queries.
+                    .setDriver(queries.guard(BundledSQLiteDriver()))
+                    .setQueryCoroutineContext(queries)
                     .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
                     .addCallback(DatabaseCallback())
                     .build()

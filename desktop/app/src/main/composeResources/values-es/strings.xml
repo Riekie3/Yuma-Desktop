@@ -145,4 +145,15 @@
     <string name="view_album">Ver álbum</string>
     <string name="add_to_library">Añadir a biblioteca</string>
     <string name="remove_from_library">Quitar de la biblioteca</string>
+    <string name="liked_songs">Canciones favoritas</string>
+    <string name="my_top">Mi top</string>
+    <string name="all_time">Todo el tiempo</string>
+    <string name="past_24_hours">Últimas 24 horas</string>
+    <string name="past_week">Semana pasada</string>
+    <string name="past_month">Mes pasado</string>
+    <string name="past_year">Año pasado</string>
+    <string name="filter_all">Todos</string>
+    <string name="list_view">Vista de la lista</string>
+    <string name="grid_view">Vista en cuadrícula</string>
+    <string name="spotify_integration">Spotify</string>
 </resources>

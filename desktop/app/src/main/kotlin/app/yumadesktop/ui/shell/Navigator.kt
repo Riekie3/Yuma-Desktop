@@ -6,6 +6,7 @@ package app.yumadesktop.ui.shell
 
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateListOf
+import app.yumadesktop.library.AutoPlaylistKind
 
 /** A page shown in the content area. */
 sealed interface Screen {
@@ -46,6 +47,13 @@ sealed interface Screen {
         val name: String,
     ) : Screen {
         override val key = "library-artist-$id"
+    }
+
+    /** Every liked song, or the most played ones. */
+    data class AutoPlaylist(
+        val kind: AutoPlaylistKind,
+    ) : Screen {
+        override val key = "auto-playlist-${kind.name.lowercase()}"
     }
 
     data class Playlist(

@@ -45,6 +45,7 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.flowOf
 import app.yumadesktop.data.db.entities.TagEntity
 import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.add_tag
@@ -94,16 +95,18 @@ fun TagChip(
     )
 }
 
-/** Ticks the tags of a playlist, and makes, changes and deletes tags. */
+/** Makes, changes and deletes tags; for [playlistId] it also ticks that playlist's tags. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ManageTagsDialog(
-    playlistId: String,
+    playlistId: String?,
     onDismiss: () -> Unit,
 ) {
     val library = LocalLibrary.current ?: return
     val tags by remember(library) { library.tags.tags }.collectAsState(emptyList())
-    val own by remember(library, playlistId) { library.tags.tagsOf(playlistId) }.collectAsState(emptyList())
+    val own by
+        remember(library, playlistId) { playlistId?.let { library.tags.tagsOf(it) } ?: flowOf(emptyList()) }
+            .collectAsState(emptyList())
     // The tag being changed; null while the form makes a new one.
     var editing by remember { mutableStateOf<TagEntity?>(null) }
     var name by remember { mutableStateOf("") }
@@ -130,11 +133,13 @@ fun ManageTagsDialog(
                     items(tags, key = { it.id }) { tag ->
                         val ticked = own.any { it.id == tag.id }
                         Row(Modifier.fillMaxWidth().testTag("tag-row"), verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(
-                                checked = ticked,
-                                onCheckedChange = { library.tags.setTagged(playlistId, tag.id, it) },
-                                modifier = Modifier.testTag("tag-check"),
-                            )
+                            if (playlistId != null) {
+                                Checkbox(
+                                    checked = ticked,
+                                    onCheckedChange = { library.tags.setTagged(playlistId, tag.id, it) },
+                                    modifier = Modifier.testTag("tag-check"),
+                                )
+                            }
                             TagDot(tag)
                             Spacer(Modifier.width(8.dp))
                             Text(tag.name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))

@@ -139,4 +139,12 @@
     <string name="view_album">Lihat album</string>
     <string name="add_to_library">Tambahke ke pustaka</string>
     <string name="remove_from_library">Busak dari pustaka</string>
+    <string name="liked_songs">Lagu yang disukai</string>
+    <string name="my_top">Teratas Saya</string>
+    <string name="all_time">Sepanjang waktu</string>
+    <string name="past_24_hours">24 jam terakhir</string>
+    <string name="past_week">Minggu wingi</string>
+    <string name="past_month">Wulan wingi</string>
+    <string name="past_year">Taun wingi</string>
+    <string name="filter_all">Kabeh</string>
 </resources>

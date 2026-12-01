@@ -141,4 +141,15 @@
     <string name="view_album">Просмотреть альбом</string>
     <string name="add_to_library">Добавить в библиотеку</string>
     <string name="remove_from_library">Удалить с библиотеки</string>
+    <string name="liked_songs">Понравившиеся песни</string>
+    <string name="my_top">Мой топ</string>
+    <string name="all_time">Всё время</string>
+    <string name="past_24_hours">Последние 24 часа</string>
+    <string name="past_week">Последняя неделя</string>
+    <string name="past_month">Последний месяц</string>
+    <string name="past_year">Последний год</string>
+    <string name="filter_all">Все</string>
+    <string name="list_view">Список</string>
+    <string name="grid_view">Сетка</string>
+    <string name="spotify_integration">Spotify</string>
 </resources>

@@ -38,16 +38,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.yumadesktop.data.db.entities.Playlist
 import app.yumadesktop.resources.Res
-import app.yumadesktop.resources.desktop_song_count
-import app.yumadesktop.resources.queue_music
 import app.yumadesktop.ui.images.resizeThumbnail
 import app.yumadesktop.ui.theme.LocalYumaColors
 import coil3.compose.AsyncImage
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
-import org.jetbrains.compose.resources.stringResource
 
 /** A playlist, album or artist in the library: picture, name and one line about it. */
 @Composable
@@ -106,19 +102,4 @@ fun CollectionRow(
         }
         trailing?.invoke(this)
     }
-}
-
-@Composable
-fun PlaylistRow(
-    playlist: Playlist,
-    onClick: () -> Unit,
-) {
-    CollectionRow(
-        title = playlist.playlist.name,
-        detail = stringResource(Res.string.desktop_song_count, playlist.songCount),
-        picture = playlist.thumbnails.firstOrNull(),
-        icon = Res.drawable.queue_music,
-        testTag = "playlist-row",
-        onClick = onClick,
-    )
 }

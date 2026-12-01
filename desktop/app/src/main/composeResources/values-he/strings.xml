@@ -141,4 +141,14 @@
     <string name="view_album">ראה אלבום</string>
     <string name="add_to_library">הוסף לספרייה</string>
     <string name="remove_from_library">הסר מהספרייה</string>
+    <string name="liked_songs">שירים מועדפים</string>
+    <string name="my_top">המובילים שלי</string>
+    <string name="all_time">כל הזמנים</string>
+    <string name="past_24_hours">ביממה האחרונה</string>
+    <string name="past_week">בשבוע האחרון</string>
+    <string name="past_month">בחודש האחרון</string>
+    <string name="past_year">בשנה האחרונה</string>
+    <string name="filter_all">הכל</string>
+    <string name="list_view">תצוגת רשימה</string>
+    <string name="grid_view">תצוגת רשת</string>
 </resources>

@@ -57,4 +57,8 @@
     <string name="view_album">Visualizează albumul</string>
     <string name="add_to_library">Adaugă în librărie</string>
     <string name="remove_from_library">Elimină din librărie</string>
+    <string name="liked_songs">Căntece apreciate</string>
+    <string name="filter_all">Toate</string>
+    <string name="list_view">Listă</string>
+    <string name="grid_view">Grilă</string>
 </resources>

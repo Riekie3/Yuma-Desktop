@@ -146,4 +146,16 @@
     <string name="view_album">Visualizza album</string>
     <string name="add_to_library">Aggiungi alla libreria</string>
     <string name="remove_from_library">Rimuovi dalla libreria</string>
+    <string name="liked_songs">Brani che ti piacciono</string>
+    <string name="my_top">La mia top</string>
+    <string name="all_time">Di sempre</string>
+    <string name="past_24_hours">Ultime 24 ore</string>
+    <string name="past_week">Scorsa settimana</string>
+    <string name="past_month">Scorso mese</string>
+    <string name="past_year">Scorso anno</string>
+    <string name="filter_all">Tutto</string>
+    <string name="list_view">Elenco</string>
+    <string name="grid_view">Griglia</string>
+    <string name="spotify_integration">Spotify</string>
+    <string name="spotify_liked_songs">Brani che ti piacciono</string>
 </resources>

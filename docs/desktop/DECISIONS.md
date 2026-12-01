@@ -670,3 +670,12 @@ Gotchas for tasks 4.1/4.2:
 - Adding many songs to a synced playlist sends them to YouTube Music one by one and stops at the first refusal. Checked with a made-up account only.
 - Spotify songs are looked up on YouTube Music when a choice is made.
 - The queue's own menu keeps its "play next" (moves the entry) and has no "add to queue".
+
+## Full library (task 5.8)
+
+- The Playlists tab has four sources: All, On this PC, YouTube Music, Spotify. Tag filter, sort, list/grid and (signed in) "Sync now" work on the playlists the library holds; Spotify's are read live.
+- "Liked songs" and "My top" are lists the app makes itself ("My top" by all time, day, week, month or year, from the local history).
+- Albums and artists have "Library" and "Liked" filters. "Liked" = saved albums / subscribed artists.
+- Spotify's liked songs are read from the same web API as its playlists. Spotify and the Sync button have only been checked with made-up accounts.
+- Closing the database under a running query crashed Java once in the tests. `QueryDispatcher.guard` now makes each connection close only between queries. A first attempt that waited around the whole `RoomDatabase.close()` hung, because Room waits there for work of its own.
+- `HomeScreenTest` failed once in a full run (lazy list "Index 3, size 3") and passed in the 7 runs after it. Cause not proven; the account playlists row now takes one copy of its list.

@@ -12,81 +12,76 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.datastore.preferences.core.Preferences
 import app.yumadesktop.data.constants.AlbumSortType
 import app.yumadesktop.data.constants.ArtistSortType
-import app.yumadesktop.data.constants.PlaylistSortType
 import app.yumadesktop.data.constants.SongSortType
+import app.yumadesktop.library.CollectionFilter
 import app.yumadesktop.library.SongFilter
 import app.yumadesktop.library.toTrack
 import app.yumadesktop.player.Track
 import app.yumadesktop.resources.Res
-import app.yumadesktop.resources.add
 import app.yumadesktop.resources.album
 import app.yumadesktop.resources.albums
 import app.yumadesktop.resources.artist
 import app.yumadesktop.resources.artists
-import app.yumadesktop.resources.create_playlist
 import app.yumadesktop.resources.desktop_no_library_albums
 import app.yumadesktop.resources.desktop_no_library_artists
 import app.yumadesktop.resources.desktop_no_library_songs
 import app.yumadesktop.resources.desktop_no_liked_songs
-import app.yumadesktop.resources.desktop_no_playlists
-import app.yumadesktop.resources.desktop_no_tagged_playlists
+import app.yumadesktop.resources.desktop_no_saved_albums
+import app.yumadesktop.resources.desktop_no_subscriptions
 import app.yumadesktop.resources.desktop_song_count
 import app.yumadesktop.resources.desktop_sort_song_count
 import app.yumadesktop.resources.favorite_border
 import app.yumadesktop.resources.filter_library
 import app.yumadesktop.resources.filter_liked
+import app.yumadesktop.resources.grid_view
+import app.yumadesktop.resources.list
+import app.yumadesktop.resources.list_view
 import app.yumadesktop.resources.music_note
 import app.yumadesktop.resources.playlists
-import app.yumadesktop.resources.queue_music
 import app.yumadesktop.resources.songs
 import app.yumadesktop.resources.sort_by_artist
 import app.yumadesktop.resources.sort_by_create_date
-import app.yumadesktop.resources.sort_by_last_updated
 import app.yumadesktop.resources.sort_by_name
 import app.yumadesktop.resources.sort_by_play_time
+import app.yumadesktop.settings.AlbumFilterKey
 import app.yumadesktop.settings.AlbumSortDescendingKey
 import app.yumadesktop.settings.AlbumSortTypeKey
+import app.yumadesktop.settings.AlbumViewTypeKey
+import app.yumadesktop.settings.ArtistFilterKey
 import app.yumadesktop.settings.ArtistSortDescendingKey
 import app.yumadesktop.settings.ArtistSortTypeKey
+import app.yumadesktop.settings.ArtistViewTypeKey
 import app.yumadesktop.settings.LibraryTabKey
-import app.yumadesktop.settings.PlaylistSortDescendingKey
-import app.yumadesktop.settings.PlaylistSortTypeKey
+import app.yumadesktop.settings.SettingsStore
 import app.yumadesktop.settings.SongFilterKey
 import app.yumadesktop.settings.SongSortDescendingKey
 import app.yumadesktop.settings.SongSortTypeKey
+import app.yumadesktop.sync.SyncController
 import app.yumadesktop.ui.items.LibraryAlbumMenu
 import app.yumadesktop.ui.items.LocalItemMenu
 import app.yumadesktop.ui.shell.Screen
+import app.yumadesktop.youtube.YouTubeSession
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 enum class LibraryTab { SONGS, ALBUMS, ARTISTS, PLAYLISTS }
@@ -106,6 +101,8 @@ fun LibraryScreen(
     nowPlayingId: String?,
     onPlay: ((List<Track>, Int) -> Unit)?,
     onOpen: (Screen) -> Unit,
+    sync: SyncController? = null,
+    youTube: YouTubeSession? = null,
 ) {
     val settings = LocalLibrary.current?.settings ?: return
     val scope = rememberCoroutineScope()
@@ -130,13 +127,13 @@ fun LibraryScreen(
             LibraryTab.SONGS -> Songs(nowPlayingId, onPlay)
             LibraryTab.ALBUMS -> Albums(onOpen)
             LibraryTab.ARTISTS -> Artists(onOpen)
-            LibraryTab.PLAYLISTS -> Playlists(onOpen)
+            LibraryTab.PLAYLISTS -> PlaylistsTab(onOpen, sync, youTube)
         }
     }
 }
 
 @Composable
-private fun Chip(
+internal fun Chip(
     label: String,
     selected: Boolean,
     testTag: String,
@@ -152,7 +149,7 @@ private fun Chip(
 
 /** The line above a list: filters on the left, sorting on the right. */
 @Composable
-private fun Controls(
+internal fun Controls(
     left: @Composable () -> Unit = {},
     right: @Composable () -> Unit,
 ) {
@@ -240,150 +237,166 @@ fun SongList(
     }
 }
 
+/** The view of a list (rows or cards), saved under [key]. Null until it has been read. */
+@Composable
+internal fun savedView(
+    settings: SettingsStore,
+    key: Preferences.Key<String>,
+    default: LibraryViewType,
+): LibraryViewType? {
+    val view by
+        remember(settings, key) {
+            settings.data.map { saved -> LibraryViewType.entries.firstOrNull { it.name == saved[key] } ?: default }
+        }.collectAsState(null)
+    return view
+}
+
+/** Switches between rows and cards. */
+@Composable
+internal fun ViewButton(
+    settings: SettingsStore,
+    key: Preferences.Key<String>,
+    view: LibraryViewType,
+) {
+    val scope = rememberCoroutineScope()
+    val other = if (view == LibraryViewType.LIST) LibraryViewType.GRID else LibraryViewType.LIST
+    HeaderIcon(
+        if (other == LibraryViewType.GRID) Res.drawable.grid_view else Res.drawable.list,
+        stringResource(if (other == LibraryViewType.GRID) Res.string.grid_view else Res.string.list_view),
+        "view-toggle",
+    ) {
+        scope.launch { settings.set(key, other.name) }
+    }
+}
+
+/** The filter of the Albums or Artists tab, saved under [key]. */
+@Composable
+private fun savedFilter(
+    settings: SettingsStore,
+    key: Preferences.Key<String>,
+): CollectionFilter? {
+    val filter by
+        remember(settings, key) {
+            settings.data.map { saved ->
+                CollectionFilter.entries.firstOrNull { it.name == saved[key] } ?: CollectionFilter.LIBRARY
+            }
+        }.collectAsState(null)
+    return filter
+}
+
+/** "Library" (everything the saved songs come from) or "Liked" (saved albums, subscriptions). */
+@Composable
+private fun FilterChips(
+    settings: SettingsStore,
+    key: Preferences.Key<String>,
+    filter: CollectionFilter,
+    testTag: String,
+) {
+    val scope = rememberCoroutineScope()
+    for ((choice, label) in listOf(CollectionFilter.LIBRARY to Res.string.filter_library, CollectionFilter.LIKED to Res.string.filter_liked)) {
+        Chip(stringResource(label), filter == choice, "$testTag-${choice.name.lowercase()}") {
+            scope.launch { settings.set(key, choice.name) }
+        }
+    }
+}
+
 @Composable
 private fun Albums(onOpen: (Screen) -> Unit) {
     val library = LocalLibrary.current ?: return
-    val sort = library.settings.savedSort(AlbumSortTypeKey, AlbumSortDescendingKey, AlbumSortType.CREATE_DATE) ?: return
-    Controls {
-        SortControl(
-            library.settings,
-            AlbumSortTypeKey,
-            AlbumSortDescendingKey,
-            sort,
-            listOf(
-                AlbumSortType.CREATE_DATE to stringResource(Res.string.sort_by_create_date),
-                AlbumSortType.NAME to stringResource(Res.string.sort_by_name),
-                AlbumSortType.SONG_COUNT to stringResource(Res.string.desktop_sort_song_count),
-                AlbumSortType.PLAY_TIME to stringResource(Res.string.sort_by_play_time),
-            ),
-        )
-    }
-    val albums by remember(library, sort) { library.browse.albums(sort.type, sort.descending) }.collectAsState(null)
-    val saved = albums ?: return
-    if (saved.isEmpty()) {
-        EmptyList(Res.drawable.album, stringResource(Res.string.desktop_no_library_albums))
-        return
-    }
-    ListWithScrollbar("album-list", remember(sort) { LazyListState() }) {
-        items(saved, key = { it.id }) { album ->
-            LibraryAlbumMenu(album) {
-                CollectionRow(
-                    title = album.title,
-                    detail = stringResource(Res.string.desktop_song_count, album.songCount),
-                    picture = album.thumbnailUrl,
-                    icon = Res.drawable.album,
-                    testTag = "album-row",
-                    onClick = { onOpen(Screen.LibraryAlbum(album.id, album.title)) },
-                )
-            }
+    val settings = library.settings
+    val sort = settings.savedSort(AlbumSortTypeKey, AlbumSortDescendingKey, AlbumSortType.CREATE_DATE)
+    val filter = savedFilter(settings, AlbumFilterKey)
+    val view = savedView(settings, AlbumViewTypeKey, LibraryViewType.LIST)
+    if (sort == null || filter == null || view == null) return
+    Controls(left = { FilterChips(settings, AlbumFilterKey, filter, "album-filter") }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SortControl(
+                settings,
+                AlbumSortTypeKey,
+                AlbumSortDescendingKey,
+                sort,
+                listOf(
+                    AlbumSortType.CREATE_DATE to stringResource(Res.string.sort_by_create_date),
+                    AlbumSortType.NAME to stringResource(Res.string.sort_by_name),
+                    AlbumSortType.SONG_COUNT to stringResource(Res.string.desktop_sort_song_count),
+                    AlbumSortType.PLAY_TIME to stringResource(Res.string.sort_by_play_time),
+                ),
+            )
+            ViewButton(settings, AlbumViewTypeKey, view)
         }
     }
+    val albums by
+        remember(library, filter, sort) { library.browse.albums(sort.type, sort.descending, filter) }.collectAsState(null)
+    val saved = albums ?: return
+    if (saved.isEmpty()) {
+        val message =
+            if (filter == CollectionFilter.LIKED) Res.string.desktop_no_saved_albums else Res.string.desktop_no_library_albums
+        EmptyList(Res.drawable.album, stringResource(message))
+        return
+    }
+    val lines =
+        saved.map { album ->
+            LibraryLine.Entry(
+                key = album.id,
+                title = album.title,
+                detail = stringResource(Res.string.desktop_song_count, album.songCount),
+                picture = album.thumbnailUrl,
+                icon = Res.drawable.album,
+                testTag = "album-row",
+                onClick = { onOpen(Screen.LibraryAlbum(album.id, album.title)) },
+                menu = { content -> LibraryAlbumMenu(album, content) },
+            )
+        }
+    LibraryItems("album-list", view, lines)
 }
 
 @Composable
 private fun Artists(onOpen: (Screen) -> Unit) {
     val library = LocalLibrary.current ?: return
-    val sort = library.settings.savedSort(ArtistSortTypeKey, ArtistSortDescendingKey, ArtistSortType.CREATE_DATE) ?: return
-    Controls {
-        SortControl(
-            library.settings,
-            ArtistSortTypeKey,
-            ArtistSortDescendingKey,
-            sort,
-            listOf(
-                ArtistSortType.CREATE_DATE to stringResource(Res.string.sort_by_create_date),
-                ArtistSortType.NAME to stringResource(Res.string.sort_by_name),
-                ArtistSortType.SONG_COUNT to stringResource(Res.string.desktop_sort_song_count),
-                ArtistSortType.PLAY_TIME to stringResource(Res.string.sort_by_play_time),
-            ),
-        )
+    val settings = library.settings
+    val sort = settings.savedSort(ArtistSortTypeKey, ArtistSortDescendingKey, ArtistSortType.CREATE_DATE)
+    val filter = savedFilter(settings, ArtistFilterKey)
+    val view = savedView(settings, ArtistViewTypeKey, LibraryViewType.LIST)
+    if (sort == null || filter == null || view == null) return
+    Controls(left = { FilterChips(settings, ArtistFilterKey, filter, "artist-filter") }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SortControl(
+                settings,
+                ArtistSortTypeKey,
+                ArtistSortDescendingKey,
+                sort,
+                listOf(
+                    ArtistSortType.CREATE_DATE to stringResource(Res.string.sort_by_create_date),
+                    ArtistSortType.NAME to stringResource(Res.string.sort_by_name),
+                    ArtistSortType.SONG_COUNT to stringResource(Res.string.desktop_sort_song_count),
+                    ArtistSortType.PLAY_TIME to stringResource(Res.string.sort_by_play_time),
+                ),
+            )
+            ViewButton(settings, ArtistViewTypeKey, view)
+        }
     }
-    val artists by remember(library, sort) { library.browse.artists(sort.type, sort.descending) }.collectAsState(null)
+    val artists by
+        remember(library, filter, sort) { library.browse.artists(sort.type, sort.descending, filter) }.collectAsState(null)
     val saved = artists ?: return
     if (saved.isEmpty()) {
-        EmptyList(Res.drawable.artist, stringResource(Res.string.desktop_no_library_artists))
+        val message =
+            if (filter == CollectionFilter.LIKED) Res.string.desktop_no_subscriptions else Res.string.desktop_no_library_artists
+        EmptyList(Res.drawable.artist, stringResource(message))
         return
     }
-    ListWithScrollbar("artist-list", remember(sort) { LazyListState() }) {
-        items(saved, key = { it.id }) { artist ->
-            LocalItemMenu(artist) {
-                CollectionRow(
-                    title = artist.artist.name,
-                    detail = stringResource(Res.string.desktop_song_count, artist.songCount),
-                    picture = artist.artist.thumbnailUrl,
-                    icon = Res.drawable.artist,
-                    testTag = "artist-row",
-                    onClick = { onOpen(Screen.LibraryArtist(artist.id, artist.artist.name)) },
-                    round = true,
-                )
-            }
+    val lines =
+        saved.map { artist ->
+            LibraryLine.Entry(
+                key = artist.id,
+                title = artist.artist.name,
+                detail = stringResource(Res.string.desktop_song_count, artist.songCount),
+                picture = artist.artist.thumbnailUrl,
+                icon = Res.drawable.artist,
+                testTag = "artist-row",
+                onClick = { onOpen(Screen.LibraryArtist(artist.id, artist.artist.name)) },
+                round = true,
+                menu = { content -> LocalItemMenu(artist, content = content) },
+            )
         }
-    }
-}
-
-@Composable
-private fun Playlists(onOpen: (Screen) -> Unit) {
-    val library = LocalLibrary.current ?: return
-    val sort =
-        library.settings.savedSort(PlaylistSortTypeKey, PlaylistSortDescendingKey, PlaylistSortType.CREATE_DATE) ?: return
-    var creating by remember { mutableStateOf(false) }
-
-    Controls(
-        left = {
-            Button(
-                onClick = { creating = true },
-                modifier = Modifier.pointerHoverIcon(PointerIcon.Hand).testTag("playlist-create"),
-            ) {
-                Icon(painterResource(Res.drawable.add), null, Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(Res.string.create_playlist))
-            }
-        },
-    ) {
-        SortControl(
-            library.settings,
-            PlaylistSortTypeKey,
-            PlaylistSortDescendingKey,
-            sort,
-            listOf(
-                PlaylistSortType.CREATE_DATE to stringResource(Res.string.sort_by_create_date),
-                PlaylistSortType.NAME to stringResource(Res.string.sort_by_name),
-                PlaylistSortType.SONG_COUNT to stringResource(Res.string.desktop_sort_song_count),
-                PlaylistSortType.LAST_UPDATED to stringResource(Res.string.sort_by_last_updated),
-            ),
-        )
-    }
-    val tags by remember(library) { library.tags.tags }.collectAsState(emptyList())
-    // Remembered while other pages are visited. A tag that was deleted no longer counts.
-    var chosen by rememberSaveable { mutableStateOf(emptyList<String>()) }
-    val filtering = chosen.filter { id -> tags.any { it.id == id } }
-    if (tags.isNotEmpty()) {
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(tags, key = { it.id }) { tag ->
-                TagChip(tag, selected = tag.id in filtering, testTag = "tag-filter") {
-                    chosen = if (tag.id in filtering) filtering - tag.id else filtering + tag.id
-                }
-            }
-        }
-    }
-
-    val playlists by remember(library, sort) { library.playlists.all(sort.type, sort.descending) }.collectAsState(null)
-    val tagged by remember(library, filtering) { library.tags.playlistsWithAny(filtering) }.collectAsState(null)
-    val all = playlists ?: return
-    // With tags chosen: the playlists that have at least one of them.
-    val saved = if (filtering.isEmpty()) all else tagged?.let { ids -> all.filter { it.id in ids } } ?: return
-    if (saved.isEmpty()) {
-        val message = if (filtering.isEmpty()) Res.string.desktop_no_playlists else Res.string.desktop_no_tagged_playlists
-        EmptyList(Res.drawable.queue_music, stringResource(message))
-    } else {
-        ListWithScrollbar("library-list", remember(sort, filtering) { LazyListState() }) {
-            items(saved, key = { it.id }) { playlist ->
-                LocalItemMenu(playlist) {
-                    PlaylistRow(playlist) { onOpen(Screen.Playlist(playlist.id, playlist.playlist.name)) }
-                }
-            }
-        }
-    }
-
-    if (creating) CreatePlaylistDialog(onDismiss = { creating = false })
+    LibraryItems("artist-list", view, lines)
 }

@@ -210,8 +210,9 @@ General rule for every screen: copy the composable from `A/ui/screens/<name>/`, 
 - [x] **5.7 Right-click menus** — on every song/album/artist/playlist row: play next, add to queue, add to playlist, like, go to artist/album, share link (copy), block artist.
   **Done check:** menu works on search, library and playlist rows.
   ↳ Menus checked on search rows (song, album, artist, playlist), the four library tabs, a local playlist and an online playlist (offline test); against real YouTube Music 'Add to queue' queued an album (12), an artist (5) and a playlist (56). Copy link was not clicked in tests. 309 tests pass.
-- [ ] **5.8 Library (full)** — `library/` port replacing 3.5's basic version, including YTM + Spotify sections and tags.
+- [x] **5.8 Library (full)** — `library/` port replacing 3.5's basic version, including YTM + Spotify sections and tags.
   **Done check:** all tabs and filters work.
+  ↳ All four tabs and their filters pass in a test with made-up accounts (offline); playlists from this PC, YouTube Music and Spotify, tags, Liked songs and My top; 312 tests pass. Spotify and Sync not tried on a real account.
 - [ ] **5.9 Charts, Mood & genres, New releases, Browse** — `charts/`, `moodandgenres/`, `newrelease/`, `browse/`.
   **Done check:** each opens with real data.
 - [ ] **5.10 News** — `news/` (upstream announcements feed).

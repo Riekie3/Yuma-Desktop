@@ -28,4 +28,7 @@
     <string name="similar_to">के समान</string>
     <string name="play_all">सभी चलाएँ</string>
     <string name="see_all">सभी देखें</string>
+    <string name="filter_all">सभी</string>
+    <string name="list_view">सूची दृश्य</string>
+    <string name="grid_view">ग्रिड व्यू</string>
 </resources>

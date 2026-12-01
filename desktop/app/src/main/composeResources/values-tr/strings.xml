@@ -119,4 +119,14 @@
     <string name="view_album">Albümü görüntüle</string>
     <string name="add_to_library">Kitaplığa ekle</string>
     <string name="remove_from_library">Kitaplıktan kaldır</string>
+    <string name="liked_songs">Beğenilen şarkılar</string>
+    <string name="my_top">Üstüm</string>
+    <string name="all_time">Tüm zamanlar</string>
+    <string name="past_24_hours">Son 24 saat</string>
+    <string name="past_week">Geçen hafta</string>
+    <string name="past_month">Geçen ay</string>
+    <string name="past_year">Geçen yıl</string>
+    <string name="filter_all">Hepsi</string>
+    <string name="list_view">Liste Görünümü</string>
+    <string name="grid_view">Izgara Görünümü</string>
 </resources>

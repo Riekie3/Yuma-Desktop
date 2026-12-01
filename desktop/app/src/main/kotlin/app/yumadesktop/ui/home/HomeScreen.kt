@@ -169,10 +169,12 @@ private fun HomeFeedPage(
             if (shelves.keepListening.isNotEmpty()) {
                 item(key = "keep-listening") { KeepListening(shelves) }
             }
-            if (accountPlaylists.isNotEmpty()) {
+            // One copy for the whole row: its count and keys must come from the same list.
+            val playlists = accountPlaylists
+            if (playlists.isNotEmpty()) {
                 item(key = "account-playlists") {
                     Shelf(stringResource(Res.string.your_youtube_playlists), Modifier.testTag("account-playlists")) {
-                        items(accountPlaylists.size, key = { "$it-${accountPlaylists[it].id}" }) { YtItemCard(accountPlaylists[it]) }
+                        items(playlists.size, key = { "$it-${playlists[it].id}" }) { YtItemCard(playlists[it]) }
                     }
                 }
             }

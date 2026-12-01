@@ -114,4 +114,12 @@
     <string name="view_album">查看专辑</string>
     <string name="add_to_library">添加到库中</string>
     <string name="remove_from_library">从库中移除</string>
+    <string name="liked_songs">喜爱的歌曲</string>
+    <string name="my_top">我的排行榜</string>
+    <string name="all_time">全部时间</string>
+    <string name="past_24_hours">过去24小时</string>
+    <string name="past_week">上周</string>
+    <string name="past_month">上个月</string>
+    <string name="past_year">去年</string>
+    <string name="filter_all">所有</string>
 </resources>

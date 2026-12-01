@@ -111,4 +111,8 @@
     <string name="view_album">البم دیکھیں</string>
     <string name="add_to_library">فہرست میں شامل کریں</string>
     <string name="remove_from_library">فہرست سے ہرج کریں</string>
+    <string name="liked_songs">پسند کردہ گیت</string>
+    <string name="filter_all">سب</string>
+    <string name="list_view">لسٹ ویو</string>
+    <string name="grid_view">گرڈ ویو</string>
 </resources>

@@ -73,4 +73,8 @@
     <string name="view_album">Pokaż album</string>
     <string name="add_to_library">Dodaj do biblioteki</string>
     <string name="remove_from_library">Usuń z biblioteki</string>
+    <string name="liked_songs">Polubione utwory</string>
+    <string name="filter_all">Wszystkie</string>
+    <string name="list_view">Widok listy</string>
+    <string name="grid_view">Widok siatki</string>
 </resources>

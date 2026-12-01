@@ -132,4 +132,12 @@
     <string name="view_album">Переглянути альбом</string>
     <string name="add_to_library">Додати до бібліотеки</string>
     <string name="remove_from_library">Видалити з бібліотеки</string>
+    <string name="liked_songs">Улюблені пісні</string>
+    <string name="my_top">Мій топ</string>
+    <string name="all_time">За весь час</string>
+    <string name="past_24_hours">За останні 24 години</string>
+    <string name="past_week">Минулий тиждень</string>
+    <string name="past_month">Минулий місяць</string>
+    <string name="past_year">Минулий рік</string>
+    <string name="filter_all">Усе</string>
 </resources>

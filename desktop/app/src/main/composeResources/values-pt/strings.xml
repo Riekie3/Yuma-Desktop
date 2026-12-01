@@ -143,4 +143,14 @@
     <string name="view_album">Ver álbum</string>
     <string name="add_to_library">Adicionar à biblioteca</string>
     <string name="remove_from_library">Remover da biblioteca</string>
+    <string name="liked_songs">Músicas curtidas</string>
+    <string name="my_top">Meu top</string>
+    <string name="all_time">Todo o período</string>
+    <string name="past_24_hours">Últimas 24 horas</string>
+    <string name="past_week">Última semana</string>
+    <string name="past_month">Último mês</string>
+    <string name="past_year">Último ano</string>
+    <string name="filter_all">Todos</string>
+    <string name="list_view">Visualização em lista</string>
+    <string name="grid_view">Visualização em grade</string>
 </resources>

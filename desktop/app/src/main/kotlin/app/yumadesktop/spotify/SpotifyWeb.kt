@@ -18,6 +18,7 @@ import moe.rukamori.archivetune.spotify.SpotifyGraphqlClient
 import moe.rukamori.archivetune.spotify.SpotifyHashDiscovery
 import moe.rukamori.archivetune.spotify.SpotifyHashRefresher
 import moe.rukamori.archivetune.spotify.mapping.SpotifyEntityMapper
+import moe.rukamori.archivetune.spotify.models.SpotifyTrack
 import java.io.File
 
 /** An access token and when it stops working. [toString] hides it. */
@@ -63,7 +64,16 @@ interface SpotifyWeb {
         playlistId: String,
         offset: Int,
     ): Result<SpotifyTrackPage> = Result.failure(UnsupportedOperationException("No Spotify songs here"))
+
+    /** The account's liked songs from [offset] on. */
+    suspend fun likedTracks(
+        accessToken: String,
+        offset: Int,
+    ): Result<SpotifyTrackPage> = Result.failure(UnsupportedOperationException("No Spotify songs here"))
 }
+
+/** Stands for the account's liked songs where a playlist id is wanted. */
+const val SPOTIFY_LIKED_ID = "spotify:liked"
 
 /** Some songs of a playlist; [total] counts all its entries, [read] those this page covers. */
 data class SpotifyTrackPage(
@@ -132,23 +142,32 @@ object SpotifyCoreWeb : SpotifyWeb {
         offset: Int,
     ) = call(accessToken) {
         val answer = Spotify.playlistTracks(playlistId, limit = TRACK_PAGE, offset = offset).getOrThrow()
-        val songs =
-            answer.items.mapNotNull { item ->
-                val track = item.track ?: return@mapNotNull null
-                // Files on the listener's own devices have no match to look for.
-                if (item.isLocal || track.isLocal || track.id.isBlank() || track.name.isBlank()) return@mapNotNull null
-                SpotifySong(
-                    id = track.id,
-                    title = track.name,
-                    artists = track.artists.map { it.name }.filter { it.isNotBlank() },
-                    album = track.album?.name?.takeIf { it.isNotBlank() },
-                    durationMs = track.durationMs,
-                    explicit = track.explicit,
-                    imageUrl = SpotifyEntityMapper.getTrackThumbnail(track),
-                    isrc = track.externalIds?.isrc,
-                )
-            }
+        // Files on the listener's own devices have no match to look for.
+        val songs = answer.items.mapNotNull { item -> item.track?.takeUnless { item.isLocal }?.toSong() }
         SpotifyTrackPage(songs, answer.total, answer.items.size)
+    }
+
+    override suspend fun likedTracks(
+        accessToken: String,
+        offset: Int,
+    ) = call(accessToken) {
+        // Spotify gives at most 50 liked songs at a time.
+        val answer = Spotify.likedSongs(limit = PAGE, offset = offset).getOrThrow()
+        SpotifyTrackPage(answer.items.mapNotNull { it.track.toSong() }, answer.total, answer.items.size)
+    }
+
+    private fun SpotifyTrack.toSong(): SpotifySong? {
+        if (isLocal || id.isBlank() || name.isBlank()) return null
+        return SpotifySong(
+            id = id,
+            title = name,
+            artists = artists.map { it.name }.filter { it.isNotBlank() },
+            album = album?.name?.takeIf { it.isNotBlank() },
+            durationMs = durationMs,
+            explicit = explicit,
+            imageUrl = SpotifyEntityMapper.getTrackThumbnail(this),
+            isrc = externalIds?.isrc,
+        )
     }
 
     private suspend fun <T> call(

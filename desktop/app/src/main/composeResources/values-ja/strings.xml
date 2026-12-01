@@ -146,4 +146,15 @@
     <string name="view_album">アルバムを見る</string>
     <string name="add_to_library">ライブラリに追加</string>
     <string name="remove_from_library">ライブラリから削除</string>
+    <string name="liked_songs">高評価した曲</string>
+    <string name="my_top">自分のトップ</string>
+    <string name="all_time">全期間</string>
+    <string name="past_24_hours">過去24時間</string>
+    <string name="past_week">過去1週間</string>
+    <string name="past_month">過去1か月</string>
+    <string name="past_year">過去1年</string>
+    <string name="filter_all">すべて</string>
+    <string name="list_view">リスト表示</string>
+    <string name="grid_view">グリッド表示</string>
+    <string name="spotify_integration">Spotify</string>
 </resources>
