@@ -244,6 +244,9 @@
     <string name="max_image_cache_size">画像キャッシュの最大サイズ</string>
     <string name="clear_image_cache">画像キャッシュをクリア</string>
     <string name="clear_image_cache_dialog">キャッシュ済み画像をすべてクリアする？</string>
+    <string name="onboarding_welcome_title">YumaPlayerへようこそ</string>
+    <string name="onboarding_customization_title">自分だけのものにしよう</string>
+    <string name="onboarding_finish">聴き始める</string>
     <plurals name="n_time">
         <item quantity="one">%1$d回</item>
         <item quantity="other">%1$d回</item>

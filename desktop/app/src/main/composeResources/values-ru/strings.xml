@@ -206,6 +206,9 @@
     <string name="max_image_cache_size">Максимальный размер кеша изображений</string>
     <string name="clear_image_cache">Очистить кеш изображений</string>
     <string name="clear_image_cache_dialog">Вы уверены, что хотите очистить все кешированные изображения?</string>
+    <string name="onboarding_welcome_title">Добро пожаловать в Yuma</string>
+    <string name="onboarding_customization_title">Сделай плеер своим</string>
+    <string name="onboarding_finish">Начать слушать</string>
     <plurals name="n_time">
         <item quantity="one">%1$d раз</item>
         <item quantity="few">%1$d раза</item>

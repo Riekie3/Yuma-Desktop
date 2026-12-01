@@ -164,6 +164,8 @@
     <string name="image_cache">圖片快取</string>
     <string name="max_image_cache_size">最大圖像快取大小</string>
     <string name="clear_image_cache">清除圖像快取</string>
+    <string name="onboarding_welcome_title">歡迎使用 YumaPlayer</string>
+    <string name="onboarding_finish">開始聆聽</string>
     <plurals name="n_week">
         <item quantity="other">%1$d週</item>
     </plurals>

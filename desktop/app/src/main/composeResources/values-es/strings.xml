@@ -241,6 +241,9 @@
     <string name="max_image_cache_size">Tamaño máximo de cache de imágenes</string>
     <string name="clear_image_cache">Eliminar cache de imágenes</string>
     <string name="clear_image_cache_dialog">¿Estás seguro que deseas borrar todas las imágenes en cache?</string>
+    <string name="onboarding_welcome_title">Te damos la bienvenida a Yuma</string>
+    <string name="onboarding_customization_title">Personalízalo a tu gusto</string>
+    <string name="onboarding_finish">Empezar a escuchar</string>
     <plurals name="n_time">
         <item quantity="one">%1$d vez</item>
         <item quantity="many">%1$d veces</item>

@@ -104,6 +104,9 @@ val DesktopSearchHistoryKey = stringPreferencesKey("desktopSearchHistory")
 val WebClientPoTokenEnabledKey = booleanPreferencesKey("webClientPoTokenEnabled")
 val UseVisitorDataKey = booleanPreferencesKey("useVisitorData")
 
+/** First-run setup was finished or skipped (task 5.13). Android's name. */
+val OnboardingCompletedKey = booleanPreferencesKey("onboarding_completed")
+
 /** The most disk space downloaded covers may use, in MB (task 5.12). */
 val MaxImageCacheSizeKey = intPreferencesKey("maxImageCacheSize")
 

@@ -245,6 +245,9 @@
     <string name="max_image_cache_size">Ukuran cache gambar maksimal</string>
     <string name="clear_image_cache">Hapus cache gambar</string>
     <string name="clear_image_cache_dialog">Apakah Anda yakin ingin menghapus semua gambar yang tersimpan di cache?</string>
+    <string name="onboarding_welcome_title">Selamat datang di Yuma</string>
+    <string name="onboarding_customization_title">Sesuaikan gaya Anda</string>
+    <string name="onboarding_finish">Mulai mendengarkan</string>
     <plurals name="n_time">
         <item quantity="other">%1$d kali</item>
     </plurals>

@@ -717,3 +717,11 @@ Gotchas for tasks 4.1/4.2:
 - The picture cache limit is read when the app starts; the page says so after a change.
 - The Library's "Open Settings" buttons now land on the part with the sign-in.
 - **Done check:** `SettingsEffectTest` shows the effect of each new setting (what the app asks, keeps, draws or deletes). The older ones were already covered (audio, quality, low data, skip, persistent queue, SponsorBlock on/off, content filters, proxy and DNS, theme, language, sign-in and sync); the hide-videos and token switches got a check here.
+
+## First-run setup (task 5.13)
+
+- Three steps: welcome and app language, theme, optional YouTube Music sign-in. Android's permission and community pages are left out.
+- It shows until it is finished or skipped (`onboarding_completed`, Android's name). Closing the app half way shows it again; choices already made stay.
+- An install from before this task has no such mark, so it sees setup once too. "Skip setup" ends it.
+- Unattended check runs (play, sign-in, PoToken, performance) go straight to the app, so their results stay comparable.
+- **Done check:** in a fresh data folder the real app showed setup, `finishsetup` ended it, and the next start went straight to the app. `SetupTest` clicks through the steps and restarts.

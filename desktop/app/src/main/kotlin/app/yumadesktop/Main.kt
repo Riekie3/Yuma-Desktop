@@ -80,6 +80,10 @@ import app.yumadesktop.ui.shell.PlaceholderScreen
 import app.yumadesktop.ui.shell.Screen
 import app.yumadesktop.ui.shell.ShellState
 import app.yumadesktop.ui.settings.AppStorage
+import app.yumadesktop.settings.OnboardingCompletedKey
+import app.yumadesktop.ui.setup.FirstRun
+import app.yumadesktop.ui.setup.SetupScreen
+import app.yumadesktop.ui.setup.finishSetup
 import app.yumadesktop.ui.shell.handleEscape
 import app.yumadesktop.ui.shell.handleShortcut
 import app.yumadesktop.ui.theme.DefaultThemeColor
@@ -372,6 +376,11 @@ fun main() {
     val settings = koin.get<SettingsStore>()
     // Read before the window opens (a tiny file), so the first frame already has the right theme.
     val initialTheme = runBlocking { settings.themeSettings.first() }
+    // First-run setup (task 5.13). The check runs that play or measure go straight to the app.
+    val unattended =
+        smokePlayQuery != null || smokeSignInSeconds != null || smokePoTokenQuery != null || perfRunQuery != null
+    val needsSetup = !unattended && runBlocking { settings.get(OnboardingCompletedKey) != true }
+    if (needsSetup) Log.i("app", "First run: showing setup")
     // The proxy and DNS settings come first: nothing may connect before they apply.
     koin.get<NetworkWatcher>()
     SingletonImageLoader.setSafe { koin.get<ImageLoader>() }
@@ -412,10 +421,12 @@ fun main() {
         ) {
             window.minimumSize = java.awt.Dimension(900, 600)
             val theme by remember { settings.themeSettings }.collectAsState(initialTheme)
-            AppContent(
-                theme, navigator, search, player, shell, settings, notices, sleepTimer, library, youTube, signIn, sync, home, online, news,
-                storage,
-            )
+            FirstRun(settings, needsSetup, setup = { SetupScreen(theme, settings, youTube, signIn) }) {
+                AppContent(
+                    theme, navigator, search, player, shell, settings, notices, sleepTimer, library, youTube, signIn, sync, home, online,
+                    news, storage,
+                )
+            }
             signIn?.let { controller ->
                 val browser by controller.browser.collectAsState()
                 val service by controller.service.collectAsState()
@@ -464,7 +475,7 @@ fun main() {
                     }
                 }
                 smokeDataSteps?.let { steps ->
-                    smokeData(steps, player, library, search, sync!!) { page, path ->
+                    smokeData(steps, player, library, search, sync!!, finishSetup = { finishSetup(settings) }) { page, path ->
                         val target =
                             if (page == "playlist") {
                                 library.playlists.all().first().firstOrNull()?.let { Screen.Playlist(it.id, it.title) }
@@ -493,7 +504,15 @@ fun main() {
                 }
                 smokeShotPath?.let { path ->
                     delay(500)
-                    runCatching { renderToPng(path) { AppContent(theme) } }
+                    val setupShowing = needsSetup && settings.get(OnboardingCompletedKey) != true
+                    runCatching {
+                        if (setupShowing) {
+                            // Its text and picture take a moment to be read.
+                            renderInApp(path, settleMillis = 2_000) { SetupScreen(theme, settings, youTube, signIn) }
+                        } else {
+                            renderToPng(path) { AppContent(theme) }
+                        }
+                    }
                         .onSuccess { Log.i("app", "Screenshot saved: $path") }
                         .onFailure { Log.e("app", "Screenshot failed", it) }
                 }

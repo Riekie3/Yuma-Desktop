@@ -224,6 +224,8 @@
     <string name="max_image_cache_size">Taille maximale du cache d'images</string>
     <string name="clear_image_cache">Vider le cache d'images</string>
     <string name="clear_image_cache_dialog">Êtes-vous sûr de vouloir effacer toutes les images mises en cache ?</string>
+    <string name="onboarding_welcome_title">Bienvenue sur YumaPlayer</string>
+    <string name="onboarding_finish">Commencez à écouter</string>
     <plurals name="n_time">
         <item quantity="one">%1$d fois</item>
         <item quantity="many">%1$d fois</item>

@@ -465,4 +465,14 @@
     <string name="desktop_unofficial">Unofficial, not affiliated with YouTube, Google or Spotify.</string>
     <string name="desktop_licence">Free software under the GNU General Public License, version 3. Based on YumaPlayer.</string>
     <string name="desktop_source_code">Source code</string>
+
+    <!-- First-run setup (task 5.13) -->
+    <string name="onboarding_welcome_title">Welcome to Yuma</string>
+    <string name="onboarding_customization_title">Make it yours</string>
+    <string name="onboarding_finish">Start listening</string>
+    <string name="desktop_setup_welcome_subtitle">A few quick choices before you start listening. All of them can be changed later in Settings.</string>
+    <string name="desktop_setup_theme_subtitle">Choose how the app looks.</string>
+    <string name="desktop_setup_sign_in_title">Sign in, if you like</string>
+    <string name="desktop_setup_sign_in_subtitle">Signing in to YouTube Music brings your library and suggestions. You can also do it later, or never.</string>
+    <string name="desktop_setup_skip">Skip setup</string>
 </resources>

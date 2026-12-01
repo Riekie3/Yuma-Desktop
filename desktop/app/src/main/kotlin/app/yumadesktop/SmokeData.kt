@@ -42,6 +42,7 @@ private const val TagColor = "#4ECDC4"
  * - `pin` pins the playing song to speed dial
  * - `sync` syncs the signed-in account's library and waits (the log shows counts only)
  * - `shot:<page>:<file.png>` draws a page off-screen into a file ([render] does the drawing)
+ * - `finishsetup` ends first-run setup as its last button does (task 5.13)
  */
 suspend fun smokeData(
     steps: String,
@@ -49,6 +50,7 @@ suspend fun smokeData(
     library: Library,
     search: SearchController,
     sync: SyncController,
+    finishSetup: suspend () -> Unit = {},
     render: suspend (page: String, path: String) -> Unit,
 ) {
     for (step in steps.split(';').map { it.trim() }.filter { it.isNotEmpty() }) {
@@ -83,6 +85,7 @@ suspend fun smokeData(
             "pin" -> player.queue.state.value.current?.let { library.speedDial.toggle(it.track).join() }
             "report" -> report(player, library)
             "sync" -> sync(sync)
+            "finishsetup" -> finishSetup()
             "shot" ->
                 runCatching { render(value.substringBefore(':'), value.substringAfter(':')) }
                     .onFailure { Log.e(TAG, "Step $step failed", it) }

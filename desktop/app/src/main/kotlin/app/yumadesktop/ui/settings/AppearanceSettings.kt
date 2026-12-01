@@ -61,6 +61,30 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun AppearanceSettings(settings: SettingsStore) {
     SettingsSection(stringResource(Res.string.appearance))
+    LanguageSetting(settings)
+    ThemeChoices(settings)
+    SwitchSetting(
+        settings = settings,
+        key = DisableBlurKey,
+        default = false,
+        title = stringResource(Res.string.disable_blur),
+        description = stringResource(Res.string.disable_blur_desc),
+        testTag = "setting-disable-blur",
+    )
+    BlurStrength(settings)
+    SwitchSetting(
+        settings = settings,
+        key = DisableAnimationsKey,
+        default = false,
+        title = stringResource(Res.string.disable_animations),
+        description = stringResource(Res.string.disable_animations_desc),
+        testTag = "setting-disable-animations",
+    )
+}
+
+/** The language of the app's own text. */
+@Composable
+internal fun LanguageSetting(settings: SettingsStore) {
     val systemName = stringResource(Res.string.system_default)
     PickerSetting(
         settings = settings,
@@ -70,6 +94,11 @@ internal fun AppearanceSettings(settings: SettingsStore) {
         title = stringResource(Res.string.app_language),
         testTag = "setting-language",
     )
+}
+
+/** Dark mode, pure black and colours from the covers. */
+@Composable
+internal fun ThemeChoices(settings: SettingsStore) {
     ChoiceSetting(
         settings = settings,
         key = DarkModeKey,
@@ -99,23 +128,6 @@ internal fun AppearanceSettings(settings: SettingsStore) {
         title = stringResource(Res.string.enable_dynamic_theme),
         description = stringResource(Res.string.desktop_dynamic_theme_description),
         testTag = "setting-dynamic-theme",
-    )
-    SwitchSetting(
-        settings = settings,
-        key = DisableBlurKey,
-        default = false,
-        title = stringResource(Res.string.disable_blur),
-        description = stringResource(Res.string.disable_blur_desc),
-        testTag = "setting-disable-blur",
-    )
-    BlurStrength(settings)
-    SwitchSetting(
-        settings = settings,
-        key = DisableAnimationsKey,
-        default = false,
-        title = stringResource(Res.string.disable_animations),
-        description = stringResource(Res.string.disable_animations_desc),
-        testTag = "setting-disable-animations",
     )
 }
 

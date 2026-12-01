@@ -189,6 +189,8 @@
     <string name="max_image_cache_size">גודל מטמון מקסימלי של תמונה</string>
     <string name="clear_image_cache">נקה את מטמון התמונה</string>
     <string name="clear_image_cache_dialog">האם אתה בטוח שאתה רוצה לנקות את כל התמונות במטמון?</string>
+    <string name="onboarding_welcome_title">ברוכים הבאים ל- YumaPlayer</string>
+    <string name="onboarding_finish">התחל להאזין</string>
     <plurals name="n_time">
         <item quantity="one">פעם אחת</item>
         <item quantity="two">פעמיים</item>
