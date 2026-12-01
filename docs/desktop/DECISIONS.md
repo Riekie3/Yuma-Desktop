@@ -553,3 +553,5 @@ Gotchas for tasks 4.1/4.2:
 - Run "Sync now" once with the new build to unlock playlists synced before the fix.
 - Fix checked with the rebuilt app on a temporary copy of a saved account (read only, deleted
   after): its own playlist synced as editable.
+- The owner then added a song to their own playlist on the real account: it worked. Removing a
+  song has only been tested with the made-up account.
