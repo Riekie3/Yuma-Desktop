@@ -35,7 +35,33 @@ interface YtmApi {
     suspend fun album(browseId: String): Result<AlbumPage>
 }
 
-object YouTubeMusicApi : YtmApi {
+/** The changes sent to the signed-in account (task 4.5). */
+interface YtmEdits {
+    suspend fun like(
+        songId: String,
+        liked: Boolean,
+    ): Result<Unit>
+
+    /** Returns the id of the new playlist entry. */
+    suspend fun addToPlaylist(
+        playlistId: String,
+        songId: String,
+    ): Result<String>
+
+    /** The ids of the entries of a song in a playlist. */
+    suspend fun entryIds(
+        playlistId: String,
+        songId: String,
+    ): Result<List<String>>
+
+    suspend fun removeFromPlaylist(
+        playlistId: String,
+        songId: String,
+        entryId: String,
+    ): Result<Unit>
+}
+
+object YouTubeMusicApi : YtmApi, YtmEdits {
     // 500 pages are about 50,000 songs; more than that is treated as a failure, not cut short.
     private const val MAX_PAGES = 500
 
@@ -71,6 +97,27 @@ object YouTubeMusicApi : YtmApi {
             Log.i("sync", "$browseId: ${entries.size} entries, ${wanted.size} used")
             wanted
         }
+
+    override suspend fun like(
+        songId: String,
+        liked: Boolean,
+    ) = fetch<Unit> { YouTube.likeVideo(songId, liked).getOrThrow() }
+
+    override suspend fun addToPlaylist(
+        playlistId: String,
+        songId: String,
+    ) = fetch { YouTube.addToPlaylist(playlistId, songId).getOrThrow() }
+
+    override suspend fun entryIds(
+        playlistId: String,
+        songId: String,
+    ) = fetch { YouTube.playlistEntrySetVideoIds(playlistId, songId).getOrThrow() }
+
+    override suspend fun removeFromPlaylist(
+        playlistId: String,
+        songId: String,
+        entryId: String,
+    ) = fetch<Unit> { YouTube.removeFromPlaylist(playlistId, songId, entryId).getOrThrow() }
 
     /** The first page and every following one; throws if one of them can't be had. */
     internal suspend fun <T> allPages(

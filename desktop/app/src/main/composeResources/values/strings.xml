@@ -117,6 +117,8 @@
     <string name="desktop_already_in_playlist">Already in “%1$s”.</string>
 
     <string name="desktop_save_failed">Could not save that change.</string>
+    <string name="desktop_like_not_sent">Saved here, but YouTube Music could not be updated.</string>
+    <string name="desktop_playlist_not_changed">%1$s was not changed: YouTube Music did not accept it.</string>
     <string name="desktop_history_empty">Songs you listen to for a while will show here.</string>
     <string name="desktop_pause_history_description">While on, nothing new is added to the history.</string>
     <string name="desktop_more_options">More options</string>
@@ -189,7 +191,7 @@
     <string name="remove_account">Remove account</string>
     <string name="desktop_switch_account">Switch</string>
     <string name="yt_sync">Auto sync with account</string>
-    <string name="desktop_sync_description">Brings your liked songs, library, albums, artists and playlists from YouTube Music, after signing in and with “Sync now”.</string>
+    <string name="desktop_sync_description">Brings your liked songs, library, albums, artists and playlists from YouTube Music, after signing in and with “Sync now”. Likes, and songs you add to or remove from those playlists, are sent back.</string>
     <string name="desktop_sync_now">Sync now</string>
     <string name="desktop_choose_playlists">Choose playlists to sync</string>
     <string name="desktop_choose_playlists_help">Songs are copied for the ticked playlists. With none ticked, all of them are synced.</string>

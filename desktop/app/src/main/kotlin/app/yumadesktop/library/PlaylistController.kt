@@ -3,7 +3,8 @@
  * GPL-3.0 License | Contributors: see git history
  *
  * The playlist rules follow upstream @ 525b6cf (CreatePlaylistDialog.kt, LocalPlaylistViewModel.kt
- * and LocalPlaylistWiring.kt), without the parts that sync with YouTube (task 4.5).
+ * and LocalPlaylistWiring.kt). Adding and removing songs also changes a synced playlist on
+ * YouTube Music (task 4.5); making, renaming, reordering and deleting stay on this computer.
  */
 package app.yumadesktop.library
 
@@ -15,18 +16,22 @@ import app.yumadesktop.data.db.entities.PlaylistSong
 import app.yumadesktop.data.db.entities.PlaylistSongMap
 import app.yumadesktop.notice.Notice
 import app.yumadesktop.notice.Notices
+import app.yumadesktop.platform.Log
 import app.yumadesktop.player.Track
+import app.yumadesktop.sync.YtmWriteBack
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import java.time.LocalDateTime
 
-/** Playlists made on this computer. */
+/** The saved playlists: made on this computer, or synced from the account. */
 class PlaylistController(
     private val database: MusicDatabase,
     private val jobs: LibraryJobs,
     private val notices: Notices? = null,
+    private val writeBack: YtmWriteBack? = null,
 ) {
     fun all(
         sortType: PlaylistSortType = PlaylistSortType.CREATE_DATE,
@@ -87,11 +92,20 @@ class PlaylistController(
         track: Track,
     ): Job =
         jobs.launch("add a song to a playlist") {
+            val before = database.getPlaylistById(id)?.playlist ?: return@launch
+            if (database.checkInPlaylist(id, track.id) > 0) {
+                notices?.show(Notice.AlreadyInPlaylist(before.name))
+                return@launch
+            }
+            var entryId: String? = null
+            val sent =
+                onYouTube(before, track.id) { remote, browseId -> entryId = remote.addToPlaylist(browseId, track.id) }
+            if (!sent) return@launch
             val notice =
                 database.withTransaction {
                     val playlist = getPlaylistById(id)?.playlist ?: return@withTransaction null
                     if (checkInPlaylist(id, track.id) > 0) return@withTransaction Notice.AlreadyInPlaylist(playlist.name)
-                    append(id, track, (maxPlaylistSongPosition(id) ?: -1) + 1)
+                    append(id, track, (maxPlaylistSongPosition(id) ?: -1) + 1, entryId)
                     update(playlist.copy(lastUpdateTime = LocalDateTime.now()))
                     Notice.AddedToPlaylist(playlist.name)
                 }
@@ -100,10 +114,27 @@ class PlaylistController(
 
     fun remove(entry: PlaylistSongMap): Job =
         jobs.launch("remove a song from a playlist") {
+            val before = database.getPlaylistById(entry.playlistId)?.playlist ?: return@launch
+            val others =
+                database
+                    .playlistSongMaps(entry.playlistId, 0)
+                    .filter { it.id != entry.id }
+                    .mapNotNullTo(HashSet()) { it.setVideoId }
+            val sent =
+                onYouTube(before, entry.songId) { remote, browseId ->
+                    remote.removeFromPlaylist(browseId, entry.songId, entry.setVideoId, others)
+                }
+            if (!sent) return@launch
             database.withTransaction {
+                // Found again: a sync may have written the playlist anew meanwhile.
+                val maps = playlistSongMaps(entry.playlistId, 0)
+                val current =
+                    maps.firstOrNull { it.id == entry.id && it.songId == entry.songId }
+                        ?: maps.firstOrNull { it.songId == entry.songId && it.setVideoId == entry.setVideoId }
+                        ?: return@withTransaction
                 // To the end first, so the positions stay without gaps.
-                move(entry.playlistId, entry.position, Int.MAX_VALUE)
-                delete(entry.copy(position = Int.MAX_VALUE))
+                move(current.playlistId, current.position, Int.MAX_VALUE)
+                delete(current.copy(position = Int.MAX_VALUE))
                 getPlaylistById(entry.playlistId)?.playlist?.let { update(it.copy(lastUpdateTime = LocalDateTime.now())) }
             }
         }
@@ -119,13 +150,37 @@ class PlaylistController(
             database.withTransaction { move(id, from, to) }
         }
 
+    /**
+     * For a synced playlist, makes [change] on YouTube Music first. False means YouTube Music
+     * did not take it (a message says so), and nothing may change here.
+     */
+    private suspend fun onYouTube(
+        playlist: PlaylistEntity,
+        songId: String,
+        change: suspend (YtmWriteBack, String) -> Unit,
+    ): Boolean {
+        val remote = writeBack ?: return true
+        if (database.getSongById(songId)?.song?.isLocal == true || !remote.handles(playlist)) return true
+        return try {
+            change(remote, checkNotNull(playlist.browseId))
+            true
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.w("sync", "A playlist change was not accepted by YouTube Music: ${error.javaClass.simpleName}")
+            notices?.show(Notice.PlaylistNotChanged(playlist.name))
+            false
+        }
+    }
+
     /** Must run inside a transaction. Saves the song first if it is new. */
     private suspend fun MusicDatabase.append(
         playlistId: String,
         track: Track,
         position: Int,
+        entryId: String? = null,
     ) {
         if (getSongById(track.id) == null) insert(track.toMediaMetadata())
-        insert(PlaylistSongMap(playlistId = playlistId, songId = track.id, position = position))
+        insert(PlaylistSongMap(playlistId = playlistId, songId = track.id, position = position, setVideoId = entryId))
     }
 }

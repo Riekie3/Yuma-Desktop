@@ -9,6 +9,7 @@ import app.yumadesktop.notice.Notices
 import app.yumadesktop.settings.HideExplicitKey
 import app.yumadesktop.settings.HideVideoKey
 import app.yumadesktop.settings.SettingsStore
+import app.yumadesktop.sync.YtmWriteBack
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -25,6 +26,7 @@ class Library(
     val settings: SettingsStore,
     val notices: Notices? = null,
     private val jobs: LibraryJobs = LibraryJobs(notices),
+    writeBack: YtmWriteBack? = null,
 ) : AutoCloseable {
     private val filters: Flow<ContentFilter> =
         combine(
@@ -46,9 +48,9 @@ class Library(
     /** The same, read now. */
     suspend fun currentFilter(): ContentFilter = filters.first()
 
-    val likes = LikesController(database, jobs)
+    val likes = LikesController(database, jobs, writeBack)
     val history = HistoryController(database, jobs, contentFilter.filterNotNull())
-    val playlists = PlaylistController(database, jobs, notices)
+    val playlists = PlaylistController(database, jobs, notices, writeBack)
     val browse = BrowseController(database, contentFilter.filterNotNull())
     val artistBlocks = ArtistBlockController(database, jobs, notices)
     val tags = TagController(database, jobs)

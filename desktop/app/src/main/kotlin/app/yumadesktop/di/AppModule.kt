@@ -40,10 +40,12 @@ import app.yumadesktop.sponsorblock.sponsorBlockSettings
 import app.yumadesktop.stream.OkHttpStreamProbe
 import app.yumadesktop.stream.SettingsStreamSource
 import app.yumadesktop.stream.StreamResolver
+import app.yumadesktop.sync.RecentLikes
 import app.yumadesktop.sync.SyncController
 import app.yumadesktop.sync.SyncRecordStore
 import app.yumadesktop.sync.YouTubeMusicApi
 import app.yumadesktop.sync.YtmSync
+import app.yumadesktop.sync.YtmWriteBack
 import app.yumadesktop.ui.images.createImageLoader
 import app.yumadesktop.youtube.YouTubeSession
 import kotlinx.coroutines.flow.filterNotNull
@@ -94,9 +96,11 @@ private fun youTubeModule() =
             BrowserRuntime(get<AppPaths>().kcef, get<AppPaths>().kcefProfile, http = { network.client })
         } withOptions { onClose { it?.close() } }
         single { SyncRecordStore(File(get<AppPaths>().db, SyncRecordStore.FILE_NAME)) }
+        single { RecentLikes() }
         single {
-            SyncController(get(), YtmSync(get(), YouTubeMusicApi, get()), get())
+            SyncController(get(), YtmSync(get(), YouTubeMusicApi, get(), get()), get())
         } withOptions { onClose { it?.close() } }
+        single { YtmWriteBack(get(), get(), YouTubeMusicApi, get(), get(), get()) } withOptions { onClose { it?.close() } }
         single {
             val sync = get<SyncController>()
             SignInController(get(), get(), onAccountChanged = sync::accountChanged)
@@ -147,7 +151,7 @@ private fun playerModule() =
 /** What is saved: likes, history and (later) playlists. The database opens on first use. */
 private fun libraryModule() =
     module {
-        single { Library(get(), get(), get()) } withOptions { onClose { it?.close() } }
+        single { Library(get(), get(), get(), writeBack = get()) } withOptions { onClose { it?.close() } }
         single {
             HistoryRecorder(
                 states = get<PlayerController>().state,

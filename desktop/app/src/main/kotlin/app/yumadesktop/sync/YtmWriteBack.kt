@@ -1,0 +1,134 @@
+/*
+ * YumaPlayer (2026) | Modified work by MuwMix
+ * ArchiveTune (2026) | Original work by © Rukamori
+ * GPL-3.0 License | Contributors: see git history
+ *
+ * Ported from app/src/main/kotlin/moe/rukamori/archivetune/utils/SyncLikes.kt (likeSong) and
+ * the playlist add and remove calls of app/src/main/kotlin/moe/rukamori/archivetune/ui/menu @ 525b6cf.
+ * Changed for the desktop: a playlist is changed here only after YouTube Music accepted it.
+ */
+package app.yumadesktop.sync
+
+import app.yumadesktop.data.db.MusicDatabase
+import app.yumadesktop.data.db.entities.PlaylistEntity
+import app.yumadesktop.notice.Notice
+import app.yumadesktop.notice.Notices
+import app.yumadesktop.platform.Log
+import app.yumadesktop.youtube.SavedAccount
+import app.yumadesktop.youtube.YouTubeSession
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
+
+/**
+ * Sends likes and playlist changes made here to the account in use (task 4.5). Nothing is sent
+ * while signed out, or with that account's "Auto sync with account" switched off.
+ */
+class YtmWriteBack(
+    private val session: YouTubeSession,
+    private val database: MusicDatabase,
+    private val api: YtmEdits,
+    private val record: SyncRecordStore,
+    private val recent: RecentLikes,
+    private val notices: Notices? = null,
+    dispatcher: CoroutineDispatcher = Dispatchers.Default,
+) : AutoCloseable {
+    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
+
+    // One like at a time, each sending what is saved by then: the last change wins.
+    private val likes = Mutex()
+
+    /** The like of [songId] was changed here. Returns at once. */
+    fun likeChanged(songId: String): Job {
+        recent.mark(songId)
+        return scope.launch {
+            likes.withLock {
+                try {
+                    sendLike(songId)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    Log.w(TAG, "A like was not sent to YouTube Music: ${error.javaClass.simpleName}")
+                    notices?.show(Notice.LikeNotSent)
+                }
+            }
+        }
+    }
+
+    /** Whether a change to [playlist] has to be made on YouTube Music too. */
+    suspend fun handles(playlist: PlaylistEntity): Boolean =
+        playlist.browseId != null && playlist.isEditable && !playlist.isLocal && target() != null
+
+    /** Adds the song to the playlist on YouTube Music; returns the id of the new entry. */
+    suspend fun addToPlaylist(
+        browseId: String,
+        songId: String,
+    ): String = api.addToPlaylist(browseId, songId).getOrThrow()
+
+    /**
+     * Takes an entry out of the playlist on YouTube Music. Without its [entryId] the account's
+     * playlist is asked, leaving the entries in [otherEntryIds] alone; a song that isn't on
+     * the playlist there needs no removing.
+     */
+    suspend fun removeFromPlaylist(
+        browseId: String,
+        songId: String,
+        entryId: String?,
+        otherEntryIds: Set<String>,
+    ) {
+        val id = entryId ?: api.entryIds(browseId, songId).getOrThrow().firstOrNull { it !in otherEntryIds } ?: return
+        api.removeFromPlaylist(browseId, songId, id).getOrThrow()
+    }
+
+    /** At app exit: changes that are on their way get a moment to arrive. */
+    override fun close() {
+        runBlocking {
+            withTimeoutOrNull(CLOSE_WAIT_MS) { scope.coroutineContext.job.children.toList().joinAll() }
+        }
+        scope.cancel()
+    }
+
+    private suspend fun sendLike(songId: String) {
+        val (account, changes) = target() ?: return
+        val song = database.getSongById(songId)?.song ?: return
+        if (song.isLocal) return
+        val liked = song.likedYtm
+        // Not if another account came into use meanwhile.
+        if (session.accountChanges != changes) return
+        api.like(songId, liked).getOrThrow()
+        recent.mark(songId)
+        // It is the account's like now, so a later sync may take it away again.
+        record.update { saved ->
+            val items = saved[SyncPart.LIKED_SONGS]
+            if (items.accountId.isNotEmpty() && items.accountId != account.id) return@update saved
+            val ids = if (liked) items.ids + songId else items.ids - songId
+            saved.with(SyncPart.LIKED_SONGS, SyncedItems(account.id, ids))
+        }
+        Log.i(TAG, "Sent a ${if (liked) "like" else "removed like"} to YouTube Music")
+    }
+
+    /** The account to send to, with the count of account changes at that moment. */
+    private suspend fun target(): Pair<SavedAccount, Int>? {
+        session.loadAccount()
+        val changes = session.accountChanges
+        val account = session.savedAccounts.value.firstOrNull { it.isActive && it.ytmSync } ?: return null
+        session.prepare()
+        return account to changes
+    }
+
+    private companion object {
+        const val TAG = "sync"
+        const val CLOSE_WAIT_MS = 2_000L
+    }
+}

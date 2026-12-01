@@ -39,6 +39,14 @@ sealed interface Notice {
 
     /** A change to the library could not be saved. */
     data object SaveFailed : Notice
+
+    /** A like is saved here, but YouTube Music did not get it. */
+    data object LikeNotSent : Notice
+
+    /** YouTube Music did not take a change to this playlist, so it was not changed here either. */
+    data class PlaylistNotChanged(
+        val playlist: String,
+    ) : Notice
 }
 
 /** Where the app's parts send [Notice]s; the window shows them. Safe from any thread. */

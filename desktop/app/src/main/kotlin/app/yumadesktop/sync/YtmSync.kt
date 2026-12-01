@@ -54,6 +54,7 @@ class YtmSync(
     private val database: MusicDatabase,
     private val api: YtmApi,
     private val record: SyncRecordStore,
+    private val recent: RecentLikes = RecentLikes(),
     private val now: () -> LocalDateTime = LocalDateTime::now,
 ) {
     /** Syncs every part in turn; a part that fails does not stop the others. */
@@ -104,7 +105,7 @@ class YtmSync(
 
         suspend fun likedSongs() {
             val remote = api.playlistSongs(LIKED_PLAYLIST).getOrThrow().distinctBy { it.id }
-            reconcile(SyncPart.LIKED_SONGS, remote, SongItem::id) { stale ->
+            reconcile(SyncPart.LIKED_SONGS, remote, SongItem::id, protect = { it in recent }) { stale ->
                 val base = now()
                 database.withTransaction {
                     stale.forEach { id ->
@@ -120,6 +121,7 @@ class YtmSync(
                     }
                     val marked = mutableSetOf<String>()
                     remote.forEachIndexed { index, item ->
+                        if (item.id in recent) return@forEachIndexed
                         // The first is the newest like; the dates keep that order.
                         val date = base.minusSeconds(index.toLong())
                         val song = getSongById(item.id)?.song
@@ -287,6 +289,7 @@ class YtmSync(
         }
 
         private suspend fun playlistSongs(item: PlaylistItem) {
+            val asked = now()
             val fetched = api.playlistSongs(item.id).getOrNull()
             ensureCurrent()
             if (fetched == null) {
@@ -301,6 +304,8 @@ class YtmSync(
             if (songs.isEmpty()) return
             database.withTransaction {
                 val playlist = playlistEntityByBrowseId(item.id) ?: return@withTransaction
+                // Changed here while YouTube was answering: that answer is already old.
+                if (playlist.lastUpdateTime?.isAfter(asked) == true) return@withTransaction
                 val here = playlistSongMaps(playlist.id, 0).map { it.songId to it.setVideoId }
                 if (here == songs.map { it.id to it.setVideoId }) return@withTransaction
                 clearPlaylist(playlist.id)
@@ -322,12 +327,13 @@ class YtmSync(
          * Brings one kind in line with the account. [apply] gets the ids to take away (put there
          * by a sync, no longer in the account), saves [remote], and returns what it newly marked.
          * An empty list from the account that was synced last time takes nothing away: YouTube
-         * sometimes answers with nothing.
+         * sometimes answers with nothing. Items [protect] names are not taken away now.
          */
         private suspend fun <T> reconcile(
             part: SyncPart,
             remote: List<T>,
             id: (T) -> String,
+            protect: (String) -> Boolean = { false },
             apply: suspend (stale: Set<String>) -> Set<String>,
         ) {
             ensureCurrent()
@@ -338,9 +344,13 @@ class YtmSync(
             ensureCurrent()
             // The library and the record of it are changed together, even if the sync is stopped now.
             withContext(NonCancellable) {
-                val marked = apply(before.ids - remoteIds)
-                val kept = before.ids.filterTo(HashSet()) { it in remoteIds }
-                record.update { it.with(part, SyncedItems(target.accountId, kept + marked)) }
+                val held = before.ids.filterTo(HashSet()) { it !in remoteIds && protect(it) }
+                val marked = apply(before.ids - remoteIds - held)
+                // From the record as it is now: a like sent meanwhile has been noted in it.
+                record.update { saved ->
+                    val kept = saved[part].ids.filterTo(HashSet()) { it in remoteIds || protect(it) }
+                    saved.with(part, SyncedItems(target.accountId, kept + marked))
+                }
             }
         }
     }

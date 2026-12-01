@@ -177,6 +177,7 @@ Rules: `/CLAUDE.md`. Why each choice was made: `DESKTOP-PLAN.md`.
   ↳ 2026-12-01: sync, Sync now, auto sync switch and playlist choice done and tested. Run on the owner's saved account: no failures, but that account is empty (0 playlists), so the done check waits for an account with playlists. See DECISIONS.md "4.4".
 - [ ] **4.5 Like/add sync back to YTM** — liking or adding to a synced playlist updates YouTube Music.
   **Done check:** like on desktop → appears liked on the YTM website.
+  ↳ 2026-12-01: likes and synced-playlist add/remove are sent, tested with a made-up account (260 tests). Done check waits for the owner (it changes the real account). See DECISIONS.md "4.5".
 - [ ] **4.6 Spotify login** [Opus] — port the `spotifycore` session flow (`sp_dc` cookie) via KCEF; show the Spotify account in Settings.
   **Done check:** Spotify account name shows; Spotify playlists list loads.
 - [ ] **4.7 Import Android backup** [Opus] — the Android backup is a zip with `settings.xml` + DB files (`A/storage/BackupRestoreViewModel.kt`). Import: copy the DB in (same schema, 3.1; run Room migrations if the version is older), map settings by key name, skip keys for dropped features and **never import tokens/cookies we don't use**. Make a backup of the current desktop DB first.

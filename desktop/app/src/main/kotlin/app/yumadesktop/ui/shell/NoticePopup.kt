@@ -24,6 +24,8 @@ import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.added_to_playlist
 import app.yumadesktop.resources.desktop_already_in_playlist
 import app.yumadesktop.resources.desktop_artist_blocked
+import app.yumadesktop.resources.desktop_like_not_sent
+import app.yumadesktop.resources.desktop_playlist_not_changed
 import app.yumadesktop.resources.desktop_save_failed
 import app.yumadesktop.resources.desktop_skipped_non_music
 import app.yumadesktop.resources.desktop_skipped_part
@@ -78,4 +80,6 @@ private fun Notice.text(): String =
         is Notice.ArtistBlocked -> stringResource(Res.string.desktop_artist_blocked, name)
         Notice.SpeedDialFull -> stringResource(Res.string.desktop_speed_dial_full)
         Notice.SaveFailed -> stringResource(Res.string.desktop_save_failed)
+        Notice.LikeNotSent -> stringResource(Res.string.desktop_like_not_sent)
+        is Notice.PlaylistNotChanged -> stringResource(Res.string.desktop_playlist_not_changed, playlist)
     }

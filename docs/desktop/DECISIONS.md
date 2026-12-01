@@ -511,3 +511,25 @@ Gotchas for tasks 4.1/4.2:
   removed, account switching, empty and failed answers, chosen playlists, an account change
   in the middle, paging), the controller, and Settings (pictures in
   `build/screenshots/account-synced.png`, `account-choose-playlists.png`).
+
+## 4.5 — Likes and playlist changes sent to YouTube Music (2026-12-01)
+
+- **What is sent**, only while signed in with the account's "Auto sync with account" on: a like
+  or its removal; adding a song to, or removing it from, a synced playlist you can edit.
+- **Likes** are saved here at once and sent in the background, one at a time, each sending what
+  is saved by then (the last click wins). If YouTube Music doesn't get it, the like stays here
+  and a message says so; a sync more than two minutes later shows what the account really has.
+- **Playlists** change on YouTube Music first; only then here. If it refuses (offline, no
+  permission), nothing changes and a message names the playlist. A missing entry id is looked
+  up before removing.
+- **Fresh likes are protected:** for 2 minutes a sync leaves the likes changed here as they are
+  (upstream's cool-down), because YouTube lists changes late. A playlist changed here while a
+  sync was reading it is not overwritten by that older answer.
+- A like sent to the account counts as the account's from then on: if it is removed on the
+  website, the next sync removes it here too.
+- **Stays on this computer:** making, renaming, reordering and deleting playlists, and pinning,
+  blocking and tags. So a synced playlist deleted or reordered here comes back as it is on
+  YouTube at the next sync. Upstream sends these too; they can be added later if wanted.
+- **Done check not run yet** ("like on desktop → appears liked on the YTM website"): it changes
+  the owner's real account, so the owner does it. Tests with a made-up account cover sending,
+  noting, failures, signed-out and sync-off, the cool-down, and playlist add and remove.

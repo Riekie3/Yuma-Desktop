@@ -14,7 +14,9 @@ import moe.rukamori.archivetune.innertube.pages.AlbumPage
 import java.io.IOException
 
 /** A made-up YouTube Music account. Names in [failing] answer with an error. */
-class FakeYtmApi : YtmApi {
+class FakeYtmApi :
+    YtmApi,
+    YtmEdits {
     var liked = listOf<SongItem>()
     var library = listOf<SongItem>()
     var albums = listOf<AlbumItem>()
@@ -28,6 +30,40 @@ class FakeYtmApi : YtmApi {
 
     /** Everything that was asked for, in order. */
     val asked = mutableListOf<String>()
+
+    /** The changes that arrived, in order. */
+    val edits = mutableListOf<String>()
+
+    private fun <T> change(
+        kind: String,
+        line: String,
+        value: T,
+    ): Result<T> {
+        if (kind in failing) return Result.failure(IOException("$kind is offline"))
+        synchronized(edits) { edits += line }
+        return Result.success(value)
+    }
+
+    override suspend fun like(
+        songId: String,
+        liked: Boolean,
+    ) = change("like", "like $songId $liked", Unit)
+
+    override suspend fun addToPlaylist(
+        playlistId: String,
+        songId: String,
+    ) = change("add", "add $playlistId $songId", "entry-$songId")
+
+    override suspend fun entryIds(
+        playlistId: String,
+        songId: String,
+    ) = Result.success(contents[playlistId].orEmpty().filter { it.id == songId }.mapNotNull { it.setVideoId })
+
+    override suspend fun removeFromPlaylist(
+        playlistId: String,
+        songId: String,
+        entryId: String,
+    ) = change("remove", "remove $playlistId $songId $entryId", Unit)
 
     private fun <T> answer(
         what: String,
