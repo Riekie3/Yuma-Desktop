@@ -231,8 +231,9 @@ General rule for every screen: copy the composable from `A/ui/screens/<name>/`, 
 - [x] **5.14 About + credits** — app version, GPL-3.0 notice, links to source, credits to YumaPlayer, ArchiveTune, Metrolist, SimpMusic and contributors, "unofficial, not affiliated with YouTube, Google or Spotify".
   **Done check:** screenshot.
   ↳ About page: version, licence (readable in the app), source, credits, team, contributors, open-source parts. Done check: screenshots from tests and the real app; 344 tests pass.
-- [ ] **5.15 v0.3 preview** — as in 2.13 [Owner].
+- [x] **5.15 v0.3 preview** — as in 2.13 [Owner].
   **Done check:** as in 2.13.
+  ↳ v0.3.0 pre-release published; the zip downloaded from GitHub matched its SHA-256 and played on this PC (log PLAYING at 7 s, volume 0).
 - [ ] **5.16 Performance check #2** — as in 2.14, plus check scrolling at 60 fps on Home and a 500-song playlist. Fix anything over target before Phase 6.
   **Done check:** `PERFORMANCE.md` updated; targets met or issues listed with the owner told.
 

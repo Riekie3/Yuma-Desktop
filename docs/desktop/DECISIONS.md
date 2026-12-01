@@ -751,3 +751,4 @@ Repeating the tests in many fresh processes on a busy PC showed the causes.
 
 - Version 0.3.0, preview notes rewritten for Phases 4 and 5. Same plain zip as before, now about 151 MB (0.2.0: 140 MB), still over the 90 MB installer target (Phase 8).
 - Before publishing: 348 tests passed; the zip, unzipped into an empty folder, played at volume 0 with an empty data folder. Data made by the published 0.2.0 (a like and the queue) was still there in 0.3.0, which showed the first-run setup once, as expected.
+- **Done check passed** after the owner approved: `v0.3.0` was published as a pre-release (tag on 41bf5985), downloaded from GitHub (SHA-256 matched `e2cf13f6…eecf`), unzipped into an empty folder and played with an empty data folder (log PLAYING at 7 s, window minimised, volume 0, so nobody listened). On that first start from the fresh folder the window took 7.7 s to be ready, against about 3 to 4 s in the local runs; the cause was not looked at (task 5.16).
