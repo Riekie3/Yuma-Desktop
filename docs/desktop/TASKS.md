@@ -183,6 +183,7 @@ Rules: `/CLAUDE.md`. Why each choice was made: `DESKTOP-PLAN.md`.
   ↳ 2026-12-01: Spotify sign-in in Settings (built-in browser, or paste sp_dc), saved encrypted. Done check: the owner signed in to their own Spotify in the packaged app; their name showed and their playlists list loaded. See DECISIONS.md "4.6".
 - [ ] **4.7 Import Android backup** [Opus] — the Android backup is a zip with `settings.xml` + DB files (`A/storage/BackupRestoreViewModel.kt`). Import: copy the DB in (same schema, 3.1; run Room migrations if the version is older), map settings by key name, skip keys for dropped features and **never import tokens/cookies we don't use**. Make a backup of the current desktop DB first.
   **Done check:** a real Android backup (from the owner [Owner]) imports; songs, playlists and likes appear.
+  ↳ 2026-12-01: SKIPPED FOR NOW by the owner; carry on with 5.1. Come back to it when the owner has an Android backup file ready.
 
 ## Phase 5 — Full UI port
 
