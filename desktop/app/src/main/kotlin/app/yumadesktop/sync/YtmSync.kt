@@ -104,7 +104,7 @@ class YtmSync(
         }
 
         suspend fun likedSongs() {
-            val remote = api.playlistSongs(LIKED_PLAYLIST).getOrThrow().distinctBy { it.id }
+            val remote = api.playlist(LIKED_PLAYLIST).getOrThrow().songs.distinctBy { it.id }
             reconcile(SyncPart.LIKED_SONGS, remote, SongItem::id, protect = { it in recent }) { stale ->
                 val base = now()
                 database.withTransaction {
@@ -277,7 +277,10 @@ class YtmSync(
                             update(created, item)
                             marked += item.id
                         } else {
-                            update(playlist.copy(bookmarkedAt = playlist.bookmarkedAt ?: date), item)
+                            // The list of playlists often leaves out that one can be edited; what
+                            // its own page said last time stays until the page is read again.
+                            val editable = item.isEditable || playlist.isEditable
+                            update(playlist.copy(bookmarkedAt = playlist.bookmarkedAt ?: date), item.copy(isEditable = editable))
                             if (playlist.bookmarkedAt == null) marked += item.id
                         }
                     }
@@ -290,16 +293,21 @@ class YtmSync(
 
         private suspend fun playlistSongs(item: PlaylistItem) {
             val asked = now()
-            val fetched = api.playlistSongs(item.id).getOrNull()
+            val fetched = api.playlist(item.id).getOrNull()
             ensureCurrent()
             if (fetched == null) {
                 skipped++
                 return
             }
+            val editable = item.isEditable || fetched.editable
+            database.withTransaction {
+                val playlist = playlistEntityByBrowseId(item.id) ?: return@withTransaction
+                if (playlist.isEditable != editable) update(playlist.copy(isEditable = editable))
+            }
             // Entries of your own playlists carry an id of their own (needed to remove them).
             // Some lists made by YouTube have none at all: those are taken as they are.
-            val entries = fetched.filter { !it.setVideoId.isNullOrBlank() }
-            val songs = if (entries.isEmpty() && !item.isEditable) fetched else entries
+            val entries = fetched.songs.filter { !it.setVideoId.isNullOrBlank() }
+            val songs = if (entries.isEmpty() && !editable) fetched.songs else entries
             // As upstream: an empty answer does not empty the playlist here.
             if (songs.isEmpty()) return
             database.withTransaction {

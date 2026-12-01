@@ -185,6 +185,28 @@ class YtmSyncTest {
     }
 
     @Test
+    fun aPlaylistItsPageCallsEditableCanBeEdited() {
+        // As YouTube does it: the list of playlists says nothing about editing your own one.
+        api.playlists = listOf(playlistItem("PLown", editable = false), playlistItem("PLtheirs", editable = false))
+        api.contents["PLown"] = listOf(songItem("one", "set1"))
+        api.contents["PLtheirs"] = listOf(songItem("two", "set2"))
+        api.editablePages += "PLown"
+        run()
+
+        fun editable() = runBlocking { saved.library.playlists.editable.first().map { it.title } }
+        assertEquals(listOf("Playlist PLown"), editable())
+
+        // Still so after a sync that doesn't read that playlist's page.
+        run(selected = setOf("PLtheirs"))
+        assertEquals(listOf("Playlist PLown"), editable())
+
+        // The page no longer offers editing.
+        api.editablePages.clear()
+        run()
+        assertEquals(emptyList<String>(), editable())
+    }
+
+    @Test
     fun nothingIsWrittenForAnAccountThatIsNoLongerInUse() {
         fill()
         try {

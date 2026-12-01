@@ -533,3 +533,17 @@ Gotchas for tasks 4.1/4.2:
 - **Done check not run yet** ("like on desktop → appears liked on the YTM website"): it changes
   the owner's real account, so the owner does it. Tests with a made-up account cover sending,
   noting, failures, signed-out and sync-off, the cool-down, and playlist add and remove.
+
+## 4.4 and 4.5 — the owner's checks (2026-12-01)
+
+- The owner ran the packaged app and reported the checks passed. What the PC shows: a synced
+  playlist with its songs in the database, and a like noted in `ytm-sync.json` two seconds after
+  it was made. The account file was never rewritten, so no second account was added or switched
+  to: **4.3 stays open.**
+- **Bug found and fixed:** YouTube's list of saved playlists no longer offers "Edit" in the
+  menu of your own playlist, so upstream's reader (and the sync) took it for someone else's:
+  it was missing from "Add to playlist", and removals stayed on this PC. The playlist's own
+  page does say it can be edited; the sync now takes that, keeps it for playlists it doesn't
+  read that time, and drops it when the page stops saying so. The upstream reader is unchanged.
+  A playlist whose songs are not synced (not ticked) stays read-only until it is synced once.
+- Run "Sync now" once with the new build to unlock playlists synced before the fix.

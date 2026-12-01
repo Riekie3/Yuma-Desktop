@@ -14,14 +14,21 @@ import moe.rukamori.archivetune.innertube.models.SongItem
 import moe.rukamori.archivetune.innertube.models.YTItem
 import moe.rukamori.archivetune.innertube.pages.AlbumPage
 
+/** A playlist as its own page gives it. */
+data class PlaylistContents(
+    val songs: List<SongItem>,
+    /** The page offers editing: the account's own playlist, or one it may change. */
+    val editable: Boolean = false,
+)
+
 /**
  * What the library sync reads from the signed-in YouTube Music account. Every list is complete
  * or a failure: a list cut short would look like things were removed from the account.
  * [YouTubeMusicApi] asks YouTube; tests use their own.
  */
 interface YtmApi {
-    /** The songs of a playlist (`LM` is "Liked songs"), in its order. */
-    suspend fun playlistSongs(playlistId: String): Result<List<SongItem>>
+    /** A playlist (`LM` is "Liked songs") with its songs, in its order. */
+    suspend fun playlist(playlistId: String): Result<PlaylistContents>
 
     /** The songs added to the library, newest first. */
     suspend fun librarySongs(): Result<List<SongItem>>
@@ -65,13 +72,15 @@ object YouTubeMusicApi : YtmApi, YtmEdits {
     // 500 pages are about 50,000 songs; more than that is treated as a failure, not cut short.
     private const val MAX_PAGES = 500
 
-    override suspend fun playlistSongs(playlistId: String) =
+    override suspend fun playlist(playlistId: String) =
         fetch {
             val page = YouTube.playlist(playlistId).getOrThrow()
-            allPages(page.songs, page.songsContinuation ?: page.continuation) { next ->
-                val more = YouTube.playlistContinuation(next, page.playlist.id).getOrThrow()
-                more.songs to more.continuation
-            }
+            val songs =
+                allPages(page.songs, page.songsContinuation ?: page.continuation) { next ->
+                    val more = YouTube.playlistContinuation(next, page.playlist.id).getOrThrow()
+                    more.songs to more.continuation
+                }
+            PlaylistContents(songs, page.playlist.isEditable)
         }
 
     override suspend fun librarySongs() = library<SongItem>("FEmusic_liked_videos")

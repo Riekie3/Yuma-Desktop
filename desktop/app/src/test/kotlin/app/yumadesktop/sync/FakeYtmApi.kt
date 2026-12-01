@@ -28,6 +28,9 @@ class FakeYtmApi :
     val albumSongs = mutableMapOf<String, List<SongItem>>()
     val failing = mutableSetOf<String>()
 
+    /** Playlists whose own page offers editing. */
+    val editablePages = mutableSetOf<String>()
+
     /** Everything that was asked for, in order. */
     val asked = mutableListOf<String>()
 
@@ -73,8 +76,12 @@ class FakeYtmApi :
         return if (what in failing) Result.failure(IOException("$what is offline")) else Result.success(value())
     }
 
-    override suspend fun playlistSongs(playlistId: String) =
-        if (playlistId == "LM") answer("liked") { liked } else answer("playlist:$playlistId") { contents[playlistId].orEmpty() }
+    override suspend fun playlist(playlistId: String) =
+        if (playlistId == "LM") {
+            answer("liked") { PlaylistContents(liked) }
+        } else {
+            answer("playlist:$playlistId") { PlaylistContents(contents[playlistId].orEmpty(), playlistId in editablePages) }
+        }
 
     override suspend fun librarySongs() = answer("library") { library }
 
