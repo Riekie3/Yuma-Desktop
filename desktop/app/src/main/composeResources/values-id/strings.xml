@@ -250,6 +250,8 @@
     <string name="onboarding_finish">Mulai mendengarkan</string>
     <string name="about_contributors">Kontributor</string>
     <string name="lyrics_provider">Penyedia lirik</string>
+    <string name="lyrics_not_found">Lirik tidak ditemukan</string>
+    <string name="refetch">Muat ulang</string>
     <plurals name="n_time">
         <item quantity="other">%1$d kali</item>
     </plurals>

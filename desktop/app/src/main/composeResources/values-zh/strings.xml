@@ -146,6 +146,8 @@
     <string name="max_image_cache_size">最大图像缓存大小</string>
     <string name="clear_image_cache">清除图像缓存</string>
     <string name="clear_image_cache_dialog">你确定要清除所有缓存的图片吗？</string>
+    <string name="lyrics_not_found">未找到歌词</string>
+    <string name="refetch">重新获取</string>
     <plurals name="n_time">
         <item quantity="other">%1$d 倍</item>
     </plurals>

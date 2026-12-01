@@ -154,7 +154,6 @@
     <string name="desktop_error_network">Could not reach YouTube. Check your internet connection.</string>
     <string name="desktop_error_no_stream">No playable audio was found for this song.</string>
     <string name="desktop_error_player">The player could not play this song.</string>
-    <string name="desktop_lyrics_empty">Lyrics will show here in a later version.</string>
     <string name="settings_playback_title">Playback</string>
     <string name="desktop_sponsorblock_description">Skips parts of videos that other listeners marked, of the kinds chosen below.</string>
     <string name="desktop_skipped_non_music">Skipped non-music section</string>
@@ -497,6 +496,9 @@
 
     <!-- Lyrics (Phase 6) -->
     <string name="lyrics_provider">Lyrics provider</string>
+    <string name="lyrics_not_found">Lyrics not found</string>
+    <string name="refetch">Refetch</string>
+    <string name="desktop_lyrics_follow">Follow the song</string>
     <string name="desktop_lyrics_order_description">All providers switched on are asked at once. Word-by-word lyrics win over line-by-line ones; among equals, the one higher in this list is used.</string>
     <string name="desktop_move_up">Move up</string>
     <string name="desktop_move_down">Move down</string>

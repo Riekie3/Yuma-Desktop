@@ -165,6 +165,8 @@
     <string name="max_image_cache_size">Максимальний розмір кешу зображень</string>
     <string name="clear_image_cache">Очистити кеш зображень</string>
     <string name="clear_image_cache_dialog">Ви впевнені, що хочете очистити всю кешовану графіку?</string>
+    <string name="lyrics_not_found">Текст пісні не знайдено</string>
+    <string name="refetch">Повторити завантаження</string>
     <plurals name="n_time">
         <item quantity="one">%1$d раз</item>
         <item quantity="few">%1$d рази</item>

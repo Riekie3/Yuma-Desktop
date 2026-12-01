@@ -68,4 +68,5 @@
     <string name="stats_axis_6am">6AM</string>
     <string name="stats_axis_6pm">6PM</string>
     <string name="integration">Integrare</string>
+    <string name="refetch">Reîncarcă</string>
 </resources>

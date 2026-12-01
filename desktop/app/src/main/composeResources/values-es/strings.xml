@@ -245,6 +245,8 @@
     <string name="onboarding_customization_title">Personalízalo a tu gusto</string>
     <string name="onboarding_finish">Empezar a escuchar</string>
     <string name="about_contributors">Colaboradores</string>
+    <string name="lyrics_not_found">Letras no encontradas</string>
+    <string name="refetch">Volver a buscar</string>
     <plurals name="n_time">
         <item quantity="one">%1$d vez</item>
         <item quantity="many">%1$d veces</item>

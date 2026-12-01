@@ -225,6 +225,8 @@
     <string name="onboarding_welcome_title">Bem-vindo ao YumaPlayer</string>
     <string name="onboarding_finish">Começar a ouvir</string>
     <string name="about_contributors">Contribuidores</string>
+    <string name="lyrics_not_found">Letra não encontrada</string>
+    <string name="refetch">Buscar novamente</string>
     <plurals name="n_time">
         <item quantity="one">%1$d vez</item>
         <item quantity="many">%1$d vezes</item>

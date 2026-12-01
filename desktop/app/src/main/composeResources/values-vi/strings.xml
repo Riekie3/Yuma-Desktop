@@ -225,6 +225,8 @@
     <string name="onboarding_welcome_title">Chào mừng đến với YumaPlayer</string>
     <string name="onboarding_finish">Bắt đầu nghe</string>
     <string name="about_contributors">Người đóng góp</string>
+    <string name="lyrics_not_found">Không tìm thấy lời bài hát</string>
+    <string name="refetch">Tải lại</string>
     <plurals name="n_time">
         <item quantity="other">%1$d lần</item>
     </plurals>

@@ -153,6 +153,8 @@
     <string name="max_image_cache_size">Maksimum resim önbellek boyutu</string>
     <string name="clear_image_cache">Resim önbelleğini temizle</string>
     <string name="clear_image_cache_dialog">Önbelleğe alınmış tüm görselleri temizlemek istediğinizden emin misiniz?</string>
+    <string name="lyrics_not_found">Şarkı sözleri bulunamadı</string>
+    <string name="refetch">Yeniden getir</string>
     <plurals name="n_time">
         <item quantity="one">%1$d kere</item>
         <item quantity="other">%1$d kere</item>

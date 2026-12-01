@@ -22,6 +22,8 @@ import androidx.compose.ui.use
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import app.yumadesktop.lyrics.LocalLyrics
+import app.yumadesktop.lyrics.LyricsController
 import app.yumadesktop.di.appModules
 import app.yumadesktop.history.HistoryRecorder
 import app.yumadesktop.library.Library
@@ -173,6 +175,7 @@ fun AppContent(
     online: Online? = null,
     news: NewsController? = null,
     storage: AppStorage? = null,
+    lyrics: LyricsController? = null,
 ) {
     // Outside the language switch, so that an open dialog's state outlives it.
     val dialogs = remember { LibraryDialogState() }
@@ -190,6 +193,7 @@ fun AppContent(
         YumaTheme(theme, seed = seed) {
             CompositionLocalProvider(
                 LocalLibrary provides library,
+                LocalLyrics provides lyrics,
                 LocalLibraryDialogs provides dialogs,
                 LocalShellState provides shell,
                 LocalOnline provides online,
@@ -407,6 +411,7 @@ fun main() {
     val online = koin.get<Online>()
     val news = koin.get<NewsController>() // asks once the sidebar shows
     val storage = koin.get<AppStorage>()
+    val lyrics = koin.get<LyricsController>() // asks only while lyrics are shown
     // Connect to YouTube Music in the background so the first search is quick.
     CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
         runCatching { youTube.prepare() }
@@ -429,7 +434,7 @@ fun main() {
             FirstRun(settings, needsSetup, setup = { SetupScreen(theme, settings, youTube, signIn) }) {
                 AppContent(
                     theme, navigator, search, player, shell, settings, notices, sleepTimer, library, youTube, signIn, sync, home, online,
-                    news, storage,
+                    news, storage, lyrics,
                 )
             }
             signIn?.let { controller ->

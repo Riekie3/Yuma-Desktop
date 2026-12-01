@@ -147,6 +147,8 @@
     <string name="max_image_cache_size">الحد الأقصى لحجم ذاكرة التخزين المؤقت للصور</string>
     <string name="clear_image_cache">مسح ذاكرة التخزين المؤقت للصور</string>
     <string name="clear_image_cache_dialog">هل أنت متأكد من رغبتك في مسح جميع الصور المخزنة مؤقتًا؟</string>
+    <string name="lyrics_not_found">لم يتم العثور على كلمات الأغاني</string>
+    <string name="refetch">تحديث</string>
     <plurals name="n_time">
         <item quantity="zero">0 مرة</item>
         <item quantity="one">مرة واحدة</item>

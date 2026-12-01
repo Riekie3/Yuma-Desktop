@@ -770,3 +770,11 @@ Numbers are in PERFORMANCE.md, "Check #2".
 - Differences from Android: no "is there a network" check (a request just fails); a failed provider is logged by the kind of error only, as messages can hold the address with the song's name; BetterLyrics gets a connection that follows the app's proxy and DNS settings. The other lyrics modules make their own connections: the OkHttp ones follow the proxy, LrcLib and SimpMusic do not (as on Android), and none of them uses DNS-over-HTTPS.
 - The candidates manager (what each provider has for a song) has no screen yet; choosing a provider by hand was not part of this task.
 - **Done check:** live test for Adele "Hello": word-synced from YouLyPlus and BetterLyrics, line-synced from LrcLib, Kugou and SimpMusic; nothing from Portato and Unison. YouTube's two providers were not asked in the test.
+
+## 6.2 — Lyrics screen (2026-12-01)
+
+- The lyrics pane of the full player now shows the words. Timed lines light up one at a time and sit a third of the way down; a click on a line jumps there. Plain (untimed) words can only be read.
+- Scrolling by hand (wheel, scrollbar or finger) stops the following. It starts again after 5 seconds, or at once with "Follow the song" or a click on a line.
+- Lyrics come from the database, or from the providers and are then saved there. The last 30 songs stay ready in memory.
+- Differences from Android: "nothing found" is not written to the database, so a provider that was down or a computer that was offline does not leave a song without lyrics for good (it is asked again after a restart, or with Retry). Before the first line starts, no line is lit. Lines light up whole; word-by-word highlighting is not part of this task. There is no per-song time offset or manual provider choice yet.
+- **Done check:** screen tests with a stand-in player and made-up lyrics (not a real song): the lit line changes with the position, the list follows, a click seeks to the line's time, scrolling pauses the following for 5 seconds, Ctrl+L opens and closes. Pictures at 1400 and 900 wide were checked. All 376 tests pass.

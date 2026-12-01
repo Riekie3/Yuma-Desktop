@@ -210,6 +210,8 @@
     <string name="onboarding_customization_title">Сделай плеер своим</string>
     <string name="onboarding_finish">Начать слушать</string>
     <string name="lyrics_provider">Источник текста</string>
+    <string name="lyrics_not_found">Текст песни не найден</string>
+    <string name="refetch">Обновить данные</string>
     <plurals name="n_time">
         <item quantity="one">%1$d раз</item>
         <item quantity="few">%1$d раза</item>

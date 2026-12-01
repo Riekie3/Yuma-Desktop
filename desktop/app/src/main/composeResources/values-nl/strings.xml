@@ -66,4 +66,5 @@
     <string name="mood_and_genres">Stemming &amp; Genres</string>
     <string name="stats">Statistieken</string>
     <string name="integration">Integratie</string>
+    <string name="refetch">Opnieuw ophalen</string>
 </resources>

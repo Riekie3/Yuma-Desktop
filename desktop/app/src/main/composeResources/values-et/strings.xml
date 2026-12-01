@@ -123,6 +123,8 @@
     <string name="max_image_cache_size">Piltide vahemälu suuruse ülempiir</string>
     <string name="clear_image_cache">Eemalda vahemälust pildid</string>
     <string name="clear_image_cache_dialog">Kas oled kindel, et soovid kõik puhverdatud pildid kustutada?</string>
+    <string name="lyrics_not_found">Laulusõnu ei leidu</string>
+    <string name="refetch">Laadi uuesti</string>
     <plurals name="n_time">
         <item quantity="one">%1$d kord</item>
         <item quantity="other">%1$d korda</item>

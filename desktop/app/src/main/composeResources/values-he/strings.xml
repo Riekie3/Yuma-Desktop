@@ -191,6 +191,8 @@
     <string name="clear_image_cache_dialog">האם אתה בטוח שאתה רוצה לנקות את כל התמונות במטמון?</string>
     <string name="onboarding_welcome_title">ברוכים הבאים ל- YumaPlayer</string>
     <string name="onboarding_finish">התחל להאזין</string>
+    <string name="lyrics_not_found">מילות השיר לא נמצאו</string>
+    <string name="refetch">אחזור</string>
     <plurals name="n_time">
         <item quantity="one">פעם אחת</item>
         <item quantity="two">פעמיים</item>

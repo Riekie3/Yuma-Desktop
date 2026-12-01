@@ -166,6 +166,8 @@
     <string name="clear_image_cache">清除圖像快取</string>
     <string name="onboarding_welcome_title">歡迎使用 YumaPlayer</string>
     <string name="onboarding_finish">開始聆聽</string>
+    <string name="lyrics_not_found">找不到歌詞</string>
+    <string name="refetch">重新獲取</string>
     <plurals name="n_week">
         <item quantity="other">%1$d週</item>
     </plurals>

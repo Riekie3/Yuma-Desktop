@@ -52,12 +52,12 @@ import app.yumadesktop.player.SleepTimer
 import app.yumadesktop.player.Track
 import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.close
-import app.yumadesktop.resources.desktop_lyrics_empty
 import app.yumadesktop.resources.expand_more
 import app.yumadesktop.resources.lyrics
 import app.yumadesktop.resources.now_playing
 import app.yumadesktop.resources.queue
 import app.yumadesktop.resources.together_playback_empty
+import app.yumadesktop.ui.lyrics.LyricsPanel
 import app.yumadesktop.ui.items.albumScreen
 import app.yumadesktop.ui.items.screen
 import app.yumadesktop.ui.library.LikeButton
@@ -117,13 +117,13 @@ fun FullPlayer(
                     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                         MainColumn(player, track, sleepTimer, open, Modifier.weight(if (sideBySide) 1.2f else 1f).fillMaxHeight())
                         if (sideBySide) {
-                            Panel(Res.string.lyrics, "player-lyrics", Modifier.weight(1f)) { Lyrics(track) }
+                            Panel(Res.string.lyrics, "player-lyrics", Modifier.weight(1f)) { LyricsPanel(player, track) }
                             Panel(Res.string.queue, "player-queue", Modifier.weight(1f)) { QueueList(player) }
                         } else {
                             Column(Modifier.weight(1.1f).fillMaxHeight()) {
                                 PaneChips(shell)
                                 if (shell.playerPane == PlayerPane.LYRICS) {
-                                    Panel(null, "player-lyrics", Modifier.fillMaxWidth()) { Lyrics(track) }
+                                    Panel(null, "player-lyrics", Modifier.fillMaxWidth()) { LyricsPanel(player, track) }
                                 } else {
                                     Panel(null, "player-queue", Modifier.fillMaxWidth()) { QueueList(player) }
                                 }
@@ -296,18 +296,5 @@ private fun Panel(
             Spacer(Modifier.height(8.dp))
         }
         content()
-    }
-}
-
-/** The words of the song come with Phase 6. */
-@Composable
-private fun Lyrics(track: Track?) {
-    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-        Text(
-            stringResource(if (track == null) Res.string.together_playback_empty else Res.string.desktop_lyrics_empty),
-            style = MaterialTheme.typography.bodyLarge,
-            color = LocalYumaColors.current.textSecondary,
-            textAlign = TextAlign.Center,
-        )
     }
 }

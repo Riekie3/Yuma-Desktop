@@ -214,6 +214,8 @@
     <string name="max_image_cache_size">Ukuran cache gambar maksimal</string>
     <string name="clear_image_cache">Busak cache gambar</string>
     <string name="clear_image_cache_dialog">Apakah Kowe yakin ingin menghapus semua gambar yang di-cache?</string>
+    <string name="lyrics_not_found">Lirik tidak ditemukan</string>
+    <string name="refetch">Ambil kembali</string>
     <plurals name="n_time">
         <item quantity="other">%1$d kali</item>
     </plurals>

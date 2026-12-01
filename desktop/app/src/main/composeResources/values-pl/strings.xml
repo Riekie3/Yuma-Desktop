@@ -85,6 +85,8 @@
     <string name="stats_axis_6pm">18</string>
     <string name="integration">Integracja</string>
     <string name="blur_intensity_value">%1$d dp</string>
+    <string name="lyrics_not_found">Nie znaleziono tekstu</string>
+    <string name="refetch">Pobierz ponownie</string>
     <plurals name="n_week">
         <item quantity="one">%1$d tydzień</item>
         <item quantity="few">%1$d tygodnie</item>
