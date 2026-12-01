@@ -130,4 +130,12 @@
     <string name="similar_to">Tương tự như</string>
     <string name="play_all">Phát tất cả</string>
     <string name="refresh">Làm mới</string>
+    <string name="radio">Radio</string>
+    <string name="subscribe">Đăng ký</string>
+    <string name="subscribed">Đã đăng ký</string>
+    <string name="copy_link">Sao chép liên kết</string>
+    <string name="link_copied">Đã sao chép liên kết vào clipboard</string>
+    <string name="other_versions">Phiên bản khác</string>
+    <string name="see_all">Xem tất cả</string>
+    <string name="more">Thêm</string>
 </resources>

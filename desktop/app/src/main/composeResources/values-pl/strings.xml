@@ -64,4 +64,8 @@
     <string name="your_youtube_playlists">Twoja playlista Youtube</string>
     <string name="similar_to">Podobne do</string>
     <string name="play_all">Odtwórz wszystkie</string>
+    <string name="radio">Radio</string>
+    <string name="other_versions">Inne wersje</string>
+    <string name="see_all">Zobacz wszystko</string>
+    <string name="more">więcej</string>
 </resources>

@@ -287,4 +287,19 @@
     <string name="desktop_scroll_right">Scroll right</string>
     <string name="desktop_load_failed">Could not load this page</string>
     <string name="desktop_load_failed_hint">Check your internet connection, then try again.</string>
+
+    <string name="radio">Radio</string>
+    <string name="subscribe">Subscribe</string>
+    <string name="subscribed">Subscribed</string>
+    <string name="desktop_save_to_library">Save to library</string>
+    <string name="desktop_saved_to_library">In library</string>
+    <string name="copy_link">Copy link</string>
+    <string name="link_copied">Link copied to clipboard</string>
+    <string name="other_versions">Other versions</string>
+    <string name="see_all">See all</string>
+    <string name="more">more</string>
+    <string name="desktop_show_less">less</string>
+    <string name="desktop_from_your_library">From your library</string>
+    <string name="desktop_save_not_sent">Saved here, but YouTube Music did not get the change.</string>
+    <string name="desktop_empty_page">There is nothing to show here.</string>
 </resources>

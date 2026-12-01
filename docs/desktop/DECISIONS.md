@@ -634,3 +634,12 @@ Gotchas for tasks 4.1/4.2:
 - **Not ported:** the community-playlist cards (they show as a normal row of playlists), the Android feed cache and AI filtering, pull to refresh. Quick-picks display styles come with task 7.4.
 - **Fetching:** nothing is fetched until the Home page is first shown; pages are kept in memory only, and another account fetches everything again.
 - **Shared parts for later screens:** `online/` (calls to YouTube Music, page loading) and `ui/items/` (cards and rows).
+
+## Album and artist pages (task 5.4)
+
+- **Album:** cover beside the title, artists open their page, play all, shuffle, save to library, copy link, numbered songs, other versions. Explicit and blocked songs are left out as the settings say.
+- **Artist:** play, shuffle, radio, subscribe, copy link, the description, songs saved on this PC, then YouTube Music's rows. "See all" opens the full list (songs play from it; albums show as a grid) and loads more at the end.
+- **Search:** albums, artists and playlists now open their pages (playlist pages come with 5.5).
+- **Save and subscribe** are saved here and sent to the signed-in account, like likes. Tested with a made-up account only; nothing was written to a real account.
+- **Not ported:** downloads, Spotify album pages (5.8), the artist page's online/library switch (the saved songs show on the same page).
+- Pages looked at are kept in memory (30 at most) and forgotten when another account is used.

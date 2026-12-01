@@ -11,6 +11,9 @@ import app.yumadesktop.library.Library
 import app.yumadesktop.library.savedTrack
 import app.yumadesktop.notice.Notice
 import app.yumadesktop.notice.Notices
+import app.yumadesktop.online.fakeAlbum
+import app.yumadesktop.online.fakeArtist
+import app.yumadesktop.online.fakeSong
 import app.yumadesktop.settings.SettingsStore
 import app.yumadesktop.youtube.AccountApi
 import app.yumadesktop.youtube.YouTubeSession
@@ -24,6 +27,7 @@ import kotlinx.coroutines.withTimeout
 import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.models.AccountInfo
 import moe.rukamori.archivetune.innertube.network.PlaybackAuthState
+import moe.rukamori.archivetune.innertube.pages.AlbumPage
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -199,5 +203,34 @@ class WriteBackTest {
             library.playlists.remove(database.playlistSongMaps(id, 0).single()).join()
             assertEquals(emptyList<String>(), edits())
             assertEquals(emptyList<Pair<String, String?>>(), entries(id))
+        }
+
+    @Test
+    fun aSavedAlbumAndASubscriptionAreSent() =
+        signedIn {
+            val page = AlbumPage(fakeAlbum("x"), listOf(fakeSong("s1")), emptyList())
+            library.bookmarks.toggleAlbum(page).join()
+            waitFor("album saved") { edits() == listOf("album OLx true") }
+            assertEquals(true, library.bookmarks.albumSaved("MPREx").first())
+            library.bookmarks.toggleAlbum(page).join()
+            waitFor("album removed") { edits().last() == "album OLx false" }
+
+            val artist = fakeArtist("band")
+            library.bookmarks.toggleArtist(artist).join()
+            waitFor("subscribed") { edits().last() == "subscribe UCband true" }
+            waitFor("noted") { record.read()[SyncPart.ARTISTS].ids == setOf("UCband") }
+            assertEquals(true, library.bookmarks.artistSaved("UCband").first())
+            library.bookmarks.toggleArtist(artist).join()
+            waitFor("unsubscribed") { edits().last() == "subscribe UCband false" }
+        }
+
+    @Test
+    fun aFailedSubscriptionStaysHereAndSaysSo() =
+        signedIn {
+            api.failing += "subscribe"
+            val notice = async(start = CoroutineStart.UNDISPATCHED) { notices.messages.first() }
+            library.bookmarks.toggleArtist(fakeArtist("band")).join()
+            assertEquals(Notice.SaveNotSent, withTimeout(10_000) { notice.await() })
+            assertEquals(true, library.bookmarks.artistSaved("UCband").first())
         }
 }

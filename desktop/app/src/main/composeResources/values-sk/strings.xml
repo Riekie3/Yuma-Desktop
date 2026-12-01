@@ -86,4 +86,8 @@
     <string name="similar_to">Podobné ku</string>
     <string name="play_all">Prehrať všetko</string>
     <string name="refresh">Obnoviť</string>
+    <string name="radio">Radio</string>
+    <string name="other_versions">Ostatné verzie</string>
+    <string name="see_all">Zobraziť všetko</string>
+    <string name="more">Viac</string>
 </resources>

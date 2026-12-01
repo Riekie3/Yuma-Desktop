@@ -127,4 +127,11 @@
     <string name="similar_to">Mirip dengan</string>
     <string name="play_all">Setel kabeh</string>
     <string name="refresh">Segarkan</string>
+    <string name="radio">Radio</string>
+    <string name="subscribe">Berlangganan</string>
+    <string name="subscribed">Berlangganan</string>
+    <string name="copy_link">Salin tautan</string>
+    <string name="link_copied">Tautan disalin ke papan klip</string>
+    <string name="other_versions">Versi lainnya</string>
+    <string name="more">lebih</string>
 </resources>

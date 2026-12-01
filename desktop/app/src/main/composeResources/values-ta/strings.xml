@@ -30,4 +30,7 @@
     <string name="your_youtube_playlists">உங்கள் யூடியூப் பிளேலிஸ்ட்கள்</string>
     <string name="similar_to">இதனைப் போன்ற</string>
     <string name="play_all">அனைத்தையும் இயக்கவும்</string>
+    <string name="radio">வானொலி</string>
+    <string name="other_versions">பிற பதிப்புகள்</string>
+    <string name="see_all">அனைத்தையும் காண்க</string>
 </resources>

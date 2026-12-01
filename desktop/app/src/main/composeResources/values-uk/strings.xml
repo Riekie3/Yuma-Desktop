@@ -119,4 +119,12 @@
     <string name="similar_to">Схоже на</string>
     <string name="play_all">Відтворити все</string>
     <string name="refresh">Оновити</string>
+    <string name="radio">Радіо</string>
+    <string name="subscribe">Підписатися</string>
+    <string name="subscribed">Підписку оформлено</string>
+    <string name="copy_link">Скопіювати посилання</string>
+    <string name="link_copied">Посилання скопійовано в буфер обміну</string>
+    <string name="other_versions">Інші версії</string>
+    <string name="see_all">Усі</string>
+    <string name="more">більше</string>
 </resources>

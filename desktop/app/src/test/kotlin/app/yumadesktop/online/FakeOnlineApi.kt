@@ -10,6 +10,14 @@ import moe.rukamori.archivetune.innertube.models.ArtistItem
 import moe.rukamori.archivetune.innertube.models.BrowseEndpoint
 import moe.rukamori.archivetune.innertube.models.PlaylistItem
 import moe.rukamori.archivetune.innertube.models.SongItem
+import moe.rukamori.archivetune.innertube.models.WatchEndpoint
+import moe.rukamori.archivetune.innertube.pages.AlbumPage
+import moe.rukamori.archivetune.innertube.pages.ArtistItemsContinuationPage
+import moe.rukamori.archivetune.innertube.pages.ArtistItemsPage
+import moe.rukamori.archivetune.innertube.pages.ArtistItemsPageLayout
+import moe.rukamori.archivetune.innertube.pages.ArtistPage
+import moe.rukamori.archivetune.innertube.pages.ArtistSection
+import moe.rukamori.archivetune.innertube.pages.ArtistSectionLayout
 import moe.rukamori.archivetune.innertube.pages.HomePage
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
@@ -107,6 +115,66 @@ open class FakeOnlineApi : OnlineApi {
                     continuation = "c1",
                 )
         }
+    }
+
+    override suspend fun album(browseId: String): AlbumPage {
+        ask("album $browseId")
+        val album = fakeAlbum(browseId.removePrefix("MPRE"), "Blue Hours")
+        return AlbumPage(
+            album = album,
+            songs = List(6) { fakeSong("al$it", "Track ${it + 1}") } + fakeSong("rude", "Rude track", explicit = true),
+            otherVersions = listOf(fakeAlbum("v2", "Blue Hours (Deluxe)")),
+        )
+    }
+
+    override suspend fun artist(browseId: String): ArtistPage {
+        ask("artist $browseId")
+        return ArtistPage(
+            artist =
+                fakeArtist(browseId.removePrefix("UC"), "The Examples").copy(
+                    shuffleEndpoint = WatchEndpoint(playlistId = "shuffle-list"),
+                    radioEndpoint = WatchEndpoint(playlistId = "radio-list"),
+                    subscriberCountText = "1.2M subscribers",
+                    channelId = browseId,
+                ),
+            sections =
+                listOf(
+                    ArtistSection(
+                        "Top songs",
+                        List(7) { fakeSong("top$it", "Hit ${it + 1}") },
+                        BrowseEndpoint("VLall-songs"),
+                        ArtistSectionLayout.LIST,
+                    ),
+                    ArtistSection(
+                        "Albums",
+                        listOf(fakeAlbum("one", "First Light"), fakeAlbum("two", "Second Wind")),
+                        BrowseEndpoint("MPADall-albums", "p"),
+                        ArtistSectionLayout.GRID,
+                    ),
+                ),
+            description = "A made-up band. ".repeat(60),
+        )
+    }
+
+    override suspend fun artistItems(endpoint: BrowseEndpoint): ArtistItemsPage {
+        ask("items ${endpoint.browseId}")
+        val songs = endpoint.browseId == "VLall-songs"
+        return ArtistItemsPage(
+            title = "Everything",
+            items = if (songs) List(10) { fakeSong("all$it", "All ${it + 1}") } else List(4) { fakeAlbum("g$it", "Grid $it") },
+            continuation = if (songs) "songs-2" else null,
+            layout = if (songs) ArtistItemsPageLayout.LIST else ArtistItemsPageLayout.GRID,
+        )
+    }
+
+    override suspend fun artistItemsMore(continuation: String): ArtistItemsContinuationPage {
+        ask("items more $continuation")
+        return ArtistItemsContinuationPage(List(5) { fakeSong("more$it", "More ${it + 1}") }, null)
+    }
+
+    override suspend fun queue(endpoint: WatchEndpoint): List<SongItem> {
+        ask("queue ${endpoint.playlistId}")
+        return List(3) { fakeSong("q-${endpoint.playlistId}-$it") }
     }
 
     override suspend fun accountPlaylists(): List<PlaylistItem> {

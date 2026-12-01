@@ -50,4 +50,8 @@
     <string name="your_youtube_playlists">Jouw YouTube-afspeellijst</string>
     <string name="similar_to">Vergelijkbaar met</string>
     <string name="play_all">Alles afspelen</string>
+    <string name="radio">Radio</string>
+    <string name="other_versions">Andere versies</string>
+    <string name="see_all">Alles bekijken</string>
+    <string name="more">meer</string>
 </resources>

@@ -103,4 +103,10 @@
     <string name="similar_to">مشابه لـ</string>
     <string name="play_all">تشغيل الكل</string>
     <string name="refresh">تحديث</string>
+    <string name="radio">راديو</string>
+    <string name="subscribe">اشتراك</string>
+    <string name="subscribed">تم الإشتراك</string>
+    <string name="link_copied">تم نسخ الرابط الى الحافظة</string>
+    <string name="other_versions">إصدارات أخرى</string>
+    <string name="more">المزيد</string>
 </resources>

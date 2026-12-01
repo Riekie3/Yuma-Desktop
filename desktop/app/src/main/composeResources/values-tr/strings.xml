@@ -107,4 +107,11 @@
     <string name="similar_to">benzer</string>
     <string name="play_all">Hepsini oynat</string>
     <string name="refresh">Yenile</string>
+    <string name="radio">Radyo</string>
+    <string name="subscribe">Abone ol</string>
+    <string name="subscribed">Abone olundu</string>
+    <string name="link_copied">Bağlantı panoya kopyalandı</string>
+    <string name="other_versions">Diğer sürümler</string>
+    <string name="see_all">Tümünü gör</string>
+    <string name="more">daha fazla</string>
 </resources>

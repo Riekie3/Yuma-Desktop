@@ -130,4 +130,12 @@
     <string name="similar_to">Semelhante a</string>
     <string name="play_all">Tocar tudo</string>
     <string name="refresh">Atualizar</string>
+    <string name="radio">Rádio</string>
+    <string name="subscribe">Inscrever-se</string>
+    <string name="subscribed">Inscrito</string>
+    <string name="copy_link">Copiar link</string>
+    <string name="link_copied">Link copiado para a área de transferência</string>
+    <string name="other_versions">Outras versões</string>
+    <string name="see_all">Ver tudo</string>
+    <string name="more">mais</string>
 </resources>

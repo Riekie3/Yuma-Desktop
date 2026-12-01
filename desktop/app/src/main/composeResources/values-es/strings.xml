@@ -132,4 +132,12 @@
     <string name="similar_to">Similar a</string>
     <string name="play_all">Reproducir todo</string>
     <string name="refresh">Refrescar</string>
+    <string name="radio">Radio</string>
+    <string name="subscribe">Subscribir</string>
+    <string name="subscribed">Subscrito</string>
+    <string name="copy_link">Copiar enlace</string>
+    <string name="link_copied">Enlace copiado en el portapapeles</string>
+    <string name="other_versions">Otras versiones</string>
+    <string name="see_all">Mostrar todo</string>
+    <string name="more">más</string>
 </resources>

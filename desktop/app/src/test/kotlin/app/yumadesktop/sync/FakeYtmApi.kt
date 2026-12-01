@@ -68,6 +68,17 @@ class FakeYtmApi :
         entryId: String,
     ) = change("remove", "remove $playlistId $songId $entryId", Unit)
 
+    override suspend fun saveAlbum(
+        playlistId: String,
+        saved: Boolean,
+    ) = change("album-save", "album $playlistId $saved", Unit)
+
+    override suspend fun subscribe(
+        artistId: String,
+        channelId: String?,
+        subscribed: Boolean,
+    ) = change("subscribe", "subscribe $artistId $subscribed", Unit)
+
     private fun <T> answer(
         what: String,
         value: () -> T,

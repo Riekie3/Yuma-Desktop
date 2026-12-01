@@ -274,6 +274,7 @@ private fun screenTitle(screen: Screen): String =
         is Screen.Playlist -> playlistTitle(screen)
         is Screen.Album -> screen.title
         is Screen.Artist -> screen.name
+        is Screen.ArtistItems -> screen.title
         is Screen.OnlinePlaylist -> screen.title
         is Screen.Browse -> screen.title
     }
@@ -297,7 +298,7 @@ fun PlaceholderScreen(screen: Screen) {
             Screen.Library -> stringResource(Res.string.desktop_library_empty)
             Screen.Lyrics -> stringResource(Res.string.desktop_lyrics_empty)
             is Screen.Playlist -> stringResource(Res.string.desktop_playlist_empty)
-            is Screen.Album, is Screen.Artist, is Screen.OnlinePlaylist, is Screen.Browse -> ""
+            is Screen.Album, is Screen.Artist, is Screen.ArtistItems, is Screen.OnlinePlaylist, is Screen.Browse -> ""
         }
     Column(
         Modifier.fillMaxSize(),

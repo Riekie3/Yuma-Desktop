@@ -49,6 +49,7 @@ class Library(
     suspend fun currentFilter(): ContentFilter = filters.first()
 
     val likes = LikesController(database, jobs, writeBack)
+    val bookmarks = BookmarkController(database, jobs, writeBack)
     val history = HistoryController(database, jobs, contentFilter.filterNotNull())
     val playlists = PlaylistController(database, jobs, notices, writeBack)
     val browse = BrowseController(database, contentFilter.filterNotNull())

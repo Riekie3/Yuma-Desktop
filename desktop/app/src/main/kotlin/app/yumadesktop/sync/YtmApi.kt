@@ -66,6 +66,19 @@ interface YtmEdits {
         songId: String,
         entryId: String,
     ): Result<Unit>
+
+    /** Saves an album (by the id of its playlist) to the account's library, or takes it out. */
+    suspend fun saveAlbum(
+        playlistId: String,
+        saved: Boolean,
+    ): Result<Unit>
+
+    /** Subscribes to an artist, or stops. [channelId] is looked up from [artistId] when null. */
+    suspend fun subscribe(
+        artistId: String,
+        channelId: String?,
+        subscribed: Boolean,
+    ): Result<Unit>
 }
 
 object YouTubeMusicApi : YtmApi, YtmEdits {
@@ -127,6 +140,17 @@ object YouTubeMusicApi : YtmApi, YtmEdits {
         songId: String,
         entryId: String,
     ) = fetch<Unit> { YouTube.removeFromPlaylist(playlistId, songId, entryId).getOrThrow() }
+
+    override suspend fun saveAlbum(
+        playlistId: String,
+        saved: Boolean,
+    ) = fetch<Unit> { YouTube.likePlaylist(playlistId, saved).getOrThrow() }
+
+    override suspend fun subscribe(
+        artistId: String,
+        channelId: String?,
+        subscribed: Boolean,
+    ) = fetch<Unit> { YouTube.subscribeChannel(channelId ?: YouTube.getChannelId(artistId), subscribed).getOrThrow() }
 
     /** The first page and every following one; throws if one of them can't be had. */
     internal suspend fun <T> allPages(

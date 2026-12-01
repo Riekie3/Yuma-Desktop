@@ -128,4 +128,12 @@
     <string name="similar_to">Похоже на</string>
     <string name="play_all">Воспроизвести все</string>
     <string name="refresh">Обновить</string>
+    <string name="radio">Радио</string>
+    <string name="subscribe">Подписаться</string>
+    <string name="subscribed">Подписан</string>
+    <string name="copy_link">Скопировать ссылку</string>
+    <string name="link_copied">Ссылка скопирована в буфер обмена</string>
+    <string name="other_versions">Другие версии</string>
+    <string name="see_all">Показать все</string>
+    <string name="more">ещё</string>
 </resources>

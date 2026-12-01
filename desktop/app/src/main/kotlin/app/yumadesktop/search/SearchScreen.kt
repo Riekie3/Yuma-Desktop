@@ -90,7 +90,9 @@ import app.yumadesktop.resources.search
 import app.yumadesktop.resources.search_history
 import app.yumadesktop.resources.search_off
 import app.yumadesktop.resources.search_yt_music
+import app.yumadesktop.ui.items.screen
 import app.yumadesktop.ui.library.LocalLibrary
+import app.yumadesktop.ui.shell.Screen
 import app.yumadesktop.ui.shell.reportsTextFocus
 import app.yumadesktop.ui.theme.LocalYumaColors
 import moe.rukamori.archivetune.innertube.models.SongItem
@@ -106,19 +108,21 @@ private const val LoadMoreDistance = 6
 /**
  * @param nowPlayingId the song in the player, which is highlighted.
  * @param onPlay plays the songs of the results list, starting with the clicked one.
+ * @param onOpen opens the page of an album, artist or playlist.
  */
 @Composable
 fun SearchScreen(
     controller: SearchController,
     nowPlayingId: String? = null,
     onPlay: ((List<Track>, Int) -> Unit)? = null,
+    onOpen: ((Screen) -> Unit)? = null,
 ) {
     val state by controller.state.collectAsState()
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         SearchBox(controller, state)
         Spacer(Modifier.height(8.dp))
         if (state.showResults) {
-            Results(controller, state, nowPlayingId, onPlay)
+            Results(controller, state, nowPlayingId, onPlay, onOpen)
         } else {
             Suggestions(controller, state)
         }
@@ -323,6 +327,7 @@ private fun Results(
     state: SearchState,
     nowPlayingId: String?,
     onPlay: ((List<Track>, Int) -> Unit)?,
+    onOpen: ((Screen) -> Unit)?,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (tab in SearchTab.entries) {
@@ -348,7 +353,7 @@ private fun Results(
             // Another page is worth asking for, unless the last few had nothing to show.
             val more = page.next.isNotEmpty() && barren.after(page, shown.size) < MaxBarrenPages
             when {
-                shown.isNotEmpty() -> ResultList(controller, state, shown, more, nowPlayingId, onPlay)
+                shown.isNotEmpty() -> ResultList(controller, state, shown, more, nowPlayingId, onPlay, onOpen)
                 tab.moreFailed -> Message(Res.drawable.error, Res.string.desktop_search_error, controller::retry)
                 more -> {
                     LaunchedEffect(page) { controller.loadMore() }
@@ -412,6 +417,7 @@ private fun ResultList(
     more: Boolean,
     nowPlayingId: String?,
     onPlay: ((List<Track>, Int) -> Unit)?,
+    onOpen: ((Screen) -> Unit)?,
 ) {
     val songs = remember(items) { items.filterIsInstance<SongItem>() }
     val focusManager = LocalFocusManager.current
@@ -432,11 +438,17 @@ private fun ResultList(
             contentPadding = PaddingValues(bottom = 16.dp),
         ) {
             items(items, key = { it.id }, contentType = { it::class }) { item ->
+                val page = item.screen()
                 val click: (() -> Unit)? =
                     if (item is SongItem && onPlay != null) {
                         {
                             focusManager.clearFocus()
                             onPlay(songs.map { it.toTrack() }, songs.indexOf(item))
+                        }
+                    } else if (page != null && onOpen != null) {
+                        {
+                            focusManager.clearFocus()
+                            onOpen(page)
                         }
                     } else {
                         null

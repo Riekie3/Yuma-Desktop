@@ -133,4 +133,12 @@
     <string name="similar_to">Mirip dengan</string>
     <string name="play_all">Putar semua</string>
     <string name="refresh">Segarkan</string>
+    <string name="radio">Radio</string>
+    <string name="subscribe">Subscribe</string>
+    <string name="subscribed">Disubscribe</string>
+    <string name="copy_link">Salin tautan</string>
+    <string name="link_copied">Tautan disalin ke papan klip</string>
+    <string name="other_versions">Versi lainnya</string>
+    <string name="see_all">Lihat semua</string>
+    <string name="more">lainnya</string>
 </resources>

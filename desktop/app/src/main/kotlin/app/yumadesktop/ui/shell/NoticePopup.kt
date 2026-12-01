@@ -25,6 +25,8 @@ import app.yumadesktop.resources.added_to_playlist
 import app.yumadesktop.resources.desktop_already_in_playlist
 import app.yumadesktop.resources.desktop_artist_blocked
 import app.yumadesktop.resources.desktop_like_not_sent
+import app.yumadesktop.resources.desktop_save_not_sent
+import app.yumadesktop.resources.link_copied
 import app.yumadesktop.resources.desktop_playlist_not_changed
 import app.yumadesktop.resources.desktop_save_failed
 import app.yumadesktop.resources.desktop_skipped_non_music
@@ -81,5 +83,7 @@ private fun Notice.text(): String =
         Notice.SpeedDialFull -> stringResource(Res.string.desktop_speed_dial_full)
         Notice.SaveFailed -> stringResource(Res.string.desktop_save_failed)
         Notice.LikeNotSent -> stringResource(Res.string.desktop_like_not_sent)
+        Notice.SaveNotSent -> stringResource(Res.string.desktop_save_not_sent)
+        Notice.LinkCopied -> stringResource(Res.string.link_copied)
         is Notice.PlaylistNotChanged -> stringResource(Res.string.desktop_playlist_not_changed, playlist)
     }

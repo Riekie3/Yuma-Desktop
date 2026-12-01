@@ -102,4 +102,11 @@
     <string name="your_youtube_playlists">你的YouTube播放列表</string>
     <string name="similar_to">相似内容</string>
     <string name="refresh">刷新</string>
+    <string name="radio">广播</string>
+    <string name="subscribe">订阅</string>
+    <string name="subscribed">已订阅</string>
+    <string name="copy_link">复制链接</string>
+    <string name="link_copied">链接已复制到剪贴板</string>
+    <string name="other_versions">其他版本</string>
+    <string name="more">更多</string>
 </resources>

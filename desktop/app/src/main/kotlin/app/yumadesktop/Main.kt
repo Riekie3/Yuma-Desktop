@@ -46,6 +46,11 @@ import app.yumadesktop.settings.SettingsStore
 import app.yumadesktop.sponsorblock.SponsorBlockSkipper
 import app.yumadesktop.sync.SyncController
 import app.yumadesktop.ui.history.HistoryScreen
+import app.yumadesktop.ui.items.LocalNotices
+import app.yumadesktop.ui.items.LocalOnline
+import app.yumadesktop.ui.items.Online
+import app.yumadesktop.ui.online.OnlineScreens
+import app.yumadesktop.ui.online.isOnline
 import app.yumadesktop.ui.language.AppLanguages
 import app.yumadesktop.ui.language.InAppLanguage
 import app.yumadesktop.ui.home.HomeScreen
@@ -143,12 +148,19 @@ fun AppContent(
     signIn: SignInController? = null,
     sync: SyncController? = null,
     home: HomeController? = null,
+    online: Online? = null,
 ) {
     // Outside the language switch, so that an open dialog's state outlives it.
     val dialogs = remember { LibraryDialogState() }
     InAppLanguage(theme.language) {
         YumaTheme(theme, seed = themeSeed(theme, player)) {
-            CompositionLocalProvider(LocalLibrary provides library, LocalLibraryDialogs provides dialogs, LocalShellState provides shell) {
+            CompositionLocalProvider(
+                LocalLibrary provides library,
+                LocalLibraryDialogs provides dialogs,
+                LocalShellState provides shell,
+                LocalOnline provides online,
+                LocalNotices provides notices,
+            ) {
                 LibraryDialogs(dialogs)
                 AppShell(
                     navigator,
@@ -162,7 +174,7 @@ fun AppContent(
                         screen == Screen.Home && library != null ->
                             Playing(player) { id, play -> HomeScreen(id, play, navigator::navigate, home) }
                         screen == Screen.Search && search != null ->
-                            Playing(player) { id, play -> SearchScreen(search, id, play) }
+                            Playing(player) { id, play -> SearchScreen(search, id, play, navigator::navigate) }
                         screen == Screen.History && library != null ->
                             Playing(player) { id, play -> HistoryScreen(id, play) }
                         screen == Screen.Library && library != null ->
@@ -182,6 +194,8 @@ fun AppContent(
                                 PlaylistScreen(screen.id, id, play, onDeleted = { navigator.back() })
                             }
                         screen == Screen.Settings && settings != null -> SettingsScreen(settings, youTube, signIn, sync)
+                        online != null && screen.isOnline ->
+                            Playing(player) { id, play -> OnlineScreens(screen, id, play, navigator::navigate) }
                         else -> PlaceholderScreen(screen)
                     }
                 }
@@ -323,6 +337,7 @@ fun main() {
     var sync by mutableStateOf<SyncController?>(null)
     val youTube = koin.get<YouTubeSession>()
     val home = koin.get<HomeController>() // fetches only once the Home page shows
+    val online = koin.get<Online>()
     // Connect to YouTube Music in the background so the first search is quick.
     CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
         runCatching { youTube.prepare() }
@@ -341,7 +356,7 @@ fun main() {
         ) {
             window.minimumSize = java.awt.Dimension(900, 600)
             val theme by remember { settings.themeSettings }.collectAsState(initialTheme)
-            AppContent(theme, navigator, search, player, shell, settings, notices, sleepTimer, library, youTube, signIn, sync, home)
+            AppContent(theme, navigator, search, player, shell, settings, notices, sleepTimer, library, youTube, signIn, sync, home, online)
             signIn?.let { controller ->
                 val browser by controller.browser.collectAsState()
                 val service by controller.service.collectAsState()
@@ -410,6 +425,7 @@ fun main() {
                                 signIn = signIn,
                                 sync = sync,
                                 home = home,
+                                online = online,
                             )
                         }
                         Log.i("app", "Screenshot saved: $path")

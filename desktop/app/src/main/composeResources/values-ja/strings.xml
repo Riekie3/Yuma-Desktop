@@ -133,4 +133,12 @@
     <string name="similar_to">似ている曲</string>
     <string name="play_all">すべて再生</string>
     <string name="refresh">更新</string>
+    <string name="radio">ラジオ</string>
+    <string name="subscribe">登録</string>
+    <string name="subscribed">登録済み</string>
+    <string name="copy_link">リンクをコピー</string>
+    <string name="link_copied">リンクをクリップボードにコピーした</string>
+    <string name="other_versions">別バージョン</string>
+    <string name="see_all">すべて見る</string>
+    <string name="more">もっと</string>
 </resources>

@@ -132,4 +132,12 @@
     <string name="similar_to">Similaire à</string>
     <string name="play_all">Tout lire</string>
     <string name="refresh">Rafraîchir</string>
+    <string name="radio">Radio</string>
+    <string name="subscribe">S'abonner</string>
+    <string name="subscribed">Abonné</string>
+    <string name="copy_link">Copier le lien</string>
+    <string name="link_copied">Lien copié dans le presse-papiers</string>
+    <string name="other_versions">Autres versions</string>
+    <string name="see_all">Tout afficher</string>
+    <string name="more">Plus</string>
 </resources>

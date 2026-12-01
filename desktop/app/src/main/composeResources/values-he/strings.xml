@@ -128,4 +128,12 @@
     <string name="similar_to">דומה ל</string>
     <string name="play_all">נגן הכל</string>
     <string name="refresh">רענון</string>
+    <string name="radio">רדיו</string>
+    <string name="subscribe">הירשם כמנוי</string>
+    <string name="subscribed">נרשם כמנוי</string>
+    <string name="copy_link">העתקת קישור</string>
+    <string name="link_copied">קישור הועתק ללוח</string>
+    <string name="other_versions">גרסאות אחרות</string>
+    <string name="see_all">ראה הכל</string>
+    <string name="more">עוד</string>
 </resources>

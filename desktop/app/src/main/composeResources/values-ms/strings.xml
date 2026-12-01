@@ -11,4 +11,5 @@
     <string name="more_options">Tetapan tambahan</string>
     <string name="back_button_desc">Kembali</string>
     <string name="close">Tutup</string>
+    <string name="link_copied">Pautan disalin ke clipboard</string>
 </resources>

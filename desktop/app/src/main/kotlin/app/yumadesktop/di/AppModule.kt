@@ -55,6 +55,7 @@ import app.yumadesktop.sync.YtmSync
 import app.yumadesktop.sync.YtmWriteBack
 import app.yumadesktop.ui.language.AppLanguages
 import app.yumadesktop.ui.images.createImageLoader
+import app.yumadesktop.ui.items.Online
 import app.yumadesktop.youtube.YouTubeSession
 import kotlinx.coroutines.flow.filterNotNull
 import org.koin.core.module.Module
@@ -180,7 +181,11 @@ private fun libraryModule() =
 private fun onlineModule() =
     module {
         single<OnlineApi> { YouTubeOnlineApi(get()) }
-        single { OnlinePages() } withOptions { onClose { it?.close() } }
+        single {
+            val youTube = get<YouTubeSession>()
+            OnlinePages().apply { clearOn(youTube.accountState) }
+        } withOptions { onClose { it?.close() } }
+        single { Online(get(), get()) }
         single {
             val youTube = get<YouTubeSession>()
             HomeController(get(), get(), accountChanges = youTube.accountState)

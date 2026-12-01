@@ -5,12 +5,16 @@
 package app.yumadesktop.online
 
 import app.yumadesktop.youtube.YouTubeSession
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.innertube.YouTube
+import moe.rukamori.archivetune.innertube.models.BrowseEndpoint
 import moe.rukamori.archivetune.innertube.models.PlaylistItem
+import moe.rukamori.archivetune.innertube.models.SongItem
 import moe.rukamori.archivetune.innertube.models.WatchEndpoint
+import moe.rukamori.archivetune.innertube.pages.AlbumPage
+import moe.rukamori.archivetune.innertube.pages.ArtistItemsContinuationPage
+import moe.rukamori.archivetune.innertube.pages.ArtistItemsPage
 import moe.rukamori.archivetune.innertube.pages.ArtistPage
 import moe.rukamori.archivetune.innertube.pages.HomePage
 import moe.rukamori.archivetune.innertube.pages.RelatedPage
@@ -27,6 +31,16 @@ interface OnlineApi {
     ): HomePage = refuse("home")
 
     suspend fun artist(browseId: String): ArtistPage = refuse("artist")
+
+    suspend fun album(browseId: String): AlbumPage = refuse("album")
+
+    /** The full list behind a row of an artist's page ("see all"). */
+    suspend fun artistItems(endpoint: BrowseEndpoint): ArtistItemsPage = refuse("artist items")
+
+    suspend fun artistItemsMore(continuation: String): ArtistItemsContinuationPage = refuse("artist items")
+
+    /** The songs YouTube Music plays for [endpoint]: play, shuffle or radio of a page. */
+    suspend fun queue(endpoint: WatchEndpoint): List<SongItem> = refuse("queue")
 
     /** The signed-in account's playlists (empty when signed out). */
     suspend fun accountPlaylists(): List<PlaylistItem> = emptyList()
@@ -45,10 +59,7 @@ open class YouTubeOnlineApi(
     protected suspend fun <T> onYouTube(block: suspend () -> Result<T>): T =
         withContext(Dispatchers.IO) {
             session.prepare()
-            block().getOrElse { error ->
-                if (error is CancellationException) throw error
-                throw error
-            }
+            block().getOrThrow()
         }
 
     override suspend fun home(
@@ -57,6 +68,15 @@ open class YouTubeOnlineApi(
     ): HomePage = onYouTube { YouTube.home(continuation = continuation, params = params) }
 
     override suspend fun artist(browseId: String): ArtistPage = onYouTube { YouTube.artist(browseId) }
+
+    override suspend fun album(browseId: String): AlbumPage = onYouTube { YouTube.album(browseId) }
+
+    override suspend fun artistItems(endpoint: BrowseEndpoint): ArtistItemsPage = onYouTube { YouTube.artistItems(endpoint) }
+
+    override suspend fun artistItemsMore(continuation: String): ArtistItemsContinuationPage =
+        onYouTube { YouTube.artistItemsContinuation(continuation) }
+
+    override suspend fun queue(endpoint: WatchEndpoint): List<SongItem> = onYouTube { YouTube.next(endpoint) }.items
 
     override suspend fun accountPlaylists(): List<PlaylistItem> =
         withContext(Dispatchers.IO) {

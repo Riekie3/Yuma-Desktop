@@ -46,7 +46,7 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * A saved song in a list (history, library, playlist): cover, title, artists, heart and length,
  * with a right-click menu. [leading] comes before the cover (a drag handle), [trailing] before
- * the heart.
+ * the heart. [artwork] off leaves out the cover (an album page shows track numbers).
  */
 @Composable
 fun TrackRow(
@@ -57,6 +57,7 @@ fun TrackRow(
     testTag: String = "track-row",
     menu: List<MenuAction> = emptyList(),
     background: Color = Color.Transparent,
+    artwork: Boolean = true,
     leading: (@Composable RowScope.() -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
@@ -80,8 +81,10 @@ fun TrackRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             leading?.invoke(this)
-            SongArtwork(track.thumbnailUrl, 40.dp)
-            Spacer(Modifier.width(12.dp))
+            if (artwork) {
+                SongArtwork(track.thumbnailUrl, 40.dp)
+                Spacer(Modifier.width(12.dp))
+            }
             Column(Modifier.weight(1f)) {
                 Text(
                     track.title,

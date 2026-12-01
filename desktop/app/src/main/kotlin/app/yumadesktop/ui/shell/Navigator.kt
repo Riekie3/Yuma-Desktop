@@ -76,6 +76,15 @@ sealed interface Screen {
         override val key = "artist-$browseId"
     }
 
+    /** Everything behind a row of an artist's page ("see all"). */
+    data class ArtistItems(
+        val browseId: String,
+        val params: String?,
+        val title: String,
+    ) : Screen {
+        override val key = "artist-items-$browseId-${params.orEmpty()}"
+    }
+
     /** A playlist on YouTube Music (not one saved here: that is [Playlist]). */
     data class OnlinePlaylist(
         val playlistId: String,

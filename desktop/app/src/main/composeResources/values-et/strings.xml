@@ -82,4 +82,10 @@
     <string name="keep_listening">Jätka kuulamist</string>
     <string name="your_youtube_playlists">Sinu YouTube'i esitusloendid</string>
     <string name="similar_to">Sarnane nagu</string>
+    <string name="radio">Raadio</string>
+    <string name="subscribe">Telli</string>
+    <string name="subscribed">Tellitud</string>
+    <string name="link_copied">Link on kopeeritud lõikelauale</string>
+    <string name="other_versions">Muud versioonid</string>
+    <string name="more">veel</string>
 </resources>

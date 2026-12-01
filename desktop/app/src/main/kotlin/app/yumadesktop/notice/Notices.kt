@@ -43,6 +43,12 @@ sealed interface Notice {
     /** A like is saved here, but YouTube Music did not get it. */
     data object LikeNotSent : Notice
 
+    /** A saved album or subscription is saved here, but YouTube Music did not get it. */
+    data object SaveNotSent : Notice
+
+    /** A link was put on the clipboard. */
+    data object LinkCopied : Notice
+
     /** YouTube Music did not take a change to this playlist, so it was not changed here either. */
     data class PlaylistNotChanged(
         val playlist: String,

@@ -23,6 +23,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
@@ -64,6 +65,61 @@ class YtmWriteBack(
                 }
             }
         }
+    }
+
+    /** The album [albumId] was saved to or taken out of the library here. Returns at once. */
+    fun albumChanged(albumId: String): Job =
+        send("An album") { (account, changes) ->
+            val album = database.album(albumId).first()?.album ?: return@send
+            val playlistId = album.playlistId
+            if (album.isLocal || playlistId == null || session.accountChanges != changes) return@send
+            val saved = album.bookmarkedAt != null
+            api.saveAlbum(playlistId, saved).getOrThrow()
+            remember(SyncPart.ALBUMS, account, albumId, saved)
+        }
+
+    /** The artist [artistId] was subscribed to or dropped here. Returns at once. */
+    fun artistChanged(artistId: String): Job =
+        send("A subscription") { (account, changes) ->
+            val artist = database.getArtistById(artistId) ?: return@send
+            if (artist.isLocal || !artist.isYouTubeArtist || session.accountChanges != changes) return@send
+            val subscribed = artist.bookmarkedAt != null
+            api.subscribe(artistId, artist.channelId, subscribed).getOrThrow()
+            remember(SyncPart.ARTISTS, account, artistId, subscribed)
+        }
+
+    /** One change at a time, each sending what is saved by then: the last change wins. */
+    private fun send(
+        what: String,
+        change: suspend (Pair<SavedAccount, Int>) -> Unit,
+    ): Job =
+        scope.launch {
+            likes.withLock {
+                try {
+                    change(target() ?: return@withLock)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    Log.w(TAG, "$what was not sent to YouTube Music: ${error.javaClass.simpleName}")
+                    notices?.show(Notice.SaveNotSent)
+                }
+            }
+        }
+
+    /** What the account has now is the account's, so a later sync may take it away again. */
+    private suspend fun remember(
+        part: SyncPart,
+        account: SavedAccount,
+        id: String,
+        present: Boolean,
+    ) {
+        record.update { saved ->
+            val items = saved[part]
+            if (items.accountId.isNotEmpty() && items.accountId != account.id) return@update saved
+            val ids = if (present) items.ids + id else items.ids - id
+            saved.with(part, SyncedItems(account.id, ids))
+        }
+        Log.i(TAG, "Sent a ${part.name.lowercase()} change to YouTube Music")
     }
 
     /** Whether a change to [playlist] has to be made on YouTube Music too. */

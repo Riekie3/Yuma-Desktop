@@ -130,4 +130,12 @@
     <string name="similar_to">아래 아티스트와 유사한 음악</string>
     <string name="play_all">전체 재생</string>
     <string name="refresh">새로고침</string>
+    <string name="radio">라디오</string>
+    <string name="subscribe">구독</string>
+    <string name="subscribed">구독 중</string>
+    <string name="copy_link">링크 클립보드 복사</string>
+    <string name="link_copied">링크가 클립보드에 복사되었습니다.</string>
+    <string name="other_versions">다른 버전</string>
+    <string name="see_all">모두 보기</string>
+    <string name="more">더보기</string>
 </resources>

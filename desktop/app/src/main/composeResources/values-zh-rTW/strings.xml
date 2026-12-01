@@ -117,4 +117,9 @@
     <string name="similar_to">類似</string>
     <string name="play_all">全部播放</string>
     <string name="refresh">重新整理</string>
+    <string name="radio">電台</string>
+    <string name="copy_link">複製</string>
+    <string name="other_versions">其他版本</string>
+    <string name="see_all">查看全部</string>
+    <string name="more">更多</string>
 </resources>

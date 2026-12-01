@@ -125,4 +125,12 @@
     <string name="similar_to">Ähnlich</string>
     <string name="play_all">Spiele alle</string>
     <string name="refresh">Aktualisieren</string>
+    <string name="radio">Radio</string>
+    <string name="subscribe">Abonnieren</string>
+    <string name="subscribed">Abonniert</string>
+    <string name="copy_link">Link kopieren</string>
+    <string name="link_copied">Link in die Zwischenablage kopiert</string>
+    <string name="other_versions">Andere Versionen</string>
+    <string name="see_all">Zeige alle</string>
+    <string name="more">mehr</string>
 </resources>

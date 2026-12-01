@@ -198,8 +198,9 @@ General rule for every screen: copy the composable from `A/ui/screens/<name>/`, 
 - [x] **5.3 Home** — `A/ui/screens/home/` (quick picks, mixes, sections, chips).
   **Done check:** home loads real sections; screenshot.
   ↳ Home loads real sections from YouTube Music (signed out: 8 rows, 10 filter chips, load more and a chip checked); quick picks, speed dial, keep listening, forgotten favourites and similar rows from local history. 287 tests pass.
-- [ ] **5.4 Album + Artist** — `album/`, `artist/`.
+- [x] **5.4 Album + Artist** — `album/`, `artist/`.
   **Done check:** open an album and an artist from search; play all.
+  ↳ Opened an album ('30', 12 songs) and an artist (Adele) from real search results and played all (12 and 50 songs queued, volume 0). Save to library and subscribe checked with a made-up account only. 292 tests pass.
 - [ ] **5.5 Playlist** — `playlist/` (YTM + local + Spotify playlists; edit for own playlists).
   **Done check:** open, play, edit an own playlist.
 - [ ] **5.6 Full player** — opens from the bar: big cover/blur background, controls, and **lyrics + queue side by side** on wide windows.
