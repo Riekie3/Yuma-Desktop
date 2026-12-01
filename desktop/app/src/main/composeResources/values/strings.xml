@@ -463,7 +463,7 @@
     <string name="desktop_open_folder">Open folder</string>
     <string name="desktop_version">Version %1$s</string>
     <string name="desktop_unofficial">Unofficial, not affiliated with YouTube, Google or Spotify.</string>
-    <string name="desktop_licence">Free software under the GNU General Public License, version 3. Based on YumaPlayer.</string>
+    <string name="desktop_licence">Yuma Desktop is free software: you can share and change it under the terms of the GNU General Public License, version 3, as published by the Free Software Foundation. It comes with no warranty, to the extent the law allows.</string>
     <string name="desktop_source_code">Source code</string>
 
     <!-- First-run setup (task 5.13) -->
@@ -475,4 +475,23 @@
     <string name="desktop_setup_sign_in_title">Sign in, if you like</string>
     <string name="desktop_setup_sign_in_subtitle">Signing in to YouTube Music brings your library and suggestions. You can also do it later, or never.</string>
     <string name="desktop_setup_skip">Skip setup</string>
+
+    <!-- About and credits (task 5.14) -->
+    <string name="about_contributors">Contributors</string>
+    <string name="desktop_licence_title">Licence</string>
+    <string name="desktop_read_licence">Read the licence</string>
+    <string name="desktop_licence_missing">The licence text is missing from this copy. Read it at gnu.org/licenses/gpl-3.0.</string>
+    <string name="desktop_credits">Built on</string>
+    <string name="desktop_credit_yumaplayer">The Android app this is a desktop version of.</string>
+    <string name="desktop_credit_archivetune">The base YumaPlayer grew from.</string>
+    <string name="desktop_credit_metrolist">Base framework; early lyrics reading and interface ideas.</string>
+    <string name="desktop_credit_simpmusic">Early lyrics reading and interface ideas.</string>
+    <string name="desktop_credit_innertune">The foundation of Metrolist, YumaPlayer and others.</string>
+    <string name="desktop_credit_meld">How Spotify and YouTube Music work together.</string>
+    <string name="desktop_credit_mochy">Themes, visual style and interface parts.</string>
+    <string name="desktop_credit_pixelplayer">Ideas for the queue and swiping.</string>
+    <string name="desktop_team">YumaPlayer team</string>
+    <string name="desktop_all_contributors">All YumaPlayer contributors on GitHub</string>
+    <string name="desktop_translators">Translated by volunteers on Hosted Weblate</string>
+    <string name="desktop_open_source_parts">Open-source parts</string>
 </resources>

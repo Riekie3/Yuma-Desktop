@@ -725,3 +725,12 @@ Gotchas for tasks 4.1/4.2:
 - An install from before this task has no such mark, so it sees setup once too. "Skip setup" ends it.
 - Unattended check runs (play, sign-in, PoToken, performance) go straight to the app, so their results stay comparable.
 - **Done check:** in a fresh data folder the real app showed setup, `finishsetup` ended it, and the next start went straight to the app. `SetupTest` clicks through the steps and restarts.
+
+## About and credits (task 5.14)
+
+- Settings > About: version, the "unofficial, not affiliated" line, the GPL-3.0 notice with the whole licence readable in the app, the source link, the projects it is built on, YumaPlayer's team and contributors, and the third-party parts with their licences.
+- The licence and the contributor list are packed from the repository's `LICENSE` and upstream's `.github/contributors.json` at build time, so an upstream merge updates the names. No network is used to show the page; names open GitHub in the browser. Android loads contributors and their pictures from GitHub; pictures are left out.
+- Credits follow upstream's README and About screen. Left out: Stash and QBDLX (lossless streaming, not in this app). LRCLIB and BetterLyrics are to be added with the lyrics (Phase 6).
+- Upstream's donation, Telegram and Discord links are not repeated.
+- The list of open-source parts is written by hand: check it when a library is added. Phase 8 should also see that their licence texts travel with the installer.
+- **Done check:** screenshots (`about-credits.png`, `about-licence.png` from the tests, and one from the real app showing version 0.2.0).

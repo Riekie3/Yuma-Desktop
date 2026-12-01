@@ -224,6 +224,7 @@
     <string name="clear_image_cache_dialog">Bạn có chắc chắn muốn xóa tất cả các hình ảnh đã cache không?</string>
     <string name="onboarding_welcome_title">Chào mừng đến với YumaPlayer</string>
     <string name="onboarding_finish">Bắt đầu nghe</string>
+    <string name="about_contributors">Người đóng góp</string>
     <plurals name="n_time">
         <item quantity="other">%1$d lần</item>
     </plurals>

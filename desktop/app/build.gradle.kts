@@ -171,6 +171,16 @@ tasks.register<Test>("networkTest") {
     testLogging { events("passed", "failed"); showStandardStreams = true }
 }
 
+// The licence and upstream's contributor list are shown in About (task 5.14). They are taken
+// from the repository at build time, so they stay current after an upstream merge.
+tasks.processResources {
+    from(layout.projectDirectory.file("../../LICENSE")) {
+        into("about")
+        rename { "LICENSE.txt" }
+    }
+    from(layout.projectDirectory.file("../../.github/contributors.json")) { into("about") }
+}
+
 // Strings, icons and fonts live in src/main/composeResources (generated class: Res).
 compose.resources {
     packageOfResClass = "app.yumadesktop.resources"

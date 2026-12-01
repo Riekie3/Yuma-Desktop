@@ -80,6 +80,7 @@ import app.yumadesktop.ui.shell.PlaceholderScreen
 import app.yumadesktop.ui.shell.Screen
 import app.yumadesktop.ui.shell.ShellState
 import app.yumadesktop.ui.settings.AppStorage
+import app.yumadesktop.ui.settings.SettingsPage
 import app.yumadesktop.settings.OnboardingCompletedKey
 import app.yumadesktop.ui.setup.FirstRun
 import app.yumadesktop.ui.setup.SetupScreen
@@ -350,7 +351,7 @@ private fun screenNamed(name: String): Screen? =
         "search" -> Screen.Search
         "library" -> Screen.Library
         "history" -> Screen.History
-        "settings" -> Screen.Settings
+        "settings", "about" -> Screen.Settings
         "explore" -> Screen.Explore
         "newreleases" -> Screen.NewReleases
         "charts" -> Screen.Charts
@@ -489,6 +490,7 @@ fun main() {
                                 shown,
                                 search,
                                 player,
+                                shell = ShellState().apply { if (page == "about") wantedSettingsPage = SettingsPage.ABOUT },
                                 settings = settings,
                                 library = library,
                                 youTube = youTube,

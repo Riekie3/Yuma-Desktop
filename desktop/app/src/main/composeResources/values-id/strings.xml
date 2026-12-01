@@ -248,6 +248,7 @@
     <string name="onboarding_welcome_title">Selamat datang di Yuma</string>
     <string name="onboarding_customization_title">Sesuaikan gaya Anda</string>
     <string name="onboarding_finish">Mulai mendengarkan</string>
+    <string name="about_contributors">Kontributor</string>
     <plurals name="n_time">
         <item quantity="other">%1$d kali</item>
     </plurals>

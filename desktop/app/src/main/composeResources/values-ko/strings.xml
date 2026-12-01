@@ -224,6 +224,7 @@
     <string name="clear_image_cache_dialog">캐시된 이미지를 모두 삭제하시겠습니까?</string>
     <string name="onboarding_welcome_title">YumaPlayer에 오신 것을 환영합니다</string>
     <string name="onboarding_finish">시작하기</string>
+    <string name="about_contributors">기여자 목록</string>
     <plurals name="n_time">
         <item quantity="other">%1$d회</item>
     </plurals>
