@@ -68,10 +68,13 @@ class AppLanguageTest {
             onAllNodes(hasTestTag("screen-title") and hasText(title)).fetchSemanticsNodes().isNotEmpty()
         }
 
+    /** Picks a language and waits until the app shows it: its arrival closes any open menu. */
     private fun ComposeUiTest.choose(language: String) {
         onNodeWithTag("setting-language").performScrollTo().performClick()
         waitUntil("menu", 10_000) { onAllNodes(hasTestTag("setting-language-$language")).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("setting-language-$language").performScrollTo().performClick()
+        waitUntil("language $language", 10_000) { Locale.getDefault() == AppLanguages.localeOf(language) }
+        waitForIdle()
     }
 
     @Test
@@ -98,8 +101,6 @@ class AppLanguageTest {
             waitForTitle("Einstellungen")
 
             choose("ar")
-            waitUntil("arabic", 10_000) { Locale.getDefault().language == "ar" }
-            waitForIdle()
             shot("language-arabic")
 
             choose("en")

@@ -108,6 +108,7 @@ class SetupTest {
             tap("setting-language")
             onNodeWithTag("setting-language-ja").performScrollTo().performClick()
             waitUntil("saved", 10_000) { runBlocking { first.get(AppLanguageKey) } == "ja" }
+            waitUntil("shown", 10_000) { Locale.getDefault().language == "ja" }
             waitForIdle()
             tap("setup-next")
             waitForTag("setup-step-1")
