@@ -49,11 +49,34 @@ jobs:
             desktop/gradle/**
             gradle/libs.versions.toml
 
+      # A crash inside native code leaves no Java error behind. Windows keeps a small dump of
+      # it on this throwaway build machine, and the step after the tests prints where it was.
+      - name: Keep a dump if Java crashes
+        shell: pwsh
+        run: |
+          $key = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\java.exe'
+          New-Item -Path $key -Force | Out-Null
+          New-ItemProperty -Path $key -Name DumpFolder -PropertyType ExpandString -Value "$env:RUNNER_TEMP\dumps" -Force | Out-Null
+          New-ItemProperty -Path $key -Name DumpType -PropertyType DWord -Value 1 -Force | Out-Null
+
       # No daemons: a running Gradle or Kotlin daemon keeps cache files locked on Windows,
       # which makes the cache save at the end of the job fail.
       - name: Build and test
         working-directory: desktop
         run: .\gradlew.bat build --console=plain --no-daemon "-Pkotlin.compiler.execution.strategy=in-process"
+
+      - name: Show where Java crashed
+        if: failure()
+        shell: pwsh
+        run: |
+          $dumps = Get-ChildItem "$env:RUNNER_TEMP\dumps" -Filter *.dmp -ErrorAction SilentlyContinue
+          if (-not $dumps) { Write-Host 'No crash dump.'; exit 0 }
+          $cdb = 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe'
+          if (-not (Test-Path $cdb)) { Write-Host 'No debugger on this machine.'; exit 0 }
+          foreach ($dump in $dumps) {
+            Write-Host "== $($dump.Name)"
+            & $cdb -z $dump.FullName -c '.ecxr; kn 60; q'
+          }
 
       - name: Upload test reports
         if: failure()

@@ -125,6 +125,10 @@ class HomeControllerTest {
         api.playlists = listOf(fakePlaylist("theirs"), fakePlaylist("also"))
         account.value = "someone"
         home.accountPlaylists.await { it.size == 2 }
-        assertEquals(2, api.calls.count { it == "home params=null continuation=null" })
+        // The playlists can arrive before the feed has been asked for again.
+        fun feedRequests() = api.calls.count { it == "home params=null continuation=null" }
+        val until = System.currentTimeMillis() + 5_000
+        while (feedRequests() < 2 && System.currentTimeMillis() < until) Thread.sleep(10)
+        assertEquals(2, feedRequests())
     }
 }

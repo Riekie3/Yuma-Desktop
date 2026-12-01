@@ -735,10 +735,14 @@ Gotchas for tasks 4.1/4.2:
 - The list of open-source parts is written by hand: check it when a library is added. Phase 8 should also see that their licence texts travel with the installer.
 - **Done check:** screenshots (`about-credits.png`, `about-licence.png` from the tests, and one from the real app showing version 0.2.0).
 
-## Failed GitHub build after 5.14: shaky tests and one save bug
+## Failed GitHub build after 5.14: shaky tests and three real bugs
 
-- **UI tests use Compose's `ui.test.v2` runner.** With the old runner, saved settings and the database reached the screen on a background thread while it was drawing, which the app never does and which can crash a list.
-- **Every wait in the UI tests has 10 s.** The default of 1 s is too short on a busy build server.
-- **Test failures print in full in the build log.**
-- **Real bug, fixed:** a setting that had to be saved a second time (Windows briefly refusing to replace the file) could land after a newer one and undo it. `SettingsStore` now saves one change at a time, in order. A test holds the file open to force this, and fails on the old code.
-- **Not explained:** the `LibraryTabsUiTest` list crash on the build server was not reproduced here; the thread difference above is the probable cause. Under heavy artificial load, one test process also ended once with a Windows memory error (0xC0000374); it did not come back in 12 further loaded runs of the same tests.
+Repeating the tests in many fresh processes on a busy PC showed the causes.
+
+- **Real bug, fixed: crash when the database closes.** Room closes a connection's saved statements before the connection. Only the connection waited for running queries, so a statement could be freed under a running query. A crash report from a repeat run here shows exactly that (access violation in `HistoryDao.recentSongs`). The two "damaged memory heap" stops (0xC0000374, one here, one on the build server) left no trace; this is their likely cause, not a proven one. Statements now wait too. The same path runs when the app is closed.
+- **Real bug, fixed: an older save could replace a newer one** when it had to be tried a second time. `SettingsStore` saves one change at a time, in order, away from the caller's thread (so a caller waiting for a save cannot freeze the line).
+- **Real bug, fixed: reading settings could fail** for a moment while Windows replaced the file ("being used by another process"). Reads are tried again.
+- Each of the three has a test that fails on the old code.
+- **UI tests** use Compose's `ui.test.v2` runner (the old one delivered saved data on a background thread while the screen was drawing, which can crash a list), wait up to 10 s, and wait for a new language to show before the next click. One test now waits for the Home feed's second request.
+- **The build log** names each test as it starts and prints failures in full. If Java crashes in native code, the build keeps a Windows dump on the build machine and prints where it happened.
+- **Not proven:** the one `LibraryTabsUiTest` list crash on the build server was never reproduced; the old test runner's threading is the probable cause.

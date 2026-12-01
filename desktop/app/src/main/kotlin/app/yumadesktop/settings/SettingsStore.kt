@@ -12,15 +12,21 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import app.yumadesktop.platform.Log
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
@@ -32,6 +38,7 @@ import java.io.IOException
  */
 class SettingsStore(file: File) {
     private val job = SupervisorJob()
+    private val scope = CoroutineScope(job + Dispatchers.IO)
     private val dataStore =
         PreferenceDataStoreFactory.create(
             corruptionHandler =
@@ -39,11 +46,29 @@ class SettingsStore(file: File) {
                     Log.e("settings", "Settings file was damaged; starting with defaults", error)
                     emptyPreferences()
                 },
-            scope = CoroutineScope(job + Dispatchers.IO),
+            scope = scope,
             produceFile = { file },
         )
 
-    val data: Flow<Preferences> = dataStore.data
+    /**
+     * The saved settings, and every change to them. Windows can refuse a read for a moment (the
+     * file is being replaced), so that is tried a few times before it counts as an error.
+     */
+    val data: Flow<Preferences> =
+        flow {
+            var failures = 0
+            emitAll(
+                dataStore.data
+                    .onEach { failures = 0 }
+                    .retryWhen { error, _ ->
+                        val wait = RETRY_AFTER_MS.getOrNull(failures++)
+                        if (error !is IOException || wait == null) return@retryWhen false
+                        Log.w("settings", "Could not read, trying again: ${error.javaClass.simpleName}")
+                        delay(wait)
+                        true
+                    },
+            )
+        }
 
     /** One save at a time, in the order they were asked for. */
     private val writing = Mutex()
@@ -67,7 +92,10 @@ class SettingsStore(file: File) {
      * that is logged and false returned: a setting that cannot be saved must not stop the app.
      * Later saves wait meanwhile, so an older one tried again never replaces a newer one.
      */
-    suspend fun edit(block: (MutablePreferences) -> Unit): Boolean = writing.withLock { save(block) }
+    suspend fun edit(block: (MutablePreferences) -> Unit): Boolean =
+        // Takes its place in the line at once, then carries on away from the caller's thread: a
+        // caller that is busy (even one waiting for another save) cannot hold up the line.
+        scope.async(start = CoroutineStart.UNDISPATCHED) { writing.withLock { save(block) } }.await()
 
     private suspend fun save(block: (MutablePreferences) -> Unit): Boolean {
         for (wait in RETRY_AFTER_MS) {

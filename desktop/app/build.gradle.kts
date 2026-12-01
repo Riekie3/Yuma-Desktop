@@ -155,6 +155,8 @@ tasks.withType<Test>().configureEach {
     // The whole error of a failed test goes into the build log, so a failure that only
     // happens on the build server can be understood from there.
     testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    // Each test is named as it starts: a crash that ends the whole process names no test.
+    testLogging.events("started", "failed")
 }
 tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(fetchLibmpv) }
 
