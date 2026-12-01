@@ -207,8 +207,9 @@ General rule for every screen: copy the composable from `A/ui/screens/<name>/`, 
 - [x] **5.6 Full player** — opens from the bar: big cover/blur background, controls, and **lyrics + queue side by side** on wide windows.
   **Done check:** screenshot at 1400 px; Esc closes it.
   ↳ Opens from the bar; at 1400 px the cover and controls, lyrics (placeholder until Phase 6) and queue sit side by side over the blurred cover (screenshot checked, offline with a drawn cover). In the real window Ctrl+L opened it and Esc closed it. 306 tests pass.
-- [ ] **5.7 Right-click menus** — on every song/album/artist/playlist row: play next, add to queue, add to playlist, like, go to artist/album, share link (copy), block artist.
+- [x] **5.7 Right-click menus** — on every song/album/artist/playlist row: play next, add to queue, add to playlist, like, go to artist/album, share link (copy), block artist.
   **Done check:** menu works on search, library and playlist rows.
+  ↳ Menus checked on search rows (song, album, artist, playlist), the four library tabs, a local playlist and an online playlist (offline test); against real YouTube Music 'Add to queue' queued an album (12), an artist (5) and a playlist (56). Copy link was not clicked in tests. 309 tests pass.
 - [ ] **5.8 Library (full)** — `library/` port replacing 3.5's basic version, including YTM + Spotify sections and tags.
   **Done check:** all tabs and filters work.
 - [ ] **5.9 Charts, Mood & genres, New releases, Browse** — `charts/`, `moodandgenres/`, `newrelease/`, `browse/`.

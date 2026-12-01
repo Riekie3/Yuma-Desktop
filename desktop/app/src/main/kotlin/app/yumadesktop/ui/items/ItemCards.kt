@@ -15,23 +15,15 @@ import app.yumadesktop.data.db.entities.Artist
 import app.yumadesktop.data.db.entities.LocalItem
 import app.yumadesktop.data.db.entities.Playlist
 import app.yumadesktop.data.db.entities.Song
-import app.yumadesktop.library.SpeedDialPin
-import app.yumadesktop.library.SpeedDialPinType
 import app.yumadesktop.library.toTrack
 import app.yumadesktop.player.toTrack
 import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.album
 import app.yumadesktop.resources.artist
-import app.yumadesktop.resources.block_artist
 import app.yumadesktop.resources.desktop_song_count
 import app.yumadesktop.resources.music_note
 import app.yumadesktop.resources.queue_music
 import app.yumadesktop.search.resultSubtitle
-import app.yumadesktop.ui.library.LocalLibrary
-import app.yumadesktop.ui.library.MenuAction
-import app.yumadesktop.ui.library.PinMenu
-import app.yumadesktop.ui.library.SongMenu
-import app.yumadesktop.ui.library.YumaMenu
 import app.yumadesktop.ui.shell.Screen
 import app.yumadesktop.ui.yds.Cover
 import app.yumadesktop.ui.yds.YdsDimens
@@ -82,22 +74,7 @@ fun YtItemCard(
             )
         }
     }
-    when (item) {
-        is SongItem -> {
-            val track = remember(item) { item.toTrack() }
-            SongMenu(track, content = card)
-        }
-        is ArtistItem -> {
-            val library = LocalLibrary.current
-            if (library == null) {
-                card()
-            } else {
-                val block = stringResource(Res.string.block_artist)
-                YumaMenu({ listOf(MenuAction(block) { library.artistBlocks.block(item.id, item.title, item.thumbnail) }) }, card)
-            }
-        }
-        else -> card()
-    }
+    YtItemMenu(item, card)
 }
 
 /** A card for something saved on this computer. Songs play from [songs]; the rest open. */
@@ -118,12 +95,12 @@ fun LocalItemCard(
                 actions.play?.invoke(tracks, tracks.indexOfFirst { it.id == track.id }.coerceAtLeast(0))
                 Unit
             }
-            SongMenu(track) {
+            LocalItemMenu(item) {
                 CardOf(track.title, track.artists, track.thumbnailUrl, Res.drawable.music_note, false, modifier, width, play, play)
             }
         }
         is Album ->
-            PinMenu(SpeedDialPin(SpeedDialPinType.ALBUM, item.id)) {
+            LocalItemMenu(item) {
                 CardOf(
                     item.title,
                     item.artists.joinToString { it.name },
@@ -136,7 +113,7 @@ fun LocalItemCard(
                 )
             }
         is Artist ->
-            PinMenu(SpeedDialPin(SpeedDialPinType.ARTIST, item.id)) {
+            LocalItemMenu(item) {
                 CardOf(
                     item.title,
                     stringResource(Res.string.desktop_song_count, item.songCount),
@@ -149,7 +126,7 @@ fun LocalItemCard(
                 )
             }
         is Playlist ->
-            PinMenu(SpeedDialPin(SpeedDialPinType.PLAYLIST, item.id)) {
+            LocalItemMenu(item) {
                 CardOf(
                     item.title,
                     stringResource(Res.string.desktop_song_count, item.songCount),

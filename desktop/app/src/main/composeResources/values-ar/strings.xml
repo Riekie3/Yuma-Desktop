@@ -109,4 +109,9 @@
     <string name="link_copied">تم نسخ الرابط الى الحافظة</string>
     <string name="other_versions">إصدارات أخرى</string>
     <string name="more">المزيد</string>
+    <string name="add_to_queue">ضف إلى قائمة الانتظار</string>
+    <string name="view_artist">عرض الفنان</string>
+    <string name="view_album">عرض الألبوم</string>
+    <string name="add_to_library">إضافة إلى المكتبة</string>
+    <string name="remove_from_library">حذف من المكتبة</string>
 </resources>

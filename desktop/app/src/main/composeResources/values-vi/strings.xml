@@ -138,4 +138,9 @@
     <string name="other_versions">Phiên bản khác</string>
     <string name="see_all">Xem tất cả</string>
     <string name="more">Thêm</string>
+    <string name="add_to_queue">Thêm vào Queue</string>
+    <string name="view_artist">Xem nghệ sĩ</string>
+    <string name="view_album">Xem album</string>
+    <string name="add_to_library">Thêm vào thư viện</string>
+    <string name="remove_from_library">Xóa khỏi thư viện</string>
 </resources>

@@ -159,6 +159,9 @@ interface PlaylistDao {
     )
     fun playlistPlayCounts(): Flow<List<PlaylistPlayCount>>
 
+    @Query("SELECT browseId FROM playlist WHERE browseId IS NOT NULL")
+    fun savedPlaylistBrowseIds(): Flow<List<String>>
+
     @Transaction
     @Query(
         "SELECT *, (SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id) AS songCount FROM playlist WHERE browseId = :browseId",

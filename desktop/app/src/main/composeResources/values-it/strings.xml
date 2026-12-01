@@ -141,4 +141,9 @@
     <string name="other_versions">Ascolta anche</string>
     <string name="see_all">Mostra altro</string>
     <string name="more">altro</string>
+    <string name="add_to_queue">Aggiungi alla coda</string>
+    <string name="view_artist">Visualizza artista</string>
+    <string name="view_album">Visualizza album</string>
+    <string name="add_to_library">Aggiungi alla libreria</string>
+    <string name="remove_from_library">Rimuovi dalla libreria</string>
 </resources>

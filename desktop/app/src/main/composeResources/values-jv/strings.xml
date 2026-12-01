@@ -134,4 +134,9 @@
     <string name="link_copied">Tautan disalin ke papan klip</string>
     <string name="other_versions">Versi lainnya</string>
     <string name="more">lebih</string>
+    <string name="add_to_queue">Tambahke ke antrean</string>
+    <string name="view_artist">Lihat artis</string>
+    <string name="view_album">Lihat album</string>
+    <string name="add_to_library">Tambahke ke pustaka</string>
+    <string name="remove_from_library">Busak dari pustaka</string>
 </resources>

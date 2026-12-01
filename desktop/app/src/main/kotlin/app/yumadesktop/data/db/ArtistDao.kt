@@ -195,6 +195,9 @@ interface ArtistDao {
     @Query("SELECT * FROM artist WHERE name = :name")
     suspend fun artistByName(name: String): ArtistEntity?
 
+    @Query("SELECT id FROM artist WHERE bookmarkedAt IS NOT NULL")
+    fun subscribedArtistIds(): Flow<List<String>>
+
     @Query("SELECT * FROM artist WHERE id = :id LIMIT 1")
     suspend fun getArtistById(id: String): ArtistEntity?
 

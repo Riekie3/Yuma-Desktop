@@ -13,9 +13,12 @@ import app.yumadesktop.data.db.entities.ArtistEntity
 import app.yumadesktop.sync.YtmWriteBack
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import moe.rukamori.archivetune.innertube.models.ArtistItem
 import moe.rukamori.archivetune.innertube.pages.AlbumPage
 
@@ -28,6 +31,33 @@ class BookmarkController(
     private val jobs: LibraryJobs,
     private val writeBack: YtmWriteBack? = null,
 ) {
+    /** Ids of the saved albums, for the menus. Only read while something shows them. */
+    val savedAlbumIds: StateFlow<Set<String>> by lazy { database.savedAlbumIds().asIds() }
+
+    val subscribedArtistIds: StateFlow<Set<String>> by lazy { database.subscribedArtistIds().asIds() }
+
+    /** YouTube Music ids of the playlists that have a copy in the library. */
+    val savedPlaylistIds: StateFlow<Set<String>> by lazy { database.savedPlaylistBrowseIds().asIds() }
+
+    private fun Flow<List<String>>.asIds(): StateFlow<Set<String>> =
+        map { it.toSet() }.stateIn(jobs.scope, SharingStarted.WhileSubscribed(STOP_AFTER_MS), emptySet())
+
+    /** Saves an album that is in the database to the library, or takes it out. */
+    fun toggleSavedAlbum(albumId: String): Job =
+        jobs.launch("save the album $albumId") {
+            val saved = database.album(albumId).first()?.album ?: return@launch
+            database.update(saved.localToggleLike())
+            writeBack?.albumChanged(albumId)
+        }
+
+    /** Subscribes to an artist that is in the database, or stops. */
+    fun toggleSavedArtist(artistId: String): Job =
+        jobs.launch("save the artist $artistId") {
+            val saved = database.getArtistById(artistId) ?: return@launch
+            database.update(saved.localToggleLike())
+            writeBack?.artistChanged(artistId)
+        }
+
     fun albumSaved(albumId: String): Flow<Boolean> =
         database.album(albumId).map { it?.album?.bookmarkedAt != null }.distinctUntilChanged()
 
@@ -68,4 +98,8 @@ class BookmarkController(
             }
             writeBack?.artistChanged(artist.id)
         }
+
+    private companion object {
+        const val STOP_AFTER_MS = 5_000L
+    }
 }

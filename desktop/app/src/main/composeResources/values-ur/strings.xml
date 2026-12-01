@@ -106,4 +106,9 @@
     <string name="other_versions">الگ رسالے</string>
     <string name="see_all">سب دیکھیں</string>
     <string name="more">مزید</string>
+    <string name="add_to_queue">قطار میں شامل کریں</string>
+    <string name="view_artist">کلالکار دیکھیں</string>
+    <string name="view_album">البم دیکھیں</string>
+    <string name="add_to_library">فہرست میں شامل کریں</string>
+    <string name="remove_from_library">فہرست سے ہرج کریں</string>
 </resources>

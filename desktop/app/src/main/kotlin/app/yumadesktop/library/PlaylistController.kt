@@ -146,26 +146,36 @@ class PlaylistController(
     fun add(
         id: String,
         track: Track,
+    ): Job = add(id, listOf(track))
+
+    /**
+     * Adds songs at the end, in their order, leaving out the ones already there. Stops at the
+     * first one YouTube Music refuses. One message tells what happened.
+     */
+    fun add(
+        id: String,
+        tracks: List<Track>,
     ): Job =
-        jobs.launch("add a song to a playlist") {
+        jobs.launch("add songs to a playlist") {
             val before = database.getPlaylistById(id)?.playlist ?: return@launch
-            if (database.checkInPlaylist(id, track.id) > 0) {
-                notices?.show(Notice.AlreadyInPlaylist(before.name))
-                return@launch
+            var added = false
+            for (track in tracks.distinctBy { it.id }) {
+                if (database.checkInPlaylist(id, track.id) > 0) continue
+                var entryId: String? = null
+                val sent =
+                    onYouTube(before, track.id) { remote, browseId -> entryId = remote.addToPlaylist(browseId, track.id) }
+                if (!sent) return@launch
+                added =
+                    database.withTransaction {
+                        val playlist = getPlaylistById(id)?.playlist ?: return@withTransaction added
+                        if (checkInPlaylist(id, track.id) > 0) return@withTransaction added
+                        append(id, track, (maxPlaylistSongPosition(id) ?: -1) + 1, entryId)
+                        update(playlist.copy(lastUpdateTime = LocalDateTime.now()))
+                        true
+                    }
             }
-            var entryId: String? = null
-            val sent =
-                onYouTube(before, track.id) { remote, browseId -> entryId = remote.addToPlaylist(browseId, track.id) }
-            if (!sent) return@launch
-            val notice =
-                database.withTransaction {
-                    val playlist = getPlaylistById(id)?.playlist ?: return@withTransaction null
-                    if (checkInPlaylist(id, track.id) > 0) return@withTransaction Notice.AlreadyInPlaylist(playlist.name)
-                    append(id, track, (maxPlaylistSongPosition(id) ?: -1) + 1, entryId)
-                    update(playlist.copy(lastUpdateTime = LocalDateTime.now()))
-                    Notice.AddedToPlaylist(playlist.name)
-                }
-            notice?.let { notices?.show(it) }
+            val name = database.getPlaylistById(id)?.playlist?.name ?: return@launch
+            notices?.show(if (added) Notice.AddedToPlaylist(name) else Notice.AlreadyInPlaylist(name))
         }
 
     fun remove(entry: PlaylistSongMap): Job =

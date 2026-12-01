@@ -141,4 +141,9 @@
     <string name="other_versions">別バージョン</string>
     <string name="see_all">すべて見る</string>
     <string name="more">もっと</string>
+    <string name="add_to_queue">キューに追加</string>
+    <string name="view_artist">アーティストを見る</string>
+    <string name="view_album">アルバムを見る</string>
+    <string name="add_to_library">ライブラリに追加</string>
+    <string name="remove_from_library">ライブラリから削除</string>
 </resources>

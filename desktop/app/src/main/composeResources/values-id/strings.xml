@@ -141,4 +141,9 @@
     <string name="other_versions">Versi lainnya</string>
     <string name="see_all">Lihat semua</string>
     <string name="more">lainnya</string>
+    <string name="add_to_queue">Tambahkan ke antrean</string>
+    <string name="view_artist">Lihat artis</string>
+    <string name="view_album">Lihat album</string>
+    <string name="add_to_library">Tambahkan ke koleksi</string>
+    <string name="remove_from_library">Hapus dari koleksi</string>
 </resources>

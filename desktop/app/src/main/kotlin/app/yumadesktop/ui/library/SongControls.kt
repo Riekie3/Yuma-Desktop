@@ -31,18 +31,19 @@ import app.yumadesktop.player.Track
 import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.action_like
 import app.yumadesktop.resources.action_remove_like
-import app.yumadesktop.resources.add_to_playlist
-import app.yumadesktop.resources.desktop_block_named
 import app.yumadesktop.resources.favorite
 import app.yumadesktop.resources.favorite_border
+import app.yumadesktop.ui.items.albumScreen
+import app.yumadesktop.ui.items.blockChoices
+import app.yumadesktop.ui.items.linkChoice
+import app.yumadesktop.ui.items.pageChoices
+import app.yumadesktop.ui.items.playlistChoice
+import app.yumadesktop.ui.items.queueChoices
 import app.yumadesktop.ui.theme.LocalYumaColors
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-
-/** A song with a long list of artists does not fill the menu with them. */
-private const val MAX_BLOCK_ACTIONS = 3
 
 /** The saved music, for the hearts and menus. Null where there is none (some tests). */
 val LocalLibrary = staticCompositionLocalOf<Library?> { null }
@@ -75,44 +76,37 @@ fun YumaMenu(
 
 /**
  * The right-click menu of a song, wherever it is listed. [extra] adds what only makes sense in
- * that list (remove from history, from this playlist, …).
+ * that list (remove from history, from this playlist, …). The queue itself offers its own
+ * queue choices, so it turns [queueActions] off.
  */
 @Composable
 fun SongMenu(
     track: Track,
     extra: List<MenuAction> = emptyList(),
+    queueActions: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val library = LocalLibrary.current
-    if (library == null) {
-        if (extra.isEmpty()) content() else YumaMenu({ extra }, content)
-        return
-    }
-    val dialogs = LocalLibraryDialogs.current
-    val liked = isLiked(track.id)
-    val likeLabel = stringResource(if (liked) Res.string.action_remove_like else Res.string.action_like)
-    val addLabel = stringResource(Res.string.add_to_playlist)
-    val pinning = pinLabel(SpeedDialPin(SpeedDialPinType.SONG, track.id))
-    // Only an artist with an id can be blocked, as on Android.
-    val blockable =
-        track.artistList
-            .filter { !it.id.isNullOrBlank() && it.name.isNotBlank() }
-            .take(MAX_BLOCK_ACTIONS)
-            .map { it to stringResource(Res.string.desktop_block_named, it.name) }
-    YumaMenu(
-        actions = {
-            buildList {
-                add(MenuAction(likeLabel) { library.likes.toggle(track) })
-                if (dialogs != null) add(MenuAction(addLabel) { dialogs.addToPlaylist = track })
-                add(MenuAction(pinning) { library.speedDial.toggle(track) })
-                addAll(extra)
-                for ((artist, label) in blockable) {
-                    add(MenuAction(label) { library.artistBlocks.block(artist.id!!, artist.name) })
-                }
-            }
-        },
-        content = content,
-    )
+    val queued = if (queueActions) queueChoices({ listOf(track) }) else emptyList()
+    val adding = playlistChoice { listOf(track) }
+    val liking =
+        if (library == null) {
+            emptyList()
+        } else {
+            val label = stringResource(if (isLiked(track.id)) Res.string.action_remove_like else Res.string.action_like)
+            listOf(MenuAction(label) { library.likes.toggle(track) })
+        }
+    val pages = pageChoices(track.artistList, track.albumScreen())
+    val link = linkChoice("https://music.youtube.com/watch?v=${track.id}")
+    val pinning =
+        if (library == null) {
+            emptyList()
+        } else {
+            val label = pinLabel(SpeedDialPin(SpeedDialPinType.SONG, track.id))
+            listOf(MenuAction(label) { library.speedDial.toggle(track) })
+        }
+    val actions = queued + adding + liking + pages + link + pinning + extra + blockChoices(track.artistList)
+    if (actions.isEmpty()) content() else YumaMenu({ actions }, content)
 }
 
 @Composable

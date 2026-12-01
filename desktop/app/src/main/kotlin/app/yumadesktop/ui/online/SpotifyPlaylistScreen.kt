@@ -40,6 +40,7 @@ import app.yumadesktop.resources.shuffle
 import app.yumadesktop.search.formatDuration
 import app.yumadesktop.spotify.SpotifyMatcher
 import app.yumadesktop.spotify.SpotifySong
+import app.yumadesktop.ui.items.SpotifySongMenu
 import app.yumadesktop.ui.items.LocalOnline
 import app.yumadesktop.ui.items.OnlinePage
 import app.yumadesktop.ui.items.PageButton
@@ -139,22 +140,24 @@ private fun SpotifySongs(
         }
         items(songs.size, key = { "$it-${songs[it].id}" }) { index ->
             val song = songs[index]
-            YdsListItem(
-                title = song.title,
-                subtitle = listOfNotNull(song.artists.joinToString().takeIf { it.isNotBlank() }, song.album).joinToString(" • "),
-                modifier = Modifier.fillMaxWidth().testTag("spotify-song"),
-                onClick = if (canPlay) ({ play(songs.drop(index)) }) else null,
-                thumbnail = {
-                    Box(Modifier.height(48.dp), contentAlignment = Alignment.Center) {
-                        Cover(song.imageUrl, 48.dp, placeholder = Res.drawable.music_note)
-                    }
-                },
-                trailing = {
-                    if (song.durationMs > 0) {
-                        Text(formatDuration(song.durationMs / 1000), style = MaterialTheme.typography.labelSmall, color = secondary)
-                    }
-                },
-            )
+            SpotifySongMenu(song) {
+                YdsListItem(
+                    title = song.title,
+                    subtitle = listOfNotNull(song.artists.joinToString().takeIf { it.isNotBlank() }, song.album).joinToString(" • "),
+                    modifier = Modifier.fillMaxWidth().testTag("spotify-song"),
+                    onClick = if (canPlay) ({ play(songs.drop(index)) }) else null,
+                    thumbnail = {
+                        Box(Modifier.height(48.dp), contentAlignment = Alignment.Center) {
+                            Cover(song.imageUrl, 48.dp, placeholder = Res.drawable.music_note)
+                        }
+                    },
+                    trailing = {
+                        if (song.durationMs > 0) {
+                            Text(formatDuration(song.durationMs / 1000), style = MaterialTheme.typography.labelSmall, color = secondary)
+                        }
+                    },
+                )
+            }
         }
     }
 }

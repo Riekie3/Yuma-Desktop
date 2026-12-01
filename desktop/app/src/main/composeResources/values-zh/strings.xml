@@ -109,4 +109,9 @@
     <string name="link_copied">链接已复制到剪贴板</string>
     <string name="other_versions">其他版本</string>
     <string name="more">更多</string>
+    <string name="add_to_queue">添加到队列</string>
+    <string name="view_artist">查看艺术家</string>
+    <string name="view_album">查看专辑</string>
+    <string name="add_to_library">添加到库中</string>
+    <string name="remove_from_library">从库中移除</string>
 </resources>

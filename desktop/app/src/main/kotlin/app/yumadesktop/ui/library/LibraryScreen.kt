@@ -41,8 +41,6 @@ import app.yumadesktop.data.constants.ArtistSortType
 import app.yumadesktop.data.constants.PlaylistSortType
 import app.yumadesktop.data.constants.SongSortType
 import app.yumadesktop.library.SongFilter
-import app.yumadesktop.library.SpeedDialPin
-import app.yumadesktop.library.SpeedDialPinType
 import app.yumadesktop.library.toTrack
 import app.yumadesktop.player.Track
 import app.yumadesktop.resources.Res
@@ -82,6 +80,8 @@ import app.yumadesktop.settings.PlaylistSortTypeKey
 import app.yumadesktop.settings.SongFilterKey
 import app.yumadesktop.settings.SongSortDescendingKey
 import app.yumadesktop.settings.SongSortTypeKey
+import app.yumadesktop.ui.items.LibraryAlbumMenu
+import app.yumadesktop.ui.items.LocalItemMenu
 import app.yumadesktop.ui.shell.Screen
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -266,7 +266,7 @@ private fun Albums(onOpen: (Screen) -> Unit) {
     }
     ListWithScrollbar("album-list", remember(sort) { LazyListState() }) {
         items(saved, key = { it.id }) { album ->
-            PinMenu(SpeedDialPin(SpeedDialPinType.ALBUM, album.id)) {
+            LibraryAlbumMenu(album) {
                 CollectionRow(
                     title = album.title,
                     detail = stringResource(Res.string.desktop_song_count, album.songCount),
@@ -306,7 +306,7 @@ private fun Artists(onOpen: (Screen) -> Unit) {
     }
     ListWithScrollbar("artist-list", remember(sort) { LazyListState() }) {
         items(saved, key = { it.id }) { artist ->
-            PinMenu(SpeedDialPin(SpeedDialPinType.ARTIST, artist.id)) {
+            LocalItemMenu(artist) {
                 CollectionRow(
                     title = artist.artist.name,
                     detail = stringResource(Res.string.desktop_song_count, artist.songCount),
@@ -378,7 +378,7 @@ private fun Playlists(onOpen: (Screen) -> Unit) {
     } else {
         ListWithScrollbar("library-list", remember(sort, filtering) { LazyListState() }) {
             items(saved, key = { it.id }) { playlist ->
-                PinMenu(SpeedDialPin(SpeedDialPinType.PLAYLIST, playlist.id)) {
+                LocalItemMenu(playlist) {
                     PlaylistRow(playlist) { onOpen(Screen.Playlist(playlist.id, playlist.playlist.name)) }
                 }
             }

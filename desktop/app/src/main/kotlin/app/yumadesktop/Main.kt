@@ -11,6 +11,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.ImageComposeScene
@@ -47,7 +48,9 @@ import app.yumadesktop.settings.SettingsStore
 import app.yumadesktop.sponsorblock.SponsorBlockSkipper
 import app.yumadesktop.sync.SyncController
 import app.yumadesktop.ui.history.HistoryScreen
+import app.yumadesktop.ui.items.LocalMenuHost
 import app.yumadesktop.ui.items.LocalNotices
+import app.yumadesktop.ui.items.MenuHost
 import app.yumadesktop.ui.items.LocalOnline
 import app.yumadesktop.ui.items.Online
 import app.yumadesktop.ui.online.OnlineScreens
@@ -155,6 +158,15 @@ fun AppContent(
 ) {
     // Outside the language switch, so that an open dialog's state outlives it.
     val dialogs = remember { LibraryDialogState() }
+    val menuWork = rememberCoroutineScope()
+    val menus =
+        remember(player, notices, navigator, shell) {
+            MenuHost(player, notices, menuWork) {
+                // A page opened from a menu in the full player must be seen.
+                shell.closePlayer()
+                navigator.navigate(it)
+            }
+        }
     InAppLanguage(theme.language) {
         val seed = themeSeed(theme, player)
         YumaTheme(theme, seed = seed) {
@@ -164,6 +176,7 @@ fun AppContent(
                 LocalShellState provides shell,
                 LocalOnline provides online,
                 LocalNotices provides notices,
+                LocalMenuHost provides menus,
             ) {
                 LibraryDialogs(dialogs)
                 AppShell(

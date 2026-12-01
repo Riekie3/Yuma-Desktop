@@ -136,4 +136,9 @@
     <string name="other_versions">Другие версии</string>
     <string name="see_all">Показать все</string>
     <string name="more">ещё</string>
+    <string name="add_to_queue">Добавить в конец очереди</string>
+    <string name="view_artist">Просмотреть исполнителя</string>
+    <string name="view_album">Просмотреть альбом</string>
+    <string name="add_to_library">Добавить в библиотеку</string>
+    <string name="remove_from_library">Удалить с библиотеки</string>
 </resources>

@@ -136,4 +136,9 @@
     <string name="other_versions">גרסאות אחרות</string>
     <string name="see_all">ראה הכל</string>
     <string name="more">עוד</string>
+    <string name="add_to_queue">הוסף לתור</string>
+    <string name="view_artist">הצגת אמן</string>
+    <string name="view_album">ראה אלבום</string>
+    <string name="add_to_library">הוסף לספרייה</string>
+    <string name="remove_from_library">הסר מהספרייה</string>
 </resources>

@@ -307,4 +307,15 @@
     <string name="desktop_loading_all">Reading the whole playlist…</string>
     <string name="desktop_spotify_matching">Songs are found on YouTube Music as the list plays.</string>
     <string name="desktop_spotify_no_match">None of these songs could be found on YouTube Music.</string>
+
+    <string name="add_to_queue">Add to queue</string>
+    <string name="view_artist">View artist</string>
+    <string name="view_album">View album</string>
+    <string name="add_to_library">Add to library</string>
+    <string name="remove_from_library">Remove from library</string>
+    <string name="desktop_unsubscribe">Unsubscribe</string>
+    <string name="desktop_view_named">View %1$s</string>
+    <string name="desktop_added_to_queue">Added to queue</string>
+    <string name="desktop_playing_next">Playing next</string>
+    <string name="desktop_songs_not_read">Could not read the songs. Check your connection and try again.</string>
 </resources>

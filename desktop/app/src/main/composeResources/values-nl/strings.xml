@@ -54,4 +54,9 @@
     <string name="other_versions">Andere versies</string>
     <string name="see_all">Alles bekijken</string>
     <string name="more">meer</string>
+    <string name="add_to_queue">Toevoegen aan wachtrij</string>
+    <string name="view_artist">Artiest bekijken</string>
+    <string name="view_album">Album bekijken</string>
+    <string name="add_to_library">Toevoegen aan bibliotheek</string>
+    <string name="remove_from_library">Verwijderen uit bibliotheek</string>
 </resources>

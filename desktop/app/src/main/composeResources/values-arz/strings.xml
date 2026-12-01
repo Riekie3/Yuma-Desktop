@@ -44,4 +44,9 @@
     <string name="radio">راديو</string>
     <string name="other_versions">اصدارات تانية</string>
     <string name="more">اكتر</string>
+    <string name="add_to_queue">ضيفه للدور</string>
+    <string name="view_artist">شوف المغني</string>
+    <string name="view_album">سوف الألبوم</string>
+    <string name="add_to_library">ضيف للمكتبة</string>
+    <string name="remove_from_library">شيل من المكتبة</string>
 </resources>

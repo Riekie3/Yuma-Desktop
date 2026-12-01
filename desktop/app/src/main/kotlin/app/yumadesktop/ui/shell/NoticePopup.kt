@@ -27,7 +27,10 @@ import app.yumadesktop.resources.desktop_artist_blocked
 import app.yumadesktop.resources.desktop_like_not_sent
 import app.yumadesktop.resources.desktop_save_not_sent
 import app.yumadesktop.resources.link_copied
+import app.yumadesktop.resources.desktop_added_to_queue
+import app.yumadesktop.resources.desktop_playing_next
 import app.yumadesktop.resources.desktop_playlist_not_changed
+import app.yumadesktop.resources.desktop_songs_not_read
 import app.yumadesktop.resources.desktop_save_failed
 import app.yumadesktop.resources.desktop_skipped_non_music
 import app.yumadesktop.resources.desktop_skipped_part
@@ -85,5 +88,8 @@ private fun Notice.text(): String =
         Notice.LikeNotSent -> stringResource(Res.string.desktop_like_not_sent)
         Notice.SaveNotSent -> stringResource(Res.string.desktop_save_not_sent)
         Notice.LinkCopied -> stringResource(Res.string.link_copied)
+        Notice.AddedToQueue -> stringResource(Res.string.desktop_added_to_queue)
+        Notice.PlayingNext -> stringResource(Res.string.desktop_playing_next)
+        Notice.SongsNotRead -> stringResource(Res.string.desktop_songs_not_read)
         is Notice.PlaylistNotChanged -> stringResource(Res.string.desktop_playlist_not_changed, playlist)
     }

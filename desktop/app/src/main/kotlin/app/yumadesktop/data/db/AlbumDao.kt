@@ -135,6 +135,9 @@ interface AlbumDao {
 
     @Transaction
     @SuppressWarnings(RoomWarnings.QUERY_MISMATCH)
+    @Query("SELECT id FROM album WHERE bookmarkedAt IS NOT NULL")
+    fun savedAlbumIds(): Flow<List<String>>
+
     @Query("SELECT * FROM album WHERE bookmarkedAt IS NOT NULL ORDER BY rowId")
     fun albumsLikedByCreateDateAsc(): Flow<List<Album>>
 

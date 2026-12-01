@@ -661,3 +661,12 @@ Gotchas for tasks 4.1/4.2:
 - Artist and album names lead to their pages.
 - Own layout, not a copy of Android's sheet player (swipes, mini-player morph, canvas videos are not part of it).
 - Esc is handled after the window's content, so menus and dialogs take it first. Checked in the real window with `-PsmokeKeys=true -PsmokeQuiet=true` (silent, off-screen).
+
+## Right-click menus (task 5.7)
+
+- One set of choices everywhere (`ui/items/Menus.kt`): play next, add to queue, add to playlist, like, view artist / album, copy link, pin to speed dial, block artist — each only where it means something.
+- "Like" is **Like** for songs, **Add to library** for albums and others' playlists, **Subscribe** for artists. Your own playlists and local playlists have no "like": they are in the library already.
+- Queuing a playlist reads all its pages first; queuing an online artist takes the songs the artist's page lists first. "Hide explicit/videos" and blocked artists apply.
+- Adding many songs to a synced playlist sends them to YouTube Music one by one and stops at the first refusal. Checked with a made-up account only.
+- Spotify songs are looked up on YouTube Music when a choice is made.
+- The queue's own menu keeps its "play next" (moves the entry) and has no "add to queue".

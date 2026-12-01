@@ -27,6 +27,12 @@ class LikesController(
             .stateIn(jobs.scope, SharingStarted.WhileSubscribed(STOP_AFTER_MS), emptySet())
     }
 
+    /** Likes the song; one that is liked already stays so. Returns at once. */
+    fun like(track: Track): Job =
+        jobs.launch("like ${track.id}") {
+            if (database.getSongById(track.id)?.song?.liked != true) toggle(track).join()
+        }
+
     /** Likes the song, or removes the like. Returns at once. */
     fun toggle(track: Track): Job =
         jobs.launch("save the like of ${track.id}") {

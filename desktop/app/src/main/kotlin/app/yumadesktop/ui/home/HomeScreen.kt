@@ -72,6 +72,8 @@ import app.yumadesktop.resources.similar_to
 import app.yumadesktop.resources.speed_dial
 import app.yumadesktop.resources.sync
 import app.yumadesktop.resources.your_youtube_playlists
+import app.yumadesktop.ui.items.LibraryAlbumMenu
+import app.yumadesktop.ui.items.LocalItemMenu
 import app.yumadesktop.ui.items.LocalItemCard
 import app.yumadesktop.ui.items.LocalPageActions
 import app.yumadesktop.ui.items.PageActions
@@ -81,8 +83,6 @@ import app.yumadesktop.ui.items.YtItemCard
 import app.yumadesktop.ui.items.screen
 import app.yumadesktop.ui.library.EmptyList
 import app.yumadesktop.ui.library.LocalLibrary
-import app.yumadesktop.ui.library.PinMenu
-import app.yumadesktop.ui.library.SongMenu
 import app.yumadesktop.ui.library.TrackRow
 import app.yumadesktop.ui.shell.Screen
 import app.yumadesktop.ui.yds.ChipsRow
@@ -424,12 +424,12 @@ private fun SpeedDialEntry(
                 actions.play?.invoke(songs, songs.indexOfFirst { it.id == track.id })
                 Unit
             }
-            SongMenu(track) {
+            LocalItemMenu(item.song) {
                 SpeedDialTile(track.title, track.artists, track.thumbnailUrl, Res.drawable.music_note, play, play)
             }
         }
         is SpeedDialItem.OfAlbum ->
-            PinMenu(item.pin) {
+            LibraryAlbumMenu(item.album) {
                 val album = item.album
                 SpeedDialTile(
                     album.title,
@@ -440,7 +440,7 @@ private fun SpeedDialEntry(
                 )
             }
         is SpeedDialItem.OfArtist ->
-            PinMenu(item.pin) {
+            LocalItemMenu(item.artist) {
                 val artist = item.artist
                 SpeedDialTile(
                     artist.artist.name,
@@ -452,7 +452,7 @@ private fun SpeedDialEntry(
                 )
             }
         is SpeedDialItem.OfPlaylist ->
-            PinMenu(item.pin) {
+            LocalItemMenu(item.playlist) {
                 val playlist = item.playlist
                 SpeedDialTile(
                     playlist.playlist.name,

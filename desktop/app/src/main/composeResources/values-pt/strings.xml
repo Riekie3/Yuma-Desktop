@@ -138,4 +138,9 @@
     <string name="other_versions">Outras versões</string>
     <string name="see_all">Ver tudo</string>
     <string name="more">mais</string>
+    <string name="add_to_queue">Adicionar à fila</string>
+    <string name="view_artist">Ver artista</string>
+    <string name="view_album">Ver álbum</string>
+    <string name="add_to_library">Adicionar à biblioteca</string>
+    <string name="remove_from_library">Remover da biblioteca</string>
 </resources>

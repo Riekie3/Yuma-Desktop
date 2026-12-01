@@ -156,6 +156,7 @@ internal fun QueueList(player: PlayerController) {
                             if (!current) add(MenuAction(playNextLabel) { player.queue.moveToNext(entry.key) })
                             add(MenuAction(removeLabel) { player.remove(entry.key) })
                         },
+                        queueActions = false,
                     ) {
                         QueueRow(
                             entry = entry,

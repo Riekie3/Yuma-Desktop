@@ -90,4 +90,9 @@
     <string name="other_versions">Ostatné verzie</string>
     <string name="see_all">Zobraziť všetko</string>
     <string name="more">Viac</string>
+    <string name="add_to_queue">Pridať do fronty</string>
+    <string name="view_artist">Zobraziť umelca</string>
+    <string name="view_album">Zobraziť album</string>
+    <string name="add_to_library">Pridať do knižnice</string>
+    <string name="remove_from_library">Odstrániť z knižnice</string>
 </resources>

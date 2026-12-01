@@ -127,6 +127,19 @@ private suspend fun OnlineApi.allSongs(data: PlaylistData): List<SongItem> {
     return all.songs
 }
 
+/** A playlist read to its end (the pages and the right-click menu share this). */
+internal suspend fun OnlineApi.wholePlaylist(playlistId: String): PlaylistData {
+    val data = firstPart(playlistId)
+    return data.copy(songs = allSongs(data), continuation = null)
+}
+
+/** A playlist with its first songs. */
+private suspend fun OnlineApi.firstPart(playlistId: String): PlaylistData {
+    val page = playlist(playlistId)
+    val next = nextPage(page.playlist, page.songs.size, page.songsContinuation ?: page.continuation)
+    return PlaylistData(page.playlist, page.songs, next)
+}
+
 /** The songs in parts, for playing: what is read already, then each further page. */
 private fun OnlineApi.parts(
     data: PlaylistData,
@@ -146,14 +159,9 @@ private fun OnlineApi.parts(
 @Composable
 fun OnlinePlaylistScreen(playlistId: String) {
     val online = LocalOnline.current ?: return
-    OnlinePage(
-        "playlist:$playlistId",
-        { api ->
-            val page = api.playlist(playlistId)
-            val next = nextPage(page.playlist, page.songs.size, page.songsContinuation ?: page.continuation)
-            PlaylistData(page.playlist, page.songs, next)
-        },
-    ) { data, loader -> PlaylistContent(online.api, data, loader) }
+    OnlinePage("playlist:$playlistId", { it.firstPart(playlistId) }) { data, loader ->
+        PlaylistContent(online.api, data, loader)
+    }
 }
 
 @Composable

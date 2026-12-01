@@ -88,4 +88,9 @@
     <string name="link_copied">Link on kopeeritud lõikelauale</string>
     <string name="other_versions">Muud versioonid</string>
     <string name="more">veel</string>
+    <string name="add_to_queue">Lisa esitusjärjekorda</string>
+    <string name="view_artist">Vaata esitajat</string>
+    <string name="view_album">Vaata albumit</string>
+    <string name="add_to_library">Lisa muusikakogusse</string>
+    <string name="remove_from_library">Eemalda muusikakogust</string>
 </resources>

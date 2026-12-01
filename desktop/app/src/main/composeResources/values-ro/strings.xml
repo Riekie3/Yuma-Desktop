@@ -52,4 +52,9 @@
     <string name="other_versions">Alte versiuni</string>
     <string name="see_all">Vezi tot</string>
     <string name="more">mai multe</string>
+    <string name="add_to_queue">Adaugă în coadă</string>
+    <string name="view_artist">Vizualizează artistul</string>
+    <string name="view_album">Visualizează albumul</string>
+    <string name="add_to_library">Adaugă în librărie</string>
+    <string name="remove_from_library">Elimină din librărie</string>
 </resources>

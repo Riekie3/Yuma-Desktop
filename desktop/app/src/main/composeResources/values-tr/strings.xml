@@ -114,4 +114,9 @@
     <string name="other_versions">Diğer sürümler</string>
     <string name="see_all">Tümünü gör</string>
     <string name="more">daha fazla</string>
+    <string name="add_to_queue">Kuyruğa ekle</string>
+    <string name="view_artist">Sanatçıyı görüntüle</string>
+    <string name="view_album">Albümü görüntüle</string>
+    <string name="add_to_library">Kitaplığa ekle</string>
+    <string name="remove_from_library">Kitaplıktan kaldır</string>
 </resources>

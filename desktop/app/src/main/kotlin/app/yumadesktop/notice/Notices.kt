@@ -46,6 +46,15 @@ sealed interface Notice {
     /** A saved album or subscription is saved here, but YouTube Music did not get it. */
     data object SaveNotSent : Notice
 
+    /** Songs chosen from a menu went to the end of the queue. */
+    data object AddedToQueue : Notice
+
+    /** Songs chosen from a menu play after the current one. */
+    data object PlayingNext : Notice
+
+    /** The songs behind a menu choice could not be read. */
+    data object SongsNotRead : Notice
+
     /** A link was put on the clipboard. */
     data object LinkCopied : Notice
 

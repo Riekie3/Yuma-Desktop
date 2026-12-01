@@ -66,8 +66,8 @@ import org.jetbrains.compose.resources.stringResource
 /** Dialogs a right-click menu opens: the menu is gone by then, so the window holds them. */
 @Stable
 class LibraryDialogState {
-    /** The song being added to a playlist, while that dialog is open. */
-    var addToPlaylist by mutableStateOf<Track?>(null)
+    /** The songs being added to a playlist, while that dialog is open. */
+    var addToPlaylist by mutableStateOf<List<Track>?>(null)
 }
 
 val LocalLibraryDialogs = staticCompositionLocalOf<LibraryDialogState?> { null }
@@ -75,8 +75,8 @@ val LocalLibraryDialogs = staticCompositionLocalOf<LibraryDialogState?> { null }
 /** Draws whatever [state] asks for. */
 @Composable
 fun LibraryDialogs(state: LibraryDialogState) {
-    state.addToPlaylist?.let { track ->
-        AddToPlaylistDialog(track, onDismiss = { state.addToPlaylist = null })
+    state.addToPlaylist?.let { tracks ->
+        AddToPlaylistDialog(tracks, onDismiss = { state.addToPlaylist = null })
     }
 }
 
@@ -153,14 +153,14 @@ fun CreatePlaylistDialog(
 /** Picks the playlist a song goes into, or makes a new one for it. */
 @Composable
 private fun AddToPlaylistDialog(
-    track: Track,
+    tracks: List<Track>,
     onDismiss: () -> Unit,
 ) {
     val library = LocalLibrary.current ?: return
     val playlists by remember(library) { library.playlists.editable }.collectAsState(emptyList())
     var creating by remember { mutableStateOf(false) }
     if (creating) {
-        CreatePlaylistDialog(listOf(track), onDismiss)
+        CreatePlaylistDialog(tracks, onDismiss)
         return
     }
     AlertDialog(
@@ -184,7 +184,7 @@ private fun AddToPlaylistDialog(
                             detail = stringResource(Res.string.desktop_song_count, playlist.songCount),
                             testTag = "add-to-playlist-row",
                             onClick = {
-                                library.playlists.add(playlist.id, track)
+                                library.playlists.add(playlist.id, tracks)
                                 onDismiss()
                             },
                         )
