@@ -71,6 +71,10 @@ import app.yumadesktop.ui.settings.SettingsScreen
 import app.yumadesktop.ui.settings.SignInWindow
 import app.yumadesktop.ui.shell.AppShell
 import app.yumadesktop.ui.shell.LocalShellState
+import app.yumadesktop.news.NewsController
+import app.yumadesktop.ui.news.LocalNews
+import app.yumadesktop.ui.news.NewsArticleScreen
+import app.yumadesktop.ui.news.NewsScreen
 import app.yumadesktop.ui.shell.Navigator
 import app.yumadesktop.ui.shell.PlaceholderScreen
 import app.yumadesktop.ui.shell.Screen
@@ -156,6 +160,7 @@ fun AppContent(
     sync: SyncController? = null,
     home: HomeController? = null,
     online: Online? = null,
+    news: NewsController? = null,
 ) {
     // Outside the language switch, so that an open dialog's state outlives it.
     val dialogs = remember { LibraryDialogState() }
@@ -176,6 +181,7 @@ fun AppContent(
                 LocalLibraryDialogs provides dialogs,
                 LocalShellState provides shell,
                 LocalOnline provides online,
+                LocalNews provides news,
                 LocalNotices provides notices,
                 LocalMenuHost provides menus,
             ) {
@@ -222,6 +228,9 @@ fun AppContent(
                             Playing(player) { id, play ->
                                 PlaylistScreen(screen.id, id, play, onDeleted = { navigator.back() })
                             }
+                        screen == Screen.News && news != null ->
+                            NewsScreen { navigator.navigate(Screen.NewsArticle(it.id, it.title)) }
+                        screen is Screen.NewsArticle && news != null -> NewsArticleScreen(screen.id)
                         screen == Screen.Settings && settings != null -> SettingsScreen(settings, youTube, signIn, sync)
                         online != null && screen.isOnline ->
                             Playing(player) { id, play -> OnlineScreens(screen, id, play, navigator::navigate) }
@@ -332,6 +341,7 @@ private fun screenNamed(name: String): Screen? =
         "explore" -> Screen.Explore
         "newreleases" -> Screen.NewReleases
         "charts" -> Screen.Charts
+        "news" -> Screen.News
         else -> null
     }
 
@@ -370,6 +380,7 @@ fun main() {
     val youTube = koin.get<YouTubeSession>()
     val home = koin.get<HomeController>() // fetches only once the Home page shows
     val online = koin.get<Online>()
+    val news = koin.get<NewsController>() // asks once the sidebar shows
     // Connect to YouTube Music in the background so the first search is quick.
     CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
         runCatching { youTube.prepare() }
@@ -389,7 +400,9 @@ fun main() {
         ) {
             window.minimumSize = java.awt.Dimension(900, 600)
             val theme by remember { settings.themeSettings }.collectAsState(initialTheme)
-            AppContent(theme, navigator, search, player, shell, settings, notices, sleepTimer, library, youTube, signIn, sync, home, online)
+            AppContent(
+                theme, navigator, search, player, shell, settings, notices, sleepTimer, library, youTube, signIn, sync, home, online, news,
+            )
             signIn?.let { controller ->
                 val browser by controller.browser.collectAsState()
                 val service by controller.service.collectAsState()

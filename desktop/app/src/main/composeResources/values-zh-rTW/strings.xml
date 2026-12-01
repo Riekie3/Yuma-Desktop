@@ -136,4 +136,15 @@
     <string name="charts">圖表</string>
     <string name="mood_and_genres">曲風與情境</string>
     <string name="top_music_videos">熱門音樂影片</string>
+    <string name="news">開發者動態</string>
+    <string name="news_empty_title">尚無內容</string>
+    <string name="news_empty_desc">目前沒有公告，請稍後再來查看。</string>
+    <string name="news_error_title">無法載入新聞</string>
+    <string name="news_error_desc">請檢查您的網路連線，並再試一次。</string>
+    <string name="news_retry">重試</string>
+    <string name="news_search_placeholder">搜尋新聞…</string>
+    <string name="news_no_results_title">沒有符合的文章</string>
+    <string name="news_no_results_desc">嘗試使用其他關鍵字。</string>
+    <string name="news_important_badge">重要</string>
+    <string name="news_author_on_date">%1$s · %2$s</string>
 </resources>

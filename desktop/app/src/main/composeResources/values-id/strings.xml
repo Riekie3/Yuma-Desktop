@@ -164,4 +164,15 @@
     <string name="new_releases">Rilis baru</string>
     <string name="singles">Single</string>
     <string name="top_music_videos">Video musik teratas</string>
+    <string name="news">Berita dari developer</string>
+    <string name="news_empty_title">Belum ada apa pun di sini</string>
+    <string name="news_empty_desc">Belum ada pengumuman saat ini. Periksa lagi nanti.</string>
+    <string name="news_error_title">Tidak dapat memuat berita</string>
+    <string name="news_error_desc">Periksa koneksi internet Anda dan coba lagi.</string>
+    <string name="news_retry">Coba lagi</string>
+    <string name="news_search_placeholder">Telusuri berita…</string>
+    <string name="news_no_results_title">Tidak ada artikel yang cocok</string>
+    <string name="news_no_results_desc">Coba kata kunci penelusuran yang berbeda.</string>
+    <string name="news_important_badge">Penting</string>
+    <string name="news_author_on_date">%1$s · %2$s</string>
 </resources>

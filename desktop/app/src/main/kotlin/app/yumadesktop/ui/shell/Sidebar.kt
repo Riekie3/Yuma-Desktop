@@ -47,6 +47,12 @@ import app.yumadesktop.resources.desktop_no_pinned_playlists
 import app.yumadesktop.resources.desktop_pinned_playlists
 import app.yumadesktop.resources.explore
 import app.yumadesktop.resources.shortcut_explore
+import app.yumadesktop.ui.news.LocalNews
+import app.yumadesktop.resources.newspaper
+import app.yumadesktop.resources.desktop_news
+import androidx.compose.runtime.collectAsState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Box
 import app.yumadesktop.resources.home
 import app.yumadesktop.resources.ic_home
 import app.yumadesktop.resources.ic_home_outline
@@ -124,6 +130,19 @@ fun Sidebar(
                 testTag = "nav-history",
                 onClick = { onSelect(Screen.History) },
             )
+            val news = LocalNews.current
+            if (news != null) {
+                val unread by remember(news) { news.unread }.collectAsState(false)
+                SidebarItem(
+                    label = stringResource(Res.string.desktop_news),
+                    icon = Res.drawable.newspaper,
+                    selected = current == Screen.News || current is Screen.NewsArticle,
+                    collapsed = collapsed,
+                    testTag = "nav-news",
+                    badge = unread,
+                    onClick = { onSelect(Screen.News) },
+                )
+            }
             SidebarItem(
                 label = stringResource(Res.string.settings),
                 icon = if (current == Screen.Settings) Res.drawable.ic_settings else Res.drawable.ic_settings_outline,
@@ -177,6 +196,8 @@ private fun SidebarItem(
     collapsed: Boolean,
     testTag: String,
     onClick: () -> Unit,
+    /** A dot on the icon: there is something new. */
+    badge: Boolean = false,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
@@ -205,12 +226,24 @@ private fun SidebarItem(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = if (collapsed) Arrangement.Center else Arrangement.Start,
         ) {
-            Icon(
-                painter = painterResource(icon),
-                contentDescription = if (collapsed) label else null,
-                tint = content,
-                modifier = Modifier.size(22.dp),
-            )
+            Box {
+                Icon(
+                    painter = painterResource(icon),
+                    contentDescription = if (collapsed) label else null,
+                    tint = content,
+                    modifier = Modifier.size(22.dp),
+                )
+                if (badge) {
+                    Box(
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .size(9.dp)
+                            .clip(CircleShape)
+                            .background(colors.error)
+                            .testTag("$testTag-badge"),
+                    )
+                }
+            }
             if (!collapsed) {
                 Spacer(Modifier.width(14.dp))
                 Text(

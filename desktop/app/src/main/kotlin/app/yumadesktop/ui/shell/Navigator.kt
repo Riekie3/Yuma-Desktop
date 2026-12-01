@@ -46,6 +46,18 @@ sealed interface Screen {
         override val key = "charts"
     }
 
+    /** The announcements of the app's makers. */
+    data object News : Screen {
+        override val key = "news"
+    }
+
+    data class NewsArticle(
+        val id: String,
+        val title: String,
+    ) : Screen {
+        override val key = "news-article-$id"
+    }
+
     /** The library's songs of one album. */
     data class LibraryAlbum(
         val id: String,

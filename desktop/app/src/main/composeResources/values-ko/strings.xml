@@ -159,4 +159,15 @@
     <string name="new_releases">최신 음악 / 신보</string>
     <string name="singles">싱글 음반</string>
     <string name="top_music_videos">인기 뮤직비디오</string>
+    <string name="news">개발자 공지사항</string>
+    <string name="news_empty_title">공지사항이 아직 없습니다.</string>
+    <string name="news_empty_desc">현재 공지사항이 없습니다. 나중에 다시 확인해 보세요.</string>
+    <string name="news_error_title">공지사항을 로드할 수 없습니다.</string>
+    <string name="news_error_desc">인터넷 연결 상태를 확인하고 다시 시도해 주세요.</string>
+    <string name="news_retry">재시도</string>
+    <string name="news_search_placeholder">공지사항 검색…</string>
+    <string name="news_no_results_title">일치하는 항목 없음</string>
+    <string name="news_no_results_desc">다른 검색어를 사용해 보세요.</string>
+    <string name="news_important_badge">중요</string>
+    <string name="news_author_on_date">%1$s · %2$s</string>
 </resources>

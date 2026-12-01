@@ -13,6 +13,7 @@ package app.yumadesktop.settings
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 
@@ -102,3 +103,6 @@ val DesktopSearchHistoryKey = stringPreferencesKey("desktopSearchHistory")
  */
 val WebClientPoTokenEnabledKey = booleanPreferencesKey("webClientPoTokenEnabled")
 val UseVisitorDataKey = booleanPreferencesKey("useVisitorData")
+
+/** Date of the newest announcement looked at (task 5.10), as Android names it. */
+val NewsLastReadKey = longPreferencesKey("news_last_read_timestamp")

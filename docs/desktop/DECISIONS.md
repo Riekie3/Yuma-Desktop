@@ -687,3 +687,11 @@ Gotchas for tasks 4.1/4.2:
 - New releases list the artists you follow first, then the ones you play most. Tabs: All, Albums, Singles, EP.
 - Charts, moods and releases follow the country YouTube Music sees (Malaysia in the check).
 - "More" links of Home rows and moods open the generic browse page, which no longer is a placeholder.
+
+## News (task 5.10)
+
+- The same public feed the Android app reads (files of `MuwMx/yuma_news` on GitHub). These are upstream's announcements, so they talk about the Android app.
+- The sidebar asks for the list once per start, for the unread dot; nothing is sent along.
+- Opening the list marks everything read.
+- A small Markdown reader of our own instead of a library: headings, lists, bold, italic, code, links and pictures. Tables and HTML show as written. Only `http(s)` addresses become links or pictures.
+- Animated pictures show their first frame.

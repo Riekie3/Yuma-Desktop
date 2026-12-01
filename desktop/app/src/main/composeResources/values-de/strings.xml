@@ -154,4 +154,15 @@
     <string name="new_releases">Neue Veröffentlichungen</string>
     <string name="singles">Singles</string>
     <string name="top_music_videos">Top-Musikvideos</string>
+    <string name="news">Neuigkeiten von den Entwickelern</string>
+    <string name="news_empty_title">Noch nichts hier</string>
+    <string name="news_empty_desc">Derzeit gibt es keine Ankündigungen. Schaue bald wieder vorbei.</string>
+    <string name="news_error_title">Neuigkeiten konnten nicht geladen werden</string>
+    <string name="news_error_desc">Prüfen deine Internetverbindung und versuche es erneut.</string>
+    <string name="news_retry">Erneut versuchen</string>
+    <string name="news_search_placeholder">Neuigkeiten suchen…</string>
+    <string name="news_no_results_title">Keine passenden Artikel</string>
+    <string name="news_no_results_desc">Versuch einen anderen Suchbegriff.</string>
+    <string name="news_important_badge">Wichtig</string>
+    <string name="news_author_on_date">%1$s · %2$s</string>
 </resources>

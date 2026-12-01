@@ -159,4 +159,15 @@
     <string name="new_releases">Bản phát hành mới</string>
     <string name="singles">Đĩa đơn</string>
     <string name="top_music_videos">Video âm nhạc hàng đầu</string>
+    <string name="news">Tin tức từ Nhà phát triển</string>
+    <string name="news_empty_title">Chưa có gì ở đây</string>
+    <string name="news_empty_desc">Hiện không có thông báo nào. Hãy quay lại sau.</string>
+    <string name="news_error_title">Không thể tải tin tức</string>
+    <string name="news_error_desc">Kiểm tra kết nối internet của bạn và thử lại.</string>
+    <string name="news_retry">Thử lại</string>
+    <string name="news_search_placeholder">Tìm kiếm tin tức…</string>
+    <string name="news_no_results_title">Không có bài viết phù hợp</string>
+    <string name="news_no_results_desc">Hãy thử một cụm từ tìm kiếm khác.</string>
+    <string name="news_important_badge">Quan trọng</string>
+    <string name="news_author_on_date">%1$s · %2$s</string>
 </resources>

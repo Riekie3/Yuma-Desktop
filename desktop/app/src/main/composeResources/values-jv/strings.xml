@@ -153,4 +153,15 @@
     <string name="new_releases">Rilisan Anyar</string>
     <string name="singles">Single</string>
     <string name="top_music_videos">Video musik teratas</string>
+    <string name="news">Berita Dari Pengembang</string>
+    <string name="news_empty_title">Durung ana apa pun di sini</string>
+    <string name="news_empty_desc">Ora ana pengumuman saat ini. Segera periksa kembali.</string>
+    <string name="news_error_title">Ora bisa memuat berita</string>
+    <string name="news_error_desc">Periksa koneksi internet Kowe dan coba lagi.</string>
+    <string name="news_retry">Jajal maneh</string>
+    <string name="news_search_placeholder">Golek berita…</string>
+    <string name="news_no_results_title">Ora ana artikel yang cocok</string>
+    <string name="news_no_results_desc">Coba istilah pencarian lain.</string>
+    <string name="news_important_badge">Penting</string>
+    <string name="news_author_on_date">%1$s · %2$s</string>
 </resources>

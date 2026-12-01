@@ -159,4 +159,15 @@
     <string name="new_releases">Lançamentos</string>
     <string name="singles">Singles</string>
     <string name="top_music_videos">Principais videoclipes</string>
+    <string name="news">Notícias dos desenvolvedores</string>
+    <string name="news_empty_title">Nada aqui ainda</string>
+    <string name="news_empty_desc">Nenhum anúncio no momento. Verifique novamente em breve.</string>
+    <string name="news_error_title">Não foi possível carregar notícias</string>
+    <string name="news_error_desc">Verifique sua conexão com a internet e tente novamente.</string>
+    <string name="news_retry">Tentar novamente</string>
+    <string name="news_search_placeholder">Pesquisar notícias…</string>
+    <string name="news_no_results_title">Nenhum artigo correspondente</string>
+    <string name="news_no_results_desc">Tente um termo de pesquisa diferente.</string>
+    <string name="news_important_badge">Importante</string>
+    <string name="news_author_on_date">%1$s · %2$s</string>
 </resources>

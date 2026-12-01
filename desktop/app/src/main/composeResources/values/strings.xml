@@ -346,4 +346,17 @@
     <string name="new_releases">New releases</string>
     <string name="singles">Singles</string>
     <string name="top_music_videos">Top music videos</string>
+
+    <string name="news">News From Developers</string>
+    <string name="news_empty_title">Nothing here yet</string>
+    <string name="news_empty_desc">No announcements at the moment. Check back soon.</string>
+    <string name="news_error_title">Couldn't load news</string>
+    <string name="news_error_desc">Check your internet connection and try again.</string>
+    <string name="news_retry">Retry</string>
+    <string name="news_search_placeholder">Search news…</string>
+    <string name="news_no_results_title">No matching articles</string>
+    <string name="news_no_results_desc">Try a different search term.</string>
+    <string name="news_important_badge">Important</string>
+    <string name="news_author_on_date">%1$s · %2$s</string>
+    <string name="desktop_news">News</string>
 </resources>

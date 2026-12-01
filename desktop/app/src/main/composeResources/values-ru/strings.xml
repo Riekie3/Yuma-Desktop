@@ -156,4 +156,15 @@
     <string name="charts">Чарты</string>
     <string name="mood_and_genres">Настроения и Жанры</string>
     <string name="top_music_videos">Топ музыкальных клипов</string>
+    <string name="news">Новости от разработчиков</string>
+    <string name="news_empty_title">Пока здесь ничего нет</string>
+    <string name="news_empty_desc">На данный момент объявлений нет. Загляните позже.</string>
+    <string name="news_error_title">Не удалось загрузить новости</string>
+    <string name="news_error_desc">Проверьте подключение к Интернету и попробуйте ещё раз.</string>
+    <string name="news_retry">Повторить попытку</string>
+    <string name="news_search_placeholder">Поиск новостей…</string>
+    <string name="news_no_results_title">Статей по этому запросу не найдено</string>
+    <string name="news_no_results_desc">Попробуйте ввести другой поисковый запрос.</string>
+    <string name="news_important_badge">Важно</string>
+    <string name="news_author_on_date">%1$s · %2$s</string>
 </resources>

@@ -57,6 +57,7 @@ import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.charts
 import app.yumadesktop.resources.explore
 import app.yumadesktop.resources.new_releases
+import app.yumadesktop.resources.news
 import app.yumadesktop.resources.arrow_back
 import app.yumadesktop.resources.back_button_desc
 import app.yumadesktop.resources.desktop_home_empty
@@ -347,6 +348,8 @@ private fun screenTitle(screen: Screen): String =
         Screen.Explore -> stringResource(Res.string.explore)
         Screen.NewReleases -> stringResource(Res.string.new_releases)
         Screen.Charts -> stringResource(Res.string.charts)
+        Screen.News -> stringResource(Res.string.news)
+        is Screen.NewsArticle -> screen.title
         is Screen.LibraryAlbum -> screen.title
         is Screen.LibraryArtist -> screen.name
         is Screen.Playlist -> playlistTitle(screen)
@@ -375,6 +378,7 @@ fun PlaceholderScreen(screen: Screen) {
         when (screen) {
             Screen.Home -> stringResource(Res.string.desktop_home_empty)
             Screen.Search, Screen.Settings, Screen.History, Screen.Explore, Screen.NewReleases, Screen.Charts -> ""
+            Screen.News, is Screen.NewsArticle -> ""
             is Screen.LibraryAlbum, is Screen.LibraryArtist, is Screen.AutoPlaylist -> ""
             Screen.Library -> stringResource(Res.string.desktop_library_empty)
             is Screen.Playlist -> stringResource(Res.string.desktop_playlist_empty)

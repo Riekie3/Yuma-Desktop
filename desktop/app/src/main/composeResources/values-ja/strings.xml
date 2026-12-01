@@ -163,4 +163,15 @@
     <string name="new_releases">新着リリース</string>
     <string name="singles">シングル</string>
     <string name="top_music_videos">トップ音楽動画</string>
+    <string name="news">開発者からのお知らせ</string>
+    <string name="news_empty_title">まだ何もない</string>
+    <string name="news_empty_desc">現在お知らせはない。あとで確認してね。</string>
+    <string name="news_error_title">お知らせを読み込めなかった</string>
+    <string name="news_error_desc">インターネット接続を確認してもう一度試してね。</string>
+    <string name="news_retry">再試行</string>
+    <string name="news_search_placeholder">お知らせを検索…</string>
+    <string name="news_no_results_title">一致する記事がない</string>
+    <string name="news_no_results_desc">別の検索語を試してね。</string>
+    <string name="news_important_badge">重要</string>
+    <string name="news_author_on_date">%1$s · %2$s</string>
 </resources>

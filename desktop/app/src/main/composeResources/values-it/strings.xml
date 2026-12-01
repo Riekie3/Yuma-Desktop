@@ -164,4 +164,15 @@
     <string name="new_releases">Nuove uscite</string>
     <string name="singles">Singoli</string>
     <string name="top_music_videos">I migliori video musicali</string>
+    <string name="news">Novità Dagli Sviluppatori</string>
+    <string name="news_empty_title">Ehi, qui non c'è nulla</string>
+    <string name="news_empty_desc">Nessun annuncio presente. Controlla più tardi.</string>
+    <string name="news_error_title">Impossibile caricare le novità</string>
+    <string name="news_error_desc">Controlla la tua connessione internet e riprova.</string>
+    <string name="news_retry">Riprova</string>
+    <string name="news_search_placeholder">Cerca news…</string>
+    <string name="news_no_results_title">Nessun articolo trovato</string>
+    <string name="news_no_results_desc">Prova un diverso termine di ricerca.</string>
+    <string name="news_important_badge">Importante</string>
+    <string name="news_author_on_date">%1$s · %2$s</string>
 </resources>

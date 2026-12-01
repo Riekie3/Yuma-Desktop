@@ -16,6 +16,9 @@ import app.yumadesktop.network.AppNetwork
 import app.yumadesktop.network.NetworkWatcher
 import app.yumadesktop.network.StreamRelay
 import app.yumadesktop.notice.Notices
+import app.yumadesktop.news.NewsController
+import app.yumadesktop.news.NewsApi
+import app.yumadesktop.news.GitHubNewsApi
 import app.yumadesktop.online.HomeController
 import app.yumadesktop.online.OnlineApi
 import app.yumadesktop.online.OnlinePages
@@ -203,6 +206,9 @@ private fun onlineModule() =
             }
         }
         single { Online(get(), get(), get(), get(), get()) }
+        // The announcements (task 5.10); nothing is asked until the sidebar or the page wants them.
+        single<NewsApi> { GitHubNewsApi(get<AppNetwork>().calls) }
+        single { NewsController(get(), get()) } withOptions { onClose { it?.close() } }
         single {
             val youTube = get<YouTubeSession>()
             HomeController(get(), get(), accountChanges = youTube.accountState)
