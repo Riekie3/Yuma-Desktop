@@ -161,6 +161,7 @@ class StatsTest {
         window {
             waitUntil("empty", 5_000) { count("empty-list") == 1 }
             click("stats-year-in-music")
+            waitUntil("Year in Music opens", 5_000) { navigator.current == Screen.YearInMusic }
             assertEquals(Screen.YearInMusic, navigator.current)
             waitUntil("empty year", 5_000) { count("empty-list") == 1 }
         }

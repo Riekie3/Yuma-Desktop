@@ -82,6 +82,7 @@ class SettingsUiTest {
         runDesktopComposeUiTest(width = 1100, height = 700) {
             setContent { AppContent(ThemeSettings(), navigator, settings = settings, notices = notices) }
             onNodeWithTag("nav-settings").performClick()
+            waitUntil("Settings opens", 5_000) { navigator.current == Screen.Settings }
             assertEquals(Screen.Settings, navigator.current)
             onNodeWithTag("screen-title").assertTextEquals("Settings")
             onNodeWithTag("settings-page-player").performClick()

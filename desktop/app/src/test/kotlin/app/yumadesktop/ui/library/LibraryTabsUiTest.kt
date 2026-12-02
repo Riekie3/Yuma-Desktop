@@ -277,6 +277,8 @@ class LibraryTabsUiTest {
             click("playlist-source-youtube")
             waitFor("sign-in-hint")
             click("sign-in-settings")
+            // The click is handled on the next frame: wait for the page, do not look at once.
+            waitUntil("Settings opens", 5_000) { navigator.current == Screen.Settings }
             assertEquals(Screen.Settings, navigator.current)
             runOnIdle { navigator.back() }
             click("playlist-source-all")
