@@ -1,3 +1,5 @@
+> **This fork, [Riekie3/Yuma-Desktop](https://github.com/Riekie3/Yuma-Desktop), adds an unofficial Windows desktop app: see [desktop/README.md](desktop/README.md) and the [Releases](https://github.com/Riekie3/Yuma-Desktop/releases). Not affiliated with YouTube, Google or Spotify. The rest of this page is the original Android app's README.**
+
 <div align="center">
 
 <img src="assets/yuma_logo.png" width="240" height="240" alt="YumaPlayer Icon" style="border-radius: 28px; box-shadow: 0 8px 24px rgba(0,0,0,0.3);" />

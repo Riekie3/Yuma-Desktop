@@ -288,8 +288,9 @@ General rule for every screen: copy the composable from `A/ui/screens/<name>/`, 
 - [x] **8.4 Release workflow** — GitHub Actions builds the installer on a `v*` tag and attaches it to a draft release.
   **Done check:** a test tag produces a draft release with the `.msi`/`.exe`.
   ↳ desktop-release.yml: v<version> tag builds tests + MSI + EXE and makes a DRAFT release with SHA256SUMS; trial tag ran green on GitHub (draft with .msi/.exe), wrong-version tag stopped early; test tags and draft deleted; also fixed a flaky sign-in test race seen on CI
-- [ ] **8.5 README + docs** — repo `README.md` section for desktop (or `desktop/README.md`): what it is, unofficial notice, download, SmartScreen "More info → Run anyway", building from source, credits, GPL-3.0.
+- [x] **8.5 README + docs** — repo `README.md` section for desktop (or `desktop/README.md`): what it is, unofficial notice, download, SmartScreen "More info → Run anyway", building from source, credits, GPL-3.0.
   **Done check:** owner reads and approves [Owner].
+  ↳ desktop/README.md (what it is, unofficial notice, download + SmartScreen, build from source, credits, GPL-3.0) + pointer note in root README
 - [ ] **8.6 Final checks** — performance check #3 (all §7 targets), fresh-install test, sign-in test, 1-hour playback soak (no memory growth > 50 MB).
   **Done check:** `PERFORMANCE.md` final table; all targets met or the owner accepts exceptions.
 - [ ] **8.7 Publish v1.0** [Owner] — the owner approves, then publish the release.
