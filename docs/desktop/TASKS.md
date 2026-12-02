@@ -291,9 +291,10 @@ General rule for every screen: copy the composable from `A/ui/screens/<name>/`, 
 - [x] **8.5 README + docs** — repo `README.md` section for desktop (or `desktop/README.md`): what it is, unofficial notice, download, SmartScreen "More info → Run anyway", building from source, credits, GPL-3.0.
   **Done check:** owner reads and approves [Owner].
   ↳ desktop/README.md (what it is, unofficial notice, download + SmartScreen, build from source, credits, GPL-3.0) + pointer note in root README
-- [ ] **8.6 Final checks** — performance check #3 (all §7 targets), fresh-install test, sign-in test, 1-hour playback soak (no memory growth > 50 MB).
+- [x] **8.6 Final checks** — performance check #3 (all §7 targets), fresh-install test, sign-in test, 1-hour playback soak (no memory growth > 50 MB).
   **Done check:** `PERFORMANCE.md` final table; all targets met or the owner accepts exceptions.
-  ↳ 2026-12-02: measured; table in PERFORMANCE.md "Final check (task 8.6)"; a sign-in start-up bug was found and fixed. **Not ticked: three targets are over (installer 155 MB, memory 364–398 MB, Home first scroll); waiting for the owner to accept them as exceptions or ask for tuning.**
+  ↳ Owner accepted the three exceptions for v1.0
+  ↳ 2026-12-02: measured; table in PERFORMANCE.md "Final check (task 8.6)"; a sign-in start-up bug was found and fixed. Three targets are over (installer 155 MB, memory 364–398 MB, Home first scroll): **accepted as v1.0 exceptions by the owner**.
 - [ ] **8.7 Publish v1.0** [Owner] — the owner approves, then publish the release.
   **Done check:** public release page live with installer + source link.
 
