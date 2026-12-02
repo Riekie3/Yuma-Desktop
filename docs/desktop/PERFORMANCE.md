@@ -10,6 +10,7 @@ Targets (DESKTOP-PLAN.md §7): installer ≤ 90 MB · RAM while playing ≤ 300 
 | 2026-12-01 | 4.2 | packaged app folder, PoToken check run | – | 481 MB highest, + 63 MB browser helpers ⚠️ | – | – | – | Only when tokens are made: the browser (Chromium) starts inside the app and stays until it closes. Songs that visionOS serves (normally all of them) do not start it. See DECISIONS.md "4.2" |
 | 2026-12-01 | 5.16 | packaged app folder, 0.3.0 + Java options | zip 151 MB (no installer yet) ⚠️ | 338–346 MB, short walk ⚠️ | 3.5 s (3.3–3.9 s, 7 runs) ⚠️ | 0.02–0.03% of the PC paused (before the options) ✅ | playlist smooth; first scroll of Home stutters (9% of the time under 60 fps) ⚠️ | Details in "Check #2" |
 | 2026-12-02 | 8.2 | release app folder (`createReleaseDistributable`: ProGuard, one jar), with the quick-start file | app folder 290 MB + 75 MB quick-start file (installer: 8.3) ⚠️ | – | **1.62 s (1.48–1.74 s, 7 runs)** ✅; first start before the file exists 2.77 s | – | – | Details in "Task 8.2". Full libmpv kept (owner) |
+| 2026-12-02 | 8.3 | installers of the release build (`packageReleaseMsi`, `packageReleaseExe`) | **MSI 154.8 MB, EXE 155.4 MB** ⚠️ (target 90 MB); installed 289 MB, 365 MB once the quick-start file exists | – | installed app: 1.37 s with the quick-start file (one run) | – | – | Full libmpv kept (owner, 8.2): libmpv 117 MB, runtime 79 MB, app 94 MB. See DECISIONS.md "8.3" |
 
 ## 2.14 — Performance check #1 (2026-11-30)
 
@@ -178,7 +179,7 @@ YouTube for less.
 2. **Memory, about 340 MB or more against 300 MB.** Run the full walk on the final build, and a
    longer session to see whether it keeps growing.
 3. **First scroll through Home stutters.**
-4. **Installer size** (Phase 8).
+4. **Installer size:** 155 MB against 90 MB (8.3). Smaller only with an audio-only libmpv and/or LZMA packing; see DECISIONS.md "8.3".
 
 ## Task 8.2 (2026-12-02)
 

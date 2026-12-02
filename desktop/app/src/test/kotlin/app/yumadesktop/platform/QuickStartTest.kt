@@ -25,11 +25,10 @@ class QuickStartTest {
         withLauncher: Boolean = true,
     ): QuickStart {
         val install = temp.newFolder("Yuma Desktop")
-        val appDir = File(install, "app").apply { mkdirs() }
-        val resources = File(appDir, "resources").apply { mkdirs() }
+        val resources = File(install, "app/resources").apply { mkdirs() }
         val list = File(resources, QuickStart.CLASS_LIST).apply { if (withList) writeText("java/lang/Object\n") }
         val launcher = File(install, "Yuma Desktop.exe").apply { if (withLauncher) writeText("") }
-        return QuickStart(appDir, launcher, list, "1.0.0", sharing)
+        return QuickStart(resources, launcher, list, "1.0.0", sharing)
     }
 
     @Test
@@ -60,17 +59,26 @@ class QuickStartTest {
             assertEquals("already tried for 1.0.0", quickStart.reasonToSkip())
 
             // A new version tries again.
-            val appDir = quickStart.archive.parentFile
+            val resources = quickStart.archive.parentFile
             val newer =
                 QuickStart(
-                    appDir,
-                    File(appDir.parentFile, "Yuma Desktop.exe"),
-                    File(appDir, "resources/${QuickStart.CLASS_LIST}"),
+                    resources,
+                    File(resources.parentFile.parentFile, "Yuma Desktop.exe"),
+                    File(resources, QuickStart.CLASS_LIST),
                     "1.0.1",
                     sharing = false,
                 )
             assertNull(newer.reasonToSkip())
         }
+
+    @Test
+    fun theEmptyFilesOfTheInstallerDoNotStopTheBuild() {
+        // The installer ships both files empty, so that Windows removes them on uninstall.
+        val quickStart = setUp()
+        quickStart.archive.writeText("")
+        File(quickStart.archive.parentFile, "yuma.jsa.tried").writeText("")
+        assertNull(quickStart.reasonToSkip())
+    }
 
     @Test
     fun theDumpOptionsQuoteAFolderWithSpaces() {

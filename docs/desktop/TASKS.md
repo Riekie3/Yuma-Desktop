@@ -282,8 +282,9 @@ General rule for every screen: copy the composable from `A/ui/screens/<name>/`, 
 - [x] **8.2 Slim runtime** [Opus] — Also build an **audio-only libmpv** (see DECISIONS.md "0.6" size risk). `jlink` with only the needed Java modules (`suggestRuntimeModules`), ProGuard for release, AppCDS archive.
   **Done check:** installed size and startup recorded; startup ≤ 2 s.
   ↳ Release build (ProGuard shrink, one jar) + quick-start class archive built once in background + graphics warm-up: startup 1.62 s (was 3.5 s); app folder 290 MB + 75 MB archive; full libmpv kept (owner); sign-in/Spotify not tried on release build
-- [ ] **8.3 Installer** — `packageMsi` + `packageExe` (per-user install, Start-menu shortcut, upgrade UUID fixed), data stays in `%APPDATA%\YumaDesktop` on uninstall unless the user chooses.
+- [x] **8.3 Installer** — `packageMsi` + `packageExe` (per-user install, Start-menu shortcut, upgrade UUID fixed), data stays in `%APPDATA%\YumaDesktop` on uninstall unless the user chooses.
   **Done check:** install → run → uninstall → reinstall on this PC works; installer ≤ 90 MB.
+  ↳ MSI 154.8 MB + EXE 155.4 MB (per-user, Start menu + desktop shortcut, GPL page, fixed upgrade id); install/run/uninstall/reinstall OK on this PC; SIZE TARGET 90 MB NOT MET (155 MB, full libmpv kept by owner); 482 tests
 - [ ] **8.4 Release workflow** — GitHub Actions builds the installer on a `v*` tag and attaches it to a draft release.
   **Done check:** a test tag produces a draft release with the `.msi`/`.exe`.
 - [ ] **8.5 README + docs** — repo `README.md` section for desktop (or `desktop/README.md`): what it is, unofficial notice, download, SmartScreen "More info → Run anyway", building from source, credits, GPL-3.0.

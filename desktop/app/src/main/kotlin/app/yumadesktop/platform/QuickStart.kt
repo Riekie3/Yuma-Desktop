@@ -23,14 +23,18 @@ import java.util.concurrent.TimeUnit
  * and, after its window has shown, builds the archive once in the background: it runs its own
  * launcher again in Java's "dump" mode, which only reads the listed classes and writes the file
  * (about a minute, at low priority, nothing of the app's runs). The launcher's options name the
- * file ([ARCHIVE] next to the app's jars), so every later start uses it.
+ * file ([ARCHIVE], in the app's resources folder), so every later start uses it.
+ *
+ * The installer ships [ARCHIVE] and the marker as empty files. That way Windows Installer owns
+ * them and removes them again when the app is uninstalled, whatever they hold by then; Java
+ * simply ignores an empty archive.
  *
  * Nothing happens when the app is not the packaged one, the folder cannot be written (an install
  * for all users in Program Files), the archive is already in use, or this version tried before.
  */
 class QuickStart(
-    /** The app's jar folder (`app` inside the install folder). */
-    private val appDir: File,
+    /** The app's resources folder (`appesources` inside the install folder). */
+    private val folder: File,
     /** The app's own launcher, `Yuma Desktop.exe`. */
     private val launcher: File,
     /** The class list the build shipped. */
@@ -39,8 +43,8 @@ class QuickStart(
     /** Whether Java is using a class archive in this run. */
     private val sharing: Boolean = javaUsesArchive(),
 ) {
-    val archive = File(appDir, ARCHIVE)
-    private val marker = File(appDir, MARKER)
+    val archive = File(folder, ARCHIVE)
+    private val marker = File(folder, MARKER)
 
     /** Why nothing is to be done, or null when the archive should be built. */
     fun reasonToSkip(): String? =
@@ -48,7 +52,7 @@ class QuickStart(
             sharing -> "in use"
             !classList.isFile -> "no class list"
             !launcher.isFile -> "no launcher"
-            !Files.isWritable(appDir.toPath()) -> "folder is read-only"
+            !Files.isWritable(folder.toPath()) -> "folder is read-only"
             marker.isFile && runCatching { marker.readText().trim() }.getOrNull() == version -> "already tried for $version"
             else -> null
         }
@@ -72,7 +76,7 @@ class QuickStart(
             val process =
                 try {
                     ProcessBuilder(launcher.absolutePath)
-                        .directory(appDir)
+                        .directory(folder)
                         .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                         .redirectError(ProcessBuilder.Redirect.DISCARD)
                         .apply { environment()["JAVA_TOOL_OPTIONS"] = dumpOptions(classList) }
@@ -144,8 +148,7 @@ class QuickStart(
         fun ofThisApp(version: String?): QuickStart? {
             val exe = System.getProperty("jpackage.app-path")?.let(::File) ?: return null
             val resources = System.getProperty("compose.application.resources.dir")?.let(::File) ?: return null
-            val appDir = resources.parentFile ?: return null
-            return QuickStart(appDir, exe, File(resources, CLASS_LIST), version ?: return null)
+            return QuickStart(resources, exe, File(resources, CLASS_LIST), version ?: return null)
         }
     }
 }

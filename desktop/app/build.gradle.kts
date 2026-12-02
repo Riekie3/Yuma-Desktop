@@ -228,10 +228,10 @@ compose.desktop {
             "-XX:ConcGCThreads=1",
             "-XX:TieredStopAtLevel=1",
         )
-        // The quick-start file (task 8.2): the app builds it once next to its jars, from the class
+        // The quick-start file (task 8.2): the app builds it once in its resources folder, from the class
         // list in resources/common (see QuickStart.kt). Until then, and in `:app:run`, where
         // $APPDIR means nothing, Java just starts without it.
-        jvmArgs("-XX:SharedArchiveFile=\$APPDIR/yuma.jsa", "-Xlog:cds=off")
+        jvmArgs("-XX:SharedArchiveFile=\$APPDIR/resources/yuma.jsa", "-Xlog:cds=off")
         // `./gradlew :app:run -PsmokeTest=8` opens the window and closes it after 8 s.
         providers.gradleProperty("smokeTest").orNull?.let { jvmArgs += "-Dyuma.smokeTest=$it" }
         providers.gradleProperty("smokeShot").orNull?.let { jvmArgs += "-Dyuma.smokeShot=$it" }
@@ -276,8 +276,18 @@ compose.desktop {
             // tools/make_icon.py redraws both files.
             windows {
                 iconFile.set(project.file("icons/yuma.ico"))
-                shortcut = true
+                // The installer (task 8.3): per user, so no administrator is needed and the app
+                // can write its quick-start file into its own folder; a Start-menu entry and a
+                // desktop shortcut; the GPL text is shown first; the folder can be chosen.
+                // This id must never change: it is how Windows knows a newer version is an
+                // update of this app and not a second program.
+                perUserInstall = true
                 menu = true
+                menuGroup = ""
+                shortcut = true
+                dirChooser = true
+                upgradeUuid = "faad6dc3-11c0-4ab1-a281-48638413d240"
+                licenseFile.set(project.file("../../LICENSE"))
             }
         }
     }
