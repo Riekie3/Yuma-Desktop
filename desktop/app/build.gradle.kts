@@ -161,6 +161,9 @@ val fetchLibmpv =
         dll = libmpvDir.file("libmpv-2.dll")
     }
 
+// A clean machine (the release workflow, task 8.4) has no libmpv yet: packaging fetches it first.
+tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(fetchLibmpv) }
+
 tasks.withType<Test>().configureEach {
     dependsOn(fetchLibmpv)
     systemProperty("yuma.libmpvDir", libmpvDir.asFile.absolutePath)

@@ -1,0 +1,156 @@
+# Yuma Desktop release (task 8.4): a tag like v0.4.0 builds the Windows installers and puts them
+# on a DRAFT release of this repository. Nothing is published: the owner reads the draft, writes
+# what is new, and presses "Publish release" by hand.
+#
+#   1. Raise `yumaVersion` in desktop/app/build.gradle.kts and merge it.
+#   2. git tag v0.4.0 && git push origin v0.4.0
+#   3. Wait for this workflow, open the draft under Releases, edit, publish.
+#
+# The tag must be "v" + yumaVersion, or the run stops before building anything (this fork also
+# carries the upstream Android project's old tags; none of them can make a release). A tag that
+# contains "-test" is a trial run: it skips that check and the draft is titled TEST.
+name: Desktop release
+
+on:
+  push:
+    tags: ['v*']
+  # Re-run for an existing tag: choose the tag as the "branch" in the Run workflow menu.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      test: ${{ steps.version.outputs.test }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the tag against the app's version
+        id: version
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_TYPE -ne 'tag') { throw "Run this workflow on a tag (v0.4.0), not on $env:GITHUB_REF." }
+          $tag = $env:GITHUB_REF_NAME
+          $gradle = Get-Content desktop/app/build.gradle.kts -Raw
+          if ($gradle -notmatch 'val yumaVersion = "(\d+\.\d+\.\d+)"') { throw 'yumaVersion not found in desktop/app/build.gradle.kts.' }
+          $version = $Matches[1]
+          $test = $tag -match '-test'
+          if (-not $test -and $tag -ne "v$version") {
+            throw "Tag $tag does not match the app's version $version (expected v$version). Nothing was built."
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "test=$($test.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+          Write-Host "Building $version for tag $tag (trial run: $test)"
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+          cache-dependency-path: |
+            desktop/**/*.gradle.kts
+            desktop/gradle/**
+            gradle/libs.versions.toml
+
+      # Tests first: a release is never built from code that fails them. The packaging step
+      # fetches libmpv (checked against its SHA-256, 7-Zip is on the runner) and the installer tool.
+      # No daemons: they keep cache files locked on Windows (see desktop.yml).
+      - name: Test and build the installers
+        working-directory: desktop
+        run: .\gradlew.bat build packageReleaseMsi packageReleaseExe --console=plain --no-daemon "-Pkotlin.compiler.execution.strategy=in-process"
+
+      - name: Collect the installers and their checksums
+        shell: pwsh
+        run: |
+          $out = 'release-files'
+          New-Item -ItemType Directory -Force $out | Out-Null
+          $msi = Get-ChildItem desktop/app/build/compose/binaries/main-release/msi -Filter *.msi
+          $exe = Get-ChildItem desktop/app/build/compose/binaries/main-release/exe -Filter *.exe
+          if ($msi.Count -ne 1 -or $exe.Count -ne 1) { throw "Expected one .msi and one .exe, found $($msi.Count) and $($exe.Count)." }
+          # Names without spaces, so the download links are plain.
+          $version = '${{ steps.version.outputs.version }}'
+          Copy-Item $msi.FullName "$out/YumaDesktop-$version-windows-x64.msi"
+          Copy-Item $exe.FullName "$out/YumaDesktop-$version-windows-x64.exe"
+          Get-ChildItem $out | ForEach-Object {
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  $($_.Name)"
+          } | Set-Content "$out/SHA256SUMS.txt" -Encoding ascii
+          Get-Content "$out/SHA256SUMS.txt"
+          Get-ChildItem $out | Select-Object Name, @{n='MB';e={[math]::Round($_.Length/1MB,1)}}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installers
+          path: release-files/*
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          path: desktop/**/build/reports/
+          if-no-files-found: ignore
+
+  draft:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Only this job can write to the repository, and it runs no project code.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: installers
+          path: release-files
+
+      - name: Make the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.build.outputs.version }}
+          TEST: ${{ needs.build.outputs.test }}
+        run: |
+          set -euo pipefail
+          notes=release-notes.md
+          sed -e "s/{{TAG}}/$TAG/g" -e "s/{{VERSION}}/$VERSION/g" desktop/packaging/release-notes.md > "$notes"
+          {
+            echo
+            echo '### Checksums (SHA-256)'
+            echo '```'
+            cat release-files/SHA256SUMS.txt
+            echo '```'
+          } >> "$notes"
+
+          title="Yuma Desktop v$VERSION"
+          flags=(--draft --verify-tag)
+          # 0.x versions are previews, as 0.1.0 to 0.3.0 were.
+          prerelease=false
+          if [[ "$VERSION" == 0.* ]]; then prerelease=true; title="$title (preview)"; fi
+          if [[ "$TEST" == "true" ]]; then prerelease=true; title="TEST $TAG (delete me)"; fi
+          if [[ "$prerelease" == "true" ]]; then flags+=(--prerelease); fi
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # A re-run: the release exists; only a draft may be changed.
+            if [[ "$(gh release view "$TAG" --json isDraft -q .isDraft)" != "true" ]]; then
+              echo "Release $TAG is already published; not touching it." >&2
+              exit 1
+            fi
+            gh release upload "$TAG" release-files/* --clobber
+          else
+            gh release create "$TAG" release-files/* "${flags[@]}" --title "$title" --notes-file "$notes"
+          fi
+          gh release view "$TAG" --json tagName,isDraft,isPrerelease,assets -q '"\(.tagName) draft=\(.isDraft) prerelease=\(.isPrerelease) assets=\([.assets[].name] | join(", "))"'
