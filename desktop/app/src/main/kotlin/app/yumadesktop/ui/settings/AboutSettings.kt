@@ -51,7 +51,7 @@ import app.yumadesktop.resources.desktop_team
 import app.yumadesktop.resources.desktop_translators
 import app.yumadesktop.resources.desktop_unofficial
 import app.yumadesktop.resources.desktop_version
-import app.yumadesktop.resources.yuma_chill
+import app.yumadesktop.resources.yuma_app_icon
 import app.yumadesktop.settings.SettingsStore
 import app.yumadesktop.update.UpdateChecker
 import app.yumadesktop.ui.yds.SettingsGroup
@@ -82,7 +82,7 @@ internal fun AboutSettings(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Image(painterResource(Res.drawable.yuma_chill), contentDescription = null, modifier = Modifier.size(80.dp))
+        Image(painterResource(Res.drawable.yuma_app_icon), contentDescription = null, modifier = Modifier.size(80.dp).testTag("about-icon"))
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(APP_NAME, style = MaterialTheme.typography.headlineSmall)
             if (version != null) {

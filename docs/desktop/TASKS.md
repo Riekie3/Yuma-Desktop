@@ -276,8 +276,9 @@ General rule for every screen: copy the composable from `A/ui/screens/<name>/`, 
 
 ## Phase 8 — Package & release v1.0
 
-- [ ] **8.1 App icon + branding** — own Yuma Desktop icon (`.ico`, multiple sizes), window icon, installer icon. Not the upstream logo [Owner: approve icon].
+- [x] **8.1 App icon + branding** — own Yuma Desktop icon (`.ico`, multiple sizes), window icon, installer icon. Not the upstream logo [Owner: approve icon].
   **Done check:** icon shows in taskbar and Start menu.
+  ↳ Icon C (bold white Y on coral) approved by owner; ico 16-256, window + exe + About; exe/window icon checked, Start menu entry only after install (8.3); 475 tests
 - [ ] **8.2 Slim runtime** [Opus] — Also build an **audio-only libmpv** (see DECISIONS.md "0.6" size risk). `jlink` with only the needed Java modules (`suggestRuntimeModules`), ProGuard for release, AppCDS archive.
   **Done check:** installed size and startup recorded; startup ≤ 2 s.
 - [ ] **8.3 Installer** — `packageMsi` + `packageExe` (per-user install, Start-menu shortcut, upgrade UUID fixed), data stays in `%APPDATA%\YumaDesktop` on uninstall unless the user chooses.

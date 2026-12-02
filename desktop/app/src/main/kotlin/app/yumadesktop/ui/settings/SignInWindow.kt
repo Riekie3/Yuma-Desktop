@@ -27,8 +27,10 @@ import app.yumadesktop.resources.desktop_in_browser
 import app.yumadesktop.resources.desktop_sign_in_window_title
 import app.yumadesktop.resources.desktop_spotify_in_browser
 import app.yumadesktop.resources.desktop_spotify_window_title
+import app.yumadesktop.resources.yuma_app_icon
 import app.yumadesktop.ui.theme.ThemeSettings
 import app.yumadesktop.ui.theme.YumaTheme
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -52,6 +54,7 @@ fun SignInWindow(
     Window(
         onCloseRequest = onCloseRequest,
         title = stringResource(if (spotify) Res.string.desktop_spotify_window_title else Res.string.desktop_sign_in_window_title),
+        icon = painterResource(Res.drawable.yuma_app_icon),
         state = state,
     ) {
         YumaTheme(theme) {

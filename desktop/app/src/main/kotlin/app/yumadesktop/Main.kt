@@ -25,6 +25,9 @@ import androidx.compose.ui.use
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import app.yumadesktop.resources.Res
+import app.yumadesktop.resources.yuma_app_icon
+import org.jetbrains.compose.resources.painterResource
 import app.yumadesktop.lyrics.LocalLyrics
 import app.yumadesktop.lyrics.LyricsController
 import app.yumadesktop.lyrics.LyricsPreloader
@@ -455,6 +458,7 @@ fun main() {
         Window(
             onCloseRequest = ::exitApplication,
             title = APP_NAME,
+            icon = painterResource(Res.drawable.yuma_app_icon),
             state = state,
             onPreviewKeyEvent = { handleShortcut(it, navigator, search::requestFocus, shell::toggleQueue, player, shell) },
             onKeyEvent = { handleEscape(it, shell) },
@@ -478,7 +482,7 @@ fun main() {
                 withFrameNanos {} // first frame drawn
                 val ms = (System.nanoTime() - startNanos) / 1_000_000
                 delay(300) // the window applies its size just after the first frame
-                Log.i("app", "Window '${window.title}' ready after $ms ms, size ${window.width}x${window.height}")
+                Log.i("app", "Window '${window.title}' ready after $ms ms, size ${window.width}x${window.height}, icon ${window.iconImages.firstOrNull()?.let { "${it.getWidth(null)}x${it.getHeight(null)}" } ?: "none"}")
                 history = koin.get<HistoryRecorder>() // records what is played from now on
                 savedQueue = koin.get<QueuePersistence>() // brings the last queue back, paused
                 koin.get<BlockedArtistEvictor>() // keeps blocked artists out of the queue

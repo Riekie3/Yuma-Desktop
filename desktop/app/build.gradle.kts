@@ -259,6 +259,13 @@ compose.desktop {
             packageVersion = yumaVersion
             vendor = "Yuma Desktop contributors"
             description = "Unofficial desktop port of YumaPlayer"
+            // The app's own icon (task 8.1); app/icons/yuma.png is the 1024 px original.
+            // tools/make_icon.py redraws both files.
+            windows {
+                iconFile.set(project.file("icons/yuma.ico"))
+                shortcut = true
+                menu = true
+            }
         }
     }
 }
