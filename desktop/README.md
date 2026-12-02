@@ -5,7 +5,7 @@ It is **not affiliated with YouTube, Google or Spotify**, and not with the YumaP
 
 It is written in Kotlin with Compose Multiplatform, and plays through libmpv. The Android app and its code are unchanged; everything for the desktop is in this `desktop/` folder.
 
-> **Status: preview (0.x).** Expect bugs and missing features. See [Known limits](#known-limits).
+> **Version 1.0.** A first full release: it works, but is young. See [Known limits](#known-limits) before you rely on it.
 
 ## What it does
 
