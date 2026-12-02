@@ -214,7 +214,7 @@ Tried on the normal build with the quick-start file, not kept: OpenGL drawing 1.
 
 | Target | Result | |
 |---|---|---|
-| Installer ≤ 90 MB | MSI 154.8 MB, EXE 155.4 MB (147/148 MB when built on GitHub) | **over** (owner kept the full libmpv in 8.2; the real figure is higher than the 100–110 MB estimated at 0.6) |
+| Installer ≤ 90 MB | MSI 154.8 MB, EXE 155.4 MB (the GitHub-built 1.0.0 files are the same size: the earlier "147/148 MB" was the same bytes counted in MiB) | **over** (owner kept the full libmpv in 8.2; the real figure is higher than the 100–110 MB estimated at 0.6) |
 | Memory while playing ≤ 300 MB | 364–398 MB in the walk (playing, minimised, after 15 skips); 395–415 MB over the 1-hour soak | **over** (was 338–346 MB at 5.16; start page 248 MB) |
 | Window ready ≤ 2 s | **1.48 s** median (1.37–1.69 s, 7 runs). The first start of a fresh install, before the quick-start file exists (built 30 s after it), takes about 2.8 s | met (the first start of each version: not) |
 | About 0% processor when paused | 0.06% of the PC paused and visible; paused and minimised 0.31% in the first walk and 0.04% in a repeat | met |

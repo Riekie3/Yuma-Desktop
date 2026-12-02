@@ -80,10 +80,12 @@ jobs:
           $version = '${{ steps.version.outputs.version }}'
           Copy-Item $msi.FullName "$out/YumaDesktop-$version-windows-x64.msi"
           Copy-Item $exe.FullName "$out/YumaDesktop-$version-windows-x64.exe"
-          Get-ChildItem $out | ForEach-Object {
+          # Plain line endings (LF), so `sha256sum -c` works on any system.
+          $sums = Get-ChildItem $out | ForEach-Object {
             $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
             "$hash  $($_.Name)"
-          } | Set-Content "$out/SHA256SUMS.txt" -Encoding ascii
+          }
+          [IO.File]::WriteAllText((Join-Path (Resolve-Path $out) 'SHA256SUMS.txt'), (($sums -join "`n") + "`n"))
           Get-Content "$out/SHA256SUMS.txt"
           Get-ChildItem $out | Select-Object Name, @{n='MB';e={[math]::Round($_.Length/1MB,1)}}
 
