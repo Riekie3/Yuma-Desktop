@@ -11,6 +11,7 @@ Targets (DESKTOP-PLAN.md §7): installer ≤ 90 MB · RAM while playing ≤ 300 
 | 2026-12-01 | 5.16 | packaged app folder, 0.3.0 + Java options | zip 151 MB (no installer yet) ⚠️ | 338–346 MB, short walk ⚠️ | 3.5 s (3.3–3.9 s, 7 runs) ⚠️ | 0.02–0.03% of the PC paused (before the options) ✅ | playlist smooth; first scroll of Home stutters (9% of the time under 60 fps) ⚠️ | Details in "Check #2" |
 | 2026-12-02 | 8.2 | release app folder (`createReleaseDistributable`: ProGuard, one jar), with the quick-start file | app folder 290 MB + 75 MB quick-start file (installer: 8.3) ⚠️ | – | **1.62 s (1.48–1.74 s, 7 runs)** ✅; first start before the file exists 2.77 s | – | – | Details in "Task 8.2". Full libmpv kept (owner) |
 | 2026-12-02 | 8.3 | installers of the release build (`packageReleaseMsi`, `packageReleaseExe`) | **MSI 154.8 MB, EXE 155.4 MB** ⚠️ (target 90 MB); installed 289 MB, 365 MB once the quick-start file exists | – | installed app: 1.37 s with the quick-start file (one run) | – | – | Full libmpv kept (owner, 8.2): libmpv 117 MB, runtime 79 MB, app 94 MB. See DECISIONS.md "8.3" |
+| 2026-12-02 | 8.6 | **final check**: the installed release build (MSI of 8.3, per user) | MSI 154.8 / EXE 155.4 MB ⚠️ | 364–398 MB (walk), 395–415 MB (1-hour soak) ⚠️ | **1.48 s (1.37–1.69 s, 7 runs)** ✅ | 0.06% of the PC paused and visible, 0.04–0.31% minimised ✅ | playlist smooth ✅; first scroll of Home stutters (10% of the time over 17.5 ms) ⚠️ | Details in "Final check (task 8.6)". Soak growth +13 MB ✅ |
 
 ## 2.14 — Performance check #1 (2026-11-30)
 
@@ -179,7 +180,7 @@ YouTube for less.
 2. **Memory, about 340 MB or more against 300 MB.** Run the full walk on the final build, and a
    longer session to see whether it keeps growing.
 3. **First scroll through Home stutters.**
-4. **Installer size:** 155 MB against 90 MB (8.3). Smaller only with an audio-only libmpv and/or LZMA packing; see DECISIONS.md "8.3".
+4. **Installer size:** 155 MB against 90 MB (8.3, re-measured in 8.6). Smaller only with an audio-only libmpv and/or LZMA packing; see DECISIONS.md "8.3".
 
 ## Task 8.2 (2026-12-02)
 
@@ -204,3 +205,57 @@ Tried on the normal build with the quick-start file, not kept: OpenGL drawing 1.
 | App code and libraries | 107 MB (151 jars) | 94 MB (one 73 MB jar, plus the Skia and ICU files) |
 | Total | 303 MB | 290 MB |
 | Quick-start file, written after the first start | 79 MB (52 s to build) | 75 MB (9 s to build) |
+
+## Final check (task 8.6, 2026-12-02)
+
+**What was measured:** the **installed** app (the per-user MSI of task 8.3, release build with ProGuard and the quick-start file), same laptop as before (i7-10875H, 32 GB, SSD, Windows 11, other programs running, so figures vary a little). Memory is the private working set of the app's processes, as in 2.14. Each run used its own data folder.
+
+### Against the targets (plan §7)
+
+| Target | Result | |
+|---|---|---|
+| Installer ≤ 90 MB | MSI 154.8 MB, EXE 155.4 MB (147/148 MB when built on GitHub) | **over** (owner kept the full libmpv in 8.2; the real figure is higher than the 100–110 MB estimated at 0.6) |
+| Memory while playing ≤ 300 MB | 364–398 MB in the walk (playing, minimised, after 15 skips); 395–415 MB over the 1-hour soak | **over** (was 338–346 MB at 5.16; start page 248 MB) |
+| Window ready ≤ 2 s | **1.48 s** median (1.37–1.69 s, 7 runs). The first start of a fresh install, before the quick-start file exists (built 30 s after it), takes about 2.8 s | met (the first start of each version: not) |
+| About 0% processor when paused | 0.06% of the PC paused and visible; paused and minimised 0.31% in the first walk and 0.04% in a repeat | met |
+| Smooth 60 fps scrolling | playlist of 509 songs: 0.6% of the time over 17.5 ms the first time, 0.1% again (worst frame 32 ms). Home: 10.1% of the time over 17.5 ms the first time (p99 21 ms, 11 frames over 33 ms, worst 95 ms), 2.8% the second time (worst 29 ms) | **partly**: Home's first pass stutters, as at 5.16 |
+| 1-hour playback soak, memory growth ≤ 50 MB | **+13 MB**: 395 MB (minutes 5–10) to 408 MB (last 5 minutes); highest sample 415 MB. 13 songs played, no errors or warnings in the log | met |
+
+### Walk through the states (60 s each, silent playback)
+
+| State | Installed app: memory avg / max (MB) | Processor, % of the PC | Copy without the quick-start file: memory avg / max |
+|---|---|---|---|
+| Start page | 248 / 248 | 0.06 | 263 / 263 |
+| Search results | 255 / 255 | 0.05 | 268 / 268 |
+| Playing, visible | 364 / 367 | 0.59 | 382 / 384 |
+| Playing, minimised | 365 / 366 | 0.45 | 383 / 384 |
+| 15 skips | 370 / 391 | 1.45 | 385 / 401 |
+| Playing after the skips | 397 / 398 | 0.49 | 410 / 411 |
+| Paused, visible | 396 / 397 | 0.06 | 409 / 410 |
+| Paused, minimised | 399 / 403 | 0.31 | 407 / 407 (0.04%) |
+
+The quick-start file does not cost memory (the copy without it used 10 to 18 MB more). Most of the step from 255 to 364 MB comes when the player (libmpv) and the song's picture and lyrics load. The rise since 5.16 comes from the features added after it (lyrics, scrobbling, update check, more screens).
+
+### Soak (60 minutes, one song after another at volume 0, a sample every 30 s)
+
+| Minutes | Memory avg (min–max, MB) |
+|---|---|
+| 0–5 (start) | 369 (132–399) |
+| 5–10 | 395 (394–398) |
+| 15–30 | 396 (389–401) |
+| 30–45 | 404 (392–414) |
+| 45–50 | 413 (408–415) |
+| 55–60 | 408 (406–412) |
+
+Average processor over the hour: 7% of one core, playing with the window visible.
+
+### Fresh install and sign-in
+
+- **Fresh install:** the MSI installed; the first start with a new data folder showed the first-run setup; after "finish setup" a song played; the quick-start file was built in 10 s (76 MB) and the next start used it; the app was uninstalled again afterwards.
+- **Sign-in window: first found broken, then fixed.** On the installed release build the sign-in window check failed with "JCEF is not initialed yet". A fresh 268 MB download of the browser failed the same way, and so did the normal, unshrunk build: not ProGuard, not the Java options, not the graphics warm-up. Cause: the browser runtime reported itself started before Chromium had finished starting, and the first cookie clean-up came too soon; the faster start-up of 8.2 made the gap show. **Fixed:** it now waits for Chromium's own "initialised" signal (up to 30 s). Afterwards, on both the normal and the release build, 5 of 5 runs reached the sign-in page (Google's page loaded, status 200). Nobody signed in; signing in with a real account is the owner's to try.
+
+### Open (needs the owner's decision)
+
+1. Installer 155 MB against 90 MB (audio-only libmpv, about 40 MB less, and/or LZMA packing: see DECISIONS.md "8.3").
+2. Memory while playing 364–398 MB against 300 MB.
+3. The first scroll through Home stutters.

@@ -203,12 +203,17 @@ class BrowserRuntime(
                 profileDir.deleteRecursively()
                 profileDir.mkdirs()
                 val restart = CompletableDeferred<Boolean>()
+                // Chromium finishes its own start-up after init returns; its cookie store and
+                // pages cannot be used before this fires (found in the 8.6 sign-in check, when
+                // the faster start-up of 8.2 made the gap show).
+                val initialized = CompletableDeferred<Unit>()
                 var failure: Throwable? = null
                 KCEF.init(
                     builder = {
                         installDir(installDir)
                         // Never used (the folder is installed already); pinned all the same.
                         download { custom(pkg.url) }
+                        progress { onInitialized { initialized.complete(Unit) } }
                         settings {
                             cachePath = profileDir.absolutePath
                             persistSessionCookies = false
@@ -231,6 +236,9 @@ class BrowserRuntime(
                     throw BrowserInstallException(BrowserInstallException.Reason.RESTART_NEEDED, "Restart the app to finish")
                 }
                 failure?.let { throw BrowserInstallException(BrowserInstallException.Reason.START_FAILED, "Browser did not start", it) }
+                if (withTimeoutOrNull(INIT_WAIT_MS) { initialized.await() } == null) {
+                    throw BrowserInstallException(BrowserInstallException.Reason.START_FAILED, "Browser did not finish starting")
+                }
                 started = true
                 Log.i(TAG, "Sign-in browser started")
             }
@@ -296,6 +304,9 @@ class BrowserRuntime(
         private const val HELPER = "jcef_helper.exe"
         private const val REPORT_EVERY_BYTES = 512L * 1024
         private const val COOKIE_WAIT_MS = 1_500L
+
+        /** How long Chromium may take to finish starting after it was started. */
+        private const val INIT_WAIT_MS = 30_000L
         private val UNPACKED_FOLDERS = setOf("bin", "lib")
         private val LEFT_OUT = setOf("modules", "server")
 
