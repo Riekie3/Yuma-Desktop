@@ -279,8 +279,9 @@ General rule for every screen: copy the composable from `A/ui/screens/<name>/`, 
 - [x] **8.1 App icon + branding** — own Yuma Desktop icon (`.ico`, multiple sizes), window icon, installer icon. Not the upstream logo [Owner: approve icon].
   **Done check:** icon shows in taskbar and Start menu.
   ↳ Icon C (bold white Y on coral) approved by owner; ico 16-256, window + exe + About; exe/window icon checked, Start menu entry only after install (8.3); 475 tests
-- [ ] **8.2 Slim runtime** [Opus] — Also build an **audio-only libmpv** (see DECISIONS.md "0.6" size risk). `jlink` with only the needed Java modules (`suggestRuntimeModules`), ProGuard for release, AppCDS archive.
+- [x] **8.2 Slim runtime** [Opus] — Also build an **audio-only libmpv** (see DECISIONS.md "0.6" size risk). `jlink` with only the needed Java modules (`suggestRuntimeModules`), ProGuard for release, AppCDS archive.
   **Done check:** installed size and startup recorded; startup ≤ 2 s.
+  ↳ Release build (ProGuard shrink, one jar) + quick-start class archive built once in background + graphics warm-up: startup 1.62 s (was 3.5 s); app folder 290 MB + 75 MB archive; full libmpv kept (owner); sign-in/Spotify not tried on release build
 - [ ] **8.3 Installer** — `packageMsi` + `packageExe` (per-user install, Start-menu shortcut, upgrade UUID fixed), data stays in `%APPDATA%\YumaDesktop` on uninstall unless the user chooses.
   **Done check:** install → run → uninstall → reinstall on this PC works; installer ≤ 90 MB.
 - [ ] **8.4 Release workflow** — GitHub Actions builds the installer on a `v*` tag and attaches it to a draft release.

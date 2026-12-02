@@ -9,6 +9,7 @@ Targets (DESKTOP-PLAN.md §7): installer ≤ 90 MB · RAM while playing ≤ 300 
 | 2026-11-30 | 2.14 | packaged app folder (`createDistributable`, same as the v0.1.0 zip) | zip 121 MB (no installer yet) ⚠️ | 321–349 MB ⚠️ | 3.2 s (2.9–3.5 s, 12 runs) ⚠️ | 0.01% of the PC paused (0.1–0.2% of one core) ✅ | – | Details below. Startup and RAM over target; idle CPU on target |
 | 2026-12-01 | 4.2 | packaged app folder, PoToken check run | – | 481 MB highest, + 63 MB browser helpers ⚠️ | – | – | – | Only when tokens are made: the browser (Chromium) starts inside the app and stays until it closes. Songs that visionOS serves (normally all of them) do not start it. See DECISIONS.md "4.2" |
 | 2026-12-01 | 5.16 | packaged app folder, 0.3.0 + Java options | zip 151 MB (no installer yet) ⚠️ | 338–346 MB, short walk ⚠️ | 3.5 s (3.3–3.9 s, 7 runs) ⚠️ | 0.02–0.03% of the PC paused (before the options) ✅ | playlist smooth; first scroll of Home stutters (9% of the time under 60 fps) ⚠️ | Details in "Check #2" |
+| 2026-12-02 | 8.2 | release app folder (`createReleaseDistributable`: ProGuard, one jar), with the quick-start file | app folder 290 MB + 75 MB quick-start file (installer: 8.3) ⚠️ | – | **1.62 s (1.48–1.74 s, 7 runs)** ✅; first start before the file exists 2.77 s | – | – | Details in "Task 8.2". Full libmpv kept (owner) |
 
 ## 2.14 — Performance check #1 (2026-11-30)
 
@@ -178,3 +179,27 @@ YouTube for less.
    longer session to see whether it keeps growing.
 3. **First scroll through Home stutters.**
 4. **Installer size** (Phase 8).
+
+## Task 8.2 (2026-12-02)
+
+**How:** `tools/measure.ps1 -Mode startup -Runs 7` on a copy of the app folder in a folder with a space in its name (as when installed), same laptop as before. "Startup" is the start of the program to the first picture of the window.
+
+| Build | Startup, median (range) | Before the app's own code | App code to first picture |
+|---|---|---|---|
+| Normal build, no quick-start file (same session) | 3.52 s (3.34–3.88) | 0.68 s | 2.78 s |
+| Normal build + quick-start file | 2.27 s (2.16–2.52), 5 runs | 0.56 s | 1.69 s |
+| … + graphics warm-up thread | 1.88 s (1.64–2.12) | 0.57 s | 1.35 s |
+| **Release build (ProGuard, one jar) + file + warm-up** | **1.62 s (1.48–1.74)** | 0.30 s | 1.25 s |
+| Release build, first start (no file yet) | 2.77 s (2.65–3.11) | 0.48 s | 2.39 s |
+
+Tried on the normal build with the quick-start file, not kept: OpenGL drawing 1.91 s (5 runs), Direct3D on the built-in graphics chip 2.20 s, Java's own Direct3D switched off 2.41 s.
+
+**Sizes (app folder, before an installer):**
+
+| Part | Normal build | Release build |
+|---|---|---|
+| libmpv (player) | 117 MB | 117 MB |
+| Java runtime | 79 MB | 79 MB |
+| App code and libraries | 107 MB (151 jars) | 94 MB (one 73 MB jar, plus the Skia and ICU files) |
+| Total | 303 MB | 290 MB |
+| Quick-start file, written after the first start | 79 MB (52 s to build) | 75 MB (9 s to build) |

@@ -1,6 +1,6 @@
 # Measures a packaged Yuma Desktop: startup time, memory and CPU (tasks 2.14, 5.16, 8.6).
 #
-#   ./gradlew :app:createDistributable
+#   ./gradlew :app:createReleaseDistributable
 #   powershell -ExecutionPolicy Bypass -File tools/measure.ps1 -Mode startup -Out <new folder>
 #   powershell -ExecutionPolicy Bypass -File tools/measure.ps1 -Mode states  -Out <new folder>
 #
@@ -22,7 +22,8 @@ param(
 if ($Diag) { $JavaOptions = "$JavaOptions -XX:NativeMemoryTracking=summary" }
 $ErrorActionPreference = 'Stop'
 # Windows PowerShell 5.1 has no $PSScriptRoot while it reads the parameters.
-if (-not $AppDir) { $AppDir = Join-Path $PSScriptRoot '../app/build/compose/binaries/main/app/Yuma Desktop' }
+# The release build (task 8.2) is what ships: `./gradlew :app:createReleaseDistributable`.
+if (-not $AppDir) { $AppDir = Join-Path $PSScriptRoot '../app/build/compose/binaries/main-release/app/Yuma Desktop' }
 $exe = (Resolve-Path (Join-Path $AppDir 'Yuma Desktop.exe')).Path
 New-Item -ItemType Directory -Force $Out | Out-Null
 $Out = (Resolve-Path $Out).Path

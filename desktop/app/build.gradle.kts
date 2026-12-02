@@ -228,6 +228,10 @@ compose.desktop {
             "-XX:ConcGCThreads=1",
             "-XX:TieredStopAtLevel=1",
         )
+        // The quick-start file (task 8.2): the app builds it once next to its jars, from the class
+        // list in resources/common (see QuickStart.kt). Until then, and in `:app:run`, where
+        // $APPDIR means nothing, Java just starts without it.
+        jvmArgs("-XX:SharedArchiveFile=\$APPDIR/yuma.jsa", "-Xlog:cds=off")
         // `./gradlew :app:run -PsmokeTest=8` opens the window and closes it after 8 s.
         providers.gradleProperty("smokeTest").orNull?.let { jvmArgs += "-Dyuma.smokeTest=$it" }
         providers.gradleProperty("smokeShot").orNull?.let { jvmArgs += "-Dyuma.smokeShot=$it" }
@@ -244,6 +248,15 @@ compose.desktop {
         providers.gradleProperty("smokeData").orNull?.let { jvmArgs += "-Dyuma.smokeData=$it" }
         // `-PdataDir=<folder>` keeps a check run's settings and logs away from the real ones.
         providers.gradleProperty("dataDir").orNull?.let { jvmArgs += "-Dyuma.dataDir=$it" }
+        // The release build (`createReleaseDistributable`, `packageReleaseMsi`) leaves out the
+        // unused parts of the libraries; see proguard-rules.pro (task 8.2).
+        buildTypes.release.proguard {
+            isEnabled.set(true)
+            obfuscate.set(false)
+            optimize.set(false)
+            joinOutputJars.set(true)
+            configurationFiles.from(project.file("proguard-rules.pro"))
+        }
         nativeDistributions {
             // The Java parts the app needs: from `gradlew :app:suggestRuntimeModules`, plus
             // jdk.httpserver (stream relay) and jdk.crypto.ec (secure connections), which
@@ -270,15 +283,32 @@ compose.desktop {
     }
 }
 
+// The class list for the quick-start file (task 8.2): `./gradlew :app:cdsClassList` runs the
+// packaged release app once (its own data folder, window shown for 8 s) and writes the classes it loaded
+// to resources/common/yuma-classes.lst, which ships with the app. Run it again before a release.
+tasks.register<Exec>("cdsClassList") {
+    description = "Records the classes the packaged app loads at start (for the quick-start file)."
+    group = "distribution"
+    dependsOn("createReleaseDistributable")
+    val script = layout.projectDirectory.file("../tools/cds-classlist.ps1").asFile
+    val appDir = layout.buildDirectory.dir("compose/binaries/main-release/app/Yuma Desktop").get().asFile
+    val list = nativeResources.file("common/yuma-classes.lst").asFile
+    val work = layout.buildDirectory.dir("cds-training").get().asFile
+    commandLine(
+        "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script.absolutePath,
+        "-AppDir", appDir.absolutePath, "-List", list.absolutePath, "-Work", work.absolutePath,
+    )
+}
+
 // The preview download (task 2.13): the app folder, its notes and the licence in one zip.
 // `./gradlew :app:previewZip` writes build/preview/. The real installer comes in Phase 8.
 tasks.register<Zip>("previewZip") {
     description = "Zips the runnable app folder for a preview release."
     group = "distribution"
-    dependsOn("createDistributable")
+    dependsOn("createReleaseDistributable")
     archiveFileName = "YumaDesktop-$yumaVersion-preview-windows-x64.zip"
     destinationDirectory = layout.buildDirectory.dir("preview")
-    from(layout.buildDirectory.dir("compose/binaries/main/app"))
+    from(layout.buildDirectory.dir("compose/binaries/main-release/app"))
     from(layout.projectDirectory.file("../packaging/README.txt")) { into("Yuma Desktop") }
     from(layout.projectDirectory.file("../../LICENSE")) { into("Yuma Desktop") }
 }

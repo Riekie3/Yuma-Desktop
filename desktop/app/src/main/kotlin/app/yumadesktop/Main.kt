@@ -33,7 +33,9 @@ import app.yumadesktop.lyrics.LyricsController
 import app.yumadesktop.lyrics.LyricsPreloader
 import app.yumadesktop.playlistcopy.PlaylistCopyController
 import app.yumadesktop.scrobble.ScrobbleServices
+import app.yumadesktop.platform.QuickStart
 import app.yumadesktop.scrobble.Scrobbler
+import app.yumadesktop.ui.settings.appVersion
 import app.yumadesktop.ui.update.UpdateBanner
 import app.yumadesktop.update.UpdateChecker
 import app.yumadesktop.di.appModules
@@ -168,6 +170,29 @@ private val perfScrollFolder: String? = System.getProperty("yuma.perfScroll")
  * app. The log shows which pages loaded (hosts only). Nobody signs in (task 4.1 check).
  */
 private val smokeSignInSeconds: Long? = System.getProperty("yuma.smokeSignIn")?.toLongOrNull()
+
+/** `-Dyuma.quickStartDelay=<seconds>`: when the quick-start file is built after the window shows (task 8.2). */
+private val quickStartDelaySeconds: Long = System.getProperty("yuma.quickStartDelay")?.toLongOrNull() ?: 30
+
+/**
+ * Starts Java's window system and loads the drawing library on a second thread, while the main
+ * thread reads the settings and builds the app's services: about 0.3 s of the start happens
+ * at the same time instead of one after the other (task 8.2).
+ */
+private fun warmUpGraphics() {
+    Thread({
+        runCatching {
+            java.awt.Toolkit.getDefaultToolkit()
+            java.awt.GraphicsEnvironment
+                .getLocalGraphicsEnvironment()
+                .defaultScreenDevice.defaultConfiguration
+            org.jetbrains.skiko.Library.load()
+        }
+    }, "graphics-warm-up").apply {
+        isDaemon = true
+        start()
+    }
+}
 
 /** See [smokePoToken] (task 4.2 check); closes the app when done. */
 private val smokePoTokenQuery: String? = System.getProperty("yuma.smokePoToken")
@@ -400,6 +425,7 @@ private fun screenNamed(name: String): Screen? =
 
 fun main() {
     val startNanos = System.nanoTime()
+    warmUpGraphics()
     AppLanguages.system // remember Windows' language before anything changes Java's default
     val paths = AppPaths.resolve().also { it.createDirectories() }
     Log.install(RotatingFileLog(paths.logs))
@@ -407,7 +433,11 @@ fun main() {
         Log.e("crash", "Uncaught error on thread ${thread.name}", error)
         Log.flush()
     }
-    Log.i("app", "$APP_NAME starting (Java ${System.getProperty("java.version")}), data folder ${paths.root}")
+    Log.i(
+        "app",
+        "$APP_NAME starting (Java ${System.getProperty("java.version")}, start-up archive " +
+            "${if (QuickStart.javaUsesArchive()) "used" else "not used"}), data folder ${paths.root}",
+    )
     val playerDll = MpvLibrary.folder()?.resolve(MpvLibrary.DLL_NAME)
     Log.i("app", "Player library: ${playerDll ?: "system search path"} (found: ${playerDll?.isFile})")
     val koin = startKoin { modules(appModules(paths)) }.koin
@@ -490,6 +520,11 @@ fun main() {
                 withContext(Dispatchers.IO) { scrobbling.load() }
                 koin.get<Scrobbler>() // tells Last.fm and ListenBrainz what is played, if switched on
                 updates.checkOnStart()
+                // Once per version, a while after the first start: the quick-start file (task 8.2).
+                CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                    delay(quickStartDelaySeconds * 1000)
+                    QuickStart.ofThisApp(appVersion)?.buildIfNeeded()
+                }
                 sync = koin.get<SyncController>()
                 signIn = koin.get<SignInController>()
                 launch(Dispatchers.IO) { runCatching { koin.get<BrowserRuntime>().removeLeftovers() } }
