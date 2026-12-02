@@ -152,6 +152,9 @@ class SignInTest {
             signIn.cancel()
 
             signIn.signInWithCookie("Cookie: SAPISID=fake-sapisid; SID=fake-sid")
+            // The controller is Idle before it starts too (after the cancel above): wait for the
+            // signed-in state itself.
+            withTimeout(10_000) { session.accountState.first { it is AccountState.SignedIn } }
             withTimeout(10_000) { signIn.state.first { it == SignInController.State.Idle } }
             val state = session.accountState.value as AccountState.SignedIn
             assertEquals("Test Listener", state.profile.name)

@@ -191,6 +191,9 @@ class SpotifySessionTest {
             signIn.cancel()
 
             signIn.signInToSpotifyWithCookie("sp_dc=$goodCookie")
+            // The controller is Idle before it starts too (after the cancel above), so Idle says
+            // nothing: wait for the signed-in state itself.
+            withTimeout(10_000) { spotify.state.first { it is SpotifyState.SignedIn } }
             withTimeout(10_000) { signIn.state.first { it == SignInController.State.Idle } }
             assertEquals("Test Listener", (spotify.state.value as SpotifyState.SignedIn).profile.name)
             assertEquals(SignInMethod.PASTED_COOKIE, (spotify.state.value as SpotifyState.SignedIn).profile.method)

@@ -285,8 +285,9 @@ General rule for every screen: copy the composable from `A/ui/screens/<name>/`, 
 - [x] **8.3 Installer** — `packageMsi` + `packageExe` (per-user install, Start-menu shortcut, upgrade UUID fixed), data stays in `%APPDATA%\YumaDesktop` on uninstall unless the user chooses.
   **Done check:** install → run → uninstall → reinstall on this PC works; installer ≤ 90 MB.
   ↳ MSI 154.8 MB + EXE 155.4 MB (per-user, Start menu + desktop shortcut, GPL page, fixed upgrade id); install/run/uninstall/reinstall OK on this PC; SIZE TARGET 90 MB NOT MET (155 MB, full libmpv kept by owner); 482 tests
-- [ ] **8.4 Release workflow** — GitHub Actions builds the installer on a `v*` tag and attaches it to a draft release.
+- [x] **8.4 Release workflow** — GitHub Actions builds the installer on a `v*` tag and attaches it to a draft release.
   **Done check:** a test tag produces a draft release with the `.msi`/`.exe`.
+  ↳ desktop-release.yml: v<version> tag builds tests + MSI + EXE and makes a DRAFT release with SHA256SUMS; trial tag ran green on GitHub (draft with .msi/.exe), wrong-version tag stopped early; test tags and draft deleted; also fixed a flaky sign-in test race seen on CI
 - [ ] **8.5 README + docs** — repo `README.md` section for desktop (or `desktop/README.md`): what it is, unofficial notice, download, SmartScreen "More info → Run anyway", building from source, credits, GPL-3.0.
   **Done check:** owner reads and approves [Owner].
 - [ ] **8.6 Final checks** — performance check #3 (all §7 targets), fresh-install test, sign-in test, 1-hour playback soak (no memory growth > 50 MB).
