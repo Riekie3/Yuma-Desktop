@@ -295,8 +295,9 @@ General rule for every screen: copy the composable from `A/ui/screens/<name>/`, 
   **Done check:** `PERFORMANCE.md` final table; all targets met or the owner accepts exceptions.
   ↳ Owner accepted the three exceptions for v1.0
   ↳ 2026-12-02: measured; table in PERFORMANCE.md "Final check (task 8.6)"; a sign-in start-up bug was found and fixed. Three targets are over (installer 155 MB, memory 364–398 MB, Home first scroll): **accepted as v1.0 exceptions by the owner**.
-- [ ] **8.7 Publish v1.0** [Owner] — the owner approves, then publish the release.
+- [x] **8.7 Publish v1.0** [Owner] — the owner approves, then publish the release.
   **Done check:** public release page live with installer + source link.
+  ↳ Published 2026-12-02 (owner OK, 'you do'): https://github.com/Riekie3/Yuma-Desktop/releases/tag/v1.0.0 , not a pre-release, marked latest; .exe, .msi, SHA256SUMS.txt download (HTTP 200), source zip link works. Built by GitHub from tag v1.0.0 (35e2d469); installer tested after download.
 
 ---
 
