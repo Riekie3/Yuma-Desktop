@@ -301,8 +301,35 @@ General rule for every screen: copy the composable from `A/ui/screens/<name>/`, 
 
 ---
 
+## Phase 9 — v1.1: offline downloads
+
+Planned 2026-12-03 at the owner's request; **building starts only when the owner says so**. Design: `DESKTOP-PLAN.md` §10. Android reference (read-only): `A/download/DownloadUtil.kt`, `A/downloads/`, `A/playback/engine/ChunkedDataSource.kt`. Never port `FlacDownloader` / `FlacDownloadWorker` (lossless sources are out).
+
+- [ ] **9.1 Download spike** [Opus] — fetch one whole song (signed out) to a file through the app's resolver and network client: in 1 MB ranged parts as Android does, and in one request for comparison. Record time, size against the format's content length, any throttling or refusal, and the audio container.
+  **Done check:** the saved file plays to the end with the app's player while the app cannot reach the internet; findings in `DECISIONS.md` "9.1".
+- [ ] **9.2 Download store** — `app/yumadesktop/download/`: folder `%APPDATA%\YumaDesktop\downloads\`, files named by video id, a part file while fetching, `dateDownload` and the format row set only when the file is complete (no database layout change), remove, and a start-up tidy-up (half files with no queue entry, entries whose file is gone).
+  **Done check:** tests for add, remove, tidy-up after a pretend crash, and a missing file.
+- [ ] **9.3 Download engine** [Opus] — queue that survives a restart; at most 2 songs at once; resume a part file; fetch a new address when one expires; pause, resume, cancel, retry; check free disk space; follow the proxy / DNS settings. A "not a bot" or sign-in refusal **pauses the whole queue** and says why (never worked around: hard rule 3).
+  **Done check:** tests against a local pretend server (resume, expired link, refusal, full disk); one live song downloads.
+- [ ] **9.4 Offline playback** — a downloaded song plays from its file (volume levelling kept, no network asked for it); a broken or deleted file is forgotten and the song plays online instead. SponsorBlock and tracking calls fail quietly when offline.
+  **Done check:** with the network made unreachable, a downloaded song plays and the next downloaded one follows; a damaged file falls back.
+- [ ] **9.5 Download buttons and marks** — "Download" / "Remove download" in the song menus; "Download all" / "Remove downloads" on albums and playlists; a mark and progress on song rows and in the player.
+  **Done check:** screen tests, and a screenshot showing queued, running and done songs.
+- [ ] **9.6 Downloads place** — Library gets a "Downloaded" list (the existing `LP_DOWNLOADED` idea) with sorting, play and shuffle, and a section for what is queued or failed, with pause / resume / retry / remove.
+  **Done check:** download an album, restart the app, the list and the unfinished items are still there.
+- [ ] **9.7 Works without internet** — save the cover and lyrics with each download (the picture cache may throw covers away); when offline, say so and point to "Downloaded" instead of showing an empty Home.
+  **Done check:** start the app with the network unreachable: the Downloaded list shows covers, a song plays and its lyrics show.
+- [ ] **9.8 Settings** — download quality (follows the playing quality unless changed), "download songs I like" (off by default; only likes made in this app), space used, free space, "Remove all downloads" with a confirmation.
+  **Done check:** tests for each setting; remove-all leaves the folder empty and the library intact.
+- [ ] **9.9 Checks** — download 50 songs while playing: memory, smooth scrolling and playback unaffected; idle CPU about 0 after the queue ends; close the app in the middle and continue; paste-cookie signed-in run.
+  **Done check:** numbers in `PERFORMANCE.md`; any miss told to the owner.
+- [ ] **9.10 Release v1.1.0** [Owner] — version 1.1.0, class list, release notes and README (describe it as offline listening inside the app, see plan §4), tag, draft, owner publishes.
+  **Done check:** the 1.1.0 installer updates an installed 1.0.0 on this PC and keeps the account, library and settings (first real update test); public page live.
+
+---
+
 ## After v1.0 (not started — do not begin without the owner)
-- v1.1: downloads, local files incl. FLAC, desktop backup & restore
+- v1.1: offline downloads (Phase 9 above); local files incl. FLAC and desktop backup & restore are **not broken into tasks yet**
 - v1.2: Discord status, crossfade + gapless, mini-player + tray, deep links
 - v1.3: appearance extras, lyrics styles
 - Later: automix + C++ analyzer, Audio Lab/EQ, Spotify Canvas, Music Together, song recognition, AI features

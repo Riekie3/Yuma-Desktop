@@ -199,7 +199,7 @@ Every feature folder, screen and setting key in `app/` was checked. Status: **v1
 | Artist blocking, hide explicit, hide videos | v1 | |
 | AI content filter | Later | Needs user's AI key |
 | Local music files + embedded lyrics | v1.1 | §3 "After v1.0" |
-| Downloads (incl. auto-download on like) | v1.x | |
+| Downloads (incl. auto-download on like) | v1.1 | Planned: §10, tasks Phase 9 |
 | External downloader | Drop | Android-app hand-off |
 
 ### Discover screens
@@ -248,3 +248,15 @@ Every feature folder, screen and setting key in `app/` was checked. Status: **v1
 | Deep links (open music.youtube.com links) | v1.x | Paste link / `yuma://` handler |
 | Cast, widgets, TV, quick-settings tiles | Drop | |
 | Disable screenshots | Drop | |
+
+## 10. v1.1 offline downloads — planned 2026-12-03
+
+Tasks: `TASKS.md` Phase 9. These are the planned defaults; the owner can change any of them before building starts.
+
+- **What it is:** save songs, albums and playlists so Yuma Desktop plays them without internet. It is offline listening **inside the app**, like the Android app's downloads.
+- **Not a file exporter:** files are kept in the app's data folder, named by video id, in the format YouTube sends. No "save as MP3", no export button, and it is not advertised as a downloader (§4, "Terms of service"). A public unofficial client that saves music still adds takedown risk.
+- **Same sources as playing:** the app's stream resolver and network settings. No lossless sources, no IP rotation or other way around limits; if YouTube refuses, the queue stops and says so.
+- **Gentle:** at most 2 songs at once (Android uses 3), resumable 1 MB parts.
+- **Kept on uninstall**, like the rest of the data folder; Settings has "Remove all downloads".
+- **No database layout change:** the upstream layout already has `dateDownload` and the format table.
+- **Later, not in this phase:** choosing another download folder, local music files, desktop backup & restore.
