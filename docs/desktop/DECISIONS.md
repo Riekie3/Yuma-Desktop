@@ -919,3 +919,28 @@ The owner **accepted the three missed targets as exceptions for v1.0**: installe
 - `SHA256SUMS.txt` was written with Windows line endings, which `sha256sum -c` rejects. The workflow now writes plain line endings, and the draft's file was replaced by the corrected one (same hashes).
 - **Not done, by design:** publishing. The owner reads the draft and presses Publish; task 8.7 stays unticked until the public page is checked.
 
+
+## 9.1 — Download spike (2026-12-08)
+
+Test: `desktop/app/src/test/kotlin/app/yumadesktop/download/DownloadSpikeNetworkTest.kt` (`gradlew :app:networkTest --tests "*DownloadSpikeNetworkTest*"`). One song, signed out, office network without WARP (music.youtube.com was reachable that day).
+
+| What | Result |
+|---|---|
+| Song | "Someone Like You" (`XqoanTj5pNY`), resolved by the app's resolver in 0.4 s through the **VISIONOS** client |
+| Format | itag **251**, `audio/webm; codecs="opus"`, 151 kbps; file starts with the WebM/Matroska signature |
+| Length | the stream address carries `clen` = **5,112,831 bytes**; the saved file is exactly that long |
+| Address lifetime | about **6 hours** (358 minutes left when resolved) |
+| Headers needed | only the client's `User-Agent` (what playback already sends) |
+| **1 MB ranged parts** (Android's way) | **5 parts, all `206`, whole song in 0.24–0.45 s** (11–21 MB/s); slowest part 78–143 ms; no refusal |
+| **One request** for the whole file | **held to about 34 KB/s** (about playing speed) and the connection was **reset after 136 s** at 4.87 of 5.11 MB: unusable for downloads |
+| Offline playback | the app's network and YouTube search were made to fail (a dead proxy for the app and for Java: `ConnectException`); the app's player (libmpv, silent output) then played the saved file **all 285 s to the end** (4x speed, 71 s), only the "ended" event, no errors |
+
+**What this means for 9.2–9.3**
+
+- Download in **1 MB ranged parts**, as Android does; never one long request. The parts are also the natural resume points (a part file plus how many bytes are in it).
+- Keep the file **as YouTube sends it** (`.webm` with Opus here; other itags can be MP4/AAC): libmpv plays it as is, no conversion needed.
+- `clen` gives the size up front, for progress and the free-space check; if an address lacks it, take the total from the first part's `Content-Range`.
+- An address lasts hours, so expiry mid-download is rare, but a `403` on a part should still fetch a new address and continue from the same byte (9.3).
+- The player reads a local path with its own file reader; no network is involved.
+- The single-request comparison is kept in the test but only runs with `YUMA_SPIKE_WHOLE=1`, so a normal run stays gentle (one song, five small requests).
+- Not covered by this spike: signed-in downloads, other clients than VISIONOS, MP4 formats, many songs in a row (9.9 checks that).
