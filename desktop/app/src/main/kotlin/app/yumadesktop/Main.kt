@@ -25,6 +25,7 @@ import androidx.compose.ui.use
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import app.yumadesktop.download.DownloadEngine
 import app.yumadesktop.download.DownloadStore
 import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.yuma_app_icon
@@ -533,6 +534,8 @@ fun main() {
                     // Puts downloaded files and the library back in step after a crash.
                     runCatching { koin.get<DownloadStore>().tidyUp() }
                         .onFailure { Log.w("download", "Could not tidy the downloads: ${it.javaClass.simpleName}") }
+                    // Then carries on with the songs still waiting from the last run.
+                    koin.get<DownloadEngine>().start()
                 }
                 // Media keys and the Windows volume overlay; connecting takes a moment, so not on the UI thread.
                 val hwnd = runCatching { Native.getWindowPointer(window) }.getOrNull()

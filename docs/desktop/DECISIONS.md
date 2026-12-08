@@ -953,3 +953,14 @@ Test: `desktop/app/src/test/kotlin/app/yumadesktop/download/DownloadSpikeNetwork
 - Removing a download keeps the song in the library. A file the player still holds open cannot be deleted on Windows; the next tidy-up deletes it.
 - Ids become file names and can come from an imported database, so only plain letters, digits, `-` and `_` are accepted.
 - Nothing downloads yet: the engine is 9.3.
+
+## 9.3 — Download engine (2026-12-09)
+
+- `download/DownloadEngine.kt`: at most **2 songs at once**, **1 MB ranged parts** (9.1), appended to the part file, so a download continues where it stopped, also after a restart (the queue is `queue.json` from 9.2; the engine starts after the start-up tidy-up). Uses the app's network (`AppNetwork.calls`), so the proxy and DNS settings apply. Streams come from the app's resolver at the playing quality (a separate download quality is 9.8).
+- **Song-level problems** (the others carry on; retry possible): removed/unavailable, no stream, age-restricted/members-only (`SIGN_IN_REQUIRED`), the media server refusing or failing (after 2 new addresses or 2 server errors), a damaged file.
+- **Queue-level stops** (everything waits until "resume"; never worked around, hard rule 3): YouTube's bot check, `429` "slow down", a lost connection or no internet, a nearly full disk (each song needs its size **plus 200 MB** left free), the user's "pause all".
+- **Change from the plan:** a sign-in refusal for one song does not stop the queue, because signed out that usually means one age-restricted song; **3 in a row** do stop it (then it is the account, not the song).
+- An expired or refused address (`403`/`410`) on a part: a new address is asked for and the download goes on from the same byte. `416` (half file longer than the song): start the song again once.
+- Pausing one song is not remembered after a restart (it then just continues); everything else is.
+- **Done check:** 12 tests against a pretend media server on this computer (parts and records, resume after restart, expired address, bot check, 429, lost connection, full disk, one song gone + retry, 3 sign-in refusals, pause/resume/cancel, at most 2 at once, queue back after restart): passed 8 runs in a row and 2 runs with all 16 cores busy. Live (`DownloadEngineNetworkTest`, signed out): "Someone Like You" (itag 251 Opus/WebM, 5,112,831 bytes) downloaded and recorded in **0.5 s**. 503 tests pass.
+- Nothing in the app starts a download yet: buttons are 9.5.

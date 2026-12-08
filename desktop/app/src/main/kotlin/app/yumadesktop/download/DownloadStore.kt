@@ -53,6 +53,10 @@ class DownloadStore(
         return FINISHED.map { File(folder, "$videoId.$it") }.firstOrNull { it.isFile && it.length() > 0 }
     }
 
+    /** True when the song's file is here and recorded. */
+    suspend fun isDownloaded(videoId: String): Boolean =
+        fileOf(videoId) != null && database.getSongById(videoId)?.song?.dateDownload != null
+
     /** Where a song is written while it is fetched. Creates the folder. */
     fun partFile(videoId: String): File {
         require(isSafeId(videoId)) { "Not a video id" }
