@@ -19,6 +19,9 @@ class AppPaths(
     val cache = File(root, "cache")
     val logs = File(root, "logs")
 
+    /** Downloaded songs (task 9.2). Created on the first download. */
+    val downloads = File(root, "downloads")
+
     /** The sign-in browser's own data; emptied at every start and close (task 4.1). */
     val kcefProfile = File(root, "kcef-profile")
 

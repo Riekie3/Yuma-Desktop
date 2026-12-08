@@ -944,3 +944,12 @@ Test: `desktop/app/src/test/kotlin/app/yumadesktop/download/DownloadSpikeNetwork
 - The player reads a local path with its own file reader; no network is involved.
 - The single-request comparison is kept in the test but only runs with `YUMA_SPIKE_WHOLE=1`, so a normal run stays gentle (one song, five small requests).
 - Not covered by this spike: signed-in downloads, other clients than VISIONOS, MP4 formats, many songs in a row (9.9 checks that).
+
+## 9.2 — Download store (2026-12-08)
+
+- `download/DownloadStore.kt`. Folder `%APPDATA%\YumaDesktop\downloads\`, made on the first download: `<id>.part` while fetching, `<id>.webm` / `<id>.m4a` when complete, `queue.json` with the songs still to fetch (so a half file can be told apart from rubbish after a restart).
+- A song counts as downloaded only when the complete file is there **and** `dateDownload` is set; a part with the wrong length is not accepted. The format row is written under Android's id (`<id>_YT_MUSIC`). No database layout change (two queries added).
+- Start-up tidy-up (after the first picture): half files nobody is waiting for and finished files that were never recorded are deleted; a finished but unrecorded file that is still queued goes back to being a part, to be checked again; songs whose file is gone lose their download mark. Other files in the folder are left alone.
+- Removing a download keeps the song in the library. A file the player still holds open cannot be deleted on Windows; the next tidy-up deletes it.
+- Ids become file names and can come from an imported database, so only plain letters, digits, `-` and `_` are accepted.
+- Nothing downloads yet: the engine is 9.3.

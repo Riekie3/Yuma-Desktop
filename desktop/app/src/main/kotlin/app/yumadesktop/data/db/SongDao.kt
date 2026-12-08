@@ -168,6 +168,13 @@ interface SongDao {
     @Query("SELECT id FROM song WHERE liked != 0")
     fun likedSongIds(): Flow<List<String>>
 
+    // YUMA-DESKTOP: downloads (task 9.2).
+    @Query("SELECT id FROM song WHERE dateDownload IS NOT NULL")
+    fun downloadedSongIds(): Flow<List<String>>
+
+    @Query("UPDATE song SET dateDownload = :date WHERE id = :songId")
+    suspend fun setDateDownload(songId: String, date: LocalDateTime?)
+
     @Transaction
     @Query("SELECT * FROM song WHERE liked != 0 ORDER BY rowId")
     fun likedSongsByRowIdAscUnion(): Flow<List<Song>>
