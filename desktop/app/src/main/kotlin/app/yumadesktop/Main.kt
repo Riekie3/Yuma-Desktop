@@ -26,6 +26,8 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import app.yumadesktop.download.DownloadEngine
+import app.yumadesktop.download.DownloadExtras
+import app.yumadesktop.library.AutoPlaylistKind
 import app.yumadesktop.download.DownloadStore
 import app.yumadesktop.download.Downloads
 import app.yumadesktop.ui.library.LocalDownloads
@@ -392,7 +394,9 @@ private suspend fun renderInApp(
     settleMillis: Long,
     content: @Composable () -> Unit,
 ) {
-    ImageComposeScene(1200, 780, content = content).use { scene ->
+    // Effects run when the UI thread is next free, as in a window. The scene's own default runs
+    // them at once, even in the middle of a layout, which some pages cannot take.
+    ImageComposeScene(1200, 780, coroutineContext = Dispatchers.Main, content = content).use { scene ->
         scene.render()
         var time = 0L
         repeat((settleMillis / 50).toInt()) {
@@ -426,6 +430,7 @@ private fun screenNamed(name: String): Screen? =
         "news" -> Screen.News
         "stats" -> Screen.Stats
         "year" -> Screen.YearInMusic
+        "downloads" -> Screen.AutoPlaylist(AutoPlaylistKind.DOWNLOADED)
         else -> null
     }
 
@@ -539,7 +544,9 @@ fun main() {
                     runCatching { koin.get<DownloadStore>().tidyUp() }
                         .onFailure { Log.w("download", "Could not tidy the downloads: ${it.javaClass.simpleName}") }
                     // Then carries on with the songs still waiting from the last run.
-                    koin.get<DownloadEngine>().start()
+                    koin.get<DownloadEngine>().start().join()
+                    // Covers and lyrics the last run did not get to.
+                    koin.get<DownloadExtras>().catchUp(koin.get<DownloadStore>().queued())
                 }
                 // Media keys and the Windows volume overlay; connecting takes a moment, so not on the UI thread.
                 val hwnd = runCatching { Native.getWindowPointer(window) }.getOrNull()
@@ -571,7 +578,16 @@ fun main() {
                     }
                 }
                 smokeDataSteps?.let { steps ->
-                    smokeData(steps, player, library, search, sync!!, finishSetup = { finishSetup(settings) }) { page, path ->
+                    smokeData(
+                        steps,
+                        player,
+                        library,
+                        search,
+                        sync!!,
+                        finishSetup = { finishSetup(settings) },
+                        downloads = koin.get<Downloads>(),
+                        lyrics = koin.get<LyricsController>(),
+                    ) { page, path ->
                         val target =
                             if (page == "playlist") {
                                 library.playlists.all().first().firstOrNull()?.let { Screen.Playlist(it.id, it.title) }
@@ -585,7 +601,12 @@ fun main() {
                                 shown,
                                 search,
                                 player,
-                                shell = ShellState().apply { if (page == "about") wantedSettingsPage = SettingsPage.ABOUT },
+                                shell =
+                                    ShellState().apply {
+                                        if (page == "about") wantedSettingsPage = SettingsPage.ABOUT
+                                        if (page == "lyrics") openPlayer()
+                                    },
+                                lyrics = koin.get<LyricsController>(),
                                 settings = settings,
                                 library = library,
                                 downloads = koin.get<Downloads>(),

@@ -10,6 +10,7 @@ package app.yumadesktop.ui.images
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.disk.DiskCache
+import coil3.intercept.Interceptor
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import okhttp3.Call
@@ -35,6 +36,8 @@ fun createImageLoader(
     calls: Call.Factory? = null,
     /** Asked once, when the disk cache is first used. */
     diskBytes: () -> Long = { IMAGE_DISK_CACHE_BYTES },
+    /** Runs first: hands out the saved covers of downloaded songs (task 9.7). */
+    first: Interceptor? = null,
 ): ImageLoader =
     ImageLoader
         .Builder(PlatformContext.INSTANCE)
@@ -46,6 +49,7 @@ fun createImageLoader(
                 .maxSizeBytes(diskBytes())
                 .build()
         }.components {
+            first?.let { add(it) }
             add(if (calls == null) OkHttpNetworkFetcherFactory() else OkHttpNetworkFetcherFactory(callFactory = { calls }))
         }
         .build()

@@ -989,3 +989,11 @@ Test: `desktop/app/src/test/kotlin/app/yumadesktop/download/DownloadSpikeNetwork
 - Library has a fifth tab, **Downloaded** (also a page of its own, `Screen.AutoPlaylist(DOWNLOADED)`, for 9.7 to point to). Top: the download queue with each song's state or reason, pause / resume / retry / remove, and "Pause all" / "Resume all" (with why it stopped). Below: the downloaded songs, sorted by date, name or artist, with Play, Shuffle and Remove downloads.
 - Pausing, one song or all, is not remembered after a restart: the queue simply carries on (as noted in 9.3).
 - **Done check:** `DownloadsPageUiTest` (5 tests). The restart test downloads 5 songs with 3 held half way, closes and reopens the database, store and engine from the same files: 2 downloaded and 3 unfinished are back, then finish. It is a restart of those parts, not of the whole app window. 518 tests pass.
+
+## 9.7 — Works without internet (2026-12-09)
+
+- Covers of downloaded songs are saved in `downloads\covers` (one 544 px picture each, apart from the picture cache, which may throw things away). The image loader hands out that file whenever the same cover is asked for, in any size.
+- Lyrics are fetched after the song and saved in the database as usual. Both happen one song at a time, outside the download queue. What was missed (app closed, no internet) is fetched at the next start, and covers no download needs any more are removed then.
+- When Home, Search or an online page cannot be read, it says the downloaded songs still play and has a button to them (only when there are any). Home shows this at the top.
+- Fixed in passing: the off-screen screenshot helper ran screen effects in the middle of drawing, which crashed the lyrics screen in a check run. The app window itself was not affected.
+- **Done check:** real app, 3 real songs downloaded, then restarted with the internet unreachable (a proxy nothing listens on, not the network cable) and the picture cache deleted: the Downloaded list and queue show covers, a song plays, 47 lines of lyrics show, Home offers the downloaded songs. 525 tests pass.

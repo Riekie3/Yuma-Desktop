@@ -6,6 +6,9 @@ package app.yumadesktop.ui.items
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.Alignment
+import app.yumadesktop.ui.library.DownloadedShortcut
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.RowScope
@@ -123,8 +126,11 @@ private fun PageFailed(retry: () -> Unit) {
             mood = YumaMood.Stress,
             modifier = Modifier.testTag("page-failed"),
             action = {
-                TextButton(onClick = retry, modifier = Modifier.testTag("page-retry")) {
-                    Text(stringResource(Res.string.retry))
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    TextButton(onClick = retry, modifier = Modifier.testTag("page-retry")) {
+                        Text(stringResource(Res.string.retry))
+                    }
+                    DownloadedShortcut()
                 }
             },
         )

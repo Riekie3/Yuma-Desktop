@@ -41,6 +41,8 @@ import app.yumadesktop.player.QueueFiller
 import app.yumadesktop.player.QueuePersistence
 import app.yumadesktop.player.SleepTimer
 import app.yumadesktop.download.DownloadEngine
+import app.yumadesktop.download.DownloadExtras
+import app.yumadesktop.download.SavedCovers
 import app.yumadesktop.download.DownloadStore
 import app.yumadesktop.download.Downloads
 import app.yumadesktop.download.OfflineStreamSource
@@ -137,10 +139,15 @@ private fun platformModule(paths: AppPaths) =
         } withOptions { onClose { it?.close() } }
         single {
             val settings = get<SettingsStore>()
-            createImageLoader(get<AppPaths>().cache, get<AppNetwork>().calls) {
-                // Coil asks off the UI thread, and the settings file is in memory by then.
-                imageCacheBytes(runBlocking { settings.get(MaxImageCacheSizeKey) })
-            }
+            createImageLoader(
+                get<AppPaths>().cache,
+                get<AppNetwork>().calls,
+                diskBytes = {
+                    // Coil asks off the UI thread, and the settings file is in memory by then.
+                    imageCacheBytes(runBlocking { settings.get(MaxImageCacheSizeKey) })
+                },
+                first = get<SavedCovers>(),
+            )
         }
         single {
             val koin = this
@@ -222,8 +229,19 @@ private fun libraryModule() =
     module {
         single { Library(get(), get(), get(), writeBack = get()) } withOptions { onClose { it?.close() } }
         single { DownloadStore(get<AppPaths>().downloads, get()) }
+        single { SavedCovers(File(get<AppPaths>().downloads, "covers"), get<AppNetwork>().calls) }
         single {
-            DownloadEngine(get(), ResolverDownloadStreams(get(), get()), get<AppNetwork>().calls)
+            val lyrics = get<LyricsController>()
+            DownloadExtras(get(), get(), lyrics::preload)
+        } withOptions { onClose { it?.close() } }
+        single {
+            val extras = get<DownloadExtras>()
+            DownloadEngine(
+                get(),
+                ResolverDownloadStreams(get(), get()),
+                get<AppNetwork>().calls,
+                onDownloaded = { extras.fetch(it) },
+            )
         } withOptions { onClose { it?.close() } }
         single { Downloads(get(), get(), get()) } withOptions { onClose { it?.close() } }
         single {

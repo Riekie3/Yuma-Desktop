@@ -5,6 +5,16 @@
 package app.yumadesktop.ui.library
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.ui.text.style.TextAlign
+import app.yumadesktop.library.AutoPlaylistKind
+import app.yumadesktop.resources.desktop_offline_hint
+import app.yumadesktop.resources.downloaded_songs
+import app.yumadesktop.ui.items.LocalMenuHost
+import app.yumadesktop.ui.shell.Screen
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -181,6 +191,32 @@ fun DownloadButton(
             )
         } else {
             MarkIcon(mark, 18.dp)
+        }
+    }
+}
+
+/**
+ * Under a page that could not be read: says that the downloaded songs still play, and opens them.
+ * Shows nothing when there are none.
+ */
+@Composable
+fun DownloadedShortcut() {
+    val downloads = LocalDownloads.current ?: return
+    val open = LocalMenuHost.current.open ?: return
+    val done by downloads.done.collectAsState()
+    if (done.isEmpty()) return
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            stringResource(Res.string.desktop_offline_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            color = LocalYumaColors.current.textSecondary,
+            textAlign = TextAlign.Center,
+        )
+        Button(
+            onClick = { open(Screen.AutoPlaylist(AutoPlaylistKind.DOWNLOADED)) },
+            modifier = Modifier.padding(top = 8.dp).pointerHoverIcon(PointerIcon.Hand).testTag("open-downloads"),
+        ) {
+            Text(stringResource(Res.string.downloaded_songs))
         }
     }
 }

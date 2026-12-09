@@ -115,6 +115,8 @@ class DownloadEngine(
     private val partBytes: Long = PART_BYTES,
     private val retryDelayMs: Long = 2_000,
     dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    /** Told about each song that is now on this computer. Must return at once. */
+    private val onDownloaded: (Track) -> Unit = {},
 ) : AutoCloseable {
     private class Entry(
         val track: Track,
@@ -284,6 +286,7 @@ class DownloadEngine(
                         Outcome.Failed(DownloadProblem.DAMAGED)
                     }
                 coroutineContext.ensureActive()
+                if (outcome == Outcome.Done) onDownloaded(entry.track)
                 synchronized(lock) {
                     if (entry.job !== job) return@synchronized // paused or cancelled meanwhile
                     entry.job = null

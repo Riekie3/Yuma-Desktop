@@ -18,12 +18,26 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import app.yumadesktop.data.constants.SongSortType
+import app.yumadesktop.download.DownloadMark
+import app.yumadesktop.download.Downloads
+import app.yumadesktop.library.toTrack
+import app.yumadesktop.lyrics.LyricsController
+import app.yumadesktop.lyrics.SongLyrics
+import app.yumadesktop.player.toTrack
+import app.yumadesktop.settings.ProxyEnabledKey
+import app.yumadesktop.settings.ProxyHostKey
+import app.yumadesktop.settings.ProxyPortKey
 import moe.rukamori.archivetune.innertube.models.SongItem
 
 private const val TAG = "smoke"
 private const val SearchWaitMs = 20_000L
 private const val SyncWaitMs = 10 * 60_000L
 private const val TagColor = "#4ECDC4"
+private const val DownloadWaitMs = 3 * 60_000L
+
+/** The "discard" port: nothing listens on it, so a proxy there reaches nowhere. */
+private const val UNUSED_PORT = 9
 
 /**
  * `-Dyuma.smokeData=<step>;<step>;…` checks what is saved, in the real app (Phase 3). Use it
@@ -43,6 +57,10 @@ private const val TagColor = "#4ECDC4"
  * - `sync` syncs the signed-in account's library and waits (the log shows counts only)
  * - `shot:<page>:<file.png>` draws a page off-screen into a file ([render] does the drawing)
  * - `finishsetup` ends first-run setup as its last button does (task 5.13)
+ * - `download:<count>` downloads the first songs of the search results with their cover and
+ *   lyrics (task 9.7); `playdownloads` plays what is downloaded, at volume 0
+ * - `offline` points the app at a proxy nothing listens on, so it cannot reach the internet
+ * - `lyrics` logs what the playing song's lyrics are
  */
 suspend fun smokeData(
     steps: String,
@@ -51,6 +69,8 @@ suspend fun smokeData(
     search: SearchController,
     sync: SyncController,
     finishSetup: suspend () -> Unit = {},
+    downloads: Downloads? = null,
+    lyrics: LyricsController? = null,
     render: suspend (page: String, path: String) -> Unit,
 ) {
     for (step in steps.split(';').map { it.trim() }.filter { it.isNotEmpty() }) {
@@ -86,6 +106,17 @@ suspend fun smokeData(
             "report" -> report(player, library)
             "sync" -> sync(sync)
             "finishsetup" -> finishSetup()
+            "download" -> download(search, library, checkNotNull(downloads), value.toInt())
+            "playdownloads" -> {
+                player.setVolume(0f)
+                player.play(library.browse.downloadedSongs(SongSortType.CREATE_DATE, false).first().map { it.toTrack() })
+            }
+            "offline" -> {
+                library.settings.set(ProxyEnabledKey, true)
+                library.settings.set(ProxyHostKey, "127.0.0.1")
+                library.settings.set(ProxyPortKey, UNUSED_PORT)
+            }
+            "lyrics" -> reportLyrics(player, checkNotNull(lyrics))
             "shot" ->
                 runCatching { render(value.substringBefore(':'), value.substringAfter(':')) }
                     .onFailure { Log.e(TAG, "Step $step failed", it) }
@@ -93,6 +124,46 @@ suspend fun smokeData(
         }
     }
     Log.i(TAG, "Steps done")
+}
+
+private suspend fun download(
+    search: SearchController,
+    library: Library,
+    downloads: Downloads,
+    count: Int,
+) {
+    val songs =
+        search.state.value.current.page
+            ?.items
+            ?.filterIsInstance<SongItem>()
+            .orEmpty()
+            .take(count)
+            .map { it.toTrack() }
+    downloads.download(songs)
+    val done =
+        withTimeoutOrNull(DownloadWaitMs) {
+            // The sound first, then the cover and lyrics, which follow it.
+            while (songs.any { downloads.markNow(it.id) != DownloadMark.Done || library.database.getLyricsById(it.id) == null }) {
+                downloads.done.first()
+                delay(500)
+            }
+        }
+    Log.i(TAG, "Downloaded ${songs.size} songs: ${if (done != null) "with cover and lyrics" else "NOT finished"}")
+}
+
+private suspend fun reportLyrics(
+    player: PlayerController,
+    controller: LyricsController,
+) {
+    val track = player.queue.state.value.current?.track ?: return Log.w(TAG, "Lyrics: nothing is playing")
+    val found = withTimeoutOrNull(SearchWaitMs) { controller.lyrics(track).first { it != SongLyrics.Loading } }
+    val what =
+        when (found) {
+            is SongLyrics.Found -> "${found.lines.size} lines"
+            null -> "still loading"
+            else -> "none"
+        }
+    Log.i(TAG, "Lyrics of '${track.title}': $what; player ${player.state.value.status} at ${player.positionMs.value / 1000} s")
 }
 
 private suspend fun sync(controller: SyncController) {

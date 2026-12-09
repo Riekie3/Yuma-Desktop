@@ -624,4 +624,5 @@
     <string name="desktop_problem_no_stream">YouTube gave no usable audio</string>
     <string name="desktop_problem_server">YouTube’s server kept failing</string>
     <string name="desktop_problem_damaged">The file did not come out right</string>
+    <string name="desktop_offline_hint">No internet? Your downloaded songs still play.</string>
 </resources>

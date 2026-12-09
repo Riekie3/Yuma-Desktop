@@ -82,6 +82,7 @@ import app.yumadesktop.ui.items.Shelf
 import app.yumadesktop.ui.items.SongShelf
 import app.yumadesktop.ui.items.YtItemCard
 import app.yumadesktop.ui.items.screen
+import app.yumadesktop.ui.library.DownloadedShortcut
 import app.yumadesktop.ui.library.EmptyList
 import app.yumadesktop.ui.library.LocalLibrary
 import app.yumadesktop.ui.library.TrackRow
@@ -162,6 +163,26 @@ private fun HomeFeedPage(
     ) {
         item(key = "top") { TopRow(feed, home) }
 
+        // Said at the top, so that it is seen above what this computer has by itself.
+        if (feed.failed && !feed.loading) {
+            item(key = "failed") {
+                YumaEmptyState(
+                    title = stringResource(Res.string.desktop_load_failed),
+                    subtitle = stringResource(Res.string.desktop_load_failed_hint),
+                    mood = YumaMood.Stress,
+                    modifier = Modifier.fillMaxWidth().testTag("home-failed"),
+                    action = {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            TextButton(onClick = home::refresh, modifier = Modifier.testTag("home-retry")) {
+                                Text(stringResource(Res.string.retry))
+                            }
+                            DownloadedShortcut()
+                        }
+                    },
+                )
+            }
+        }
+
         if (!filtered) {
             if (shelves.quickPicks.isNotEmpty()) {
                 item(key = "quick-picks") { QuickPicks(shelves.quickPicks, quickPicksMode) }
@@ -196,20 +217,6 @@ private fun HomeFeedPage(
 
         when {
             feed.loading -> item(key = "loading") { LoadingRows() }
-            feed.failed ->
-                item(key = "failed") {
-                    YumaEmptyState(
-                        title = stringResource(Res.string.desktop_load_failed),
-                        subtitle = stringResource(Res.string.desktop_load_failed_hint),
-                        mood = YumaMood.Stress,
-                        modifier = Modifier.fillMaxWidth().testTag("home-failed"),
-                        action = {
-                            TextButton(onClick = home::refresh, modifier = Modifier.testTag("home-retry")) {
-                                Text(stringResource(Res.string.retry))
-                            }
-                        },
-                    )
-                }
             feed.loadingMore ->
                 item(key = "more") {
                     Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {

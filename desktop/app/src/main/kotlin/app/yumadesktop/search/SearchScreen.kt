@@ -86,6 +86,7 @@ import app.yumadesktop.resources.filter_songs
 import app.yumadesktop.resources.history
 import app.yumadesktop.resources.no_results_found
 import app.yumadesktop.resources.retry
+import app.yumadesktop.ui.library.DownloadedShortcut
 import app.yumadesktop.resources.search
 import app.yumadesktop.resources.search_history
 import app.yumadesktop.resources.search_off
@@ -501,6 +502,7 @@ private fun Message(
                 TextButton(onClick = onRetry, modifier = Modifier.testTag("search-retry")) {
                     Text(stringResource(Res.string.retry))
                 }
+                DownloadedShortcut()
             }
         }
     }
