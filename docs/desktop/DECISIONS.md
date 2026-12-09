@@ -1004,3 +1004,13 @@ Test: `desktop/app/src/test/kotlin/app/yumadesktop/download/DownloadSpikeNetwork
 - "Download songs I like" is off at first and acts on likes made in this app from then on. Likes brought over by account sync do not download, songs liked earlier are not fetched, and removing a like keeps the download.
 - "Remove all downloads" empties the downloads folder (songs, half songs, queue, covers); the songs stay in the library. A song the player has open is deleted at the next start.
 - **Done check:** `DownloadSettingsUiTest` (4 tests: quality, switch saved, liked songs only when on, remove all). 529 tests pass; the real app starts with the new wiring.
+
+## 9.9 The real window did not have the downloads feature (2026-12-09)
+
+**Found:** `AppContent` was never handed `downloads` by the real window in `Main.kt`. In the app as run by a user there was no "Downloaded" tab, no download buttons, marks or menu lines, no download settings and no "download songs I like". Tasks 9.5 to 9.8 had been reported as done. Their screen tests build `AppContent` themselves and pass it in, and the pictures used as the real-app check (9.7) were drawn by a second call that passes it too, so neither could notice.
+
+**Fixed:** the window creates `Downloads` after its first picture (as it does the sync and sign-in parts, so start-up is not held up) and passes it. All of `AppContent`'s parts are now named at that call, and `MainWindowWiringTest` reads `Main.kt` and fails if one is missing (tried: it fails without the downloads line). The 9.9 check saves pictures of the real window (`window-*.png`), which are looked at.
+
+**Rule for later checks:** a "real app" picture must come from the window itself (`SkiaLayer.screenshot()`), not from a page drawn off-screen with its own set of parts.
+
+**Signed-in runs:** the smoke download now logs `signed in:`, so the log shows whether a run was signed in.

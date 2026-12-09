@@ -6,10 +6,12 @@
 #
 # "startup" opens and closes the app -Runs times. "states" walks it through idle, search,
 # playing, minimised and paused (about 12 minutes, silent; see PerfRun.kt). Both use their own
-# data folder under -Out. -Diag <JDK folder> also saves jcmd reports (threads, Java memory and
+# data folder under -Out.
+# "downloads" is the offline download check of task 9.9 (PerfDownloads.kt): three starts on one
+# data folder, closing the app and then crashing it in the middle of a 50-song queue. -Diag <JDK folder> also saves jcmd reports (threads, Java memory and
 # its native-memory breakdown) at the start and end of each state.
 param(
-    [ValidateSet('startup', 'states')] [string] $Mode = 'startup',
+    [ValidateSet('startup', 'states', 'downloads')] [string] $Mode = 'startup',
     [string] $AppDir = '',
     [Parameter(Mandatory)] [string] $Out,
     [int] $Runs = 7,
@@ -77,9 +79,16 @@ if ($Mode -eq 'startup') {
 }
 
 $cores = [Environment]::ProcessorCount
-$app = Start-App "-Dyuma.perfRun=$Query -Dyuma.perfSeconds=$HoldSeconds"
 $samples = New-Object Collections.Generic.List[object]
-$seen = 0
+$starts = @("-Dyuma.perfRun=$Query -Dyuma.perfSeconds=$HoldSeconds")
+$every = 2
+if ($Mode -eq 'downloads') {
+    $starts = 'begin', 'crash', 'finish' | ForEach-Object { "-Dyuma.perfDownloads=$_ -Dyuma.perfOut=$Out" }
+    $every = 1
+}
+foreach ($options in $starts) {
+$app = Start-App $options
+$seen = @(Get-LogLines | Where-Object { $_ -match 'Perf: \S+ (begin|end)' }).Count
 $deadline = (Get-Date).AddSeconds(7 * ($HoldSeconds + 20) + 300)
 while (-not $app.HasExited) {
     if ((Get-Date) -gt $deadline) { $app.Kill(); throw 'The run took too long.' }
@@ -112,7 +121,9 @@ while (-not $app.HasExited) {
             }
         }
     }
-    Start-Sleep -Seconds 2
+    Start-Sleep -Seconds $every
+}
+"Run '$options' ended with code $($app.ExitCode)."
 }
 $samples | Export-Csv (Join-Path $Out 'samples.csv') -NoTypeInformation
 
@@ -143,4 +154,4 @@ $table = foreach ($begin in ($lines | Where-Object { $_ -match 'Perf: (\S+) begi
 $table | Export-Csv (Join-Path $Out 'states.csv') -NoTypeInformation
 $table | Format-Table -AutoSize | Out-String -Width 200
 "Logical processors: $cores. Most processes seen: $(($samples | Measure-Object Processes -Maximum).Maximum)."
-$lines | Where-Object { $_ -match 'WARN|ERROR|Perf: done' } | ForEach-Object { $_.Substring(0, [math]::Min(200, $_.Length)) }
+$lines | Where-Object { $_ -match 'WARN|ERROR|Perf: (done|check|clos|stopp)|Perf: \S+ playback|Perf: downloading-\d end|Scroll |songs waiting|continuing from|Tidied' } | ForEach-Object { $_.Substring(0, [math]::Min(200, $_.Length)) }

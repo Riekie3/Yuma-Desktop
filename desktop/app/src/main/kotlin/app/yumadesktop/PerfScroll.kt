@@ -85,16 +85,17 @@ suspend fun perfScroll(
 }
 
 /**
- * [legs] stretches of [steps] wheel turns, down and up by turns, while every frame's time is
- * noted. The pictures are taken between stretches, so taking them is not counted.
+ * [legs] stretches of [steps] wheel turns (fewer once [enough] says so), down and up by turns,
+ * while every frame's time is noted. The pictures are taken between stretches, so taking them is not counted.
  */
-private suspend fun scrollThrough(
+internal suspend fun scrollThrough(
     name: String,
     folder: File,
     wheel: Component,
     layer: SkiaLayer,
     steps: Int,
     legs: Int,
+    enough: () -> Boolean = { false },
 ) {
     picture(layer, File(folder, "$name-start.png"))
     val gaps = ArrayList<Double>(steps * legs * 20)
@@ -114,6 +115,7 @@ private suspend fun scrollThrough(
         }
         times.zipWithNext { a, b -> gaps.add((b - a) / 1_000_000.0) }
         if (leg == 0) picture(layer, File(folder, "$name-down.png"))
+        if (enough()) break
     }
     File(folder, "frames-$name.csv").writeText("ms\n" + gaps.joinToString("\n") { "%.3f".format(java.util.Locale.ROOT, it) })
     if (gaps.isEmpty()) return Log.w("perf", "Scroll $name: no frames")
@@ -159,7 +161,7 @@ private fun turn(
 }
 
 /** What the window's drawing surface holds (not a picture of the screen). */
-private suspend fun picture(
+internal suspend fun picture(
     layer: SkiaLayer,
     file: File,
 ) {

@@ -331,6 +331,7 @@ Planned 2026-12-03 at the owner's request; **building starts only when the owner
   ↳ Settings > Storage: download quality, download songs I like (off at first), space used/free, remove all with confirmation; 4 new tests; 529 tests pass
 - [ ] **9.9 Checks** — download 50 songs while playing: memory, smooth scrolling and playback unaffected; idle CPU about 0 after the queue ends; close the app in the middle and continue; paste-cookie signed-in run.
   **Done check:** numbers in `PERFORMANCE.md`; any miss told to the owner.
+  ↳ 2026-12-09, **open only for the signed-in run** (office network blocks YouTube Music without WARP): 50 songs through a close and a crash all whole, playback unaffected, idle CPU about 0; misses: scrolling stutters while downloading, memory 332-375 MB. Found and fixed: the real window never had the downloads feature (9.5-9.8); 530 tests pass
 - [ ] **9.10 Release v1.1.0** [Owner] — version 1.1.0, class list, release notes and README (describe it as offline listening inside the app, see plan §4), tag, draft, owner publishes.
   **Done check:** the 1.1.0 installer updates an installed 1.0.0 on this PC and keeps the account, library and settings (first real update test); public page live.
 

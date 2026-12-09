@@ -28,6 +28,7 @@ import app.yumadesktop.player.toTrack
 import app.yumadesktop.settings.ProxyEnabledKey
 import app.yumadesktop.settings.ProxyHostKey
 import app.yumadesktop.settings.ProxyPortKey
+import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.models.SongItem
 
 private const val TAG = "smoke"
@@ -139,6 +140,7 @@ private suspend fun download(
             .orEmpty()
             .take(count)
             .map { it.toTrack() }
+    Log.i(TAG, "Downloading ${songs.size} songs, signed in: ${YouTube.currentPlaybackAuthState().hasPlaybackLoginContext}")
     downloads.download(songs)
     val done =
         withTimeoutOrNull(DownloadWaitMs) {

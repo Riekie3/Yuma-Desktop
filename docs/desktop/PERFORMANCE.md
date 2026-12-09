@@ -259,3 +259,26 @@ Average processor over the hour: 7% of one core, playing with the window visible
 1. Installer 155 MB against 90 MB (audio-only libmpv, about 40 MB less, and/or LZMA packing: see DECISIONS.md "8.3").
 2. Memory while playing 364–398 MB against 300 MB.
 3. The first scroll through Home stutters.
+
+## Offline downloads (task 9.9, 2026-12-09)
+
+**What was measured:** the release build (ProGuard, one jar) on the same laptop, its real window, silent, with its own data folder: `tools/measure.ps1 -Mode downloads`. One song plays (streamed) while 50 others are downloaded with covers and lyrics; the window is closed normally after 22, the program is stopped dead (as a crash would) after 36, and a third start finishes the queue. While songs arrive the "Downloaded" list is scrolled without a pause. Chrome was busy on the same PC (about two of 16 threads), and the connection was slow (a 10 MB test file came at 512 KB/s), so the 50 songs took about 6 minutes of downloading.
+
+### Results
+
+| Check | Result | |
+|---|---|---|
+| 50 songs, closed and crashed in the middle | 50 of 50 downloaded and whole, 50 with a cover, 50 with a lyrics answer, no half files, no queue left; the half-fetched songs went on from where they were (for example 2.9 MB in) | met |
+| Playback while downloading | 375 s of sound in 378 s; the only gap was about 1 s while the next song was loaded | met |
+| Memory (private working set) | playing before 330 MB; while downloading 332 to 367 MB on average, 375 MB at most; after 333 MB playing, 349 MB paused | downloading adds at most about 45 MB, none of it kept; **still over** the 300 MB target, as since 8.6 |
+| Processor after the queue ended, paused | 0.53% of one core, 0.03% of the PC | met |
+| Smooth scrolling of the list **while downloading** | frames over 17.5 ms: 10%, 20% and 29% of the time in the three runs (median 8 to 9 ms, p99 24 to 39 ms, worst 221 ms) | **missed** |
+| Scrolling the same long list with downloading paused | 0.8% of the time over 17.5 ms (median 4.9 ms, p99 13 ms, worst 49 ms), 94 s | met |
+| Scrolling the 50 downloaded songs afterwards | 0.9% (worst 19 ms), 6 s | met |
+| Signed-in download | **not run**: the office network blocks music.youtube.com once WARP is off. The saved sign-in did open ("signed in: true"), then the search failed | open |
+
+So the list itself is not the cost; fetching is. The slow spells are uneven (from 2% to 88% of a 10-second stretch), so other programs on the PC play a part too. Not tuned: which part of fetching costs (lyrics and cover work, the database writes, Java's memory clean-up) has not been found.
+
+### The first run was not valid for the screen
+
+The first 50-song run scrolled an empty page: the real window had never been given the downloads feature (see DECISIONS.md "9.9"). Its download results were the same (50 of 50, playback unaffected, memory 305 to 348 MB); its scrolling figures are not used.

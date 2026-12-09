@@ -29,6 +29,7 @@ import app.yumadesktop.download.DownloadEngine
 import app.yumadesktop.download.DownloadExtras
 import app.yumadesktop.library.AutoPlaylistKind
 import app.yumadesktop.download.DownloadStore
+import app.yumadesktop.download.SavedCovers
 import app.yumadesktop.download.Downloads
 import app.yumadesktop.ui.library.LocalDownloads
 import app.yumadesktop.resources.Res
@@ -169,6 +170,9 @@ private val perfRunQuery: String? = System.getProperty("yuma.perfRun")
 
 /** See [perfScroll] (task 5.16 check); closes the app when done. */
 private val perfScrollFolder: String? = System.getProperty("yuma.perfScroll")
+
+/** See [perfDownloads] (task 9.9 check); closes the app when done. */
+private val perfDownloadsStage: String? = System.getProperty("yuma.perfDownloads")
 
 /**
  * `-Dyuma.smokeSignIn=<seconds>` opens Settings and the sign-in window (downloading the
@@ -458,7 +462,7 @@ fun main() {
     // First-run setup (task 5.13). The check runs that play or measure go straight to the app.
     val unattended =
         smokePlayQuery != null || smokeSignInSeconds != null || smokePoTokenQuery != null || perfRunQuery != null ||
-            perfScrollFolder != null
+            perfScrollFolder != null || perfDownloadsStage != null
     val needsSetup = !unattended && runBlocking { settings.get(OnboardingCompletedKey) != true }
     if (needsSetup) Log.i("app", "First run: showing setup")
     // The proxy and DNS settings come first: nothing may connect before they apply.
@@ -477,6 +481,7 @@ fun main() {
     // Created with them, after the window: shown in Settings, the browser loads only on sign-in.
     var signIn by mutableStateOf<SignInController?>(null)
     var sync by mutableStateOf<SyncController?>(null)
+    var downloads by mutableStateOf<Downloads?>(null)
     val youTube = koin.get<YouTubeSession>()
     val home = koin.get<HomeController>() // fetches only once the Home page shows
     val online = koin.get<Online>()
@@ -507,9 +512,29 @@ fun main() {
             window.minimumSize = java.awt.Dimension(900, 600)
             val theme by remember { settings.themeSettings }.collectAsState(initialTheme)
             FirstRun(settings, needsSetup, setup = { SetupScreen(theme, settings, youTube, signIn) }) {
+                // Every one of them by name: MainWindowWiringTest checks that none is left out.
                 AppContent(
-                    theme, navigator, search, player, shell, settings, notices, sleepTimer, library, youTube, signIn, sync, home, online,
-                    news, storage, lyrics, scrobbling, playlistCopy, updates,
+                    theme = theme,
+                    navigator = navigator,
+                    search = search,
+                    player = player,
+                    shell = shell,
+                    settings = settings,
+                    notices = notices,
+                    sleepTimer = sleepTimer,
+                    library = library,
+                    youTube = youTube,
+                    signIn = signIn,
+                    sync = sync,
+                    home = home,
+                    online = online,
+                    news = news,
+                    storage = storage,
+                    lyrics = lyrics,
+                    scrobbling = scrobbling,
+                    playlistCopy = playlistCopy,
+                    updates = updates,
+                    downloads = downloads,
                 )
             }
             signIn?.let { controller ->
@@ -537,6 +562,7 @@ fun main() {
                     QuickStart.ofThisApp(appVersion)?.buildIfNeeded()
                 }
                 sync = koin.get<SyncController>()
+                downloads = koin.get<Downloads>() // the download buttons, marks and lists
                 signIn = koin.get<SignInController>()
                 launch(Dispatchers.IO) { runCatching { koin.get<BrowserRuntime>().removeLeftovers() } }
                 launch(Dispatchers.IO) {
@@ -647,6 +673,15 @@ fun main() {
                 }
                 perfScrollFolder?.let { folder ->
                     perfScroll(File(folder), window, navigator, home, library)
+                    exitApplication()
+                }
+                perfDownloadsStage?.let { stage ->
+                    val check =
+                        DownloadCheck(
+                            window, navigator, shell, player, library, youTube,
+                            koin.get<DownloadEngine>(), koin.get<DownloadStore>(), koin.get<SavedCovers>(),
+                        )
+                    perfDownloads(stage, File(System.getProperty("yuma.perfOut") ?: paths.root.toString()), check)
                     exitApplication()
                 }
                 perfRunQuery?.let { query ->
