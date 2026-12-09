@@ -7,7 +7,7 @@ Yuma Desktop is an unofficial Windows port of the Android app [YumaPlayer](https
 2. The installer is not code-signed, so Windows may say "Windows protected your PC": choose **More info**, then **Run anyway**.
 3. Start **Yuma Desktop** from the Start menu. It installs for your user only; no administrator is needed.
 
-64-bit Windows 10 or 11. No separate Java is needed. The first sign-in downloads a browser (about 268 MB); the app asks first. Settings, library, sign-ins and logs are in `%APPDATA%\YumaDesktop` and are kept when you uninstall; delete that folder to remove them too.
+64-bit Windows 10 or 11. No separate Java is needed. The first sign-in downloads a browser (about 268 MB); the app asks first. Settings, library, sign-ins, logs and songs kept for offline listening are in `%APPDATA%\YumaDesktop` and are kept when you uninstall or update; delete that folder to remove them too.
 
 ### Licence and credits
 GPL-3.0. Built on YumaPlayer (MuwMix), which builds on ArchiveTune (Rukamori), Metrolist and SimpMusic.

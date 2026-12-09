@@ -5,7 +5,7 @@ It is **not affiliated with YouTube, Google or Spotify**, and not with the YumaP
 
 It is written in Kotlin with Compose Multiplatform, and plays through libmpv. The Android app and its code are unchanged; everything for the desktop is in this `desktop/` folder.
 
-> **Version 1.0.** A first full release: it works, but is young. See [Known limits](#known-limits) before you rely on it.
+> **Version 1.1.** Adds offline listening. It works, but is young. See [Known limits](#known-limits) before you rely on it.
 
 ## What it does
 
@@ -14,11 +14,12 @@ It is written in Kotlin with Compose Multiplatform, and plays through libmpv. Th
 - A full player with queue, shuffle, repeat, speed, volume levelling, silence skipping, sleep timer, media keys and Windows media controls.
 - Lyrics: time-synced from several providers, romanised, preloaded for the next songs.
 - Your own library: likes, local playlists, tags, history, stats and "Year in Music".
+- Offline listening: keep songs, albums and playlists in the app and play them, with covers and lyrics, without internet.
 - Spotify: sign in, see your playlists, copy one into a new YouTube Music or local playlist.
 - Last.fm and ListenBrainz scrobbling (you enter your own key or token).
 - Many languages, light and dark looks, proxy and DNS-over-HTTPS settings, and an update notice (it only tells you; it never installs by itself).
 
-No lossless sources and no music downloads.
+No lossless sources. Songs kept for offline listening stay inside the app: there is no export and no "save as MP3".
 
 ## Download
 
@@ -30,7 +31,7 @@ Get the installer from [Releases](https://github.com/Riekie3/Yuma-Desktop/releas
 
 Needs 64-bit Windows 10 or 11. No separate Java is needed. The first sign-in downloads a browser component (about 268 MB); the app asks first. The download itself is about 150 MB.
 
-**Your data** (settings, library, history, sign-ins, logs) is in `%APPDATA%\YumaDesktop`. Uninstalling keeps it; delete that folder to remove it too.
+**Your data** (settings, library, history, sign-ins, logs, songs kept for offline listening) is in `%APPDATA%\YumaDesktop`. Uninstalling keeps it; delete that folder to remove it too.
 
 ## Known limits
 
@@ -39,7 +40,8 @@ Needs 64-bit Windows 10 or 11. No separate Java is needed. The first sign-in dow
 - On networks that block `music.youtube.com`, search finds nothing and songs cannot play.
 - Last.fm, ListenBrainz, Spotify and playlist copy have so far only been tried against stand-in services in tests.
 - Start-up memory and the installer size are over the targets (see [docs/desktop/PERFORMANCE.md](../docs/desktop/PERFORMANCE.md)).
-- No music downloads, local music files, mini-player or tray icon yet.
+- Songs kept for offline listening can only be played in Yuma Desktop. If YouTube refuses or asks to confirm you are not a bot, the download queue stops and says so.
+- No local music files, mini-player or tray icon yet.
 
 ## Build from source
 
