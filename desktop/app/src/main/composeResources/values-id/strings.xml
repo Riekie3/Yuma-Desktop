@@ -291,6 +291,7 @@
     <string name="quick_picks_hero_rolling">Memilih…</string>
     <string name="quick_picks_hero_roll_again">Acak lagi</string>
     <string name="quick_picks_hero_roll_result">Pilihan Anda</string>
+    <string name="remove_download">Hapus unduhan</string>
     <plurals name="n_time">
         <item quantity="other">%1$d kali</item>
     </plurals>

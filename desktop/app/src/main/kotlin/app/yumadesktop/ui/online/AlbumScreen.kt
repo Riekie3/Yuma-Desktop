@@ -59,6 +59,7 @@ import app.yumadesktop.ui.items.PageButtons
 import app.yumadesktop.ui.items.Shelf
 import app.yumadesktop.ui.items.YtItemCard
 import app.yumadesktop.ui.items.pageFilter
+import app.yumadesktop.ui.library.DownloadAllButtons
 import app.yumadesktop.ui.library.LocalLibrary
 import app.yumadesktop.ui.library.TrackRow
 import app.yumadesktop.ui.shell.Screen
@@ -208,6 +209,7 @@ private fun AlbumHeader(
                     onClick = { actions.play?.invoke(tracks.shuffled(), 0) },
                     enabled = canPlay,
                 )
+                DownloadAllButtons(tracks)
                 if (library != null) {
                     PageButton(
                         stringResource(if (saved) Res.string.desktop_saved_to_library else Res.string.desktop_save_to_library),

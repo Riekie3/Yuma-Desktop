@@ -89,6 +89,7 @@ import app.yumadesktop.resources.volume_off
 import app.yumadesktop.resources.volume_up
 import app.yumadesktop.search.formatDuration
 import app.yumadesktop.ui.images.SongArtwork
+import app.yumadesktop.ui.library.DownloadButton
 import app.yumadesktop.ui.library.LikeButton
 import app.yumadesktop.ui.theme.LocalYumaColors
 import kotlinx.coroutines.flow.map
@@ -277,6 +278,7 @@ private fun SongInfo(
             }
             Spacer(Modifier.width(4.dp))
             LikeButton(track)
+            DownloadButton(track)
         }
     }
 }

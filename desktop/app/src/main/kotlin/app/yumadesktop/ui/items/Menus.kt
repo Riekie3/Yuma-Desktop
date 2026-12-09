@@ -32,6 +32,8 @@ import app.yumadesktop.resources.add_to_library
 import app.yumadesktop.resources.add_to_playlist
 import app.yumadesktop.resources.add_to_queue
 import app.yumadesktop.resources.copy_link
+import app.yumadesktop.resources.desktop_download_all
+import app.yumadesktop.resources.desktop_remove_downloads
 import app.yumadesktop.resources.desktop_block_named
 import app.yumadesktop.resources.desktop_unsubscribe
 import app.yumadesktop.resources.desktop_view_named
@@ -41,6 +43,7 @@ import app.yumadesktop.resources.subscribe
 import app.yumadesktop.resources.view_album
 import app.yumadesktop.resources.view_artist
 import app.yumadesktop.spotify.SpotifySong
+import app.yumadesktop.ui.library.LocalDownloads
 import app.yumadesktop.ui.library.LocalLibrary
 import app.yumadesktop.ui.library.LocalLibraryDialogs
 import app.yumadesktop.ui.library.MenuAction
@@ -182,6 +185,21 @@ fun blockChoices(
         }
 }
 
+/** "Download all" and, for what is saved here, "Remove downloads". */
+@Composable
+private fun downloadAllChoices(
+    songs: suspend () -> List<Track>,
+    removable: Boolean,
+): List<MenuAction> {
+    val downloads = LocalDownloads.current ?: return emptyList()
+    val host = LocalMenuHost.current
+    val download = stringResource(Res.string.desktop_download_all)
+    val remove = stringResource(Res.string.desktop_remove_downloads)
+    val adding = MenuAction(download) { host.withSongs(songs) { downloads.download(it) } }
+    if (!removable) return listOf(adding)
+    return listOf(adding, MenuAction(remove) { host.withSongs(songs) { all -> downloads.remove(all.map { it.id }) } })
+}
+
 /**
  * The right-click menu of a row that stands for several songs: an album, an artist or a
  * playlist. [save] is its "like": saving to the library or subscribing.
@@ -196,14 +214,20 @@ private fun CollectionMenu(
     block: List<TrackArtist> = emptyList(),
     thumbnail: String? = null,
     extra: List<MenuAction> = emptyList(),
+    /** An album or playlist: its songs can be kept on this computer. */
+    keep: Boolean = false,
+    /** Also offer to remove them (for what is saved here). */
+    removable: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val library = LocalLibrary.current
+    val keeping = if (keep && songs != null) downloadAllChoices(songs, removable) else emptyList()
     val actions =
         buildList {
             addAll(queueChoices(songs))
             if (songs != null) addAll(playlistChoice(songs))
             save?.let(::add)
+            addAll(keeping)
             addAll(pageChoices(artists))
             addAll(linkChoice(link))
             if (library != null && pin != null) {
@@ -271,6 +295,7 @@ private fun OnlineAlbumMenu(
         artists = artists,
         save = save,
         block = artists,
+        keep = true,
         content = content,
     )
 }
@@ -340,7 +365,7 @@ private fun OnlinePlaylistMenu(
                 }
             }
         }
-    CollectionMenu(songs = songs, link = item.shareLink, save = save, content = content)
+    CollectionMenu(songs = songs, link = item.shareLink, save = save, keep = true, content = content)
 }
 
 /** The menu of anything saved on this computer. [extra] adds what only makes sense in that list. */
@@ -384,6 +409,8 @@ fun LocalItemMenu(
                 link = item.playlist.browseId?.let { "$MUSIC/playlist?list=$it" },
                 pin = SpeedDialPin(SpeedDialPinType.PLAYLIST, item.id),
                 extra = extra,
+                keep = true,
+                removable = true,
                 content = content,
             )
     }
@@ -438,6 +465,8 @@ private fun AlbumMenu(
         pin = SpeedDialPin(SpeedDialPinType.ALBUM, id),
         block = artists,
         extra = extra,
+        keep = true,
+        removable = true,
         content = content,
     )
 }

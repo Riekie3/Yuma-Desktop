@@ -274,6 +274,7 @@
     <string name="quick_picks_display_mode">クイックピック表示モード</string>
     <string name="quick_picks_display_mode_card">カード</string>
     <string name="quick_picks_display_mode_list">リスト</string>
+    <string name="remove_download">ダウンロードを削除</string>
     <plurals name="n_time">
         <item quantity="one">%1$d回</item>
         <item quantity="other">%1$d回</item>

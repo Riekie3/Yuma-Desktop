@@ -317,8 +317,9 @@ Planned 2026-12-03 at the owner's request; **building starts only when the owner
 - [x] **9.4 Offline playback** — a downloaded song plays from its file (volume levelling kept, no network asked for it); a broken or deleted file is forgotten and the song plays online instead. SponsorBlock and tracking calls fail quietly when offline.
   **Done check:** with the network made unreachable, a downloaded song plays and the next downloaded one follows; a damaged file falls back.
   ↳ OfflineStreamSource: downloaded songs play from file with no network, damaged/deleted files forgotten and streamed, unreadable ones streamed but kept; fixed non-English folder names in libmpv; 7 new tests (test sound files), 509 pass; live run with two real songs passed (over WARP)
-- [ ] **9.5 Download buttons and marks** — "Download" / "Remove download" in the song menus; "Download all" / "Remove downloads" on albums and playlists; a mark and progress on song rows and in the player.
+- [x] **9.5 Download buttons and marks** — "Download" / "Remove download" in the song menus; "Download all" / "Remove downloads" on albums and playlists; a mark and progress on song rows and in the player.
   **Done check:** screen tests, and a screenshot showing queued, running and done songs.
+  ↳ Download/Remove in song menus and player, Download all/Remove downloads on album and playlist pages, marks with progress on rows; 4 screen tests + album picture with done/running/waiting; 513 tests pass
 - [ ] **9.6 Downloads place** — Library gets a "Downloaded" list (the existing `LP_DOWNLOADED` idea) with sorting, play and shuffle, and a section for what is queued or failed, with pause / resume / retry / remove.
   **Done check:** download an album, restart the app, the list and the unfinished items are still there.
 - [ ] **9.7 Works without internet** — save the cover and lyrics with each download (the picture cache may throw covers away); when offline, say so and point to "Downloaded" instead of showing an empty Home.

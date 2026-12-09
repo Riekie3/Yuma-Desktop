@@ -594,4 +594,20 @@
     <string name="desktop_update_check_now">Check now</string>
     <string name="desktop_update_up_to_date">You have the newest version.</string>
     <string name="desktop_update_failed">Could not check. Try again later.</string>
+    <string name="remove_download">Remove download</string>
+    <string name="desktop_download_all">Download all</string>
+    <string name="desktop_remove_downloads">Remove downloads</string>
+    <string name="desktop_remove_downloads_confirm">Remove %1$d downloaded songs from this computer? They stay in your library.</string>
+    <string name="desktop_added_to_downloads">Added to downloads</string>
+    <string name="desktop_downloaded">Downloaded</string>
+    <string name="desktop_download_waiting">Waiting to download</string>
+    <string name="desktop_download_running">Downloading, %1$d%%</string>
+    <string name="desktop_download_paused">Download paused</string>
+    <string name="desktop_download_failed">Download failed</string>
+    <string name="desktop_downloads_stopped_bot">Downloads stopped: YouTube wants to check you are not a robot. Try again later.</string>
+    <string name="desktop_downloads_stopped_sign_in">Downloads stopped: YouTube asks you to sign in.</string>
+    <string name="desktop_downloads_stopped_rate">Downloads stopped: YouTube asks to slow down. Try again later.</string>
+    <string name="desktop_downloads_stopped_network">Downloads stopped: no internet connection.</string>
+    <string name="desktop_downloads_stopped_disk">Downloads stopped: the disk is nearly full.</string>
+    <string name="desktop_downloads_stopped_user">Downloads paused</string>
 </resources>

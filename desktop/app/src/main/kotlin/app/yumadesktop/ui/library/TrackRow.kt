@@ -113,6 +113,7 @@ fun TrackRow(
             }
             trailing?.invoke(this)
             Spacer(Modifier.width(8.dp))
+            DownloadBadge(track.id)
             LikeButton(track, offer = hovered)
             Text(
                 track.durationSeconds?.let(::formatDuration).orEmpty(),

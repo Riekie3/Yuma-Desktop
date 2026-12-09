@@ -238,6 +238,7 @@
     <string name="quick_picks_hero_rolling">Выбираем…</string>
     <string name="quick_picks_hero_roll_again">Ещё раз</string>
     <string name="quick_picks_hero_roll_result">Твой трек</string>
+    <string name="remove_download">Убрать из скачанных</string>
     <plurals name="n_time">
         <item quantity="one">%1$d раз</item>
         <item quantity="few">%1$d раза</item>

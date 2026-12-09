@@ -57,4 +57,5 @@
     <string name="integration">ربط</string>
     <string name="translate">ترجم</string>
     <string name="translation_failed">الترجمة فشلت</string>
+    <string name="remove_download">شيل التنزيل</string>
 </resources>

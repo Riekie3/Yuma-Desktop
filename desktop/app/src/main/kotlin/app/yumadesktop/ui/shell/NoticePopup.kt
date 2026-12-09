@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.dp
 import app.yumadesktop.notice.Notice
 import app.yumadesktop.notice.Notices
 import app.yumadesktop.resources.Res
+import app.yumadesktop.resources.desktop_added_to_downloads
+import app.yumadesktop.ui.library.message
 import app.yumadesktop.resources.added_to_playlist
 import app.yumadesktop.resources.desktop_already_in_playlist
 import app.yumadesktop.resources.desktop_artist_blocked
@@ -91,5 +93,7 @@ private fun Notice.text(): String =
         Notice.AddedToQueue -> stringResource(Res.string.desktop_added_to_queue)
         Notice.PlayingNext -> stringResource(Res.string.desktop_playing_next)
         Notice.SongsNotRead -> stringResource(Res.string.desktop_songs_not_read)
+        Notice.AddedToDownloads -> stringResource(Res.string.desktop_added_to_downloads)
+        is Notice.DownloadsStopped -> stringResource(reason.message)
         is Notice.PlaylistNotChanged -> stringResource(Res.string.desktop_playlist_not_changed, playlist)
     }

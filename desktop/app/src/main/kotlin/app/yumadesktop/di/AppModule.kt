@@ -42,6 +42,7 @@ import app.yumadesktop.player.QueuePersistence
 import app.yumadesktop.player.SleepTimer
 import app.yumadesktop.download.DownloadEngine
 import app.yumadesktop.download.DownloadStore
+import app.yumadesktop.download.Downloads
 import app.yumadesktop.download.OfflineStreamSource
 import app.yumadesktop.download.ResolverDownloadStreams
 import app.yumadesktop.scrobble.ListenBrainzClient
@@ -224,6 +225,7 @@ private fun libraryModule() =
         single {
             DownloadEngine(get(), ResolverDownloadStreams(get(), get()), get<AppNetwork>().calls)
         } withOptions { onClose { it?.close() } }
+        single { Downloads(get(), get(), get()) } withOptions { onClose { it?.close() } }
         single {
             HistoryRecorder(
                 states = get<PlayerController>().state,

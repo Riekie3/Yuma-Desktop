@@ -105,7 +105,8 @@ fun SongMenu(
             val label = pinLabel(SpeedDialPin(SpeedDialPinType.SONG, track.id))
             listOf(MenuAction(label) { library.speedDial.toggle(track) })
         }
-    val actions = queued + adding + liking + pages + link + pinning + extra + blockChoices(track.artistList)
+    val keeping = downloadChoices(track)
+    val actions = queued + adding + liking + keeping + pages + link + pinning + extra + blockChoices(track.artistList)
     if (actions.isEmpty()) content() else YumaMenu({ actions }, content)
 }
 

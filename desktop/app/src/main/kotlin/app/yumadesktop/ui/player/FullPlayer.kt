@@ -60,6 +60,7 @@ import app.yumadesktop.resources.together_playback_empty
 import app.yumadesktop.ui.lyrics.LyricsPanel
 import app.yumadesktop.ui.items.albumScreen
 import app.yumadesktop.ui.items.screen
+import app.yumadesktop.ui.library.DownloadButton
 import app.yumadesktop.ui.library.LikeButton
 import app.yumadesktop.ui.queue.QueueList
 import app.yumadesktop.ui.shell.PlayerPane
@@ -232,6 +233,7 @@ private fun SongNames(
                 LinkText(track.albumName, { onOpen(album) }, Modifier.testTag("full-album"))
             }
         }
+        DownloadButton(track)
         LikeButton(track, modifier = Modifier.testTag("full-like"))
     }
 }

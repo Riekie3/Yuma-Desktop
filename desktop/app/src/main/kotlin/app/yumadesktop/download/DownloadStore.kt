@@ -105,9 +105,23 @@ class DownloadStore(
         locked {
             val waiting = readQueue()
             val known = waiting.mapTo(mutableSetOf()) { it.id }
-            val added = tracks.filter { isSafeId(it.id) && fileOf(it.id) == null && known.add(it.id) }
+            val added = tracks.filter { isSafeId(it.id) && !alreadyHere(it.id) && known.add(it.id) }
             if (added.isNotEmpty()) writeQueue(waiting + added)
         }
+
+    /**
+     * True when there is nothing to fetch. A removed song whose file could not be deleted yet
+     * (the player holds it) is simply marked as downloaded again.
+     */
+    private suspend fun alreadyHere(videoId: String): Boolean {
+        val file = fileOf(videoId) ?: return false
+        val song = database.getSongById(videoId)?.song ?: return false
+        if (song.dateDownload != null) return true
+        val format = database.getFormatById(downloadFormatId(videoId)) ?: return false
+        if (!runCatching { looksSound(file, format.contentLength) }.getOrDefault(false)) return false
+        database.withTransaction { setDateDownload(videoId, clock()) }
+        return true
+    }
 
     /**
      * The part file of [track] is complete: makes it the song's file and records it.

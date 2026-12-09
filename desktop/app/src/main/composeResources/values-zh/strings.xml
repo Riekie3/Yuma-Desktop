@@ -164,6 +164,7 @@
     <string name="scrobble_delay_minutes">Scrobble 延迟（秒数）</string>
     <string name="listenbrainz_scrobbling">ListenBrainz 记录</string>
     <string name="listenbrainz_scrobbling_description">启用提交正在播放和已完成的聆听记录到 ListenBrainz</string>
+    <string name="remove_download">移除下载</string>
     <plurals name="n_time">
         <item quantity="other">%1$d 倍</item>
     </plurals>

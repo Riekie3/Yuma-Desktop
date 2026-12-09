@@ -184,6 +184,7 @@
     <string name="scrobble_delay_minutes">Затримка скроблінгу (секунди)</string>
     <string name="listenbrainz_scrobbling">Скроблінг у ListenBrainz</string>
     <string name="listenbrainz_scrobbling_description">Увімкнути надсилання інформації про пісні, що зараз звучать, та про прослухані композиції до ListenBrainz</string>
+    <string name="remove_download">Скасувати завантаження</string>
     <plurals name="n_time">
         <item quantity="one">%1$d раз</item>
         <item quantity="few">%1$d рази</item>

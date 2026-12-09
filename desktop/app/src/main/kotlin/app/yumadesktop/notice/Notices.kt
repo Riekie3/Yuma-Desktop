@@ -4,6 +4,7 @@
  */
 package app.yumadesktop.notice
 
+import app.yumadesktop.download.QueueStop
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -54,6 +55,14 @@ sealed interface Notice {
 
     /** The songs behind a menu choice could not be read. */
     data object SongsNotRead : Notice
+
+    /** Songs chosen to be kept on this computer are in the download queue. */
+    data object AddedToDownloads : Notice
+
+    /** The whole download queue stopped, for [reason]. */
+    data class DownloadsStopped(
+        val reason: QueueStop,
+    ) : Notice
 
     /** A link was put on the clipboard. */
     data object LinkCopied : Notice

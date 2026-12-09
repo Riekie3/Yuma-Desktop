@@ -27,6 +27,8 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import app.yumadesktop.download.DownloadEngine
 import app.yumadesktop.download.DownloadStore
+import app.yumadesktop.download.Downloads
+import app.yumadesktop.ui.library.LocalDownloads
 import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.yuma_app_icon
 import org.jetbrains.compose.resources.painterResource
@@ -221,6 +223,7 @@ fun AppContent(
     scrobbling: ScrobbleServices? = null,
     playlistCopy: PlaylistCopyController? = null,
     updates: UpdateChecker? = null,
+    downloads: Downloads? = null,
 ) {
     // Outside the language switch, so that an open dialog's state outlives it.
     val dialogs = remember { LibraryDialogState() }
@@ -238,6 +241,7 @@ fun AppContent(
         YumaTheme(theme, seed = seed) {
             CompositionLocalProvider(
                 LocalLibrary provides library,
+                LocalDownloads provides downloads,
                 LocalLyrics provides lyrics,
                 LocalLibraryDialogs provides dialogs,
                 LocalShellState provides shell,
@@ -584,6 +588,7 @@ fun main() {
                                 shell = ShellState().apply { if (page == "about") wantedSettingsPage = SettingsPage.ABOUT },
                                 settings = settings,
                                 library = library,
+                                downloads = koin.get<Downloads>(),
                                 youTube = youTube,
                                 signIn = signIn,
                                 sync = sync,

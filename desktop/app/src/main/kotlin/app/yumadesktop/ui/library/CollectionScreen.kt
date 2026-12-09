@@ -92,6 +92,7 @@ fun PlayButtons(
             Spacer(Modifier.width(6.dp))
             Text(stringResource(Res.string.shuffle))
         }
+        DownloadAllButtons(tracks)
         Text(
             stringResource(Res.string.desktop_song_count, tracks.size),
             style = MaterialTheme.typography.bodySmall,

@@ -974,3 +974,12 @@ Test: `desktop/app/src/test/kotlin/app/yumadesktop/download/DownloadSpikeNetwork
 - SponsorBlock without internet only writes a log line; nothing shows on screen. Scrobbling and history already handled failures this way.
 - **Done check:** `OfflinePlaybackTest` (7 tests, real player into a silent output, test sound files): two downloaded songs play one after the other with no internet and SponsorBlock unreachable; cut, overwritten and deleted files are forgotten and streamed; an unreadable file is streamed. 509 tests pass.
 - **Live check** (`OfflinePlaybackNetworkTest`, signed out, over WARP because the office network blocks YouTube Music): two real songs (itag WebM, 285 s and 289 s) downloaded, then with the app cut off both played one after the other; the first file was then damaged and that song streamed instead. Passed.
+
+## 9.5 — Download buttons and marks (2026-12-09)
+
+- Screens get one `download/Downloads.kt` (marks and actions) through `LocalDownloads`.
+- **Where:** song right-click menus (Download / Retry / Remove download); a button in the player bar and full player; "Download all" / "Remove downloads" on album, online playlist, own playlist, library album/artist and Liked/Top lists; "Download all" in album and playlist right-click menus (plus "Remove downloads" for saved ones). Spotify lists have none (their songs would have to be matched first).
+- **Marks** on song rows, search results and the queue: done, running (a ring that fills), waiting, paused, failed. A row with no download takes no extra room.
+- Removing many downloads from a page asks first. A stopped queue is said in a pop-up message; resuming comes with the Downloads place (9.6).
+- A song removed while the player holds its file (it cannot be deleted yet) is simply marked as downloaded again if downloaded once more.
+- **Done check:** `DownloadButtonsUiTest` (4 tests, real download parts against a pretend server) and a picture of an album with done, running and waiting songs (`build/reports/screens/downloads-album.png`). 513 tests pass.

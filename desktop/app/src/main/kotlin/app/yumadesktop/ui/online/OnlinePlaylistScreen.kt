@@ -64,6 +64,7 @@ import app.yumadesktop.ui.items.OnlinePage
 import app.yumadesktop.ui.items.PageButton
 import app.yumadesktop.ui.items.PageButtons
 import app.yumadesktop.ui.items.pageFilter
+import app.yumadesktop.ui.library.DownloadAllButtons
 import app.yumadesktop.ui.library.LocalLibrary
 import app.yumadesktop.ui.library.TrackRow
 import app.yumadesktop.ui.shell.Screen
@@ -307,6 +308,9 @@ private fun PlaylistHeader(
                         },
                         enabled = canPlay && online.filler != null,
                     )
+                }
+                DownloadAllButtons(tracks, enabled = !busy) { use ->
+                    withAllSongs { all -> use(filter.apply(all).map { it.toTrack() }) }
                 }
                 val saved = copy
                 if (library != null) {

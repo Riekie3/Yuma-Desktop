@@ -65,6 +65,7 @@ import app.yumadesktop.resources.remove_from_queue
 import app.yumadesktop.search.formatDuration
 import app.yumadesktop.ui.images.SongArtwork
 import app.yumadesktop.ui.library.MenuAction
+import app.yumadesktop.ui.library.DownloadBadge
 import app.yumadesktop.ui.library.SongMenu
 import app.yumadesktop.ui.theme.LocalYumaColors
 import org.jetbrains.compose.resources.painterResource
@@ -238,6 +239,7 @@ private fun QueueRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        DownloadBadge(entry.track.id)
         Spacer(Modifier.width(8.dp))
         if (current) {
             Icon(

@@ -183,6 +183,7 @@
     <string name="lastfm_secret_override">共享金鑰</string>
     <string name="listenbrainz_scrobbling">ListenBrainz歌曲同步紀錄（Scrobbling）</string>
     <string name="listenbrainz_scrobbling_description">啟用向 ListenBrainz 提交目前播放和已完成收聽記錄的功能</string>
+    <string name="remove_download">移除下載</string>
     <plurals name="n_week">
         <item quantity="other">%1$d週</item>
     </plurals>

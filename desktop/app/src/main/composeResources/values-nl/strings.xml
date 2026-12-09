@@ -67,4 +67,5 @@
     <string name="stats">Statistieken</string>
     <string name="integration">Integratie</string>
     <string name="refetch">Opnieuw ophalen</string>
+    <string name="remove_download">Download verwijderen</string>
 </resources>

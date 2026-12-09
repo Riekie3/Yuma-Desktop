@@ -50,6 +50,7 @@ import app.yumadesktop.resources.music_note
 import app.yumadesktop.resources.queue_music
 import app.yumadesktop.ui.items.YtItemMenu
 import app.yumadesktop.ui.images.resizeThumbnail
+import app.yumadesktop.ui.library.DownloadBadge
 import app.yumadesktop.ui.library.LikeButton
 import app.yumadesktop.ui.theme.LocalYumaColors
 import coil3.compose.AsyncImage
@@ -142,6 +143,7 @@ private fun ResultContent(
         }
         if (track != null) {
             Spacer(Modifier.width(8.dp))
+            DownloadBadge(track.id)
             LikeButton(track, offer = hovered)
         }
         val duration = (item as? SongItem)?.duration
