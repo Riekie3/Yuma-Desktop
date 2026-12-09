@@ -337,6 +337,19 @@ Planned 2026-12-03 at the owner's request; **building starts only when the owner
   ↳ v1.1.0 PUBLISHED 2026-12-09 (owner approved): exe, msi, SHA256SUMS download, latest release; msiexec upgrade of installed 1.0.0 kept data and opened the saved sign-in; start-up 1.64 s vs 1.72 s
   ↳ 2026-12-09: version 1.1.0, class list (merged with the 1.0.0 one, YouTube being blocked while recording), README and notes done; tag v1.1.0 builds the draft. Publishing is the owner's.
 
+## Phase 10 — v1.2: ideas from the Android 1.2.0 release
+
+Reviewed 2026-12-10 (merge: DECISIONS.md "Upstream merge of 2026-12-10"). The owner asked for these three; each is built only after the owner names it (they differ in size and model).
+
+- [ ] **10.0 Decide the Spotify route** [Owner] — upstream replaced the cookie sign-in with its own "Login5" (the app posing as Spotify's Android app). We hold `spotifycore/` and `canvas/` back at the pre-merge state. Options: (a) stay as is (nothing new from Spotify upstream), (b) port Login5 with a separate Spotify sign-in and an owner OK.
+  **Done check:** the decision is written in `DECISIONS.md`.
+- [ ] **10.1 Karaoke lyrics strip** — a compact two-line, word-synced strip above the song title in the player (lyrics already come word-synced from Better Lyrics / YouLyPlus). Off switch in Settings.
+  **Done check:** picture of the strip in the real window while a word-synced song plays; unit tests for the line picking; 60 fps check on the strip.
+- [ ] **10.2 Crossfade between songs** [Opus] — fade the end of one song into the start of the next (length in Settings, off by default), gapless as the base. Needs a second player or fades in libmpv.
+  **Done check:** two songs played back to back with no gap and no double volume, measured from the audio level in a test; CPU/RAM figures in `PERFORMANCE.md`.
+- [ ] **10.3 Yuma Recap** — year-in-review story from the listening stats (top songs, artists, minutes, genres) with a shareable card saved as a picture. Rebuilt for the desktop from Android's idea, not copied.
+  **Done check:** the story opens from Home with real stats of a test library; the card saves a PNG; numbers match the Stats screen.
+
 ---
 
 ## After v1.0 (not started — do not begin without the owner)
