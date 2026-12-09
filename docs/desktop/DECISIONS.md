@@ -964,3 +964,13 @@ Test: `desktop/app/src/test/kotlin/app/yumadesktop/download/DownloadSpikeNetwork
 - Pausing one song is not remembered after a restart (it then just continues); everything else is.
 - **Done check:** 12 tests against a pretend media server on this computer (parts and records, resume after restart, expired address, bot check, 429, lost connection, full disk, one song gone + retry, 3 sign-in refusals, pause/resume/cancel, at most 2 at once, queue back after restart): passed 8 runs in a row and 2 runs with all 16 cores busy. Live (`DownloadEngineNetworkTest`, signed out): "Someone Like You" (itag 251 Opus/WebM, 5,112,831 bytes) downloaded and recorded in **0.5 s**. 503 tests pass.
 - Nothing in the app starts a download yet: buttons are 9.5.
+
+## 9.4 — Offline playback (2026-12-09)
+
+- `download/OfflineStreamSource.kt` sits in front of the streaming source: a downloaded song is handed to the player as its file, and **nothing is asked of the internet** for it. Volume levelling uses the loudness recorded with the download.
+- **A file is forgotten** (mark removed, file deleted, song streamed) when it is gone, has the wrong length, or no longer starts like a WebM/MP4 file. A file that another program holds for a moment is left alone.
+- **A file that looks sound but the player cannot play** is streamed instead, and **kept**: the same error can come from the sound device, and deleting a good download would be worse. If there is no internet either, the file is tried once more. The user can remove such a download by hand (9.5).
+- **Fix found by the tests:** paths were sent to libmpv in the Windows code page, so a file under a folder or user name with accented or Chinese letters could not be opened. libmpv now gets UTF-8 (`MpvLibrary.load`).
+- SponsorBlock without internet only writes a log line; nothing shows on screen. Scrobbling and history already handled failures this way.
+- **Done check:** `OfflinePlaybackTest` (7 tests, real player into a silent output, test sound files): two downloaded songs play one after the other with no internet and SponsorBlock unreachable; cut, overwritten and deleted files are forgotten and streamed; an unreadable file is streamed. 509 tests pass.
+- **Not yet run:** `OfflinePlaybackNetworkTest` (the same with two real songs). The office network was blocking YouTube Music that day. Run it with `gradlew :app:networkTest --tests "*OfflinePlaybackNetworkTest*"`.

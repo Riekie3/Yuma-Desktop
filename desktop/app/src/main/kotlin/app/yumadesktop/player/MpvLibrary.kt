@@ -113,7 +113,9 @@ internal interface MpvLibrary : Library {
 
         fun load(): MpvLibrary {
             folder()?.let { NativeLibrary.addSearchPath(LIBRARY_NAME, it.absolutePath) }
-            return Native.load(LIBRARY_NAME, MpvLibrary::class.java)
+            // libmpv takes UTF-8; JNA's own choice on Windows would garble a file path with
+            // letters outside the system code page, such as in a user name.
+            return Native.load(LIBRARY_NAME, MpvLibrary::class.java, mapOf(Library.OPTION_STRING_ENCODING to "UTF-8"))
         }
     }
 }

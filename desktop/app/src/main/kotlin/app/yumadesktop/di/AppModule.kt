@@ -42,6 +42,7 @@ import app.yumadesktop.player.QueuePersistence
 import app.yumadesktop.player.SleepTimer
 import app.yumadesktop.download.DownloadEngine
 import app.yumadesktop.download.DownloadStore
+import app.yumadesktop.download.OfflineStreamSource
 import app.yumadesktop.download.ResolverDownloadStreams
 import app.yumadesktop.scrobble.ListenBrainzClient
 import app.yumadesktop.scrobble.ListenBrainzTarget
@@ -190,7 +191,8 @@ private fun playerModule() =
         single {
             val koin = this
             PlayerController(
-                streams = SettingsStreamSource(get(), get(), get(), get()),
+                // A downloaded song plays from its file; everything else is streamed.
+                streams = OfflineStreamSource(get(), SettingsStreamSource(get(), get(), get(), get())),
                 engineFactory = { koin.get<PlayerEngine>() },
                 settings = get(),
                 notices = get(),

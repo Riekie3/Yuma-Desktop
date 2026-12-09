@@ -27,6 +27,12 @@ import java.time.LocalDateTime
 /** The format row's id for a song from YouTube Music, as Android writes it. */
 fun downloadFormatId(videoId: String): String = "${videoId}_YT_MUSIC"
 
+/** A downloaded song that can be played; [format] holds what was recorded about it. */
+class OfflineCopy(
+    val file: File,
+    val format: FormatEntity?,
+)
+
 /**
  * The downloaded songs on this computer (task 9.2). In [folder], named by video id:
  *  - `<id>.part`   a song being fetched,
@@ -56,6 +62,33 @@ class DownloadStore(
     /** True when the song's file is here and recorded. */
     suspend fun isDownloaded(videoId: String): Boolean =
         fileOf(videoId) != null && database.getSongById(videoId)?.song?.dateDownload != null
+
+    /**
+     * The downloaded file to play, or null when the song is not downloaded. A file that is gone,
+     * has the wrong length or no longer starts like an audio file is forgotten (task 9.4).
+     */
+    suspend fun offlineCopy(videoId: String): OfflineCopy? =
+        locked {
+            if (!isSafeId(videoId)) return@locked null
+            if (database.getSongById(videoId)?.song?.dateDownload == null) return@locked null
+            val format = database.getFormatById(downloadFormatId(videoId))
+            val file = fileOf(videoId)
+            if (file != null) {
+                val sound =
+                    try {
+                        looksSound(file, format?.contentLength ?: 0)
+                    } catch (error: IOException) {
+                        // Held by another program for a moment: not proof of damage.
+                        Log.w(TAG, "$videoId: the download could not be read: ${error.javaClass.simpleName}")
+                        return@locked null
+                    }
+                if (sound) return@locked OfflineCopy(file, format)
+            }
+            Log.w(TAG, "$videoId: the download is ${if (file == null) "gone" else "damaged"}, forgetting it")
+            database.withTransaction { setDateDownload(videoId, null) }
+            FINISHED.forEach { delete(File(folder, "$videoId.$it")) }
+            null
+        }
 
     /** Where a song is written while it is fetched. Creates the folder. */
     fun partFile(videoId: String): File {
@@ -158,6 +191,19 @@ class DownloadStore(
             }
         }
 
+    private fun looksSound(
+        file: File,
+        length: Long,
+    ): Boolean {
+        if (length > 0 && file.length() != length) return false
+        val start = file.inputStream().use { it.readNBytes(HEADER_BYTES) }
+        return when (file.extension) {
+            "webm" -> start.size >= WEBM_START.size && WEBM_START.indices.all { start[it] == WEBM_START[it] }
+            "m4a" -> start.size >= HEADER_BYTES && String(start, 4, 4, Charsets.ISO_8859_1) == "ftyp"
+            else -> start.isNotEmpty()
+        }
+    }
+
     private suspend fun <T> locked(block: suspend () -> T): T = withContext(Dispatchers.IO) { lock.withLock { block() } }
 
     private fun readQueue(): List<Track> {
@@ -201,6 +247,8 @@ class DownloadStore(
         const val PART = "part"
         const val QUEUE_FILE = "queue.json"
         val FINISHED = listOf("webm", "m4a", "audio")
+        const val HEADER_BYTES = 12
+        val WEBM_START = byteArrayOf(0x1A, 0x45, 0xDF.toByte(), 0xA3.toByte())
         val json = Json { ignoreUnknownKeys = true }
 
         /** Ids become file names, and can come from an imported database: nothing but a plain name. */
