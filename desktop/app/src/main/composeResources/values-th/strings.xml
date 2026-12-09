@@ -30,4 +30,5 @@
     <string name="mood_and_genres">อารมณ์และแนวเพลง</string>
     <string name="stats">สถิติ</string>
     <string name="integration">การเชื่อมต่อ</string>
+    <string name="filter_downloaded">ดาวน์โหลดแล้ว</string>
 </resources>

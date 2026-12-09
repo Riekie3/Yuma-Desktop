@@ -88,6 +88,8 @@
     <string name="lyrics_not_found">Nie znaleziono tekstu</string>
     <string name="refetch">Pobierz ponownie</string>
     <string name="remove_download">Usuń pobranie</string>
+    <string name="filter_downloaded">Pobrane</string>
+    <string name="downloaded_songs">Pobrane utwory</string>
     <plurals name="n_week">
         <item quantity="one">%1$d tydzień</item>
         <item quantity="few">%1$d tygodnie</item>

@@ -70,6 +70,7 @@ import app.yumadesktop.resources.desktop_playlist_empty
 import app.yumadesktop.resources.history
 import app.yumadesktop.resources.liked_songs
 import app.yumadesktop.resources.my_top
+import app.yumadesktop.resources.downloaded_songs
 import app.yumadesktop.resources.home
 import app.yumadesktop.resources.search
 import app.yumadesktop.resources.settings
@@ -362,7 +363,13 @@ private fun screenTitle(screen: Screen): String =
         is Screen.LibraryArtist -> screen.name
         is Screen.Playlist -> playlistTitle(screen)
         is Screen.AutoPlaylist ->
-            stringResource(if (screen.kind == AutoPlaylistKind.LIKED) Res.string.liked_songs else Res.string.my_top)
+            stringResource(
+                when (screen.kind) {
+                    AutoPlaylistKind.LIKED -> Res.string.liked_songs
+                    AutoPlaylistKind.TOP -> Res.string.my_top
+                    AutoPlaylistKind.DOWNLOADED -> Res.string.downloaded_songs
+                },
+            )
         is Screen.Album -> screen.title
         is Screen.Artist -> screen.name
         is Screen.ArtistItems -> screen.title

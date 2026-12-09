@@ -58,4 +58,6 @@
     <string name="translate">ترجم</string>
     <string name="translation_failed">الترجمة فشلت</string>
     <string name="remove_download">شيل التنزيل</string>
+    <string name="filter_downloaded">متنزلة</string>
+    <string name="downloaded_songs">الأغاني المتنزلة</string>
 </resources>

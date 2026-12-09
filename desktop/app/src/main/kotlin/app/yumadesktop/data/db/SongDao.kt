@@ -172,6 +172,10 @@ interface SongDao {
     @Query("SELECT id FROM song WHERE dateDownload IS NOT NULL")
     fun downloadedSongIds(): Flow<List<String>>
 
+    @Transaction
+    @Query("SELECT * FROM song WHERE dateDownload IS NOT NULL ORDER BY dateDownload, rowId")
+    fun downloadedSongsByDate(): Flow<List<Song>>
+
     @Query("UPDATE song SET dateDownload = :date WHERE id = :songId")
     suspend fun setDateDownload(songId: String, date: LocalDateTime?)
 

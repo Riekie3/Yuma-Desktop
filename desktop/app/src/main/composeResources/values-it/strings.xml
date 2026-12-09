@@ -292,6 +292,11 @@
     <string name="quick_picks_hero_roll_again">Tira di nuovo</string>
     <string name="quick_picks_hero_roll_result">Le tue scelte</string>
     <string name="remove_download">Rimuovi il download</string>
+    <string name="filter_downloaded">Scaricati</string>
+    <string name="downloaded_songs">Brani scaricati</string>
+    <string name="no_downloads">Nessun download presente</string>
+    <string name="pause_download">Pausa</string>
+    <string name="resume_download">Riprendi</string>
     <plurals name="n_time">
         <item quantity="one">%1$d volta</item>
         <item quantity="many">%1$d volte</item>

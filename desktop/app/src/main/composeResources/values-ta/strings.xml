@@ -44,4 +44,6 @@
     <string name="stats_axis_6am">காலை 6 மணி</string>
     <string name="stats_axis_6pm">மாலை 6 மணி</string>
     <string name="integration">ஒருங்கிணைப்பு</string>
+    <string name="filter_downloaded">பதிவிறக்கப்பட்டவை</string>
+    <string name="downloaded_songs">பதிவிறக்கப்பட்ட பாடல்கள்</string>
 </resources>

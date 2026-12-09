@@ -238,6 +238,8 @@
     <string name="quick_picks_display_mode_card">Kartu</string>
     <string name="quick_picks_display_mode_list">Daftar</string>
     <string name="remove_download">Busak unduhan</string>
+    <string name="filter_downloaded">Diunduh</string>
+    <string name="downloaded_songs">Lagu yang diunduh</string>
     <plurals name="n_time">
         <item quantity="other">%1$d kali</item>
     </plurals>

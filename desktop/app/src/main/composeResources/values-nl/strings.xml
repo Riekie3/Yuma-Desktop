@@ -68,4 +68,6 @@
     <string name="integration">Integratie</string>
     <string name="refetch">Opnieuw ophalen</string>
     <string name="remove_download">Download verwijderen</string>
+    <string name="filter_downloaded">Gedownload</string>
+    <string name="downloaded_songs">Gedownloade nummers</string>
 </resources>

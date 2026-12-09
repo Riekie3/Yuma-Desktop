@@ -40,6 +40,7 @@ import app.yumadesktop.resources.album
 import app.yumadesktop.resources.albums
 import app.yumadesktop.resources.artist
 import app.yumadesktop.resources.artists
+import app.yumadesktop.resources.filter_downloaded
 import app.yumadesktop.resources.desktop_no_library_albums
 import app.yumadesktop.resources.desktop_no_library_artists
 import app.yumadesktop.resources.desktop_no_library_songs
@@ -84,7 +85,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-enum class LibraryTab { SONGS, ALBUMS, ARTISTS, PLAYLISTS }
+enum class LibraryTab { SONGS, ALBUMS, ARTISTS, PLAYLISTS, DOWNLOADED }
 
 private val LibraryTab.label: StringResource
     get() =
@@ -93,6 +94,7 @@ private val LibraryTab.label: StringResource
             LibraryTab.ALBUMS -> Res.string.albums
             LibraryTab.ARTISTS -> Res.string.artists
             LibraryTab.PLAYLISTS -> Res.string.playlists
+            LibraryTab.DOWNLOADED -> Res.string.filter_downloaded
         }
 
 /** The saved music: songs, albums, artists and playlists, each with its own sorting. */
@@ -116,7 +118,9 @@ fun LibraryScreen(
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (choice in LibraryTab.entries) {
+            // Without a download service (some tests) there is nothing to list.
+            val tabs = LibraryTab.entries.filter { it != LibraryTab.DOWNLOADED || LocalDownloads.current != null }
+            for (choice in tabs) {
                 Chip(stringResource(choice.label), tab == choice, "library-tab-${choice.name.lowercase()}") {
                     scope.launch { settings.set(LibraryTabKey, choice.name) }
                 }
@@ -128,6 +132,7 @@ fun LibraryScreen(
             LibraryTab.ALBUMS -> Albums(onOpen)
             LibraryTab.ARTISTS -> Artists(onOpen)
             LibraryTab.PLAYLISTS -> PlaylistsTab(onOpen, sync, youTube)
+            LibraryTab.DOWNLOADED -> DownloadsList(nowPlayingId, onPlay)
         }
     }
 }

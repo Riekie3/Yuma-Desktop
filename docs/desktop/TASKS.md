@@ -320,8 +320,9 @@ Planned 2026-12-03 at the owner's request; **building starts only when the owner
 - [x] **9.5 Download buttons and marks** — "Download" / "Remove download" in the song menus; "Download all" / "Remove downloads" on albums and playlists; a mark and progress on song rows and in the player.
   **Done check:** screen tests, and a screenshot showing queued, running and done songs.
   ↳ Download/Remove in song menus and player, Download all/Remove downloads on album and playlist pages, marks with progress on rows; 4 screen tests + album picture with done/running/waiting; 513 tests pass
-- [ ] **9.6 Downloads place** — Library gets a "Downloaded" list (the existing `LP_DOWNLOADED` idea) with sorting, play and shuffle, and a section for what is queued or failed, with pause / resume / retry / remove.
+- [x] **9.6 Downloads place** — Library gets a "Downloaded" list (the existing `LP_DOWNLOADED` idea) with sorting, play and shuffle, and a section for what is queued or failed, with pause / resume / retry / remove.
   **Done check:** download an album, restart the app, the list and the unfinished items are still there.
+  ↳ Library 'Downloaded' tab with sorting, play, shuffle and the queue (pause/resume/retry/remove, why it stopped); 5 screen tests incl. restart of database+store+engine; 518 tests pass
 - [ ] **9.7 Works without internet** — save the cover and lyrics with each download (the picture cache may throw covers away); when offline, say so and point to "Downloaded" instead of showing an empty Home.
   **Done check:** start the app with the network unreachable: the Downloaded list shows covers, a song plays and its lyrics show.
 - [ ] **9.8 Settings** — download quality (follows the playing quality unless changed), "download songs I like" (off by default; only likes made in this app), space used, free space, "Remove all downloads" with a confirmation.

@@ -144,6 +144,8 @@
     <string name="listenbrainz_scrobbling">ListenBrainz کی سکروبلنگ</string>
     <string name="listenbrainz_scrobbling_description">اب سنا جا رہا ہے اور سننے کے اختتامات کو ListenBrainz کو بھیجنے کے لئے فعال کریں</string>
     <string name="remove_download">ڈاؤنلوڈ میں سے ہرج کریں</string>
+    <string name="filter_downloaded">ڈائونلوڈ کردہ</string>
+    <string name="downloaded_songs">ڈاوئنلوڈ کردہ گیت</string>
     <plurals name="n_week">
         <item quantity="one">%1$d ہفتہ</item>
         <item quantity="other">%1$d ہفتے</item>

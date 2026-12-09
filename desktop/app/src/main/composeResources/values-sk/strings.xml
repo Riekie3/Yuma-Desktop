@@ -121,6 +121,8 @@
     <string name="translate">Preložiť</string>
     <string name="translation_failed">Preklad zlyhal</string>
     <string name="remove_download">Odstrániť sťahovanie</string>
+    <string name="filter_downloaded">Stiahnuté</string>
+    <string name="downloaded_songs">Stiahnuté skladby</string>
     <plurals name="n_week">
         <item quantity="one">%1$d týždeň</item>
         <item quantity="few">%1$d tyždne</item>

@@ -70,4 +70,6 @@
     <string name="integration">Integrare</string>
     <string name="refetch">Reîncarcă</string>
     <string name="remove_download">Elimină descărcarea</string>
+    <string name="filter_downloaded">Descărcate</string>
+    <string name="downloaded_songs">Căntece descărcate</string>
 </resources>

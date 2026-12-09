@@ -33,7 +33,7 @@ enum class SongFilter { LIKED, LIBRARY }
 enum class CollectionFilter { LIBRARY, LIKED }
 
 /** The lists the app makes itself. */
-enum class AutoPlaylistKind { LIKED, TOP }
+enum class AutoPlaylistKind { LIKED, TOP, DOWNLOADED }
 
 /** The time "My top" looks back over, as on Android (`MyTopFilter`). */
 enum class TopPeriod {
@@ -135,6 +135,25 @@ class BrowseController(
                 },
             )
         }
+
+    /** The songs kept on this computer, sorted by when they were downloaded, name or artist. */
+    fun downloadedSongs(
+        sortType: SongSortType,
+        descending: Boolean,
+    ): Flow<List<Song>> =
+        database
+            .downloadedSongsByDate()
+            .map { songs ->
+                val byName = Collator.getInstance(Locale.getDefault()).apply { strength = Collator.PRIMARY }
+                val sorted =
+                    when (sortType) {
+                        SongSortType.NAME -> songs.sortedWith(compareBy(byName) { it.song.title })
+                        SongSortType.ARTIST ->
+                            songs.sortedWith(compareBy(byName) { song -> song.artists.joinToString { it.name } })
+                        else -> songs
+                    }
+                sorted.reversed(descending)
+            }.allowed()
 
     /** The most played songs of [period], from this computer's history. */
     fun topSongs(period: TopPeriod): Flow<List<Song>> =

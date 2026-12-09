@@ -168,6 +168,8 @@
     <string name="listenbrainz_scrobbling">ListenBrainz skrobling yapıyor</string>
     <string name="listenbrainz_scrobbling_description">Şu anda çalınan ve biten dinlemelerin ListenBrainz'e gönderilmesini etkinleştirin</string>
     <string name="remove_download">İndirmeyi kaldır</string>
+    <string name="filter_downloaded">İndirilenler</string>
+    <string name="downloaded_songs">İndirilen şarkılar</string>
     <plurals name="n_time">
         <item quantity="one">%1$d kere</item>
         <item quantity="other">%1$d kere</item>

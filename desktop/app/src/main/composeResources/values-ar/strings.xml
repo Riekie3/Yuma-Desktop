@@ -164,6 +164,8 @@
     <string name="listenbrainz_scrobbling">سجل استماع ListenBrainz</string>
     <string name="listenbrainz_scrobbling_description">تفعيل إرسال بيانات التشغيل الحالي والمقاطع التي تم الاستماع إليها إلى ListenBrainz</string>
     <string name="remove_download">مسح التنزيل</string>
+    <string name="filter_downloaded">تم التنزيل</string>
+    <string name="downloaded_songs">أغاني تم تنزيلها</string>
     <plurals name="n_time">
         <item quantity="zero">0 مرة</item>
         <item quantity="one">مرة واحدة</item>

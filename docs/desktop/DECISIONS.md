@@ -983,3 +983,9 @@ Test: `desktop/app/src/test/kotlin/app/yumadesktop/download/DownloadSpikeNetwork
 - Removing many downloads from a page asks first. A stopped queue is said in a pop-up message; resuming comes with the Downloads place (9.6).
 - A song removed while the player holds its file (it cannot be deleted yet) is simply marked as downloaded again if downloaded once more.
 - **Done check:** `DownloadButtonsUiTest` (4 tests, real download parts against a pretend server) and a picture of an album with done, running and waiting songs (`build/reports/screens/downloads-album.png`). 513 tests pass.
+
+## 9.6 — Downloads place (2026-12-09)
+
+- Library has a fifth tab, **Downloaded** (also a page of its own, `Screen.AutoPlaylist(DOWNLOADED)`, for 9.7 to point to). Top: the download queue with each song's state or reason, pause / resume / retry / remove, and "Pause all" / "Resume all" (with why it stopped). Below: the downloaded songs, sorted by date, name or artist, with Play, Shuffle and Remove downloads.
+- Pausing, one song or all, is not remembered after a restart: the queue simply carries on (as noted in 9.3).
+- **Done check:** `DownloadsPageUiTest` (5 tests). The restart test downloads 5 songs with 3 held half way, closes and reopens the database, store and engine from the same files: 2 downloaded and 3 unfinished are back, then finish. It is a restart of those parts, not of the whole app window. 518 tests pass.

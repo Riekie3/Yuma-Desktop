@@ -31,4 +31,5 @@
     <string name="mood_and_genres">മൂഡും സംഗീത ശൈലികളും</string>
     <string name="stats">കണക്കുകൾ</string>
     <string name="integration">സംയോജനം</string>
+    <string name="filter_downloaded">ഡൗൺലോഡ് ചെയ്തവ</string>
 </resources>

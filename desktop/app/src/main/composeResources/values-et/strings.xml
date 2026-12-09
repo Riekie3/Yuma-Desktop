@@ -131,6 +131,8 @@
     <string name="enable_scrobbling">Lülita kraasimine sisse</string>
     <string name="lastfm_now_playing">Uuenda hetkel esitamisel loo andmeid</string>
     <string name="remove_download">Eemalda allalaaditu</string>
+    <string name="filter_downloaded">Allalaaditud</string>
+    <string name="downloaded_songs">Allalaaditud lood</string>
     <plurals name="n_time">
         <item quantity="one">%1$d kord</item>
         <item quantity="other">%1$d korda</item>

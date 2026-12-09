@@ -601,7 +601,7 @@
     <string name="desktop_added_to_downloads">Added to downloads</string>
     <string name="desktop_downloaded">Downloaded</string>
     <string name="desktop_download_waiting">Waiting to download</string>
-    <string name="desktop_download_running">Downloading, %1$d%%</string>
+    <string name="desktop_download_running">Downloading, %1$d%</string>
     <string name="desktop_download_paused">Download paused</string>
     <string name="desktop_download_failed">Download failed</string>
     <string name="desktop_downloads_stopped_bot">Downloads stopped: YouTube wants to check you are not a robot. Try again later.</string>
@@ -610,4 +610,18 @@
     <string name="desktop_downloads_stopped_network">Downloads stopped: no internet connection.</string>
     <string name="desktop_downloads_stopped_disk">Downloads stopped: the disk is nearly full.</string>
     <string name="desktop_downloads_stopped_user">Downloads paused</string>
+    <string name="filter_downloaded">Downloaded</string>
+    <string name="downloaded_songs">Downloaded songs</string>
+    <string name="no_downloads">No downloaded music yet</string>
+    <string name="pause_download">Pause</string>
+    <string name="resume_download">Resume</string>
+    <string name="desktop_downloads_empty_hint">Right-click a song and choose Download to listen without internet.</string>
+    <string name="desktop_downloads_in_progress">Download queue (%1$d)</string>
+    <string name="desktop_pause_all">Pause all</string>
+    <string name="desktop_resume_all">Resume all</string>
+    <string name="desktop_problem_unavailable">Not available on YouTube Music</string>
+    <string name="desktop_problem_sign_in">Needs you to sign in</string>
+    <string name="desktop_problem_no_stream">YouTube gave no usable audio</string>
+    <string name="desktop_problem_server">YouTube’s server kept failing</string>
+    <string name="desktop_problem_damaged">The file did not come out right</string>
 </resources>

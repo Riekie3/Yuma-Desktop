@@ -253,6 +253,8 @@
     <string name="quick_picks_display_mode_card">Fiche</string>
     <string name="quick_picks_display_mode_list">Liste</string>
     <string name="remove_download">Supprimer le téléchargement</string>
+    <string name="filter_downloaded">Téléchargé</string>
+    <string name="downloaded_songs">Titres téléchargés</string>
     <plurals name="n_time">
         <item quantity="one">%1$d fois</item>
         <item quantity="many">%1$d fois</item>

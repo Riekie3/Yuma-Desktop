@@ -55,6 +55,10 @@ fun AutoPlaylistScreen(
     nowPlayingId: String?,
     onPlay: ((List<Track>, Int) -> Unit)?,
 ) {
+    if (kind == AutoPlaylistKind.DOWNLOADED) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) { DownloadsList(nowPlayingId, onPlay) }
+        return
+    }
     val library = LocalLibrary.current ?: return
     val settings = library.settings
     val scope = rememberCoroutineScope()
@@ -69,7 +73,7 @@ fun AutoPlaylistScreen(
         remember(library, kind, period) {
             when (kind) {
                 AutoPlaylistKind.LIKED -> library.browse.songs(SongFilter.LIKED, SongSortType.CREATE_DATE, descending = true)
-                AutoPlaylistKind.TOP -> library.browse.topSongs(period)
+                else -> library.browse.topSongs(period)
             }
         }.collectAsState(null)
     val tracks = remember(songs) { songs?.map { it.toTrack() } }
