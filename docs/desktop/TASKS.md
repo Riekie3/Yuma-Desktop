@@ -332,8 +332,9 @@ Planned 2026-12-03 at the owner's request; **building starts only when the owner
 - [ ] **9.9 Checks** — download 50 songs while playing: memory, smooth scrolling and playback unaffected; idle CPU about 0 after the queue ends; close the app in the middle and continue; paste-cookie signed-in run.
   **Done check:** numbers in `PERFORMANCE.md`; any miss told to the owner.
   ↳ 2026-12-09, **open only for the signed-in run** (office network blocks YouTube Music without WARP): 50 songs through a close and a crash all whole, playback unaffected, idle CPU about 0; misses: scrolling stutters while downloading, memory 332-375 MB. Found and fixed: the real window never had the downloads feature (9.5-9.8); 530 tests pass
-- [ ] **9.10 Release v1.1.0** [Owner] — version 1.1.0, class list, release notes and README (describe it as offline listening inside the app, see plan §4), tag, draft, owner publishes.
+- [x] **9.10 Release v1.1.0** [Owner] — version 1.1.0, class list, release notes and README (describe it as offline listening inside the app, see plan §4), tag, draft, owner publishes.
   **Done check:** the 1.1.0 installer updates an installed 1.0.0 on this PC and keeps the account, library and settings (first real update test); public page live.
+  ↳ v1.1.0 PUBLISHED 2026-12-09 (owner approved): exe, msi, SHA256SUMS download, latest release; msiexec upgrade of installed 1.0.0 kept data and opened the saved sign-in; start-up 1.64 s vs 1.72 s
   ↳ 2026-12-09: version 1.1.0, class list (merged with the 1.0.0 one, YouTube being blocked while recording), README and notes done; tag v1.1.0 builds the draft. Publishing is the owner's.
 
 ---
