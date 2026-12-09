@@ -11,7 +11,7 @@ import app.yumadesktop.settings.SettingsStore
 import app.yumadesktop.stream.ResolvedStream
 import app.yumadesktop.stream.StreamResolveException
 import app.yumadesktop.stream.StreamResolver
-import app.yumadesktop.stream.chosenQuality
+import app.yumadesktop.stream.downloadQuality
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -92,7 +92,7 @@ class ResolverDownloadStreams(
     private val resolver: StreamResolver,
     private val settings: SettingsStore,
 ) : DownloadStreams {
-    override suspend fun resolve(videoId: String) = resolver.resolve(videoId, chosenQuality(settings.data.first()))
+    override suspend fun resolve(videoId: String) = resolver.resolve(videoId, downloadQuality(settings.data.first()))
 
     override fun invalidate(videoId: String) = resolver.invalidate(videoId)
 }
@@ -217,6 +217,22 @@ class DownloadEngine(
         return scope.launch {
             jobs.joinAll() // the part file is closed before it is deleted
             store.remove(videoIds)
+        }
+    }
+
+    /** Empties the queue and removes every download (task 9.8). */
+    fun cancelAll(): Job {
+        val jobs =
+            synchronized(lock) {
+                val running = entries.values.mapNotNull { it.job?.also(Job::cancel) }
+                entries.clear()
+                stopped = null
+                publish()
+                running
+            }
+        return scope.launch {
+            jobs.joinAll()
+            store.removeAll()
         }
     }
 

@@ -243,7 +243,9 @@ private fun libraryModule() =
                 onDownloaded = { extras.fetch(it) },
             )
         } withOptions { onClose { it?.close() } }
-        single { Downloads(get(), get(), get()) } withOptions { onClose { it?.close() } }
+        single {
+            Downloads(get(), get(), get(), covers = get()).also { it.followLikes(get<Library>().likes, get()) }
+        } withOptions { onClose { it?.close() } }
         single {
             HistoryRecorder(
                 states = get<PlayerController>().state,

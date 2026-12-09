@@ -11,6 +11,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -19,7 +21,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import app.yumadesktop.download.Downloads
 import app.yumadesktop.resources.Res
+import app.yumadesktop.resources.desktop_download_liked
+import app.yumadesktop.resources.desktop_download_liked_description
+import app.yumadesktop.resources.desktop_download_quality
+import app.yumadesktop.resources.desktop_download_quality_same
+import app.yumadesktop.resources.desktop_downloads_space
+import app.yumadesktop.resources.desktop_quality_high
+import app.yumadesktop.resources.desktop_quality_low
+import app.yumadesktop.resources.desktop_quality_low_data
+import app.yumadesktop.resources.desktop_remove_all_downloads
+import app.yumadesktop.resources.desktop_remove_all_downloads_confirm
+import app.yumadesktop.resources.downloaded_songs
+import app.yumadesktop.settings.DownloadLikedSongsKey
+import app.yumadesktop.settings.DownloadQualityKey
+import app.yumadesktop.settings.LowDataModeKey
+import app.yumadesktop.stream.AudioQuality
+import app.yumadesktop.ui.library.LocalDownloads
 import app.yumadesktop.resources.clear_image_cache
 import app.yumadesktop.resources.clear_image_cache_dialog
 import app.yumadesktop.resources.desktop_cache_after_restart
@@ -48,6 +67,8 @@ internal fun StorageSettings(
     var cache by remember(storage) { mutableStateOf<PictureCache?>(null) }
     var confirming by remember { mutableStateOf(false) }
     LaunchedEffect(storage) { cache = storage.pictures() }
+
+    LocalDownloads.current?.let { DownloadSettings(settings, it) }
 
     SettingsSection(stringResource(Res.string.image_cache))
     cache?.let {
@@ -100,3 +121,71 @@ internal fun StorageSettings(
         )
     }
 }
+
+/** Downloads: their sound quality, "download songs I like", the room they take, removing them all (task 9.8). */
+@Composable
+private fun DownloadSettings(
+    settings: SettingsStore,
+    downloads: Downloads,
+) {
+    val scope = rememberCoroutineScope()
+    var confirming by remember { mutableStateOf(false) }
+    var removals by remember { mutableIntStateOf(0) }
+    var space by remember(downloads) { mutableStateOf<Pair<Long, Long>?>(null) }
+    val done by downloads.done.collectAsState()
+    val queue by downloads.queue.collectAsState()
+    LaunchedEffect(downloads, done, removals) { space = downloads.usedBytes() to downloads.freeBytes() }
+    val lowData = settings.savedValue(LowDataModeKey, false) == true
+
+    SettingsSection(stringResource(Res.string.downloaded_songs))
+    space?.let { (used, free) ->
+        Text(
+            stringResource(Res.string.desktop_downloads_space, sizeText(used), sizeText(free)),
+            modifier = Modifier.padding(vertical = 4.dp).testTag("downloads-space"),
+        )
+    }
+    ChoiceSetting(
+        settings = settings,
+        key = DownloadQualityKey,
+        default = SAME_AS_PLAYING,
+        choices =
+            listOf(
+                SAME_AS_PLAYING to stringResource(Res.string.desktop_download_quality_same),
+                AudioQuality.HIGH.name to stringResource(Res.string.desktop_quality_high),
+                AudioQuality.LOW.name to stringResource(Res.string.desktop_quality_low),
+            ),
+        title = stringResource(Res.string.desktop_download_quality),
+        description = if (lowData) stringResource(Res.string.desktop_quality_low_data) else null,
+        testTag = "setting-download-quality",
+        enabled = !lowData,
+    )
+    SwitchSetting(
+        settings = settings,
+        key = DownloadLikedSongsKey,
+        default = false,
+        title = stringResource(Res.string.desktop_download_liked),
+        description = stringResource(Res.string.desktop_download_liked_description),
+        testTag = "setting-download-liked",
+    )
+    OutlinedButton(
+        onClick = { confirming = true },
+        enabled = done.isNotEmpty() || queue.items.isNotEmpty(),
+        modifier = Modifier.testTag("downloads-remove-all"),
+    ) { Text(stringResource(Res.string.desktop_remove_all_downloads)) }
+
+    if (confirming) {
+        ConfirmDialog(
+            text = stringResource(Res.string.desktop_remove_all_downloads_confirm),
+            confirm = stringResource(Res.string.desktop_remove_all_downloads),
+            onConfirm = {
+                scope.launch {
+                    downloads.removeAll()
+                    removals++
+                }
+            },
+            onDismiss = { confirming = false },
+        )
+    }
+}
+
+private const val SAME_AS_PLAYING = "SAME"

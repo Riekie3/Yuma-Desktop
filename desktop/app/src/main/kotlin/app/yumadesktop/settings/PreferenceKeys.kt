@@ -83,6 +83,12 @@ val AutoSkipNextOnErrorKey = booleanPreferencesKey("autoSkipNextOnError")
 
 /** Android calls this "low data mode"; the saved name is the old one. */
 val LowDataModeKey = booleanPreferencesKey("networkMetered")
+/** Sound quality for downloads: an [app.yumadesktop.stream.AudioQuality] name, anything else = as playing. */
+val DownloadQualityKey = stringPreferencesKey("downloadAudioQuality")
+
+/** Songs liked in this app are downloaded. */
+val DownloadLikedSongsKey = booleanPreferencesKey("downloadLikedSongs")
+
 val ProxyEnabledKey = booleanPreferencesKey("proxyEnabled")
 val ProxyTypeKey = stringPreferencesKey("proxyType")
 val ProxyHostKey = stringPreferencesKey("proxyHost")

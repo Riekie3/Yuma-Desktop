@@ -74,6 +74,12 @@ class SavedCovers(
             }
         }
 
+    /** Removes every saved cover, and the folder. */
+    suspend fun clear() {
+        keepOnly(emptyList())
+        withContext(Dispatchers.IO) { folder.delete() }
+    }
+
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
         val url = chain.request.data as? String
         val saved = url?.let(::fileFor) ?: return chain.proceed()

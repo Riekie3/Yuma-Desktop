@@ -997,3 +997,10 @@ Test: `desktop/app/src/test/kotlin/app/yumadesktop/download/DownloadSpikeNetwork
 - When Home, Search or an online page cannot be read, it says the downloaded songs still play and has a button to them (only when there are any). Home shows this at the top.
 - Fixed in passing: the off-screen screenshot helper ran screen effects in the middle of drawing, which crashed the lyrics screen in a check run. The app window itself was not affected.
 - **Done check:** real app, 3 real songs downloaded, then restarted with the internet unreachable (a proxy nothing listens on, not the network cable) and the picture cache deleted: the Downloaded list and queue show covers, a song plays, 47 lines of lyrics show, Home offers the downloaded songs. 525 tests pass.
+
+## 9.8 — Download settings (2026-12-09)
+
+- In Settings → Storage: space used and free, download quality (Same as playing / High / Low; low-data mode wins), "Download songs I like" and "Remove all downloads" (asks first).
+- "Download songs I like" is off at first and acts on likes made in this app from then on. Likes brought over by account sync do not download, songs liked earlier are not fetched, and removing a like keeps the download.
+- "Remove all downloads" empties the downloads folder (songs, half songs, queue, covers); the songs stay in the library. A song the player has open is deleted at the next start.
+- **Done check:** `DownloadSettingsUiTest` (4 tests: quality, switch saved, liked songs only when on, remove all). 529 tests pass; the real app starts with the new wiring.

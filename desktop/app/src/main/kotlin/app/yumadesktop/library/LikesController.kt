@@ -27,6 +27,13 @@ class LikesController(
             .stateIn(jobs.scope, SharingStarted.WhileSubscribed(STOP_AFTER_MS), emptySet())
     }
 
+    /**
+     * Told when a song is liked here, in this app; likes brought over by sync do not come this
+     * way. For "download songs I like" (task 9.8).
+     */
+    @Volatile
+    var onLiked: suspend (Track) -> Unit = {}
+
     /** Likes the song; one that is liked already stays so. Returns at once. */
     fun like(track: Track): Job =
         jobs.launch("like ${track.id}") {
@@ -36,6 +43,7 @@ class LikesController(
     /** Likes the song, or removes the like. Returns at once. */
     fun toggle(track: Track): Job =
         jobs.launch("save the like of ${track.id}") {
+            var likedNow = false
             database.withTransaction {
                 val saved =
                     getSongById(track.id) ?: run {
@@ -43,9 +51,13 @@ class LikesController(
                         getSongById(track.id)
                     }
                 // As upstream: a like also puts the song in the library, and removing it keeps it there.
-                saved?.song?.localToggleLike()?.let { update(it) }
+                saved?.song?.localToggleLike()?.let {
+                    update(it)
+                    likedNow = it.liked
+                }
             }
             writeBack?.likeChanged(track.id)
+            if (likedNow) onLiked(track)
         }
 
     private companion object {

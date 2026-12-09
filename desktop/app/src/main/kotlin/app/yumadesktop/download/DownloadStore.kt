@@ -97,6 +97,14 @@ class DownloadStore(
         return File(folder, "$videoId.$PART")
     }
 
+    /** What the downloads take on the disk, covers and unfinished songs included. */
+    suspend fun usedBytes(): Long =
+        withContext(Dispatchers.IO) { folder.walkBottomUp().filter { it.isFile }.sumOf { it.length() } }
+
+    /** The room left on the drive the downloads are on. */
+    suspend fun freeBytes(): Long =
+        withContext(Dispatchers.IO) { generateSequence(folder.absoluteFile) { it.parentFile }.first { it.exists() }.usableSpace }
+
     /** The songs still to be fetched, oldest first. */
     suspend fun queued(): List<Track> = locked { readQueue() }
 
@@ -160,6 +168,20 @@ class DownloadStore(
             // A file the player still holds open stays for now; tidyUp deletes it at the next start.
             for (id in ids) (FINISHED + PART).forEach { delete(File(folder, "$id.$it")) }
         }
+
+    /**
+     * Removes every download and waiting song, with any leftover file of this class. The songs
+     * stay in the library. A file the player holds open goes at the next start.
+     */
+    suspend fun removeAll() {
+        remove(database.downloadedSongIds().first() + queued().map { it.id })
+        locked {
+            for (file in folder.listFiles().orEmpty()) {
+                val ours = file.extension == PART || file.extension in FINISHED || file.name.startsWith(QUEUE_FILE)
+                if (file.isFile && ours) delete(file)
+            }
+        }
+    }
 
     /**
      * Run once at start, before anything is fetched. Puts files, queue and database back in step

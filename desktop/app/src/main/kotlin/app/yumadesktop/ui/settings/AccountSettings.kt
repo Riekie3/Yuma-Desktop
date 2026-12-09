@@ -443,5 +443,7 @@ private fun problemText(problem: SignInProblem): StringResource =
 /** "281 MB" style sizes. */
 internal fun sizeText(bytes: Long): String {
     val mb = bytes / (1024.0 * 1024.0)
+    // Free space and a large collection of downloads read better in GB.
+    if (mb >= 10 * 1024) return "${(mb / 1024).toLong()} GB"
     return if (mb >= 10) "${mb.toLong()} MB" else "%.1f MB".format(mb)
 }

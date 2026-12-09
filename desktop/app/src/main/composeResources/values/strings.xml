@@ -625,4 +625,11 @@
     <string name="desktop_problem_server">YouTube’s server kept failing</string>
     <string name="desktop_problem_damaged">The file did not come out right</string>
     <string name="desktop_offline_hint">No internet? Your downloaded songs still play.</string>
+    <string name="desktop_downloads_space">Downloads use %1$s. %2$s free on this drive.</string>
+    <string name="desktop_download_quality">Download quality</string>
+    <string name="desktop_download_quality_same">Same as playing</string>
+    <string name="desktop_download_liked">Download songs I like</string>
+    <string name="desktop_download_liked_description">Songs you like in this app from now on are downloaded. Likes brought over from your account are not.</string>
+    <string name="desktop_remove_all_downloads">Remove all downloads</string>
+    <string name="desktop_remove_all_downloads_confirm">Remove all downloaded songs from this computer? They stay in your library. A song playing right now is deleted the next time the app starts.</string>
 </resources>

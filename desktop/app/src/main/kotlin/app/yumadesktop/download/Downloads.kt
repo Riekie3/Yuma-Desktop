@@ -6,6 +6,9 @@ package app.yumadesktop.download
 
 import app.yumadesktop.notice.Notice
 import app.yumadesktop.notice.Notices
+import app.yumadesktop.library.LikesController
+import app.yumadesktop.settings.DownloadLikedSongsKey
+import app.yumadesktop.settings.SettingsStore
 import app.yumadesktop.player.Track
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -50,10 +53,11 @@ private fun DownloadItem.mark(): DownloadMark =
 
 /** What the screens see of downloading: which songs have which mark, and the actions. */
 class Downloads(
-    store: DownloadStore,
+    private val store: DownloadStore,
     private val engine: DownloadEngine,
     private val notices: Notices? = null,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val covers: SavedCovers? = null,
 ) : AutoCloseable {
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
 
@@ -102,10 +106,28 @@ class Downloads(
         notices?.show(if (stopped == null) Notice.AddedToDownloads else Notice.DownloadsStopped(stopped))
     }
 
+    /** "Download songs I like" (task 9.8): off unless switched on in Settings. */
+    fun followLikes(
+        likes: LikesController,
+        settings: SettingsStore,
+    ) {
+        likes.onLiked = { track -> if (settings.get(DownloadLikedSongsKey) == true) download(listOf(track)) }
+    }
+
     /** Removes downloads and waiting entries. The songs stay in the library. */
     fun remove(songIds: Collection<String>) {
         if (songIds.isNotEmpty()) engine.cancel(songIds)
     }
+
+    /** Removes every download and waiting song. The library stays as it is. */
+    suspend fun removeAll() {
+        engine.cancelAll().join()
+        covers?.clear()
+    }
+
+    suspend fun usedBytes(): Long = store.usedBytes()
+
+    suspend fun freeBytes(): Long = store.freeBytes()
 
     fun pause(songIds: Collection<String>) = engine.pause(songIds)
 

@@ -12,6 +12,7 @@ import app.yumadesktop.player.StreamSource
 import app.yumadesktop.settings.LowDataModeKey
 import app.yumadesktop.settings.SettingsStore
 import kotlinx.coroutines.flow.first
+import app.yumadesktop.settings.DownloadQualityKey
 
 /** The quality to ask for: low-data mode wins over the chosen quality. */
 fun chosenQuality(preferences: Preferences): AudioQuality =
@@ -20,6 +21,12 @@ fun chosenQuality(preferences: Preferences): AudioQuality =
     } else {
         AudioQuality.entries.firstOrNull { it.name == preferences[AudioQualityKey] } ?: AudioQuality.AUTO
     }
+
+/** The quality for downloads (task 9.8): their own choice, else as playing. Low-data mode wins. */
+fun downloadQuality(preferences: Preferences): AudioQuality {
+    val own = AudioQuality.entries.firstOrNull { it.name == preferences[DownloadQualityKey] }
+    return if (own == null || preferences[LowDataModeKey] == true) chosenQuality(preferences) else own
+}
 
 /** Streams at the quality chosen in settings. A change applies from the next song that is loaded. */
 class SettingsStreamSource(
