@@ -1,3 +1,7 @@
+/*
+ * YumaPlayer (2026) | Original work by MuwMix / GPL-3.0 License
+ */
+
 package moe.rukamori.archivetune.ui.scaffold
 
 import androidx.compose.runtime.Composable
@@ -5,6 +9,8 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import dev.chrisbanes.haze.HazeState
+import moe.rukamori.archivetune.constants.DisableBlurKey
+import moe.rukamori.archivetune.utils.rememberPreference
 
 val LocalScaffoldHazeState = staticCompositionLocalOf<HazeState?> { null }
 
@@ -18,15 +24,17 @@ internal data class ScaffoldHazeState(
 
 @Composable
 internal fun rememberScaffoldHazeState(blurNavBar: Boolean): ScaffoldHazeState {
+    val (disableBlur) = rememberPreference(DisableBlurKey, false)
+    val blurEnabled = blurNavBar && !disableBlur
     val hazeState = remember { HazeState() }
     val searchHazeState = remember { HazeState() }
 
-    return remember(hazeState, searchHazeState) {
+    return remember(hazeState, searchHazeState, blurEnabled) {
         ScaffoldHazeState(
             hazeState = hazeState,
-            effectiveHazeState = hazeState,
+            effectiveHazeState = if (blurEnabled) hazeState else null,
             searchHazeState = searchHazeState,
-            effectiveSearchHazeState = searchHazeState,
+            effectiveSearchHazeState = if (blurEnabled) searchHazeState else null,
         )
     }
 }

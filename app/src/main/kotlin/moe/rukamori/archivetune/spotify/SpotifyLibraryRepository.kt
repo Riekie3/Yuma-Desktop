@@ -9,6 +9,7 @@ package moe.rukamori.archivetune.spotify
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.StateFlow
+import moe.rukamori.archivetune.spotify.library.CachedPlaylistTracks
 import moe.rukamori.archivetune.spotify.library.SpotifyCacheStore
 import moe.rukamori.archivetune.spotify.library.SpotifyLikedRepository
 import moe.rukamori.archivetune.spotify.library.SpotifyPlaylistsRepository
@@ -50,13 +51,33 @@ class SpotifyLibraryRepository
 
         suspend fun restoreSession(): SpotifyAccountSession = sessionRepository.restoreSession()
 
-        suspend fun connectWithCookies(
-            spDc: String,
-            spKey: String,
+        suspend fun loginWithEmailCode(
+            email: String,
+            onCodeChallenge: suspend (codeLength: Int) -> String,
         ): SpotifyAccountSession {
             playlistsRepository.clear()
             likedRepository.clear()
-            return sessionRepository.connectWithCookies(spDc, spKey)
+            return sessionRepository.loginWithEmailCode(email, onCodeChallenge)
+        }
+
+        suspend fun loginWithPassword(
+            usernameOrEmail: String,
+            password: String,
+            onCodeChallenge: suspend (codeLength: Int) -> String,
+        ): SpotifyAccountSession {
+            playlistsRepository.clear()
+            likedRepository.clear()
+            return sessionRepository.loginWithPassword(usernameOrEmail, password, onCodeChallenge)
+        }
+
+        suspend fun loginWithGoogle(
+            authCode: String?,
+            idToken: String?,
+            onCodeChallenge: suspend (codeLength: Int) -> String,
+        ): SpotifyAccountSession {
+            playlistsRepository.clear()
+            likedRepository.clear()
+            return sessionRepository.loginWithGoogle(authCode, idToken, onCodeChallenge)
         }
 
         suspend fun logout() {
@@ -71,6 +92,19 @@ class SpotifyLibraryRepository
 
         suspend fun playlist(playlistId: String): SpotifyPlaylist = playlistsRepository.playlist(playlistId)
 
+        fun cachedPlaylistMetadata(playlistId: String): SpotifyPlaylist? =
+            playlistsRepository.cachedPlaylistMetadata(playlistId)
+
+        suspend fun loadCachedPlaylistTracks(playlistId: String): CachedPlaylistTracks? =
+            playlistsRepository.loadCachedPlaylistTracks(playlistId)
+
+        suspend fun saveCachedPlaylistTracks(
+            playlistId: String,
+            revisionId: String?,
+            tracks: List<SpotifyTrack>,
+            playlist: SpotifyPlaylist? = null,
+        ) = playlistsRepository.saveCachedPlaylistTracks(playlistId, revisionId, tracks, playlist)
+
         suspend fun playlistTrackCount(playlistId: String): Int? = playlistsRepository.playlistTrackCount(playlistId)
 
         suspend fun playlistTracks(playlistId: String): List<SpotifyTrack> = playlistsRepository.playlistTracks(playlistId)
@@ -82,4 +116,5 @@ data class SpotifyAccountSession(
     val isAuthenticated: Boolean = false,
     val accountName: String = "",
     val accountAvatarUrl: String? = null,
+    val requiresRelogin: Boolean = false,
 )

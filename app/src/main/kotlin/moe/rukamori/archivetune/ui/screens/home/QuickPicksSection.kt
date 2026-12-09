@@ -38,13 +38,14 @@ import moe.rukamori.archivetune.models.MediaMetadata
 import moe.rukamori.archivetune.playback.PlayerConnection
 import moe.rukamori.archivetune.playback.queues.ListQueue
 import moe.rukamori.archivetune.ui.component.MenuState
+import moe.rukamori.archivetune.ui.theme.LocalAccentFontFamily
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun QuickPicksSection(
     quickPicks: List<Song>,
-    mediaMetadata: MediaMetadata?,
-    isPlaying: Boolean,
+    mediaMetadata: () -> MediaMetadata?,
+    isPlaying: () -> Boolean,
     displayMode: QuickPicksDisplayMode,
     navController: NavController,
     playerConnection: PlayerConnection,
@@ -67,6 +68,7 @@ fun QuickPicksSection(
                 Text(
                     text = stringResource(R.string.quick_picks),
                     style = MaterialTheme.typography.titleLargeEmphasized,
+                    fontFamily = LocalAccentFontFamily.current,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,

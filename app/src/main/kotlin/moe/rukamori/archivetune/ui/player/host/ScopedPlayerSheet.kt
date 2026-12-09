@@ -1,3 +1,7 @@
+/*
+ * YumaPlayer (2026) | Original work by MuwMix / GPL-3.0 License
+ */
+
 package moe.rukamori.archivetune.ui.player.host
 
 import android.widget.Toast
@@ -17,6 +21,7 @@ import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.playback.PlayerConnection
+import moe.rukamori.archivetune.playback.audio.AudioSignalPathState
 import moe.rukamori.archivetune.spotify.SpotifyPageTargets
 import moe.rukamori.archivetune.ui.PlayerViewModel
 import moe.rukamori.archivetune.ui.component.lyrics.LocalParsedLyrics
@@ -39,6 +44,8 @@ internal fun ScopedPlayerSheet(
 ) {
     val uiState by playerViewModel.uiState.collectAsStateWithLifecycle()
     val queueState by playerViewModel.queueState.collectAsStateWithLifecycle()
+    val audioSignalPath by playerConnection?.audioSignalPath?.collectAsStateWithLifecycle()
+        ?: remember { mutableStateOf(AudioSignalPathState()) }
 
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -55,6 +62,7 @@ internal fun ScopedPlayerSheet(
         UnifiedPlayerSheetV2(
             state = uiState,
             queueState = queueState,
+            audioSignalPath = audioSignalPath,
             playbackProgress = playerViewModel.playbackProgress,
         onAction = { action ->
             when (action) {

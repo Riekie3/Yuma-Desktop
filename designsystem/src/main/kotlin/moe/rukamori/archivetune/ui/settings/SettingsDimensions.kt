@@ -22,6 +22,23 @@ import moe.rukamori.archivetune.LocalAnimationsDisabled
  */
 object SettingsDimensions {
 
+    // -- Shared spacing, radii & semantic alpha tokens ---------------------
+    val SpaceXS: Dp = 4.dp
+    val SpaceS: Dp = 8.dp
+    val SpaceM: Dp = 12.dp
+    val SpaceL: Dp = 16.dp
+    val SpaceXL: Dp = 24.dp
+
+    val RadiusS: Dp = 8.dp
+    val RadiusM: Dp = 12.dp
+    val RadiusL: Dp = 16.dp
+    val RadiusXL: Dp = 24.dp
+
+    const val AlphaMedium = 0.7f
+    const val AlphaLow = 0.5f
+    const val AlphaDisabled = 0.38f
+    const val AlphaSubtle = 0.12f
+
     val SafeImmersiveMinBottom: Dp = 16.dp
     val FloatingBarBottomSpacing: Dp = 8.dp
     val PlayerControlsHorizontalPadding: Dp = 16.dp
@@ -195,6 +212,41 @@ object SettingsDimensions {
     val LibraryTabHeight = 44.dp
     val LibraryTabPaddingH = 18.dp
     val LibraryItemGap = 6.dp
+
+    // -- YumaChip (YDS) ----------------------------------------------------
+    val YumaChipHeight = 36.dp
+    val YumaChipUnselectedCornerRadius = 18.dp
+    val YumaChipSelectedCornerRadius = 12.dp
+    val YumaChipPaddingH = 14.dp
+    val YumaChipIconSpacing = 6.dp
+
+    // -- Tactile Switch & Slider (YDS) -------------------------------------
+    val SwitchWidth = 50.dp
+    val SwitchHeight = 28.dp
+    val SwitchThumbInset = 4.dp
+    val SwitchBorderWidth = 0.5.dp
+    val SwitchLedDotDiameter = 5.dp
+    const val SwitchDisabledAlpha = 0.38f
+    const val SwitchPressScale = 0.93f
+    const val SwitchUncheckedTrackAlpha = 0.14f
+    const val SwitchCheckedTrackAlpha = 0.24f
+    const val SwitchCheckedBorderAlpha = 0.50f
+    const val SwitchUncheckedDotAlpha = 0.38f
+
+    val SliderHeight = 40.dp
+    val SliderTrackHeight = 8.dp
+    val SliderThumbRadius = 11.dp
+    val SliderThumbInnerRadius = 4.dp
+    val SliderMaxStretch = 12.dp
+    const val SliderDisabledAlpha = 0.38f
+
+    // -- Dialog (YDS) ------------------------------------------------------
+    val DialogCornerRadius = 28.dp
+    val DialogMaxWidth = 320.dp
+    val DialogHorizontalMargin = 24.dp
+    val DialogContentPadding = 24.dp
+    val DialogBorderWidth = 0.5.dp
+    const val DialogBorderAlpha = 0.45f
 }
 
 object SettingsAnimations {
@@ -205,6 +257,9 @@ object SettingsAnimations {
 
     val ResizeDampingRatio = 0.8f
     val ResizeStiffness = Spring.StiffnessMedium
+
+    val ChipMorphDampingRatio = 0.62f
+    val ChipMorphStiffness = 320f
 
     @Composable
     fun <T> pressSpring(): FiniteAnimationSpec<T> =

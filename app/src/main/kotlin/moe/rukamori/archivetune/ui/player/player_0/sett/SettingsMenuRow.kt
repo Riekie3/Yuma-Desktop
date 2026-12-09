@@ -1,3 +1,7 @@
+/*
+ * YumaPlayer (2026) | Original work by MuwMix / GPL-3.0 License
+ */
+
 package moe.rukamori.archivetune.ui.player.player_0.sett
 
 import androidx.compose.foundation.layout.*
@@ -16,7 +20,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.ui.settings.SettingsDimensions
-import moe.rukamori.archivetune.ui.theme.LocalArchiveTuneFontFamily
 import moe.rukamori.archivetune.ui.theme.LocalYumaColors
 import moe.rukamori.archivetune.ui.theme.yumaCombinedClickable
 import moe.rukamori.archivetune.ui.theme.yumaGlassCard
@@ -78,16 +81,14 @@ fun SettingsMenuRow(
                     text = title,
                     color = Color.White,
                     fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    fontFamily = LocalArchiveTuneFontFamily.current
+                    fontWeight = FontWeight.SemiBold
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = subtitle,
                     color = Color.White.copy(alpha = SettingsDimensions.YumaRowSubtitleAlpha),
                     fontSize = 11.sp,
-                    lineHeight = 14.sp,
-                    fontFamily = LocalArchiveTuneFontFamily.current
+                    lineHeight = 14.sp
                 )
             }
             if (trailingContent != null) {

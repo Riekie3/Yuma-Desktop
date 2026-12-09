@@ -20,7 +20,11 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -31,6 +35,9 @@ import androidx.navigation.NavController
 import kotlinx.coroutines.CoroutineScope
 import moe.rukamori.archivetune.LocalPlayerAwareWindowInsets
 import moe.rukamori.archivetune.R
+import moe.rukamori.archivetune.constants.RecapDismissedYearKey
+import moe.rukamori.archivetune.constants.SpotifyAccountAvatarUrlKey
+import moe.rukamori.archivetune.constants.SpotifyAccountNameKey
 import moe.rukamori.archivetune.home.HomeAction
 import moe.rukamori.archivetune.home.HomeUiState
 import moe.rukamori.archivetune.models.MediaMetadata
@@ -38,8 +45,16 @@ import moe.rukamori.archivetune.playback.PlayerConnection
 import moe.rukamori.archivetune.ui.component.ExpressivePullToRefreshBox
 import moe.rukamori.archivetune.ui.component.MenuState
 import moe.rukamori.archivetune.ui.component.carousel.LocalHeroScrollProgress
+import moe.rukamori.archivetune.ui.main.LocalDatabase
 import moe.rukamori.archivetune.ui.scaffold.BindHeaderScroll
+import moe.rukamori.archivetune.ui.screens.recap.RecapHomeEntryCard
+import moe.rukamori.archivetune.ui.screens.recap.RecapHomeEntrySummary
+import moe.rukamori.archivetune.ui.screens.recap.RecapRepository
+import moe.rukamori.archivetune.ui.screens.recap.RecapStoryOverlay
+import moe.rukamori.archivetune.ui.screens.recap.RecapTransitionState
 import moe.rukamori.archivetune.ui.utils.SnapLayoutInfoProvider
+import moe.rukamori.archivetune.utils.rememberPreference
+import java.time.LocalDate
 
 @OptIn(
     ExperimentalFoundationApi::class,
@@ -48,8 +63,8 @@ import moe.rukamori.archivetune.ui.utils.SnapLayoutInfoProvider
 @Composable
 internal fun HomeContent(
     uiState: HomeUiState,
-    mediaMetadata: MediaMetadata?,
-    isPlaying: Boolean,
+    mediaMetadata: () -> MediaMetadata?,
+    isPlaying: () -> Boolean,
     navController: NavController,
     playerConnection: PlayerConnection,
     menuState: MenuState,
@@ -60,6 +75,24 @@ internal fun HomeContent(
     modifier: Modifier = Modifier,
     headerScrollConnection: NestedScrollConnection? = null,
 ) {
+    val db = LocalDatabase.current
+    val currentYear = remember { LocalDate.now().year }
+    var dismissedYear by rememberPreference(RecapDismissedYearKey, 0)
+    val (spotifyAvatarUrl) = rememberPreference(SpotifyAccountAvatarUrlKey, "")
+    val (spotifyAccountName) = rememberPreference(SpotifyAccountNameKey, "")
+    val effectiveRecapAvatar = uiState.accountImageUrl?.takeIf { it.isNotBlank() }
+        ?: spotifyAvatarUrl.takeIf { it.isNotBlank() }
+    val effectiveRecapName = uiState.accountName.takeIf { it.isNotBlank() } ?: spotifyAccountName
+    var recapSummary by remember(currentYear) { mutableStateOf<RecapHomeEntrySummary?>(null) }
+
+    LaunchedEffect(db, currentYear, dismissedYear) {
+        recapSummary = if (dismissedYear == currentYear) {
+            null
+        } else {
+            RecapRepository.homeEntrySummary(db, currentYear)
+        }
+    }
+
     Box(modifier = modifier.fillMaxSize()) {
         ExpressivePullToRefreshBox(
             isRefreshing = uiState.isRefreshing,
@@ -108,7 +141,7 @@ internal fun HomeContent(
                     state = lazyListState,
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(
                         start = insetsPadding.calculateLeftPadding(LocalLayoutDirection.current),
-                        top = if (isHeroMode) 0.dp else insetsPadding.calculateTopPadding(),
+                        top = if (isHeroPresent) 0.dp else insetsPadding.calculateTopPadding(),
                         end = insetsPadding.calculateRightPadding(LocalLayoutDirection.current),
                         bottom = insetsPadding.calculateBottomPadding(),
                     ),
@@ -122,6 +155,24 @@ internal fun HomeContent(
                             uiState = uiState,
                             onAction = onAction,
                         )
+                    }
+
+                    val activeRecapSummary = if (!isFilterActive && dismissedYear != currentYear) recapSummary else null
+                    if (!isHeroPresent && activeRecapSummary != null) {
+                        item(
+                            key = "home_recap_entry",
+                            contentType = "recap_entry",
+                        ) {
+                            RecapHomeEntryCard(
+                                summary = activeRecapSummary,
+                                avatarUrl = effectiveRecapAvatar,
+                                onOpen = { cardBounds, avatarBounds ->
+                                    RecapTransitionState.open(activeRecapSummary.year, cardBounds, avatarBounds)
+                                },
+                                onDismiss = { dismissedYear = currentYear },
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
                     }
 
                     if (!isFilterActive && uiState.quickPicks.isNotEmpty()) {
@@ -141,6 +192,23 @@ internal fun HomeContent(
                                     modifier = Modifier.animateItem(),
                                 )
                             }
+                        }
+                    }
+
+                    if (isHeroPresent && activeRecapSummary != null) {
+                        item(
+                            key = "home_recap_entry",
+                            contentType = "recap_entry",
+                        ) {
+                            RecapHomeEntryCard(
+                                summary = activeRecapSummary,
+                                avatarUrl = effectiveRecapAvatar,
+                                onOpen = { cardBounds, avatarBounds ->
+                                    RecapTransitionState.open(activeRecapSummary.year, cardBounds, avatarBounds)
+                                },
+                                onDismiss = { dismissedYear = currentYear },
+                                modifier = Modifier.animateItem(),
+                            )
                         }
                     }
 
@@ -255,6 +323,17 @@ internal fun HomeContent(
                     )
                 }
             }
+        }
+
+        if (RecapTransitionState.isOpen) {
+            RecapStoryOverlay(
+                targetYear = RecapTransitionState.targetYear,
+                originBounds = RecapTransitionState.originBounds,
+                avatarBounds = RecapTransitionState.avatarBounds,
+                accountName = effectiveRecapName,
+                accountImageUrl = effectiveRecapAvatar,
+                onClose = { RecapTransitionState.close() },
+            )
         }
     }
 }

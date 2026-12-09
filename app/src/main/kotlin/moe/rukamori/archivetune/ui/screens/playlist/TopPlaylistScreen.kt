@@ -11,7 +11,6 @@ package moe.rukamori.archivetune.ui.screens.playlist
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -108,13 +107,15 @@ import moe.rukamori.archivetune.ui.component.IconButton
 import moe.rukamori.archivetune.ui.component.ImmersiveArtworkTokens
 import moe.rukamori.archivetune.ui.component.LocalMenuState
 import moe.rukamori.archivetune.ui.component.ProvideArtworkSurface
-import moe.rukamori.archivetune.ui.component.SongListItem
-import moe.rukamori.archivetune.ui.component.SortHeader
+import moe.rukamori.archivetune.ui.component.YumaTrackRow
+import moe.rukamori.archivetune.ui.component.YumaSortHeader
 import moe.rukamori.archivetune.ui.component.YumaEmptyState
 import moe.rukamori.archivetune.ui.component.YumaImmersiveArtworkHeader
 import moe.rukamori.archivetune.ui.component.YumaMood
+import moe.rukamori.archivetune.ui.component.LocalArtworkAccentColor
 import moe.rukamori.archivetune.ui.component.artworkBackground
 import moe.rukamori.archivetune.ui.component.rememberArtworkBackground
+import moe.rukamori.archivetune.ui.component.rememberArtworkPlayButtonColors
 import moe.rukamori.archivetune.ui.haptics.rememberYumaHaptics
 import moe.rukamori.archivetune.ui.menu.SelectionSongMenu
 import moe.rukamori.archivetune.ui.menu.SongMenu
@@ -129,6 +130,7 @@ import moe.rukamori.archivetune.ui.theme.yumaGlassCard
 import moe.rukamori.archivetune.ui.utils.HeaderDownloadItem
 import moe.rukamori.archivetune.ui.utils.HeaderDownloadState
 import moe.rukamori.archivetune.ui.utils.ItemWrapper
+import moe.rukamori.archivetune.ui.utils.activeDownloadIds
 import moe.rukamori.archivetune.ui.utils.backToMain
 import moe.rukamori.archivetune.ui.utils.headerDownloadState
 import moe.rukamori.archivetune.ui.utils.sendAddMissingDownloads
@@ -337,6 +339,32 @@ fun TopPlaylistScreen(
                                             showRemoveDownloadDialog = true
                                         }
 
+                                        is HeaderDownloadState.Partial -> {
+                                            val activeIds =
+                                                activeDownloadIds(
+                                                    songs.orEmpty().map { it.song.id },
+                                                    downloads,
+                                                )
+                                            if (activeIds.isNotEmpty()) {
+                                                sendRemoveDownloads(
+                                                    context = context,
+                                                    songIds = activeIds,
+                                                )
+                                            } else {
+                                                sendAddMissingDownloads(
+                                                    context = context,
+                                                    songs =
+                                                        songs.orEmpty().map {
+                                                            HeaderDownloadItem(
+                                                                id = it.song.id,
+                                                                title = it.song.title,
+                                                            )
+                                                        },
+                                                    downloads = downloads,
+                                                )
+                                            }
+                                        }
+
                                         else -> {
                                             sendAddMissingDownloads(
                                                 context = context,
@@ -383,7 +411,7 @@ fun TopPlaylistScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.padding(start = 16.dp),
                         ) {
-                            SortHeader(
+                            YumaSortHeader(
                                 sortType = sortType,
                                 sortDescending = false,
                                 onSortTypeChange = {
@@ -410,61 +438,51 @@ fun TopPlaylistScreen(
                         items = filteredSongs,
                         key = { index, song -> "${song.item.id}_$index" },
                     ) { index, songWrapper ->
-                        SongListItem(
+                        YumaTrackRow(
                             song = songWrapper.item,
+                            onClick = {
+                                if (!selection) {
+                                    if (songWrapper.item.song.id == mediaMetadata?.id) {
+                                        playerConnection.player.togglePlayPause()
+                                    } else {
+                                        playerConnection.playQueue(
+                                            ListQueue(
+                                                title = name,
+                                                items = songs!!.map { it.toMediaItem() },
+                                                startIndex = songs!!.indexOfFirst { it.id == songWrapper.item.id },
+                                            ),
+                                        )
+                                    }
+                                } else {
+                                    songWrapper.isSelected = !songWrapper.isSelected
+                                }
+                            },
+                            onLongClick = {
+                                haptics.longPress()
+                                if (!selection) {
+                                    selection = true
+                                    wrappedSongs.forEach { it.isSelected = false }
+                                    songWrapper.isSelected = true
+                                }
+                            },
+                            onMenuClick = {
+                                menuState.show {
+                                    SongMenu(
+                                        originalSong = songWrapper.item,
+                                        navController = navController,
+                                        onDismiss = menuState::dismiss,
+                                    )
+                                }
+                            },
                             albumIndex = index + 1,
                             isActive = songWrapper.item.song.id == mediaMetadata?.id,
                             isPlaying = isPlaying,
                             showInLibraryIcon = true,
-                            trailingContent = {
-                                androidx.compose.material3.IconButton(
-                                    onClick = {
-                                        menuState.show {
-                                            SongMenu(
-                                                originalSong = songWrapper.item,
-                                                navController = navController,
-                                                onDismiss = menuState::dismiss,
-                                            )
-                                        }
-                                    },
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.more_vert),
-                                        contentDescription = null,
-                                    )
-                                }
-                            },
                             isSelected = songWrapper.isSelected && selection,
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
-                                    .combinedClickable(
-                                        onClick = {
-                                            if (!selection) {
-                                                if (songWrapper.item.song.id == mediaMetadata?.id) {
-                                                    playerConnection.player.togglePlayPause()
-                                                } else {
-                                                    playerConnection.playQueue(
-                                                        ListQueue(
-                                                            title = name,
-                                                            items = songs!!.map { it.toMediaItem() },
-                                                            startIndex = songs!!.indexOfFirst { it.id == songWrapper.item.id },
-                                                        ),
-                                                    )
-                                                }
-                                            } else {
-                                                songWrapper.isSelected = !songWrapper.isSelected
-                                            }
-                                        },
-                                        onLongClick = {
-                                            haptics.longPress()
-                                            if (!selection) {
-                                                selection = true
-                                                wrappedSongs.forEach { it.isSelected = false }
-                                                songWrapper.isSelected = true
-                                            }
-                                        },
-                                    ).animateItem(),
+                                    .animateItem(),
                         )
                     }
                 }
@@ -535,45 +553,42 @@ fun TopPlaylistScreen(
                         )
                     }
 
-                    showTopBarTitle -> {
-                        Text(
+                    else -> {
+                        moe.rukamori.archivetune.ui.component.YumaTopBarTitle(
+                            visible = showTopBarTitle,
                             text = name,
-                            style = MaterialTheme.typography.titleLarge,
                         )
                     }
                 }
             },
             navigationIcon = {
-                IconButton(
-                    onClick = {
-                        when {
-                            isSearching -> {
+                if (selection) {
+                    IconButton(
+                        onClick = { selection = false },
+                        onLongClick = {},
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.close),
+                            contentDescription = null,
+                        )
+                    }
+                } else {
+                    moe.rukamori.archivetune.ui.component.YumaBackButton(
+                        onClick = {
+                            if (isSearching) {
                                 isSearching = false
                                 query = TextFieldValue()
                                 focusManager.clearFocus()
-                            }
-
-                            selection -> {
-                                selection = false
-                            }
-
-                            else -> {
+                            } else {
                                 navController.navigateUp()
                             }
-                        }
-                    },
-                    onLongClick = {
-                        if (!isSearching && !selection) {
-                            navController.backToMain()
-                        }
-                    },
-                ) {
-                    Icon(
-                        painter =
-                            painterResource(
-                                if (selection) R.drawable.close else R.drawable.arrow_back,
-                            ),
-                        contentDescription = null,
+                        },
+                        onLongClick = {
+                            if (!isSearching) {
+                                navController.backToMain()
+                            }
+                        },
+                        modifier = Modifier.padding(start = 8.dp),
                     )
                 }
             },
@@ -752,6 +767,10 @@ private fun TopPlaylistHeroSection(
             val shuffleLabel = stringResource(R.string.shuffle)
             val queueLabel = stringResource(R.string.add_to_queue)
 
+            val yumaColors = LocalYumaColors.current
+            val artworkAccent = LocalArtworkAccentColor.current?.value
+            val (playBg, playFg) = rememberArtworkPlayButtonColors()
+
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsDimensions.ScreenHorizontalPadding),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -767,7 +786,8 @@ private fun TopPlaylistHeroSection(
                             )
                             .yumaGlassCard(
                                 shape = CircleShape,
-                                backgroundColor = LocalYumaColors.current.glassBackground,
+                                backgroundColor = yumaColors.artworkGlassBackground,
+                                borderColor = yumaColors.artworkGlassBorder,
                             )
                             .clip(CircleShape)
                             .semantics(mergeDescendants = true) {
@@ -781,7 +801,7 @@ private fun TopPlaylistHeroSection(
                             Icon(
                                 painter = painterResource(R.drawable.offline),
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = artworkAccent ?: MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(SettingsDimensions.RowIconInnerSize),
                             )
                         }
@@ -817,7 +837,7 @@ private fun TopPlaylistHeroSection(
                                 onClick = onPlay,
                             )
                             .background(
-                                color = MaterialTheme.colorScheme.primary,
+                                color = playBg,
                                 shape = CircleShape,
                             )
                             .clip(CircleShape)
@@ -834,7 +854,7 @@ private fun TopPlaylistHeroSection(
                         Icon(
                             painter = painterResource(R.drawable.play),
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimary,
+                            tint = playFg,
                             modifier = Modifier.size(SettingsDimensions.RowIconInnerSize),
                         )
                         Spacer(modifier = Modifier.width(6.dp))
@@ -842,7 +862,7 @@ private fun TopPlaylistHeroSection(
                             text = playLabel,
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onPrimary,
+                            color = playFg,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -859,7 +879,8 @@ private fun TopPlaylistHeroSection(
                             )
                             .yumaGlassCard(
                                 shape = CircleShape,
-                                backgroundColor = LocalYumaColors.current.glassBackground,
+                                backgroundColor = yumaColors.artworkGlassBackground,
+                                borderColor = yumaColors.artworkGlassBorder,
                             )
                             .clip(CircleShape)
                             .semantics(mergeDescendants = true) {
@@ -886,7 +907,8 @@ private fun TopPlaylistHeroSection(
                             )
                             .yumaGlassCard(
                                 shape = CircleShape,
-                                backgroundColor = LocalYumaColors.current.glassBackground,
+                                backgroundColor = yumaColors.artworkGlassBackground,
+                                borderColor = yumaColors.artworkGlassBorder,
                             )
                             .clip(CircleShape)
                             .semantics(mergeDescendants = true) {

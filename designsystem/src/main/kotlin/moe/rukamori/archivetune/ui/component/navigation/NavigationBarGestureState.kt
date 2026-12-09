@@ -1,3 +1,7 @@
+/*
+ * YumaPlayer (2026) | Original work by MuwMix / GPL-3.0 License
+ */
+
 package moe.rukamori.archivetune.ui.component
 
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -132,8 +136,11 @@ internal fun rememberNavigationBarGestureState(
     val currentIsSelected by androidx.compose.runtime.rememberUpdatedState(isSelected)
     val currentOnItemClick by androidx.compose.runtime.rememberUpdatedState(onItemClick)
     val currentHaptics by androidx.compose.runtime.rememberUpdatedState(haptics)
-    val animationsDisabled = moe.rukamori.archivetune.LocalAnimationsDisabled.current
+    val animationsDisabled = moe.rukamori.archivetune.LocalAnimationsDisabled.current ||
+        moe.rukamori.archivetune.ui.theme.LocalDisableAnimations.current
     val currentAnimationsDisabled by androidx.compose.runtime.rememberUpdatedState(animationsDisabled)
+    val navBarSpec = moe.rukamori.archivetune.ui.theme.YumaMotion.navBarSpec<Float>()
+    val currentNavBarSpec by androidx.compose.runtime.rememberUpdatedState(navBarSpec)
 
     val selectorState =
         remember(items) {
@@ -144,6 +151,7 @@ internal fun rememberNavigationBarGestureState(
                 hapticsProvider = { currentHaptics },
                 animationsDisabledProvider = { currentAnimationsDisabled },
                 coroutineScope = coroutineScope,
+                snappySpecProvider = { currentNavBarSpec },
             )
         }
     val repulsionState =

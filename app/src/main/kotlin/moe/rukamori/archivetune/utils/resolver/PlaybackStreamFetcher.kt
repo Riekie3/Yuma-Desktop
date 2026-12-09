@@ -40,8 +40,13 @@ object PlaybackStreamFetcher {
         // if provided, this preference overrides ConnectivityManager.isActiveNetworkMetered
         networkMetered: Boolean? = null,
         pinnedFormat: PinnedStreamFormat? = null,
+        allowVisionOs: Boolean = true,
     ): Result<PlaybackData> {
-        val coalesceKey = "$videoId:$audioQuality:${pinnedFormat?.itag}"
+        if (videoId.startsWith("spotify:")) {
+            Timber.tag(logTag).w("Refusing to fetch playback stream for unresolved Spotify placeholder: %s", videoId)
+            return Result.failure(IllegalArgumentException("Unresolved Spotify placeholder: $videoId"))
+        }
+        val coalesceKey = "$videoId:$audioQuality:${pinnedFormat?.itag}:$allowVisionOs"
         val deferred = CompletableDeferred<Result<PlaybackData>>()
         val existing = inFlightRequests.putIfAbsent(coalesceKey, deferred)
         if (existing != null) {
@@ -58,6 +63,7 @@ object PlaybackStreamFetcher {
                     preferredStreamClient = preferredStreamClient,
                     networkMetered = networkMetered,
                     pinnedFormat = pinnedFormat,
+                    allowVisionOs = allowVisionOs,
                 )
             deferred.complete(result)
             result
@@ -80,6 +86,7 @@ object PlaybackStreamFetcher {
         preferredStreamClient: PlayerStreamClient,
         networkMetered: Boolean?,
         pinnedFormat: PinnedStreamFormat?,
+        allowVisionOs: Boolean,
     ): Result<PlaybackData> {
         return try {
             val attempts =
@@ -104,6 +111,7 @@ object PlaybackStreamFetcher {
                                 preferredStreamClient = preferredStreamClient,
                                 networkMetered = networkMetered,
                                 pinnedFormat = pinnedFormat,
+                                allowVisionOs = allowVisionOs,
                             )
                         )
                     } catch (e: kotlinx.coroutines.CancellationException) {
@@ -133,6 +141,7 @@ object PlaybackStreamFetcher {
                                     preferredStreamClient = preferredStreamClient,
                                     networkMetered = networkMetered,
                                     pinnedFormat = pinnedFormat,
+                                    allowVisionOs = allowVisionOs,
                                 )
                             )
                         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -195,6 +204,10 @@ object PlaybackStreamFetcher {
         connectivityManager: ConnectivityManager,
         networkMetered: Boolean? = null,
     ): Result<PlaybackData> {
+        if (videoId.startsWith("spotify:")) {
+            Timber.tag(logTag).w("Refusing to fetch download stream for unresolved Spotify placeholder: %s", videoId)
+            return Result.failure(IllegalArgumentException("Unresolved Spotify placeholder: $videoId"))
+        }
         return try {
             Timber.tag(logTag).i("Fetching download response for videoId: $videoId, playlistId: $playlistId")
             var lastError: Throwable? = null
@@ -208,6 +221,7 @@ object PlaybackStreamFetcher {
                         connectivityManager = connectivityManager,
                         preferredStreamClient = preferredStreamClient,
                         networkMetered = networkMetered,
+                        allowVisionOs = true,
                     )
 
                 if (attemptResult.isSuccess) return Result.success(attemptResult.getOrThrow())
@@ -240,6 +254,7 @@ object PlaybackStreamFetcher {
         preferredStreamClient: PlayerStreamClient,
         networkMetered: Boolean?,
         pinnedFormat: PinnedStreamFormat? = null,
+        allowVisionOs: Boolean = true,
     ): PlaybackData {
         return PlaybackFallbackLadderResolver.resolve(
             videoId = videoId,
@@ -249,6 +264,7 @@ object PlaybackStreamFetcher {
             preferredStreamClient = preferredStreamClient,
             networkMetered = networkMetered,
             pinnedFormat = pinnedFormat,
+            allowVisionOs = allowVisionOs,
         )
     }
 
@@ -261,6 +277,10 @@ object PlaybackStreamFetcher {
         playlistId: String? = null,
         authState: PlaybackAuthState = YouTube.currentPlaybackAuthState(),
     ): Result<PlayerResponse> {
+        if (videoId.startsWith("spotify:")) {
+            Timber.tag(logTag).w("Refusing to fetch metadata for unresolved Spotify placeholder: %s", videoId)
+            return Result.failure(IllegalArgumentException("Unresolved Spotify placeholder: $videoId"))
+        }
         return PlaybackMetadataFetcher.fetchMetadataOnly(
             videoId = videoId,
             playlistId = playlistId,

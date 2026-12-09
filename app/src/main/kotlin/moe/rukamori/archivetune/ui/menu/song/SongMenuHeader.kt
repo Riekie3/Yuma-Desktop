@@ -35,7 +35,7 @@ import moe.rukamori.archivetune.playback.queues.YouTubeQueue
 import moe.rukamori.archivetune.ui.component.MenuSurfaceSection
 import moe.rukamori.archivetune.ui.component.NewAction
 import moe.rukamori.archivetune.ui.component.NewActionGrid
-import moe.rukamori.archivetune.ui.component.SongListItem
+import moe.rukamori.archivetune.ui.component.YumaTrackRow
 import moe.rukamori.archivetune.utils.LikeSourceResolver
 import moe.rukamori.archivetune.utils.shareLocalAudio
 
@@ -52,9 +52,9 @@ internal fun SongMenuHeader(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        SongListItem(
+        YumaTrackRow(
             song = song,
-            badges = {},
+            showBadges = false,
             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
             trailingContent = {
                 IconButton(
@@ -105,6 +105,7 @@ internal fun SongMenuActionGrid(
             shareText,
             editText,
             isLocalSong,
+            context,
             onDismiss,
             playerConnection,
         ) {
@@ -196,7 +197,10 @@ internal fun SongMenuActionGrid(
                                     Intent().apply {
                                         action = Intent.ACTION_SEND
                                         type = "text/plain"
-                                        putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.id}")
+                                        putExtra(
+                                            Intent.EXTRA_TEXT,
+                                            "https://music.youtube.com/watch?v=${song.id}",
+                                        )
                                     }
                                 context.startActivity(Intent.createChooser(intent, null))
                             }

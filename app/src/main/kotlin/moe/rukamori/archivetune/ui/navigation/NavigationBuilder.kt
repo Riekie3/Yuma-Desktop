@@ -14,7 +14,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
-import moe.rukamori.archivetune.constants.SpotifySpDcKey
+import moe.rukamori.archivetune.constants.SpotifyConnectedKey
 import moe.rukamori.archivetune.constants.UseSpotifyHomeKey
 import moe.rukamori.archivetune.musicrecognition.MusicRecognitionRoute
 import moe.rukamori.archivetune.ui.screens.Screens
@@ -36,7 +36,7 @@ import moe.rukamori.archivetune.ui.screens.search.OnlineSearchResultRoute
 import moe.rukamori.archivetune.ui.screens.search.SearchScreen
 import moe.rukamori.archivetune.ui.screens.spotifyhome.SpotifyHomeScreen
 import moe.rukamori.archivetune.ui.screens.stats.route.StatsScreen
-import moe.rukamori.archivetune.ui.screens.yearinmusic.YearInMusicScreen
+import moe.rukamori.archivetune.ui.screens.recap.RecapRoute
 import moe.rukamori.archivetune.ui.state.UpdateState
 import moe.rukamori.archivetune.utils.rememberPreference
 
@@ -52,8 +52,8 @@ fun NavGraphBuilder.navigationBuilder(
 ) {
     yumaComposable(Screens.Home.route) {
         val useSpotify by rememberPreference(UseSpotifyHomeKey, defaultValue = false)
-        val spDc by rememberPreference(SpotifySpDcKey, defaultValue = "")
-        if (useSpotify && spDc.isNotBlank()) {
+        val spotifyConnected by rememberPreference(SpotifyConnectedKey, defaultValue = false)
+        if (useSpotify && spotifyConnected) {
             SpotifyHomeScreen(navController, headerScrollConnection = homeScrollConnection)
         } else {
             HomeScreen(navController, headerScrollConnection = homeScrollConnection)
@@ -106,7 +106,7 @@ fun NavGraphBuilder.navigationBuilder(
             ),
     ) { backStackEntry ->
         val selectedYear = backStackEntry.arguments?.getInt("year")?.takeIf { it > 0 }
-        YearInMusicScreen(
+        RecapRoute(
             navController = navController,
             initialYear = selectedYear,
         )
@@ -121,7 +121,7 @@ fun NavGraphBuilder.navigationBuilder(
         AccountScreen(navController, scrollBehavior)
     }
     yumaComposable("new_release") {
-        NewReleaseScreen(navController, scrollBehavior)
+        NewReleaseScreen(navController)
     }
     yumaComposable("charts_screen") {
         ChartsScreen(navController)

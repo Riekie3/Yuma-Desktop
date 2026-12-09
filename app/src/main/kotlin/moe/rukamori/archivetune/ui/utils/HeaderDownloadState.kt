@@ -18,6 +18,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.playback.ExoDownloadService
+import moe.rukamori.archivetune.spotify.SpotifyPlaceholders
 
 @Immutable
 sealed interface HeaderDownloadState {
@@ -144,13 +145,24 @@ fun sendRemoveDownloads(
     context: Context,
     songIds: List<String>,
 ) {
-    songIds.distinct().forEach { songId ->
-        DownloadService.sendRemoveDownload(
-            context,
-            ExoDownloadService::class.java,
-            songId,
-            false,
-        )
+    val idsToRemove = songIds.distinct()
+    if (idsToRemove.isEmpty()) return
+
+    val appContext = context.applicationContext
+    downloadDispatchScope.launch {
+        idsToRemove.chunked(30).forEachIndexed { index, batch ->
+            if (index > 0) {
+                delay(20L)
+            }
+            batch.forEach { songId ->
+                DownloadService.sendRemoveDownload(
+                    appContext,
+                    ExoDownloadService::class.java,
+                    songId,
+                    false,
+                )
+            }
+        }
     }
 }
 
@@ -172,23 +184,42 @@ fun sendPauseDownloads(
 fun sendResumeDownloads(
     context: Context,
     songIds: List<String>,
+    downloads: Map<String, Download>,
 ) {
     songIds.distinct().forEach { songId ->
-        DownloadService.sendSetStopReason(
-            context,
-            ExoDownloadService::class.java,
-            songId,
-            DOWNLOAD_STOP_REASON_NONE,
-            false,
-        )
+        val download = downloads[songId]
+        when (download?.state) {
+            Download.STATE_FAILED -> {
+                SpotifyPlaceholders.clearUnmatched(songId)
+                DownloadService.sendAddDownload(
+                    context,
+                    ExoDownloadService::class.java,
+                    download.request,
+                    false,
+                )
+            }
+
+            Download.STATE_STOPPED,
+            null,
+            ->
+                DownloadService.sendSetStopReason(
+                    context,
+                    ExoDownloadService::class.java,
+                    songId,
+                    DOWNLOAD_STOP_REASON_NONE,
+                    false,
+                )
+
+            else -> Unit
+        }
     }
 }
 
-fun hasActiveDownloads(
+fun activeDownloadIds(
     songIds: List<String>,
     downloads: Map<String, Download>,
-): Boolean =
-    songIds.distinct().any { songId ->
+): List<String> =
+    songIds.distinct().filter { songId ->
         when (downloads[songId]?.state) {
             Download.STATE_QUEUED,
             Download.STATE_DOWNLOADING,
@@ -200,6 +231,11 @@ fun hasActiveDownloads(
             else -> false
         }
     }
+
+fun hasActiveDownloads(
+    songIds: List<String>,
+    downloads: Map<String, Download>,
+): Boolean = activeDownloadIds(songIds, downloads).isNotEmpty()
 
 private fun Int?.shouldRequestDownload(): Boolean =
     when (this) {

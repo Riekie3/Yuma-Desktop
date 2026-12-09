@@ -11,12 +11,10 @@ package moe.rukamori.archivetune.ui.screens.playlist
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -45,10 +43,10 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import moe.rukamori.archivetune.R
-import moe.rukamori.archivetune.constants.AppBarHeight
 import moe.rukamori.archivetune.innertube.models.PlaylistItem
-import moe.rukamori.archivetune.ui.component.ImmersiveArtworkTokens
-import moe.rukamori.archivetune.ui.component.YumaImmersiveArtworkHeader
+import moe.rukamori.archivetune.ui.component.LocalArtworkAccentColor
+import moe.rukamori.archivetune.ui.component.YumaHeroHeaderContainer
+import moe.rukamori.archivetune.ui.component.rememberArtworkPlayButtonColors
 import moe.rukamori.archivetune.ui.settings.SettingsAnimations
 import moe.rukamori.archivetune.ui.settings.SettingsDimensions
 import moe.rukamori.archivetune.ui.theme.LocalYumaColors
@@ -68,122 +66,99 @@ fun OnlinePlaylistHeroSection(
     disableBlur: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    val hasArtwork = !playlist.thumbnail.isNullOrBlank()
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(
-                if (hasArtwork) {
-                    Modifier.heightIn(min = ImmersiveArtworkTokens.HeaderMinHeight)
-                } else {
-                    Modifier
-                },
-            ),
-        contentAlignment = Alignment.BottomCenter,
+    YumaHeroHeaderContainer(
+        systemBarsTopPadding = systemBarsTopPadding,
+        headerProgress = headerProgress,
+        thumbnailUrl = playlist.thumbnail,
+        disableBlur = disableBlur,
+        modifier = modifier,
     ) {
-        if (hasArtwork) {
-            YumaImmersiveArtworkHeader(
-                thumbnailUrl = playlist.thumbnail,
-                progress = headerProgress,
-                disableBlur = disableBlur,
-                modifier = Modifier.matchParentSize(),
+        Text(
+            text = playlist.title,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 12.dp),
+        )
+
+        playlist.author?.let { artist ->
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text =
+                    buildAnnotatedString {
+                        withStyle(
+                            style =
+                                MaterialTheme.typography.titleMedium
+                                    .copy(
+                                        fontWeight = FontWeight.Normal,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    ).toSpanStyle(),
+                        ) {
+                            if (artist.id != null) {
+                                val link =
+                                    LinkAnnotation.Clickable(artist.id!!) {
+                                        actions.onArtistClick(artist.id!!)
+                                    }
+                                withLink(link) { append(artist.name) }
+                            } else {
+                                append(artist.name)
+                            }
+                        }
+                    },
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 12.dp),
             )
         }
 
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(
-                    top = if (hasArtwork) systemBarsTopPadding + AppBarHeight else 16.dp,
-                    bottom = 16.dp,
-                ),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Bottom,
-        ) {
-            Text(
-                text = playlist.title,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 32.dp),
-            )
-
-            playlist.author?.let { artist ->
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text =
-                        buildAnnotatedString {
-                            withStyle(
-                                style =
-                                    MaterialTheme.typography.titleMedium
-                                        .copy(
-                                            fontWeight = FontWeight.Normal,
-                                            color = MaterialTheme.colorScheme.primary,
-                                        ).toSpanStyle(),
-                            ) {
-                                if (artist.id != null) {
-                                    val link =
-                                        LinkAnnotation.Clickable(artist.id!!) {
-                                            actions.onArtistClick(artist.id!!)
-                                        }
-                                    withLink(link) { append(artist.name) }
-                                } else {
-                                    append(artist.name)
-                                }
-                            }
-                        },
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 32.dp),
-                )
-            }
-
-            playlist.songCountText?.let { songCountText ->
-                Spacer(modifier = Modifier.height(12.dp))
-                Row(
-                    modifier =
-                        Modifier.fillMaxWidth().padding(horizontal = SettingsDimensions.ScreenHorizontalPadding),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    MetadataChip(
-                        icon = R.drawable.music_note,
-                        text = songCountText,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                }
-            }
-
-            playlist.description?.let { desc ->
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = desc,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 32.dp),
-                )
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
+        playlist.songCountText?.let { songCountText ->
+            Spacer(modifier = Modifier.height(16.dp))
             Row(
-                modifier =
-                    Modifier.fillMaxWidth().padding(horizontal = SettingsDimensions.ScreenHorizontalPadding),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                MetadataChip(
+                    icon = R.drawable.music_note,
+                    text = songCountText,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+            }
+        }
+
+        playlist.description?.let { desc ->
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = desc,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 12.dp),
+            )
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
                 val hasLike = playlist.id != "LM"
                 val playLabel = stringResource(R.string.play)
                 val shuffleLabel = stringResource(R.string.shuffle)
                 val radioLabel = stringResource(R.string.radio)
                 val likeLabel = stringResource(R.string.liked)
                 val downloadLabel = stringResource(R.string.download)
+                val yumaColors = LocalYumaColors.current
+                val artworkAccent = LocalArtworkAccentColor.current?.value
+                val (playBg, playFg) = rememberArtworkPlayButtonColors()
 
                 if (hasLike) {
                     Box(
@@ -196,7 +171,8 @@ fun OnlinePlaylistHeroSection(
                                 )
                                 .yumaGlassCard(
                                     shape = CircleShape,
-                                    backgroundColor = LocalYumaColors.current.glassBackground,
+                                    backgroundColor = yumaColors.artworkGlassBackground,
+                                    borderColor = yumaColors.artworkGlassBorder,
                                 )
                                 .clip(CircleShape)
                                 .semantics(mergeDescendants = true) {
@@ -235,7 +211,8 @@ fun OnlinePlaylistHeroSection(
                                 )
                                 .yumaGlassCard(
                                     shape = CircleShape,
-                                    backgroundColor = LocalYumaColors.current.glassBackground,
+                                    backgroundColor = yumaColors.artworkGlassBackground,
+                                    borderColor = yumaColors.artworkGlassBorder,
                                 )
                                 .clip(CircleShape)
                                 .semantics(mergeDescendants = true) {
@@ -264,7 +241,7 @@ fun OnlinePlaylistHeroSection(
                                     onClick = actions.onPlay,
                                 )
                                 .background(
-                                    color = MaterialTheme.colorScheme.primary,
+                                    color = playBg,
                                     shape = CircleShape,
                                 )
                                 .clip(CircleShape)
@@ -281,7 +258,7 @@ fun OnlinePlaylistHeroSection(
                             Icon(
                                 painter = painterResource(R.drawable.play),
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimary,
+                                tint = playFg,
                                 modifier = Modifier.size(SettingsDimensions.RowIconInnerSize),
                             )
                             Spacer(modifier = Modifier.width(6.dp))
@@ -289,7 +266,7 @@ fun OnlinePlaylistHeroSection(
                                 text = playLabel,
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onPrimary,
+                                color = playFg,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -308,7 +285,8 @@ fun OnlinePlaylistHeroSection(
                                 )
                                 .yumaGlassCard(
                                     shape = CircleShape,
-                                    backgroundColor = LocalYumaColors.current.glassBackground,
+                                    backgroundColor = yumaColors.artworkGlassBackground,
+                                    borderColor = yumaColors.artworkGlassBorder,
                                 )
                                 .clip(CircleShape)
                                 .semantics(mergeDescendants = true) {
@@ -336,7 +314,8 @@ fun OnlinePlaylistHeroSection(
                             )
                             .yumaGlassCard(
                                 shape = CircleShape,
-                                backgroundColor = LocalYumaColors.current.glassBackground,
+                                backgroundColor = yumaColors.artworkGlassBackground,
+                                borderColor = yumaColors.artworkGlassBorder,
                             )
                             .clip(CircleShape)
                             .semantics(mergeDescendants = true) {
@@ -351,7 +330,7 @@ fun OnlinePlaylistHeroSection(
                             Icon(
                                 painter = painterResource(R.drawable.offline),
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = artworkAccent ?: MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(SettingsDimensions.RowIconInnerSize),
                             )
                         }
@@ -370,7 +349,6 @@ fun OnlinePlaylistHeroSection(
                         }
                     }
                 }
-            }
         }
     }
 }

@@ -1,3 +1,7 @@
+/*
+ * YumaPlayer (2026) | Original work by MuwMix / GPL-3.0 License
+ */
+
 package moe.rukamori.archivetune.ui
 
 import androidx.media3.common.C
@@ -61,6 +65,24 @@ class PlaybackStateHolder(
                     updateUiState {
                         it.copy(sleepTimerRemainingSeconds = if (seconds > 0L) seconds.toInt() else null)
                     }
+                }
+        }
+
+        coroutineScope.launch {
+            connectionFlow
+                .filterNotNull()
+                .flatMapLatest { it.service.transitionMarker }
+                .collect { marker ->
+                    updateUiState { it.copy(transitionMarker = marker) }
+                }
+        }
+
+        coroutineScope.launch {
+            connectionFlow
+                .filterNotNull()
+                .flatMapLatest { it.isMixing }
+                .collect { mixing ->
+                    updateUiState { it.copy(isMixing = mixing) }
                 }
         }
 

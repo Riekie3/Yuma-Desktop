@@ -18,12 +18,15 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.lazy.LazyListPrefetchStrategy
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import moe.rukamori.archivetune.ui.theme.YdsInsets
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -31,7 +34,7 @@ import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.CoroutineScope
 import moe.rukamori.archivetune.constants.ListThumbnailSize
-import moe.rukamori.archivetune.constants.ThumbnailCornerRadius
+import moe.rukamori.archivetune.constants.YumaThumbnailCornerRadius
 import moe.rukamori.archivetune.innertube.models.BrowseEndpoint
 import moe.rukamori.archivetune.innertube.pages.HomePage
 import moe.rukamori.archivetune.models.MediaMetadata
@@ -44,8 +47,8 @@ import moe.rukamori.archivetune.ui.navigation.buildBrowseRoute
 @Composable
 fun HomePageSectionContent(
     section: HomePage.Section,
-    mediaMetadata: MediaMetadata?,
-    isPlaying: Boolean,
+    mediaMetadata: () -> MediaMetadata?,
+    isPlaying: () -> Boolean,
     navController: NavController,
     playerConnection: PlayerConnection,
     menuState: MenuState,
@@ -72,12 +75,16 @@ fun HomePageSectionContent(
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val cardWidth = HomeLayoutConfig.cardWidth(maxWidth)
         val artistSize = HomeLayoutConfig.artistSize(maxWidth)
-        val horizontalInsets = WindowInsets.systemBars.only(WindowInsetsSides.Horizontal).asPaddingValues()
+        val horizontalInsets = YdsInsets.stableSystemBars.only(WindowInsetsSides.Horizontal).asPaddingValues()
         val layoutDirection = LocalLayoutDirection.current
         val startPadding = horizontalInsets.calculateStartPadding(layoutDirection) + HomeLayoutConfig.shelfHorizontalPadding
         val endPadding = horizontalInsets.calculateEndPadding(layoutDirection) + HomeLayoutConfig.shelfHorizontalPadding
+        val listState = rememberLazyListState(
+            prefetchStrategy = remember { LazyListPrefetchStrategy(nestedPrefetchItemCount = 4) },
+        )
 
         LazyRow(
+            state = listState,
             contentPadding = PaddingValues(start = startPadding, end = endPadding),
             horizontalArrangement = Arrangement.spacedBy(HomeLayoutConfig.shelfSpacing),
         ) {
@@ -130,7 +137,7 @@ fun HomePageSectionTitle(
                         if (section.endpoint?.isArtistEndpoint == true) {
                             CircleShape
                         } else {
-                            RoundedCornerShape(ThumbnailCornerRadius)
+                            RoundedCornerShape(YumaThumbnailCornerRadius)
                         }
                     AsyncImage(
                         model = thumbnailUrl,

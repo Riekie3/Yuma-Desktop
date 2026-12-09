@@ -23,12 +23,10 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -58,6 +56,8 @@ import moe.rukamori.archivetune.LocalPlayerAwareWindowInsets
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.constants.LastFmProvider
 import moe.rukamori.archivetune.ui.component.IconButton
+import moe.rukamori.archivetune.ui.component.YumaAlertDialog
+import moe.rukamori.archivetune.ui.component.YumaChip
 import moe.rukamori.archivetune.ui.component.InfoLabel
 import moe.rukamori.archivetune.ui.component.PreferenceEntry
 import moe.rukamori.archivetune.ui.component.PreferenceGroup
@@ -362,7 +362,7 @@ private fun LastFmLoginDialog(
 ) {
     if (!dialog.visible) return
 
-    AlertDialog(
+    YumaAlertDialog(
         onDismissRequest = {
             if (!dialog.isLoggingIn) onDismiss()
         },
@@ -453,7 +453,7 @@ private fun LastFmServiceEditorDialog(
 ) {
     if (!editor.visible) return
 
-    AlertDialog(
+    YumaAlertDialog(
         onDismissRequest = {
             if (!editor.isSaving) onDismiss()
         },
@@ -479,11 +479,15 @@ private fun LastFmServiceEditorDialog(
                 ) {
                     val providers = remember { LastFmProvider.entries.toList() }
                     providers.forEach { provider ->
-                        FilterChip(
+                        YumaChip(
+                            label = stringResource(provider.titleResId()),
                             selected = editor.provider == provider,
-                            onClick = { onProviderChange(provider) },
-                            enabled = !editor.isSaving,
-                            label = { Text(stringResource(provider.titleResId())) },
+                            onClick = {
+                                if (!editor.isSaving) {
+                                    onProviderChange(provider)
+                                }
+                            },
+                            modifier = if (editor.isSaving) Modifier.alpha(0.5f) else Modifier,
                         )
                     }
                 }
@@ -563,7 +567,7 @@ private fun LastFmTimingEditorDialog(
 ) {
     val setting = editor.setting ?: return
 
-    AlertDialog(
+    YumaAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(setting.titleResId())) },
         text = {

@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -46,9 +47,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -93,6 +91,8 @@ import moe.rukamori.archivetune.playback.audio.UsbDacDetails
 import moe.rukamori.archivetune.playback.audio.UsbDacReader
 import moe.rukamori.archivetune.playback.audio.pass.AudioPass
 import moe.rukamori.archivetune.playback.audio.pass.PassBlocker
+import moe.rukamori.archivetune.ui.component.YumaElasticSlider
+import moe.rukamori.archivetune.ui.component.YumaGooSwitch
 import moe.rukamori.archivetune.ui.main.LocalPlayerConnection
 import moe.rukamori.archivetune.ui.screens.settings.components.YumaSettingsScaffold
 import moe.rukamori.archivetune.ui.settings.SettingsDimensions
@@ -154,16 +154,6 @@ fun AudioPassScreen(navController: NavController) {
     }
 
     var showBlockersOffer by remember { mutableStateOf(false) }
-    if (showBlockersOffer && blockers.isNotEmpty()) {
-        PassBlockersOfferSheet(
-            blockers = blockers,
-            onTurnOff = {
-                service?.clearPassBlockers()
-                showBlockersOffer = false
-            },
-            onDismiss = { showBlockersOffer = false },
-        )
-    }
 
     val (preferUsb, onPreferUsb) = rememberPreference(PreferUsbDacKey, defaultValue = false)
     val (hiRes, onHiRes) = rememberPreference(HiResOutputKey, defaultValue = false)
@@ -174,9 +164,10 @@ fun AudioPassScreen(navController: NavController) {
         if (blockers.isNotEmpty()) showBlockersOffer = true
     }
 
-    YumaSettingsScaffold(
-        title = { Text(stringResource(R.string.audiopass_hub_title)) },
-        onBackClick = { navController.navigateUp() },
+    Box(modifier = Modifier.fillMaxSize()) {
+        YumaSettingsScaffold(
+            title = { Text(stringResource(R.string.audiopass_hub_title)) },
+            onBackClick = { navController.navigateUp() },
     ) {
         Column(
             modifier = Modifier
@@ -255,6 +246,17 @@ fun AudioPassScreen(navController: NavController) {
 
             Spacer(Modifier.height(SettingsDimensions.ScreenBottomPadding))
         }
+        }
+
+        PassBlockersOfferSheet(
+            visible = showBlockersOffer && blockers.isNotEmpty(),
+            blockers = blockers,
+            onTurnOff = {
+                service?.clearPassBlockers()
+                showBlockersOffer = false
+            },
+            onDismiss = { showBlockersOffer = false },
+        )
     }
 }
 
@@ -397,7 +399,7 @@ private fun SignalPathHeroCard(
                 modifier = Modifier
                     .clip(RoundedCornerShape(SettingsDimensions.SegmentedBadgeCornerPercent))
                     .background(badgeBg)
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                    .padding(horizontal = 10.dp, vertical = SettingsDimensions.SpaceXS),
             ) {
                 Text(
                     text = when (tone) {
@@ -469,7 +471,7 @@ private fun SignalPathHeroCard(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
                     .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f))
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .padding(horizontal = SettingsDimensions.SpaceM, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -569,7 +571,7 @@ private fun SectionHeader(title: String) {
         fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(
-            horizontal = 4.dp,
+            horizontal = SettingsDimensions.SpaceXS,
             vertical = SettingsDimensions.SectionHeaderBottomPadding,
         ),
     )
@@ -689,34 +691,9 @@ private fun YumaSwitch(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
-    Switch(
+    YumaGooSwitch(
         checked = checked,
         onCheckedChange = onCheckedChange,
-        thumbContent = {
-            AnimatedContent(
-                targetState = checked,
-                transitionSpec = {
-                    fadeIn(tween(100)) togetherWith fadeOut(tween(100))
-                },
-                label = "audioPassSwitchThumb",
-            ) { isChecked ->
-                Icon(
-                    painter = painterResource(
-                        id = if (isChecked) R.drawable.check else R.drawable.close,
-                    ),
-                    contentDescription = null,
-                    modifier = Modifier.size(SwitchDefaults.IconSize),
-                )
-            }
-        },
-        colors = SwitchDefaults.colors(
-            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-            checkedTrackColor = MaterialTheme.colorScheme.primary,
-            checkedIconColor = MaterialTheme.colorScheme.primary,
-            uncheckedThumbColor = MaterialTheme.colorScheme.onSurface,
-            uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-            uncheckedIconColor = MaterialTheme.colorScheme.surfaceVariant,
-        ),
     )
 }
 
@@ -784,7 +761,7 @@ private fun OutputModeSection(
                     text = line,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(start = 4.dp, top = 8.dp),
+                    modifier = Modifier.padding(start = SettingsDimensions.SpaceXS, top = SettingsDimensions.SpaceS),
                 )
             }
         }
@@ -825,7 +802,7 @@ private fun AudioPassModeRow(
                 position = position,
             )
             .clip(shape)
-            .alpha(if (enabled) 1f else 0.5f)
+            .alpha(if (enabled) 1f else SettingsDimensions.AlphaLow)
             .padding(
                 horizontal = SettingsDimensions.SegmentedItemPaddingHorizontal,
                 vertical = SettingsDimensions.SegmentedItemPaddingVertical,
@@ -1093,14 +1070,14 @@ private fun InfoRows(rows: List<Pair<String, String>>) {
 
 @Composable
 private fun PillButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
-    val bg = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f)
+    val bg = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = SettingsDimensions.AlphaLow)
     val fg = if (enabled) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
     Box(
         modifier = Modifier
             .clip(CircleShape)
             .yumaClickable(enabled = enabled, onClick = onClick)
             .background(bg)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = SettingsDimensions.SpaceL, vertical = SettingsDimensions.SpaceS),
     ) {
         Text(
             text = text,
@@ -1214,7 +1191,7 @@ private fun DirectUsbCard(
                                 color = MaterialTheme.colorScheme.primary,
                             )
                         }
-                        Slider(
+                        YumaElasticSlider(
                             value = AudioPass.levelOf(volume),
                             onValueChange = { level -> onVolume(AudioPass.dbAt(volume, level)) },
                             valueRange = 0f..1f,
@@ -1307,7 +1284,7 @@ private fun BlockersCard(
         PassBlocker.entries.forEach { blocker ->
             val on = blocker in active
             Row(
-                modifier = Modifier.padding(vertical = 4.dp),
+                modifier = Modifier.padding(vertical = SettingsDimensions.SpaceXS),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
@@ -1321,7 +1298,7 @@ private fun BlockersCard(
                     text = stringResource(blocker.label),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                    color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = SettingsDimensions.AlphaLow),
                 )
             }
         }

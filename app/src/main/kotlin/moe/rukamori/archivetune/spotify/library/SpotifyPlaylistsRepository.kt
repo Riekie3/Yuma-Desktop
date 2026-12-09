@@ -82,6 +82,19 @@ class SpotifyPlaylistsRepository
                 }
             }
 
+        fun cachedPlaylistMetadata(playlistId: String): SpotifyPlaylist? =
+            _playlists.value.firstOrNull { it.id == playlistId }
+
+        suspend fun loadCachedPlaylistTracks(playlistId: String): CachedPlaylistTracks? =
+            cacheStore.loadPlaylistTracks(playlistId)
+
+        suspend fun saveCachedPlaylistTracks(
+            playlistId: String,
+            revisionId: String?,
+            tracks: List<SpotifyTrack>,
+            playlist: SpotifyPlaylist? = null,
+        ) = cacheStore.savePlaylistTracks(playlistId, revisionId, tracks, playlist)
+
         suspend fun playlistTracks(playlistId: String): List<SpotifyTrack> =
             withContext(Dispatchers.IO) {
                 sessionRepository.ensureAuthenticated()

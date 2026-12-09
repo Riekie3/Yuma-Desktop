@@ -143,8 +143,14 @@ import moe.rukamori.archivetune.lyrics.LyricsPreloadManager
 import moe.rukamori.archivetune.models.MediaMetadata
 import moe.rukamori.archivetune.models.PersistPlayerState
 import moe.rukamori.archivetune.models.PersistQueue
+import androidx.media3.common.Format
+import moe.rukamori.archivetune.constants.AudioNormalizationKey
+import moe.rukamori.archivetune.db.entities.codecLabel
 import moe.rukamori.archivetune.playback.audio.AudioOutputs
+import moe.rukamori.archivetune.playback.audio.AudioSignalPathState
 import moe.rukamori.archivetune.playback.audio.ServiceAudioPolicyHolder
+import moe.rukamori.archivetune.playback.audio.SincResampler
+import moe.rukamori.archivetune.playback.audio.StreamInspector
 import moe.rukamori.archivetune.playback.audio.pass.AudioPass
 import moe.rukamori.archivetune.playback.audio.pass.LabSound
 import moe.rukamori.archivetune.playback.audio.pass.PassBlocker
@@ -154,6 +160,7 @@ import moe.rukamori.archivetune.playback.audio.pass.passBlockersOf
 import moe.rukamori.archivetune.playback.audio.pass.restorePassBlockers
 import moe.rukamori.archivetune.playback.crossfade.isFullyCached
 import moe.rukamori.archivetune.playback.crossfade.kickOffTrackAnalysis
+import moe.rukamori.archivetune.playback.crossfade.kickOffUpcomingTrackAnalysis
 import moe.rukamori.archivetune.playback.crossfade.registerCacheListenerForKey
 import moe.rukamori.archivetune.playback.crossfade.unregisterAllCacheListeners
 import moe.rukamori.archivetune.playback.crossmix.CrossmixDirector
@@ -435,6 +442,7 @@ class MusicService :
     override var crossfadeDurationMs = 0L
     override var crossfadeGapless = false
     internal var crossfadeTriggerJob: Job? = null
+    internal var upcomingAnalysisDebounceJob: Job? = null
     internal var activeCrossfadeScheduledKey: Pair<String, CrossfadeTarget>? = null
     internal var crossfadeJob: Job? = null
     internal var controller: DeckController get() = playerEngineHolder.controller; set(v) { playerEngineHolder.controller = v }
@@ -448,7 +456,12 @@ class MusicService :
 
     internal var secondaryPreparationFailedMediaId: String? = null
     internal var hasPreparedSecondaryPlayer: Boolean = false
+    private val isCrossfadingFlow = MutableStateFlow(false)
     internal var isCrossfading = false
+        set(value) {
+            field = value
+            isCrossfadingFlow.value = value
+        }
     internal var crossfadeHandoffInProgress = false
     internal var crossfadeBaseVolume = 1f
     internal var crossfadeIncomingBaseVolume = 1f
@@ -475,6 +488,100 @@ class MusicService :
     val crossmixStatus: StateFlow<String?> = _crossmixStatus.asStateFlow()
 
     val crossmixMixing = MutableStateFlow(false)
+
+    val isMixing: StateFlow<Boolean> = crossmixMixing.asStateFlow()
+
+    internal data class StreamProcessingSnapshot(
+        val isResampling: Boolean = false,
+        val inRate: Int = 0,
+        val outRate: Int = 0,
+        val dithered: Boolean = false,
+    )
+
+    internal data class PlayerStreamTelemetry(
+        val sourceFormat: Format? = null,
+        val sinkFormat: Format? = null,
+        val processing: StreamProcessingSnapshot = StreamProcessingSnapshot(),
+    )
+
+    internal inner class DeckStreamInspector : StreamInspector {
+        @Volatile
+        var owner: ExoPlayer? = null
+
+        @Volatile
+        var snapshot = PlayerStreamTelemetry()
+
+        override fun onSourceFormatChanged(format: Format?) {
+            snapshot = snapshot.copy(sourceFormat = format)
+            if (isPlayerInitialized() && owner === localPlayer) {
+                streamSourceFormatFlow.value = format
+            }
+        }
+
+        override fun onSinkConfigured(format: Format) {
+            snapshot = snapshot.copy(sinkFormat = format)
+            if (isPlayerInitialized() && owner === localPlayer) {
+                streamSinkFormatFlow.value = format
+            }
+        }
+
+        override fun onProcessing(resampler: SincResampler?, dithered: Boolean) {
+            val proc = StreamProcessingSnapshot(
+                isResampling = resampler != null,
+                inRate = resampler?.inRate ?: 0,
+                outRate = resampler?.outRate ?: 0,
+                dithered = dithered,
+            )
+            snapshot = snapshot.copy(processing = proc)
+            if (isPlayerInitialized() && owner === localPlayer) {
+                streamProcessingFlow.value = proc
+            }
+        }
+    }
+
+    private val streamSourceFormatFlow = MutableStateFlow<Format?>(null)
+    private val streamSinkFormatFlow = MutableStateFlow<Format?>(null)
+    private val streamProcessingFlow = MutableStateFlow(StreamProcessingSnapshot())
+    private val streamInspectorsByPlayer = ConcurrentHashMap<ExoPlayer, DeckStreamInspector>()
+
+    internal fun createDeckStreamInspector(): DeckStreamInspector = DeckStreamInspector()
+
+    internal fun registerStreamInspector(player: ExoPlayer, inspector: DeckStreamInspector) {
+        inspector.owner = player
+        streamInspectorsByPlayer[player] = inspector
+    }
+
+    internal fun unregisterStreamInspector(player: ExoPlayer) {
+        streamInspectorsByPlayer.remove(player)?.owner = null
+    }
+
+    internal fun publishStreamTelemetry(player: ExoPlayer) {
+        val snapshot = streamInspectorsByPlayer[player]?.snapshot ?: PlayerStreamTelemetry()
+        streamSourceFormatFlow.value = snapshot.sourceFormat
+        streamSinkFormatFlow.value = snapshot.sinkFormat
+        streamProcessingFlow.value = snapshot.processing
+    }
+
+    private val _audioSignalPath = MutableStateFlow(AudioSignalPathState())
+    val audioSignalPath: StateFlow<AudioSignalPathState> = _audioSignalPath.asStateFlow()
+
+    private val _transitionMarker = MutableStateFlow<TransitionMarker?>(null)
+    val transitionMarker: StateFlow<TransitionMarker?> = _transitionMarker.asStateFlow()
+
+    internal fun updateTransitionMarker(marker: TransitionMarker?) {
+        val blocked = when (transitionMode) {
+            TransitionMode.OFF -> true
+            TransitionMode.CROSSMIX -> isCrossmixLogicallyBlocked() || isCrossfading
+            TransitionMode.CROSSFADE, TransitionMode.AUTOMIX -> !crossfadeEnabled
+        }
+        _transitionMarker.value = if (blocked) null else marker?.takeIf { it.mediaId.isNotBlank() && it.positionMs > 0L }
+    }
+
+    internal fun isCrossmixLogicallyBlocked(): Boolean =
+        !isPlayerInitialized() ||
+            player.repeatMode == Player.REPEAT_MODE_ONE ||
+            (castPlaybackRepository.screenState.value as? CastScreenState.Success)?.uiState?.isConnected == true ||
+            sleepTimer.pauseWhenSongEnd.value
 
     fun testCrossmix() {
         if (::crossmixDirector.isInitialized) {
@@ -665,12 +772,13 @@ class MusicService :
 
         val localDjFilter = DjFilterAudioProcessor()
         val localCrossmixProcessor = CrossmixTransitionAudioProcessor()
+        val localInspector = createDeckStreamInspector()
         playerListeners = createMusicServicePlayerListeners()
         localPlayer =
             ExoPlayer
-                .Builder(this)
+                .Builder(applicationContext)
                 .setMediaSourceFactory(createMediaSourceFactory())
-                .setRenderersFactory(createRenderersFactory(localDjFilter, localCrossmixProcessor))
+                .setRenderersFactory(createRenderersFactory(localDjFilter, localCrossmixProcessor, localInspector))
                 .setLoadControl(createPrimaryLoadControl())
                 .setTrackSelector(DefaultTrackSelector(this, SafeTrackSelectionFactory()))
                 .setHandleAudioBecomingNoisy(false)
@@ -686,6 +794,7 @@ class MusicService :
                     addListener(playerListeners.audioEffectPlayerListener)
                     setOffloadEnabled(false)
                 }
+        registerStreamInspector(localPlayer, localInspector)
         djFilterByPlayer[localPlayer] = localDjFilter
         crossmixProcessorByPlayer[localPlayer] = localCrossmixProcessor
         if (moe.rukamori.archivetune.BuildConfig.DEBUG) {
@@ -734,7 +843,7 @@ class MusicService :
 
                     override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
                         if (::crossmixDirector.isInitialized && transitionMode == TransitionMode.CROSSMIX) {
-                            crossmixDirector.schedule()
+                            crossmixDirector.onPlaybackParametersChanged()
                         }
                     }
 
@@ -825,6 +934,7 @@ class MusicService :
 
         serviceLifecycle.onCreate()
         observeAudioPassSettings()
+        observeAudioSignalPath()
     }
 
     private fun observeAudioPassSettings() {
@@ -865,6 +975,223 @@ class MusicService :
                 audioOutputs.resampler = it
             }
         }
+    }
+
+    private fun observeAudioSignalPath() {
+        val streamFlow = combine(
+            streamSourceFormatFlow,
+            streamSinkFormatFlow,
+            streamProcessingFlow,
+            currentFormat,
+        ) { sourceFmt, sinkFmt, proc, dbFmt ->
+            SignalStreamTelemetry(sourceFmt, sinkFmt, proc, dbFmt)
+        }
+        val routeFlow = combine(
+            audioPass.status,
+            audioOutputs.devices,
+            audioOutputs.mixer,
+        ) { status, devices, mixer ->
+            SignalRouteTelemetry(status, devices, mixer)
+        }
+        val dspFlow = combine(
+            audioLabStore.state,
+            audioLabStore.bypassed,
+            dataStore.data.map { it[AudioNormalizationKey] ?: true }.distinctUntilChanged(),
+            isMixing,
+        ) { labState, bypassed, normalizeAudio, mixing ->
+            SignalDspTelemetry(labState, bypassed, normalizeAudio, mixing)
+        }
+
+        combine(streamFlow, routeFlow, dspFlow) { stream, route, dsp ->
+            buildAudioSignalPathState(stream, route, dsp)
+        }.collect(scope) { state ->
+            _audioSignalPath.value = state
+        }
+    }
+
+    private fun buildAudioSignalPathState(
+        stream: SignalStreamTelemetry,
+        route: SignalRouteTelemetry,
+        dsp: SignalDspTelemetry,
+    ): AudioSignalPathState {
+        val dbFormat = stream.dbFormat
+        val sourceFmt = stream.sourceFormat
+        val sinkFmt = stream.sinkFormat
+        val proc = stream.processing
+
+        val codec = dbFormat?.codecLabel()?.takeIf { it.isNotBlank() }
+            ?: sourceFmt?.codecs?.takeIf { it.isNotBlank() }
+            ?: sourceFmt?.sampleMimeType?.substringAfter("/")?.uppercase().orEmpty()
+        val mimeType = dbFormat?.mimeType?.takeIf { it.isNotBlank() }
+            ?: sourceFmt?.sampleMimeType.orEmpty()
+        val bitrateBps = dbFormat?.bitrate?.takeIf { it > 0 }
+            ?: sourceFmt?.bitrate?.takeIf { it > 0 }
+            ?: 0
+        val sourceRate = dbFormat?.sampleRate?.takeIf { it > 0 }
+            ?: sourceFmt?.sampleRate?.takeIf { it > 0 }
+            ?: sinkFmt?.sampleRate?.takeIf { it > 0 }
+            ?: 0
+        val sourceBits = dbFormat?.bitsPerSample?.takeIf { it > 0 }
+            ?: bitDepthOfPcmEncoding(sourceFmt?.pcmEncoding)
+        val sourceChannels = sourceFmt?.channelCount?.takeIf { it > 0 }
+            ?: sinkFmt?.channelCount?.takeIf { it > 0 }
+            ?: 0
+        val isLossless = codec in LosslessCodecs ||
+            mimeType.contains("flac", ignoreCase = true) ||
+            mimeType.contains("alac", ignoreCase = true)
+
+        val sourceStage = AudioSignalPathState.SourceStage(
+            codec = codec,
+            mimeType = mimeType,
+            bitrateBps = bitrateBps,
+            sampleRateHz = sourceRate,
+            bitsPerSample = sourceBits,
+            channels = sourceChannels,
+            isLossless = isLossless,
+        )
+
+        val decoderRate = sinkFmt?.sampleRate?.takeIf { it > 0 } ?: sourceRate
+        val decoderFloat = sinkFmt?.pcmEncoding == C.ENCODING_PCM_FLOAT
+        val decoderBits = bitDepthOfPcmEncoding(sinkFmt?.pcmEncoding).takeIf { it > 0 } ?: 16
+        val decoderChannels = sinkFmt?.channelCount?.takeIf { it > 0 } ?: sourceChannels
+        val decoderStage = AudioSignalPathState.DecoderStage(
+            sampleRateHz = decoderRate,
+            bitDepth = decoderBits,
+            isFloat = decoderFloat,
+            channels = decoderChannels,
+        )
+
+        val passStatus = route.status
+        val mixer = route.mixer
+        val resamplerStage = when {
+            passStatus is AudioPass.Status.Playing -> AudioSignalPathState.ResamplerStage(
+                isActive = false,
+                inputSampleRateHz = decoderRate,
+                outputSampleRateHz = passStatus.sampleRate,
+                resamplerType = AudioSignalPathState.ResamplerType.NONE,
+                isDithered = false,
+                isFloatOutput = decoderFloat,
+            )
+            proc.isResampling -> AudioSignalPathState.ResamplerStage(
+                isActive = true,
+                inputSampleRateHz = proc.inRate,
+                outputSampleRateHz = proc.outRate,
+                resamplerType = AudioSignalPathState.ResamplerType.SINC,
+                isDithered = proc.dithered,
+                isFloatOutput = !proc.dithered && (decoderFloat || audioOutputs.floatAllowed),
+            )
+            else -> {
+                val mixerRate = mixer?.sampleRate ?: audioOutputs.fixedOutputRate ?: 0
+                val androidResampling = mixerRate > 0 && decoderRate > 0 && mixerRate != decoderRate
+                AudioSignalPathState.ResamplerStage(
+                    isActive = androidResampling,
+                    inputSampleRateHz = decoderRate,
+                    outputSampleRateHz = if (mixerRate > 0) mixerRate else decoderRate,
+                    resamplerType = if (androidResampling) {
+                        AudioSignalPathState.ResamplerType.ANDROID_MIXER
+                    } else {
+                        AudioSignalPathState.ResamplerType.NONE
+                    },
+                    isDithered = proc.dithered,
+                    isFloatOutput = decoderFloat,
+                )
+            }
+        }
+
+        val activeProcessors = buildList {
+            if (!dsp.bypassed) {
+                if (dsp.labState.eq.enabled) add(AudioSignalPathState.DspProcessor.CUSTOM_EQ)
+                if (dsp.labState.stage.enabled) add(AudioSignalPathState.DspProcessor.STAGE)
+                if (dsp.labState.spatial.enabled) add(AudioSignalPathState.DspProcessor.SPATIAL)
+                if (dsp.labState.reverb.enabled) add(AudioSignalPathState.DspProcessor.REVERB)
+                if (dsp.labState.loudness.enabled) add(AudioSignalPathState.DspProcessor.LOUDNESS)
+                if (dsp.labState.eightD.enabled) add(AudioSignalPathState.DspProcessor.EIGHT_D)
+            }
+            if (dsp.mixing) add(AudioSignalPathState.DspProcessor.CROSSMIX)
+            if (dsp.normalizeAudio && !dsp.bypassed && passStatus !is AudioPass.Status.Playing) {
+                add(AudioSignalPathState.DspProcessor.NORMALIZATION)
+            }
+        }
+        val dspStage = AudioSignalPathState.DspStage(
+            activeProcessors = activeProcessors,
+            isBitPerfect = activeProcessors.isEmpty() && passStatus is AudioPass.Status.Playing && passStatus.exact,
+        )
+
+        val activeDevice = route.devices.firstOrNull { it.isActive }
+        val deviceKind = when (activeDevice?.kind) {
+            AudioOutputs.Kind.USB -> AudioSignalPathState.OutputDeviceKind.USB_DAC
+            AudioOutputs.Kind.WIRED -> AudioSignalPathState.OutputDeviceKind.WIRED
+            AudioOutputs.Kind.BLUETOOTH -> AudioSignalPathState.OutputDeviceKind.BLUETOOTH
+            AudioOutputs.Kind.HDMI -> AudioSignalPathState.OutputDeviceKind.HDMI
+            AudioOutputs.Kind.PHONE, null -> AudioSignalPathState.OutputDeviceKind.SPEAKER
+        }
+        val deviceName = when (passStatus) {
+            is AudioPass.Status.Playing -> passStatus.device
+            else -> activeDevice?.name?.takeIf { it.isNotBlank() } ?: mixer?.deviceName.orEmpty()
+        }
+        val outputRate = when (passStatus) {
+            is AudioPass.Status.Playing -> passStatus.sampleRate
+            else -> mixer?.sampleRate ?: resamplerStage.outputSampleRateHz
+        }
+        val outputBits = when (passStatus) {
+            is AudioPass.Status.Playing -> passStatus.bits
+            else -> bitDepthOfPcmEncoding(mixer?.encoding).takeIf { it > 0 }
+                ?: if (resamplerStage.isFloatOutput) 32 else decoderBits
+        }
+        val outputFloat = passStatus !is AudioPass.Status.Playing &&
+            (mixer?.encoding == C.ENCODING_PCM_FLOAT || resamplerStage.isFloatOutput)
+        val outputBitPerfect = (passStatus is AudioPass.Status.Playing && passStatus.exact) ||
+            (mixer?.bitPerfect == true)
+
+        val outputStage = AudioSignalPathState.OutputDeviceStage(
+            deviceName = deviceName,
+            deviceKind = deviceKind,
+            passStatus = passStatus,
+            sampleRateHz = outputRate,
+            bitDepth = outputBits,
+            isFloat = outputFloat,
+            isBitPerfect = outputBitPerfect,
+        )
+
+        return AudioSignalPathState(
+            source = sourceStage,
+            decoder = decoderStage,
+            resampler = resamplerStage,
+            dsp = dspStage,
+            output = outputStage,
+        )
+    }
+
+    private fun bitDepthOfPcmEncoding(encoding: Int?): Int = when (encoding) {
+        C.ENCODING_PCM_8BIT -> 8
+        C.ENCODING_PCM_16BIT -> 16
+        C.ENCODING_PCM_24BIT -> 24
+        C.ENCODING_PCM_32BIT, C.ENCODING_PCM_FLOAT -> 32
+        else -> 0
+    }
+
+    private data class SignalStreamTelemetry(
+        val sourceFormat: Format?,
+        val sinkFormat: Format?,
+        val processing: StreamProcessingSnapshot,
+        val dbFormat: FormatEntity?,
+    )
+
+    private data class SignalRouteTelemetry(
+        val status: AudioPass.Status,
+        val devices: List<AudioOutputs.Device>,
+        val mixer: AudioOutputs.Mixer?,
+    )
+
+    private data class SignalDspTelemetry(
+        val labState: moe.rukamori.archivetune.audiodsp.AudioLabState,
+        val bypassed: Boolean,
+        val normalizeAudio: Boolean,
+        val mixing: Boolean,
+    )
+
+    private companion object {
+        val LosslessCodecs = setOf("FLAC", "ALAC", "WAV", "PCM", "AIFF")
     }
     internal fun ensureScopesActive() {
         if (!scopeJob.isActive) scopeJob = Job()
@@ -979,6 +1306,7 @@ class MusicService :
     internal fun createRenderersFactory(
         djFilter: DjFilterAudioProcessor,
         crossmixProcessor: CrossmixTransitionAudioProcessor? = null,
+        streamInspector: StreamInspector? = null,
     ): androidx.media3.exoplayer.DefaultRenderersFactory {
         val eq = CustomEqualizerAudioProcessor()
         if (::equalizerService.isInitialized) {
@@ -1001,6 +1329,7 @@ class MusicService :
             audioOutputs = audioOutputs,
             audioPass = audioPass,
             crossmixProcessor = crossmixProcessor,
+            streamInspector = streamInspector,
         )
     }
 
@@ -1178,6 +1507,7 @@ class MusicService :
             .collect(scope) { (mode, settings) ->
                 transitionMode = mode
                 crossmixSettings = settings
+                updateTransitionMarker(null)
                 when (mode) {
                     TransitionMode.CROSSMIX -> {
                         crossfadeEnabled = false
@@ -1212,10 +1542,11 @@ class MusicService :
         override fun createIncoming(index: Int, positionMs: Long, parameters: PlaybackParameters): ExoPlayer {
             val incomingDjFilter = DjFilterAudioProcessor()
             val incomingCrossmixProcessor = CrossmixTransitionAudioProcessor()
+            val incomingInspector = createDeckStreamInspector()
             val incoming = ExoPlayer
-                .Builder(this@MusicService)
+                .Builder(applicationContext)
                 .setMediaSourceFactory(createMediaSourceFactory())
-                .setRenderersFactory(createRenderersFactory(incomingDjFilter, incomingCrossmixProcessor))
+                .setRenderersFactory(createRenderersFactory(incomingDjFilter, incomingCrossmixProcessor, incomingInspector))
                 .setLoadControl(createPrimaryLoadControl())
                 .setTrackSelector(DefaultTrackSelector(this@MusicService, SafeTrackSelectionFactory()))
                 .setHandleAudioBecomingNoisy(false)
@@ -1227,6 +1558,7 @@ class MusicService :
                 .apply {
                     setOffloadEnabled(false)
                 }
+            registerStreamInspector(incoming, incomingInspector)
             djFilterByPlayer[incoming] = incomingDjFilter
             crossmixProcessorByPlayer[incoming] = incomingCrossmixProcessor
 
@@ -1252,6 +1584,8 @@ class MusicService :
             runCatching { incoming.setShuffleOrder(outgoing.shuffleOrder) }
 
             localPlayer = incoming
+            reconcileAudioEffectSession()
+            publishStreamTelemetry(incoming)
             playerEngineHolder.dualForwardingPlayer.attachPlayer(incoming)
 
             val exoDeckController = controller as? ExoDeckController
@@ -1279,9 +1613,14 @@ class MusicService :
             })
 
             currentMediaMetadata.value = incoming.currentMetadata
+            if (transitionMode == TransitionMode.CROSSMIX) {
+                this@MusicService.kickOffTrackAnalysis(incoming.currentMediaItem)
+                this@MusicService.kickOffUpcomingTrackAnalysis(incoming.currentMediaItemIndex)
+            }
         }
 
         override fun release(outgoing: ExoPlayer) {
+            unregisterStreamInspector(outgoing)
             runCatching {
                 outgoing.stop()
                 outgoing.clearMediaItems()
@@ -1305,7 +1644,7 @@ class MusicService :
             transitionMode != TransitionMode.CROSSMIX -> "Crossfade is set to ${transitionMode.name.lowercase()}, not Crossmix"
             isCrossfading -> "A plain crossfade is running"
             player.repeatMode == Player.REPEAT_MODE_ONE -> "Repeat one plays the song straight round"
-            (castPlaybackRepository.screenState.value as? CastScreenState.Success)?.uiState != null -> "Casting: Crossmix waits until you're back"
+            (castPlaybackRepository.screenState.value as? CastScreenState.Success)?.uiState?.isConnected == true -> "Casting: Crossmix waits until you're back"
             sleepTimer.pauseWhenSongEnd.value -> "The sleep timer stops after this song"
             else -> null
         }
@@ -1317,7 +1656,7 @@ class MusicService :
             val stored = runCatching { database.lyrics(item.mediaId).first()?.lyrics }.getOrNull()
             if (stored != null) return@withContext stored.takeUnless { it == LyricsEntity.LYRICS_NOT_FOUND }
             val metadata = item.metadata ?: return@withContext null
-            val lyrics = kotlinx.coroutines.withTimeoutOrNull(10_000L) {
+            val lyrics = kotlinx.coroutines.withTimeoutOrNull(1_500L) {
                 runCatching { lyricsHelper.getLyrics(metadata) }.getOrNull()
             } ?: return@withContext null
             lyrics.takeUnless { it == LyricsEntity.LYRICS_NOT_FOUND }
@@ -1347,6 +1686,13 @@ class MusicService :
         override fun kickOffAnalysis(item: MediaItem) {
             this@MusicService.kickOffTrackAnalysis(item)
         }
+
+        override fun onPlannedMarkerChanged(marker: TransitionMarker?) {
+            updateTransitionMarker(marker)
+        }
+
+        override fun fallbackDurationMs(): Long =
+            if (crossfadeDurationMs > 0L) crossfadeDurationMs else 5_000L
     }
 
     fun updateWidget() = widgetUpdater.update()

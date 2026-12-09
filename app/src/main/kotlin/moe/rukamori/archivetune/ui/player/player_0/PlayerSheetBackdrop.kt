@@ -38,6 +38,7 @@ import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.hazeBlur
 import moe.rukamori.archivetune.constants.BlurNavBarKey
+import moe.rukamori.archivetune.constants.DisableBlurKey
 import moe.rukamori.archivetune.ui.settings.SettingsDimensions
 import moe.rukamori.archivetune.utils.rememberPreference
 
@@ -91,6 +92,7 @@ internal fun Modifier.playerSheetBackdrop(
     expansionFractionProvider: () -> Float = { 0f },
 ): Modifier = this.composed {
     val (blurNavBarPref) = rememberPreference(BlurNavBarKey, defaultValue = true)
+    val (disableBlur) = rememberPreference(DisableBlurKey, defaultValue = false)
     val effectiveBlurNavBar = blurNavBar ?: blurNavBarPref
 
     val baseBackground = if (pureBlack) {
@@ -99,23 +101,33 @@ internal fun Modifier.playerSheetBackdrop(
         Modifier.background(backgroundBrush)
     }
 
-    if (hazeState != null && !pureBlack && effectiveBlurNavBar) {
+    if (hazeState != null && effectiveBlurNavBar && !disableBlur) {
         val currentProvider by rememberUpdatedState(expansionFractionProvider)
         val isBlurEnabled by remember {
             derivedStateOf { currentProvider() < 0.99f }
         }
-        val dynamicStyle = remember(hazeStyle, isBlurEnabled) {
+        val dynamicStyle = remember(hazeStyle, isBlurEnabled, pureBlack) {
             hazeStyle.then {
                 blurEnabled(isBlurEnabled)
+                if (pureBlack) {
+                    val pureBlackTint = HazeColorEffect.tint(
+                        Color.Black.copy(alpha = SettingsDimensions.HazePureBlackTintAlpha),
+                    )
+                    backgroundColor(Color.Black)
+                    colorEffects(listOf(pureBlackTint))
+                    fallbackColorEffect(pureBlackTint)
+                }
             }
         }
-        baseBackground.then(
+        if (isBlurEnabled) {
             Modifier.hazeBlur(
                 input = HazeInput.Sources(hazeState),
                 style = dynamicStyle,
                 performanceMode = HazePerformanceMode.Fixed(SettingsDimensions.HazeQualityFraction),
-            ),
-        )
+            )
+        } else {
+            baseBackground
+        }
     } else {
         baseBackground
     }

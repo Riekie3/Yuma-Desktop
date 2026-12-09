@@ -6,6 +6,7 @@
 
 package moe.rukamori.archivetune.ui.screens.home
 
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import moe.rukamori.archivetune.R
+import moe.rukamori.archivetune.ui.theme.LocalAccentFontFamily
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -33,6 +35,7 @@ fun HomeSectionHeader(
     modifier: Modifier = Modifier,
     label: String? = null,
     thumbnail: (@Composable () -> Unit)? = null,
+    marqueeEnabled: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
     Row(
@@ -62,10 +65,12 @@ fun HomeSectionHeader(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleLargeEmphasized,
+                fontFamily = LocalAccentFontFamily.current,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = if (marqueeEnabled) Modifier.basicMarquee() else Modifier,
             )
         }
         if (onClick != null) {

@@ -17,7 +17,9 @@ import moe.rukamori.archivetune.db.entities.PlaylistSongMap
 import moe.rukamori.archivetune.db.entities.SongArtistMap
 import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.models.MediaMetadata
+import moe.rukamori.archivetune.spotify.Spotify
 import moe.rukamori.archivetune.spotify.SpotifyPlaceholders
+import moe.rukamori.archivetune.spotify.library.SpotifySessionRepository
 import timber.log.Timber
 import java.time.LocalDateTime
 import javax.inject.Inject
@@ -60,6 +62,7 @@ class PlaylistCopyWriter
     @Inject
     constructor(
         private val database: MusicDatabase,
+        private val sessionRepository: SpotifySessionRepository,
     ) {
         suspend fun createPersonal(
             name: String,
@@ -165,6 +168,44 @@ class PlaylistCopyWriter
                 val setVideoIds = YouTube.addSongsToPlaylist(browseId, missing.map { it.songId }).getOrThrow()
                 database.withTransaction { insertTracks(playlist, missing, setVideoIds) }
                 missing.size
+            }
+
+        suspend fun createSpotify(
+            name: String,
+            tracks: List<CopyTrack>,
+        ): PlaylistWrite =
+            withContext(Dispatchers.IO) {
+                val trackUris =
+                    tracks.mapNotNull { track ->
+                        val id = track.songId.trim()
+                        when {
+                            id.isEmpty() -> null
+                            id.startsWith("spotify:track:") || id.startsWith("spotify:local:") -> id
+                            id.startsWith("spotify:") -> "spotify:track:${id.removePrefix("spotify:")}"
+                            else -> "spotify:track:$id"
+                        }
+                    }
+                val created =
+                    sessionRepository.spotifyCallWithTokenRetry {
+                        Spotify.createPlaylist(name, isPublic = false).getOrThrow()
+                    }
+                try {
+                    sessionRepository.spotifyCallWithTokenRetry {
+                        Spotify.addTracksToPlaylist(created.id, trackUris).getOrThrow()
+                    }
+                    PlaylistWrite(created.id, trackUris.size)
+                } catch (e: Throwable) {
+                    withContext(NonCancellable) {
+                        runCatching {
+                            sessionRepository.spotifyCallWithTokenRetry {
+                                Spotify.unfollowPlaylist(created.id).getOrThrow()
+                            }
+                        }.onFailure {
+                            Timber.tag(TAG).w(it, "Could not remove incomplete Spotify playlist %s", created.id)
+                        }
+                    }
+                    throw e
+                }
             }
 
         private suspend fun MusicDatabase.replaceLegacyLocalFiles(

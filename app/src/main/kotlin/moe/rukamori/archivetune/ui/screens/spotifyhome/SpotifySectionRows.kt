@@ -49,8 +49,8 @@ import moe.rukamori.archivetune.spotify.models.SpotifyArtist
 import moe.rukamori.archivetune.spotify.models.SpotifyPlaylist
 import moe.rukamori.archivetune.spotify.models.SpotifyTrack
 import moe.rukamori.archivetune.utils.isTrackLiked
-import moe.rukamori.archivetune.ui.component.SpotifyTrackListItem
 import moe.rukamori.archivetune.ui.component.YouTubeGridItem
+import moe.rukamori.archivetune.ui.component.YumaTrackRow
 import moe.rukamori.archivetune.ui.navigation.containerTransformSource
 import moe.rukamori.archivetune.ui.theme.coverBorder
 import moe.rukamori.archivetune.ui.theme.yumaClickable
@@ -69,7 +69,6 @@ internal fun resolveSpotifySectionTitle(section: SpotifyHomeSection): String {
         title == "spotify_discover" -> stringResource(R.string.spotify_discover)
         title == "spotify_your_playlists" -> stringResource(R.string.spotify_your_playlists)
         title == "spotify_new_releases" -> stringResource(R.string.spotify_new_releases)
-        title == "spotify_recently_played_tracks" -> stringResource(R.string.recently_played)
         else -> title
     }
 }
@@ -105,17 +104,19 @@ internal fun SpotifyTrackSectionRow(
             ) {
                 val isLiked = remember(track, likedKeys) { likedKeys.isTrackLiked(track) }
                 val openTrackMenu = onTrackLongClick?.let { cb -> { cb(track) } }
-                SpotifyTrackListItem(
-                    track = track,
+                YumaTrackRow(
+                    title = track.name,
+                    subtitle = track.artists.joinToString { it.name },
+                    thumbnailUrl = SpotifyMapper.getTrackThumbnailMedium(track),
+                    durationMs = track.durationMs.toLong(),
+                    isExplicit = track.explicit,
+                    onClick = { onTrackClick(track) },
+                    onLongClick = openTrackMenu,
+                    onMenuClick = openTrackMenu,
                     isLiked = isLiked,
                     onToggleLike = onToggleLike?.let { toggle -> { toggle(track) } },
-                    onMoreClick = openTrackMenu,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .yumaClickable(
-                            onLongClick = openTrackMenu,
-                            onClick = { onTrackClick(track) },
-                        ),
+                    showSongIconPlaceholder = true,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
@@ -252,7 +253,7 @@ internal fun SpotifyPlaylistSectionRow(
                     id = playlist.id,
                     title = playlist.name,
                     author = playlist.owner?.displayName?.let { Artist(it, null) },
-                    songCountText = playlist.tracks?.total?.toString(),
+                    songCountText = playlist.tracks?.total?.takeIf { it > 0 }?.toString(),
                     thumbnail = SpotifyMapper.getPlaylistThumbnail(playlist).orEmpty(),
                     playEndpoint = null,
                     shuffleEndpoint = null,

@@ -1,3 +1,7 @@
+/*
+ * YumaPlayer (2026) | Original work by MuwMix / GPL-3.0 License
+ */
+
 package moe.rukamori.archivetune.ui.player.lyrics_0.menu
 
 import androidx.compose.foundation.clickable
@@ -15,8 +19,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -41,6 +43,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import moe.rukamori.archivetune.R
+import moe.rukamori.archivetune.ui.component.YumaDropdownMenu
+import moe.rukamori.archivetune.ui.component.YumaDropdownMenuItem
 import moe.rukamori.archivetune.constants.AiApiKeyKey
 import moe.rukamori.archivetune.constants.AiApiValidationStatus
 import moe.rukamori.archivetune.constants.AiApiValidationStatusKey
@@ -183,7 +187,7 @@ internal fun LyricsMenuTranslate(
                         .clickable { langExpanded = true }
                 )
 
-                DropdownMenu(
+                YumaDropdownMenu(
                     expanded = langExpanded,
                     onDismissRequest = { langExpanded = false },
                     modifier = Modifier
@@ -191,8 +195,9 @@ internal fun LyricsMenuTranslate(
                         .heightIn(max = 280.dp)
                 ) {
                     languages.forEach { lang ->
-                        DropdownMenuItem(
-                            text = { Text(lang.name) },
+                        YumaDropdownMenuItem(
+                            text = lang.name,
+                            selected = state.lyricsTranslateLanguage == lang.code,
                             onClick = {
                                 onAction(PlayerAction.UpdateTranslateLanguage(lang.code))
                                 langExpanded = false

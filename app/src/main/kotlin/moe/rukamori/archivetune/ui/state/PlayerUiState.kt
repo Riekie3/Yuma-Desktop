@@ -1,3 +1,7 @@
+/*
+ * YumaPlayer (2026) | Original work by MuwMix / GPL-3.0 License
+ */
+
 package moe.rukamori.archivetune.ui.state
 
 import android.graphics.Color
@@ -5,6 +9,7 @@ import android.graphics.drawable.Drawable
 import moe.rukamori.archivetune.lyrics.model.LyricsEntry
 import moe.rukamori.archivetune.lyrics.language.LyricsRomanizationPreferences
 import moe.rukamori.archivetune.audiodsp.TrackAnalysisResult
+import moe.rukamori.archivetune.playback.TransitionMarker
 import androidx.compose.runtime.Immutable
 /**
  * Единый источник правды (State) для всего интерфейса Spot.
@@ -75,6 +80,8 @@ data class PlayerUiState(
     val coverDrawable: android.graphics.drawable.Drawable? = null,
     val isSheetCollapseRequested: Boolean = false,
     val trackAnalysis: TrackAnalysisResult? = null,
+    val transitionMarker: TransitionMarker? = null,
+    val isMixing: Boolean = false,
     val playbackError: androidx.media3.common.PlaybackException? = null,
 )
 

@@ -111,6 +111,13 @@ class App :
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
+        if (currentProcessName()?.endsWith(":crash") == true) return
+        val memoryCache = SingletonImageLoader.get(this).memoryCache ?: return
+        when (level) {
+            TRIM_MEMORY_BACKGROUND -> memoryCache.clear()
+            TRIM_MEMORY_UI_HIDDEN -> memoryCache.trimToSize(memoryCache.maxSize / 4)
+            TRIM_MEMORY_RUNNING_LOW -> memoryCache.trimToSize(memoryCache.maxSize / 2)
+        }
     }
 
     private fun initializeCriticalSync() {
@@ -140,11 +147,17 @@ class App :
         if (languageTag == "zh-TW") KuGou.useTraditionalChinese = true
         LastFM.initialize(apiKey = BuildConfig.LASTFM_API_KEY, secret = BuildConfig.LASTFM_SECRET)
         Spotify.logger = { level, message ->
+            val (tag, msg) =
+                if (message.startsWith("[SpotifySync] ")) {
+                    "SpotifySync" to message.removePrefix("[SpotifySync] ")
+                } else {
+                    "SpotifyPipeline" to message
+                }
             when (level) {
-                "D" -> Timber.tag("SpotifyPipeline").d(message)
-                "W" -> Timber.tag("SpotifyPipeline").w(message)
-                "E" -> Timber.tag("SpotifyPipeline").e(message)
-                else -> Timber.tag("SpotifyPipeline").i(message)
+                "D" -> Timber.tag(tag).d(msg)
+                "W" -> Timber.tag(tag).w(msg)
+                "E" -> Timber.tag(tag).e(msg)
+                else -> Timber.tag(tag).i(msg)
             }
         }
         installSpotifyHashRefresher()

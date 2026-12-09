@@ -1,3 +1,7 @@
+/*
+ * YumaPlayer (2026) | Original work by MuwMix / GPL-3.0 License
+ */
+
 package moe.rukamori.archivetune.ui.scaffold
 
 import android.content.Intent
@@ -13,6 +17,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -24,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.valentinilk.shimmer.LocalShimmerTheme
 import moe.rukamori.archivetune.LocalAnimationsDisabled
+import moe.rukamori.archivetune.LocalBlurDisabled
 import moe.rukamori.archivetune.LocalMarqueeEnabled
 import moe.rukamori.archivetune.LocalPlayerAwareWindowInsets
 import moe.rukamori.archivetune.constants.HomeBackgroundStyle
@@ -51,6 +58,7 @@ import moe.rukamori.archivetune.ui.main.LocalSyncUtils
 import moe.rukamori.archivetune.ui.player.host.PlayerOverlayHost
 import moe.rukamori.archivetune.ui.system.SystemBarController
 import moe.rukamori.archivetune.ui.system.rememberBarScrollVisibility
+import moe.rukamori.archivetune.ui.utils.LocalAppContentObscured
 import moe.rukamori.archivetune.ui.utils.LocalGlobalVisibility
 import moe.rukamori.archivetune.ui.utils.LocalPlayerIsExpanded
 import moe.rukamori.archivetune.utils.SyncUtils
@@ -76,6 +84,7 @@ fun ScaffoldShell(
     splashEnabled: Boolean,
     useDarkTheme: Boolean,
     pureBlack: Boolean,
+    hasAmbientCanvas: Boolean = false,
     homeBackgroundStyle: HomeBackgroundStyle,
     homeBackgroundParallaxEnabled: Boolean,
     homeBackgroundParallaxStrength: Float,
@@ -95,8 +104,13 @@ fun ScaffoldShell(
     onResetAodLaunchRequestCount: () -> Unit,
     onHandleIntent: (Intent?, NavHostController) -> Unit,
 ) {
+    val rootBackgroundColor = when {
+        hasAmbientCanvas -> Color.Transparent
+        pureBlack -> Color.Black
+        else -> MaterialTheme.colorScheme.surface
+    }
     BoxWithConstraints(
-        modifier = Modifier.fillMaxSize().background(if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface),
+        modifier = Modifier.fillMaxSize().background(rootBackgroundColor),
     ) {
         val appState = rememberScaffoldAppState(
             activity = activity,
@@ -109,10 +123,17 @@ fun ScaffoldShell(
             onHandleIntent = onHandleIntent,
         )
 
+        val isAppContentObscuredState = remember(playerExpansionFraction) {
+            derivedStateOf { playerExpansionFraction() > 0.001f }
+        }
+
+        val scaffoldHazeState = rememberScaffoldHazeState(blurNavBar = appState.blurNavBar)
+
         CompositionLocalProvider(
             LocalYumaHaptics provides appState.yumaHaptics,
             LocalHapticFeedback provides appState.customHaptic,
             LocalAnimationsDisabled provides disableAnimations,
+            LocalBlurDisabled provides (scaffoldHazeState.effectiveHazeState == null),
             LocalMarqueeEnabled provides marqueeEnabled,
             LocalHomeBackgroundStyle provides HomeBackgroundSettings(homeBackgroundStyle, homeBackgroundParallaxEnabled, homeBackgroundParallaxStrength, homeBackgroundBrightness),
             LocalDatabase provides database,
@@ -126,9 +147,10 @@ fun ScaffoldShell(
             LocalMenuState provides menuState,
             LocalGlobalVisibility provides isHomeScreenVisible,
             LocalPlayerIsExpanded provides appState.playerBottomSheetState.isExpanded,
+            LocalAppContentObscured provides isAppContentObscuredState,
         ) {
             ScreenBackground(
-                isVisible = LocalGlobalVisibility.current && contentVisible,
+                isVisible = LocalGlobalVisibility.current && contentVisible && !LocalAppContentObscured.current.value,
                 modifier = Modifier.fillMaxSize(),
             )
             if (contentMounted || !splashEnabled) {
@@ -148,7 +170,6 @@ fun ScaffoldShell(
                             }
                         },
                 ) {
-                    val scaffoldHazeState = rememberScaffoldHazeState(blurNavBar = appState.blurNavBar)
                     val barScrollVisibility = rememberBarScrollVisibility()
 
                     ScaffoldNavigationRailChrome(

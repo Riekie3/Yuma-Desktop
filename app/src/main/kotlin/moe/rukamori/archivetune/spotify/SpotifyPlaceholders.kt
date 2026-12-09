@@ -8,10 +8,13 @@ package moe.rukamori.archivetune.spotify
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -72,6 +75,7 @@ object SpotifyPlaceholders {
     private const val RESOLVE_TIMEOUT_MS = 15_000L
     private const val UNMATCHED_TTL_MS = 10 * 60 * 1000L
 
+    private val resolveScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val metadataById = ConcurrentHashMap<String, MediaMetadata>()
 
     private val inFlight =
@@ -80,6 +84,25 @@ object SpotifyPlaceholders {
 
     @Volatile
     var isOnline: () -> Boolean = { true }
+
+    private val defaultRemoteMetadataFetcher: suspend (String) -> MediaMetadata? = { spotifyId ->
+        if (Spotify.isAuthenticated()) {
+            Spotify.track(spotifyId).getOrNull()?.toPlaceholderMetadata()
+        } else {
+            null
+        }
+    }
+
+    @Volatile
+    internal var remoteMetadataFetcher: suspend (String) -> MediaMetadata? = defaultRemoteMetadataFetcher
+
+    internal fun resetRemoteMetadataFetcher() {
+        remoteMetadataFetcher = defaultRemoteMetadataFetcher
+    }
+
+    internal fun clearMetadataForTesting(id: String) {
+        metadataById.remove(id)
+    }
 
     fun isPlaceholder(id: String?): Boolean =
         id != null &&
@@ -95,6 +118,10 @@ object SpotifyPlaceholders {
 
     fun markUnmatched(id: String) {
         if (isPlaceholder(id) && isOnline()) unmatchedAt[id] = System.currentTimeMillis()
+    }
+
+    fun clearUnmatched(id: String) {
+        unmatchedAt.remove(id)
     }
 
     fun isKnownUnmatched(id: String?): Boolean {
@@ -138,14 +165,20 @@ object SpotifyPlaceholders {
             }
             val owner = CompletableDeferred<MediaMetadata?>()
             if (owners.putIfAbsent(placeholderId, owner) != null) continue
-            return try {
-                withContext(Dispatchers.IO) { resolveUncached(placeholderId, database, priority) }
-                    .also { owner.complete(it) }
-            } catch (e: Throwable) {
-                owner.completeExceptionally(e)
-                throw e
-            } finally {
-                owners.remove(placeholderId, owner)
+            resolveScope.launch {
+                try {
+                    owner.complete(resolveUncached(placeholderId, database, priority))
+                } catch (e: Throwable) {
+                    owner.completeExceptionally(e)
+                } finally {
+                    owners.remove(placeholderId, owner)
+                }
+            }
+            try {
+                return owner.await()
+            } catch (_: CancellationException) {
+                currentCoroutineContext().ensureActive()
+                continue
             }
         }
     }
@@ -185,18 +218,33 @@ object SpotifyPlaceholders {
 
     private val localFileScorer = SpotifySearchScorer(TrackMatcher())
 
+    internal suspend fun lookupOrRecoverMetadata(
+        placeholderId: String,
+        database: MusicDatabase?,
+    ): MediaMetadata? {
+        metadataById[placeholderId]?.let { return it }
+        database?.getSongByIdBlocking(placeholderId)?.toMediaMetadata()?.let { return it }
+        if (!placeholderId.startsWith(SPOTIFY_LOCAL_FILE_PLACEHOLDER_PREFIX)) {
+            val spotifyId = LikeSourceResolver.extractCleanSpotifyId(placeholderId)
+            if (spotifyId != null) {
+                val recovered = remoteMetadataFetcher(spotifyId)
+                if (recovered != null) {
+                    register(listOf(recovered))
+                    Timber.tag("SpotifyMatching").i("Recovered placeholder metadata for %s", placeholderId)
+                    return recovered
+                }
+            }
+        }
+        Timber.tag("SpotifyMatching").w("No metadata for placeholder %s", placeholderId)
+        return null
+    }
+
     private suspend fun resolveUncached(
         placeholderId: String,
         database: MusicDatabase,
         priority: MatchPriority,
     ): MediaMetadata? {
-        val source =
-            metadataById[placeholderId]
-                ?: database.getSongByIdBlocking(placeholderId)?.toMediaMetadata()
-                ?: run {
-                    Timber.tag("SpotifyMatching").w("No metadata for placeholder %s", placeholderId)
-                    return null
-                }
+        val source = lookupOrRecoverMetadata(placeholderId, database) ?: return null
         if (placeholderId.startsWith(SPOTIFY_LOCAL_FILE_PLACEHOLDER_PREFIX)) {
             findOnDevice(source, database)?.let { return it }
         }

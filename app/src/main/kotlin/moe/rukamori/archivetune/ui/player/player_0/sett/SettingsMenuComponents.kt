@@ -1,3 +1,7 @@
+/*
+ * YumaPlayer (2026) | Original work by MuwMix / GPL-3.0 License
+ */
+
 package moe.rukamori.archivetune.ui.player.player_0.sett
 
 import androidx.compose.foundation.layout.*
@@ -16,7 +20,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.ui.settings.SettingsDimensions
-import moe.rukamori.archivetune.ui.theme.LocalArchiveTuneFontFamily
 import moe.rukamori.archivetune.ui.theme.LocalYumaColors
 import moe.rukamori.archivetune.ui.theme.yumaCombinedClickable
 import moe.rukamori.archivetune.ui.theme.yumaGlassCard
@@ -62,7 +65,7 @@ fun CompactMenuRow(
                 strokeWidth = SettingsDimensions.GlassBorderThickness,
                 position = position,
             )
-            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .padding(horizontal = SettingsDimensions.SpaceM, vertical = 10.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -91,16 +94,14 @@ fun CompactMenuRow(
                     text = title,
                     color = if (isActive) activeIconTint else Color.White,
                     fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    fontFamily = LocalArchiveTuneFontFamily.current
+                    fontWeight = FontWeight.SemiBold
                 )
                 Spacer(modifier = Modifier.height(1.dp))
                 Text(
                     text = subtitle,
                     color = Color.White.copy(alpha = SettingsDimensions.YumaRowSubtitleAlpha),
                     fontSize = 11.sp,
-                    lineHeight = 13.sp,
-                    fontFamily = LocalArchiveTuneFontFamily.current
+                    lineHeight = 13.sp
                 )
             }
             if (showArrow) {
@@ -135,7 +136,7 @@ internal fun MenuRowButton(
             .height(48.dp)
             .yumaCombinedClickable(onClick = onClick)
             .yumaGlassCard(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(SettingsDimensions.RadiusL),
                 backgroundColor = backgroundColor,
                 borderColor = borderColor,
                 strokeWidth = SettingsDimensions.GlassBorderThickness,
@@ -147,8 +148,7 @@ internal fun MenuRowButton(
                 text = timerText,
                 color = contentColor,
                 fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = LocalArchiveTuneFontFamily.current
+                fontWeight = FontWeight.Bold
             )
         } else {
             Icon(

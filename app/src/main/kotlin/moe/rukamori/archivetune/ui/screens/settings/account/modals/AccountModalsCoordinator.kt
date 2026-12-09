@@ -11,6 +11,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavController
@@ -55,7 +56,7 @@ internal fun rememberAccountModalsCoordinator(
 ): AccountModalsWiring {
     var showAccountMenu by remember { mutableStateOf(false) }
     var showSpotifyOptionsDialog by remember { mutableStateOf(false) }
-    var showSpotifyLogin by remember { mutableStateOf(false) }
+    var showSpotifyLogin by rememberSaveable { mutableStateOf(false) }
     var showToken by remember { mutableStateOf(false) }
     var showTokenEditor by remember { mutableStateOf(false) }
     var showUnsavedAccountDialog by remember { mutableStateOf(false) }
@@ -111,10 +112,11 @@ internal fun rememberAccountModalsCoordinator(
     val dialogsActions =
         AccountDialogsActions(
             onDismissSpotifyLogin = { showSpotifyLogin = false },
-            onCookiesCaptured = { spDc, spKey ->
-                spotifyAccountViewModel.connectWithCookies(spDc = spDc, spKey = spKey)
-                showSpotifyLogin = false
-            },
+            onSpotifyEmailLogin = spotifyAccountViewModel::loginWithEmail,
+            onSpotifyPasswordLogin = spotifyAccountViewModel::loginWithPassword,
+            onSpotifyGoogleLogin = spotifyAccountViewModel::loginWithGoogle,
+            onSpotifyOtpSubmit = spotifyAccountViewModel::submitOtpCode,
+            onSpotifyCancelLogin = spotifyAccountViewModel::cancelLogin,
             onShowSpotifyPlaylistsChange = session.onShowSpotifyPlaylistsChange,
             onConnectSpotify = {
                 showSpotifyOptionsDialog = false

@@ -118,6 +118,7 @@ data class AccountSettingsUiActions(
     val onUseSpotifyHomeChange: (Boolean) -> Unit = {},
     val onSpotifySyncLikesChange: (Boolean) -> Unit = {},
     val onHideYtmLikedSongsChange: (Boolean) -> Unit = {},
+    val onNavigateSpotifyTransfer: () -> Unit = {},
     val onNavigateIntegration: () -> Unit = {},
     val onNavigateMusicTogether: () -> Unit = {},
     val onNavigateHiddenPlaylists: () -> Unit = {},
@@ -140,7 +141,11 @@ data class AccountDialogsState(
 @Immutable
 data class AccountDialogsActions(
     val onDismissSpotifyLogin: () -> Unit = {},
-    val onCookiesCaptured: (spDc: String, spKey: String) -> Unit = { _, _ -> },
+    val onSpotifyEmailLogin: (email: String) -> Unit = {},
+    val onSpotifyPasswordLogin: (usernameOrEmail: String, password: String) -> Unit = { _, _ -> },
+    val onSpotifyGoogleLogin: (authCode: String?, idToken: String?) -> Unit = { _, _ -> },
+    val onSpotifyOtpSubmit: (code: String) -> Unit = {},
+    val onSpotifyCancelLogin: () -> Unit = {},
     val onShowSpotifyPlaylistsChange: (Boolean) -> Unit = {},
     val onConnectSpotify: () -> Unit = {},
     val onSpotifyLogout: () -> Unit = {},

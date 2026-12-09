@@ -1,3 +1,7 @@
+/*
+ * YumaPlayer (2026) | Original work by MuwMix / GPL-3.0 License
+ */
+
 package moe.rukamori.archivetune.downloads
 
 import android.content.Context
@@ -16,8 +20,10 @@ import moe.rukamori.archivetune.db.entities.Album
 import moe.rukamori.archivetune.db.entities.Playlist
 import moe.rukamori.archivetune.db.entities.PlaylistSongMap
 import moe.rukamori.archivetune.db.entities.Song
+import moe.rukamori.archivetune.download.DownloadFailureReason
 import moe.rukamori.archivetune.download.DownloadUtil
 import moe.rukamori.archivetune.playback.ExoDownloadService
+import moe.rukamori.archivetune.spotify.SpotifyPlaceholders
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -27,6 +33,7 @@ data class DownloadRepositorySnapshot(
     val playlists: List<Playlist>,
     val playlistSongMaps: List<PlaylistSongMap>,
     val downloads: Map<String, Download>,
+    val failureReasons: Map<String, DownloadFailureReason> = emptyMap(),
 )
 
 interface DownloadRepository {
@@ -62,8 +69,16 @@ class Media3DownloadRepository
                     playlistSongMaps = playlistSongMaps,
                     downloads = emptyMap(),
                 )
-            }.combine(downloadUtil.downloads.sample(350L)) { snapshot, downloads ->
-                snapshot.copy(downloads = downloads)
+            }.combine(
+                combine(
+                    downloadUtil.downloads.sample(350L),
+                    downloadUtil.failureReasons,
+                ) { downloads, failureReasons -> downloads to failureReasons },
+            ) { snapshot, (downloads, failureReasons) ->
+                snapshot.copy(
+                    downloads = downloads,
+                    failureReasons = failureReasons,
+                )
             }.flowOn(Dispatchers.IO)
 
         override fun pause(songIds: Collection<String>) {
@@ -82,7 +97,8 @@ class Media3DownloadRepository
             songIds.distinct().forEach { songId ->
                 val download = downloadUtil.downloads.value[songId] ?: return@forEach
                 when (download.state) {
-                    Download.STATE_FAILED ->
+                    Download.STATE_FAILED -> {
+                        SpotifyPlaceholders.clearUnmatched(songId)
                         DownloadService.sendAddDownload(
                             context,
                             ExoDownloadService::class.java,
@@ -90,6 +106,7 @@ class Media3DownloadRepository
                             NO_STOP_REASON,
                             true,
                         )
+                    }
 
                     Download.STATE_STOPPED ->
                         DownloadService.sendSetStopReason(

@@ -51,7 +51,6 @@ data class LyricsResult(
 val AllLyricsProviders: List<LyricsProvider> by lazy {
     listOf(
         BetterLyricsProvider,
-        PortatoLyricsProvider,
         YouLyPlusLyricsProvider,
         LrcLibLyricsProvider,
         KuGouLyricsProvider,
@@ -66,7 +65,6 @@ val AllLyricsProviders: List<LyricsProvider> by lazy {
 fun PreferredLyricsProvider.provider(): LyricsProvider =
     when (this) {
         PreferredLyricsProvider.BETTER_LYRICS -> BetterLyricsProvider
-        PreferredLyricsProvider.PORTATO -> PortatoLyricsProvider
         PreferredLyricsProvider.YOULY_PLUS -> YouLyPlusLyricsProvider
         PreferredLyricsProvider.LRCLIB -> LrcLibLyricsProvider
         PreferredLyricsProvider.KUGOU -> KuGouLyricsProvider

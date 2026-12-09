@@ -27,8 +27,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +41,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import moe.rukamori.archivetune.ui.component.YumaChip
+import moe.rukamori.archivetune.ui.component.YumaDropdownMenu
+import moe.rukamori.archivetune.ui.component.YumaDropdownMenuItem
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -77,21 +78,21 @@ fun SongsFilterRow(
         modifier = modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = SettingsDimensions.ScreenHorizontalPadding, vertical = 8.dp),
+            .padding(horizontal = SettingsDimensions.ScreenHorizontalPadding, vertical = SettingsDimensions.SpaceS),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SongSubFilterChip(
+        YumaChip(
             label = stringResource(R.string.filter_liked),
             selected = filter == SongFilter.LIKED,
             onClick = { onFilterChange(SongFilter.LIKED) },
         )
-        SongSubFilterChip(
+        YumaChip(
             label = stringResource(R.string.filter_downloaded),
             selected = filter == SongFilter.DOWNLOADED,
             onClick = { onFilterChange(SongFilter.DOWNLOADED) },
         )
-        SongSubFilterChip(
+        YumaChip(
             label = stringResource(R.string.all_songs),
             selected = filter == SongFilter.LIBRARY,
             onClick = { onFilterChange(SongFilter.LIBRARY) },
@@ -128,7 +129,7 @@ fun SongsFilterRow(
                         strokeWidth = SettingsDimensions.GlassBorderThickness,
                     )
                     .clip(CircleShape)
-                    .padding(horizontal = 14.dp),
+                    .padding(horizontal = SettingsDimensions.RowHorizontalPadding),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -148,7 +149,7 @@ fun SongsFilterRow(
                 )
             }
 
-            DropdownMenu(
+            YumaDropdownMenu(
                 expanded = showSortMenu,
                 onDismissRequest = { showSortMenu = false },
             ) {
@@ -159,8 +160,9 @@ fun SongsFilterRow(
                         SongSortType.ARTIST -> stringResource(R.string.sort_artist)
                         SongSortType.PLAY_TIME -> stringResource(R.string.most_played_sort)
                     }
-                    DropdownMenuItem(
-                        text = { Text(label) },
+                    YumaDropdownMenuItem(
+                        text = label,
+                        selected = sortType == type,
                         onClick = {
                             onSortTypeChange(type)
                             if (type == SongSortType.NAME) onSortDescendingChange(false)
@@ -321,7 +323,7 @@ fun SongsEmptySection(
         title = stringResource(R.string.no_results_found),
         subtitle = stringResource(filterNameRes),
         modifier = modifier
-            .padding(horizontal = SettingsDimensions.ScreenHorizontalPadding, vertical = 24.dp),
+            .padding(horizontal = SettingsDimensions.ScreenHorizontalPadding, vertical = SettingsDimensions.SpaceXL),
     )
 }
 
@@ -344,7 +346,7 @@ fun LazyItemScope.SongRow(
             .clip(RoundedCornerShape(SettingsDimensions.LibraryCardRadius))
             .then(
                 if (isActive) {
-                    Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+                    Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = SettingsDimensions.AlphaSubtle))
                 } else {
                     Modifier
                 }
@@ -353,7 +355,7 @@ fun LazyItemScope.SongRow(
                 onClick = onClick,
                 onLongClick = onLongClick,
             )
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = SettingsDimensions.SpaceM, vertical = SettingsDimensions.SpaceS),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ItemThumbnail(
@@ -410,8 +412,8 @@ fun LazyItemScope.SongRow(
             Box(
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isActive) 0.5f else 0.8f))
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isActive) SettingsDimensions.AlphaLow else 0.8f))
+                    .padding(horizontal = SettingsDimensions.SpaceS, vertical = SettingsDimensions.SpaceXS),
             ) {
                 Text(
                     text = durationText,
@@ -438,54 +440,5 @@ fun LazyItemScope.SongRow(
                 )
             }
         }
-    }
-}
-
-@Composable
-fun SongSubFilterChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val yumaColors = LocalYumaColors.current
-    val backgroundColor = if (selected) {
-        MaterialTheme.colorScheme.primaryContainer
-    } else {
-        yumaColors.glassBackground
-    }
-    val borderColor = if (selected) {
-        Color.Transparent
-    } else {
-        yumaColors.glassBorder
-    }
-    val contentColor = if (selected) {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
-
-    Row(
-        modifier = Modifier
-            .height(SettingsDimensions.LibraryChipHeight)
-            .yumaClickable(onClick = onClick)
-            .yumaGlassCard(
-                shape = CircleShape,
-                backgroundColor = backgroundColor,
-                borderColor = borderColor,
-                strokeWidth = SettingsDimensions.GlassBorderThickness,
-            )
-            .clip(CircleShape)
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge.copy(
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 14.sp,
-            ),
-            color = contentColor,
-            maxLines = 1,
-        )
     }
 }

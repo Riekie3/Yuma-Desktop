@@ -13,7 +13,6 @@ import app.yumadesktop.platform.Log
 import app.yumadesktop.settings.EnableBetterLyricsKey
 import app.yumadesktop.settings.EnableKugouKey
 import app.yumadesktop.settings.EnableLrcLibKey
-import app.yumadesktop.settings.EnablePortatoLyricsKey
 import app.yumadesktop.settings.EnableSimpMusicLyricsKey
 import app.yumadesktop.settings.EnableUnisonLyricsKey
 import app.yumadesktop.settings.EnableYouLyPlusLyricsKey
@@ -75,25 +74,6 @@ object BetterLyricsProvider : LyricsProvider {
         callback: (String) -> Unit,
     ) {
         BetterLyrics.getAllLyrics(title = title, artist = artist, album = album, durationSeconds = duration, callback = callback)
-    }
-}
-
-object PortatoLyricsProvider : LyricsProvider {
-    override val name = "Better Lyrics Portato"
-    override val enabledKey = EnablePortatoLyricsKey
-
-    override suspend fun getLyrics(id: String, title: String, artist: String, album: String?, duration: Int): Result<String> =
-        BetterLyrics.getPortatoLyrics(title = title, artist = artist, album = album, durationSeconds = duration)
-
-    override suspend fun getAllLyrics(
-        id: String,
-        title: String,
-        artist: String,
-        album: String?,
-        duration: Int,
-        callback: (String) -> Unit,
-    ) {
-        BetterLyrics.getAllPortatoLyrics(title = title, artist = artist, album = album, durationSeconds = duration, callback = callback)
     }
 }
 

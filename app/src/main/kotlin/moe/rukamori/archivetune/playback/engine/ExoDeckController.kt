@@ -1,4 +1,8 @@
 /*
+ * YumaPlayer (2026) | Original work by MuwMix / GPL-3.0 License
+ */
+
+/*
  * Copyright (C) 2026 MuwMix <https://github.com/MuwMx> (YumaPlayer)
  *
  * This program is free software: you can redistribute it and/or modify
@@ -23,8 +27,9 @@ import moe.rukamori.archivetune.extensions.setOffloadEnabled
 import moe.rukamori.archivetune.playback.MusicService
 import moe.rukamori.archivetune.playback.PlaybackConstants
 import moe.rukamori.archivetune.playback.audio.applyEffectiveVolumeImmediately
-import moe.rukamori.archivetune.playback.createSecondaryCrossfadePlayer
 import moe.rukamori.archivetune.playback.audio.isPlayerInitialized
+import moe.rukamori.archivetune.playback.audio.reconcileAudioEffectSession
+import moe.rukamori.archivetune.playback.createSecondaryCrossfadePlayer
 import timber.log.Timber
 
 class ExoDeckController(
@@ -197,6 +202,8 @@ class ExoDeckController(
         dualPlayerRoleHolder.reset()
 
         service.localPlayer = incomingPlayer
+        service.reconcileAudioEffectSession()
+        service.publishStreamTelemetry(incomingPlayer)
 
         dualForwardingPlayer.attachPlayer(incomingPlayer)
 
@@ -257,6 +264,7 @@ class ExoDeckController(
         runCatching { playerToRelease.stop() }
         runCatching { playerToRelease.clearMediaItems() }
         runCatching { playerToRelease.release() }
+        service.unregisterStreamInspector(playerToRelease)
         service.djFilterByPlayer.remove(playerToRelease)
     }
 
@@ -265,6 +273,7 @@ class ExoDeckController(
         reserveDeck = null
         deck.clearAutomation()
         val player = deck.player
+        runCatching { service.unregisterStreamInspector(player) }
         runCatching { service.djFilterByPlayer.remove(player) }
         runCatching { player.release() }
     }

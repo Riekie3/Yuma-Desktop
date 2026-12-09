@@ -13,12 +13,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,22 +25,33 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.spotify.SpotifyAccountUiState
+import moe.rukamori.archivetune.ui.component.YumaAlertDialog
+import moe.rukamori.archivetune.ui.component.YumaGooSwitch
 import moe.rukamori.archivetune.ui.screens.settings.SpotifyLoginSheet
 import moe.rukamori.archivetune.ui.theme.yumaClickable
 
 @Composable
 fun AccountSpotifyLoginSheet(
     show: Boolean,
+    spotifyState: SpotifyAccountUiState,
     onDismiss: () -> Unit,
-    onCookiesCaptured: (spDc: String, spKey: String) -> Unit,
+    onLoginWithEmail: (email: String) -> Unit,
+    onLoginWithPassword: (usernameOrEmail: String, password: String) -> Unit,
+    onSubmitOtpCode: (code: String) -> Unit,
+    onCancelLogin: () -> Unit,
+    onLoginWithGoogle: (authCode: String?, idToken: String?) -> Unit = { _, _ -> },
 ) {
     if (show) {
         SpotifyLoginSheet(
+            uiState = spotifyState,
+            onLoginWithEmail = onLoginWithEmail,
+            onLoginWithPassword = onLoginWithPassword,
+            onSubmitOtpCode = onSubmitOtpCode,
+            onCancelLogin = onCancelLogin,
             onDismiss = onDismiss,
-            onCookiesCaptured = onCookiesCaptured,
+            onLoginWithGoogle = onLoginWithGoogle,
         )
     }
 }
@@ -57,24 +65,15 @@ internal fun SpotifyOptionsDialog(
     onLogout: () -> Unit,
     onDismissRequest: () -> Unit,
 ) {
-    Dialog(onDismissRequest = onDismissRequest) {
-        Card(
-            shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
-        ) {
+    YumaAlertDialog(
+        onDismissRequest = onDismissRequest,
+        title = {
+            Text(text = stringResource(R.string.spotify_account))
+        },
+        text = {
             Column(
-                modifier = Modifier.padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Text(
-                    text = stringResource(R.string.spotify_account),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                )
-
                 if (!spotifyState.isAuthenticated) {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
@@ -101,7 +100,14 @@ internal fun SpotifyOptionsDialog(
                                     fontWeight = FontWeight.Bold,
                                 )
                                 Text(
-                                    text = stringResource(R.string.spotify_not_connected),
+                                    text =
+                                        stringResource(
+                                            if (spotifyState.requiresRelogin) {
+                                                R.string.spotify_relogin_required
+                                            } else {
+                                                R.string.spotify_not_connected
+                                            },
+                                        ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
                                 )
@@ -141,7 +147,7 @@ internal fun SpotifyOptionsDialog(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
                                 )
                             }
-                            Switch(
+                            YumaGooSwitch(
                                 checked = showSpotifyPlaylists,
                                 onCheckedChange = onShowSpotifyPlaylistsChange,
                             )
@@ -174,16 +180,12 @@ internal fun SpotifyOptionsDialog(
                         }
                     }
                 }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                ) {
-                    TextButton(onClick = onDismissRequest) {
-                        Text(text = stringResource(R.string.cancel))
-                    }
-                }
             }
-        }
-    }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismissRequest) {
+                Text(text = stringResource(R.string.cancel))
+            }
+        },
+    )
 }

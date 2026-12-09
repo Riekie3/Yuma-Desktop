@@ -29,7 +29,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
@@ -37,15 +37,15 @@ import androidx.compose.ui.unit.dp
 import androidx.palette.graphics.Palette
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import moe.rukamori.archivetune.constants.AppFontPreference
-import moe.rukamori.archivetune.core.common.math.calculateGradientDistanceScore
+import androidx.core.graphics.toColorInt
 
 val DefaultThemeColor = Color(0xFFED5564)
 val LocalArchiveTuneFontPreference = staticCompositionLocalOf { AppFontPreference.DEFAULT }
 val LocalArchiveTuneFontFamily = staticCompositionLocalOf<FontFamily> { AppFontFamily }
+val LocalAccentFontFamily = staticCompositionLocalOf<FontFamily> { AppFontFamily }
 val LocalDisableAnimations = staticCompositionLocalOf { false }
 
 @Composable
@@ -74,6 +74,7 @@ fun ArchiveTuneTheme(
     disableAnimations: Boolean = false,
     fontPreference: AppFontPreference = AppFontPreference.DEFAULT,
     customFontUri: String = "",
+    dotMatrixAccents: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -104,12 +105,30 @@ fun ArchiveTuneTheme(
             }
         }
 
-    val typography =
+    val accentFontFamily =
+        remember(dotMatrixAccents, resolvedFontFamily) {
+            if (dotMatrixAccents) DotMatrixFontFamily else resolvedFontFamily
+        }
+
+    val baseTypography =
         remember(resolvedFontFamily) {
             when (resolvedFontFamily) {
                 AppFontFamily -> AppTypography
                 FontFamily.Default -> SystemTypography
                 else -> typographyFor(resolvedFontFamily)
+            }
+        }
+
+    val typography =
+        remember(baseTypography, dotMatrixAccents, accentFontFamily) {
+            if (dotMatrixAccents) {
+                baseTypography.copy(
+                    headlineMedium = baseTypography.headlineMedium.copy(fontFamily = accentFontFamily),
+                    titleLarge = baseTypography.titleLarge.copy(fontFamily = accentFontFamily),
+                    titleSmall = baseTypography.titleSmall.copy(fontFamily = accentFontFamily),
+                )
+            } else {
+                baseTypography
             }
         }
 
@@ -158,7 +177,15 @@ fun ArchiveTuneTheme(
 
     val colorScheme =
         remember(baseColorScheme, pureBlack, darkTheme) {
-            if (darkTheme && pureBlack) baseColorScheme.pureBlack(true) else baseColorScheme
+            if (darkTheme) {
+                if (pureBlack) baseColorScheme.pureBlack(true) else baseColorScheme
+            } else {
+                val matteSurface = lerp(Color(0xFFF1F1EF), baseColorScheme.primary, 0.09f)
+                baseColorScheme.copy(
+                    surface = matteSurface,
+                    background = matteSurface,
+                )
+            }
         }
 
     val expressiveShapes =
@@ -175,6 +202,7 @@ fun ArchiveTuneTheme(
     CompositionLocalProvider(
         LocalArchiveTuneFontPreference provides fontPreference,
         LocalArchiveTuneFontFamily provides resolvedFontFamily,
+        LocalAccentFontFamily provides accentFontFamily,
         LocalDisableAnimations provides disableAnimations,
     ) {
         MaterialExpressiveTheme(
@@ -185,6 +213,7 @@ fun ArchiveTuneTheme(
         ) {
             YumaTheme(
                 darkTheme = darkTheme,
+                pureBlack = pureBlack,
                 content = content
             )
         }
@@ -214,27 +243,6 @@ fun Bitmap.extractThemeColor(): Color {
         ?: palette.darkMutedSwatch
 
     return swatch?.rgb?.toComposeColor() ?: DefaultThemeColor
-}
-
-fun Bitmap.extractGradientColors(): List<Color> {
-    val palette = Palette.from(this).maximumColorCount(48).generate()
-    val swatches = palette.swatches.filter { it.population > 0 }.sortedByDescending { it.population }
-
-    if (swatches.isEmpty()) {
-        return listOf(Color(0xFF595959), Color(0xFF0D0D0D))
-    }
-
-    val first = swatches.first()
-    val firstHsv = FloatArray(3)
-    android.graphics.Color.colorToHSV(first.rgb, firstHsv)
-
-    val second = swatches.drop(1).maxByOrNull { candidate ->
-        val hsv = FloatArray(3)
-        android.graphics.Color.colorToHSV(candidate.rgb, hsv)
-        calculateGradientDistanceScore(firstHsv, hsv)
-    } ?: first
-
-    return listOf(first.rgb.toComposeColor(), second.rgb.toComposeColor()).sortedByDescending { it.luminance() }
 }
 
 fun ColorScheme.pureBlack(apply: Boolean) =
@@ -295,17 +303,6 @@ object ThemeSeedPaletteCodec {
         return decodeFromJson(decoded)
     }
 
-    fun encodeAsJson(palette: ThemeSeedPalette, name: String? = null): String =
-        json.encodeToString(
-            ThemeExportV1(
-                name = name,
-                primary = palette.primary.toHexArgbString(),
-                secondary = palette.secondary.toHexArgbString(),
-                tertiary = palette.tertiary.toHexArgbString(),
-                neutral = palette.neutral.toHexArgbString(),
-            ),
-        )
-
     fun decodeFromJson(text: String): ThemeSeedPalette? {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return null
@@ -325,25 +322,6 @@ object ThemeSeedPaletteCodec {
 
             ThemeSeedPalette(primary, secondary, tertiary, neutral)
         }.getOrNull() ?: decodeFromLegacyObject(trimmed)
-    }
-
-    fun extractNameFromJsonOrNull(text: String): String? {
-        val trimmed = text.trim()
-        if (trimmed.isEmpty()) return null
-        return runCatching {
-            val element: JsonElement = json.parseToJsonElement(trimmed)
-            element.jsonObject["name"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
-        }.getOrNull()
-    }
-
-    fun extractNameFromPreference(value: String): String? {
-        if (!value.startsWith(PreferencePrefix)) return null
-        val b64 = value.removePrefix(PreferencePrefix)
-        val decoded = runCatching {
-            val bytes = Base64.decode(b64, Base64.URL_SAFE or Base64.NO_WRAP)
-            bytes.toString(Charsets.UTF_8)
-        }.getOrNull() ?: return null
-        return extractNameFromJsonOrNull(decoded)
     }
 
     private fun decodeFromLegacyObject(text: String): ThemeSeedPalette? {
@@ -371,7 +349,7 @@ object ThemeSeedPaletteCodec {
         if (normalized.isEmpty()) return null
         return runCatching {
             val withHash = if (normalized.startsWith("#")) normalized else "#$normalized"
-            Color(android.graphics.Color.parseColor(withHash))
+            Color(withHash.toColorInt())
         }.getOrNull()
     }
     object ThemePalettes {

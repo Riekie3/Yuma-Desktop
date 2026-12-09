@@ -7,6 +7,7 @@
 package moe.rukamori.archivetune.ui.player.player_0
 
 import android.annotation.SuppressLint
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,8 +30,12 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.flow.StateFlow
+import moe.rukamori.archivetune.constants.BlurNavBarKey
+import moe.rukamori.archivetune.constants.DisableBlurKey
 import moe.rukamori.archivetune.constants.EnableHapticFeedbackKey
+import moe.rukamori.archivetune.playback.audio.AudioSignalPathState
 import moe.rukamori.archivetune.ui.component.LikeBurstOverlay
 import moe.rukamori.archivetune.ui.component.LikeBurstState
 import moe.rukamori.archivetune.ui.player.host.MiniPlayerDropState
@@ -37,6 +43,7 @@ import moe.rukamori.archivetune.ui.player.host.PlayerDockGeometry
 import moe.rukamori.archivetune.ui.player.player_0.buttons.PlayerAction
 import moe.rukamori.archivetune.ui.player.player_0.sett.PlayerMenuScreen
 import moe.rukamori.archivetune.ui.settings.SettingsDimensions
+import moe.rukamori.archivetune.ui.state.PlayerSheetState
 import moe.rukamori.archivetune.ui.state.PlayerUiState
 import moe.rukamori.archivetune.ui.state.QueueUiState
 import moe.rukamori.archivetune.ui.state.UpdateState
@@ -68,14 +75,19 @@ fun UnifiedPlayerSheetV2(
     onOpenQueue: () -> Unit = {},
     onCloseQueueClick: () -> Unit = {},
     dropState: MiniPlayerDropState = MiniPlayerDropState.Default,
+    audioSignalPath: AudioSignalPathState = AudioSignalPathState(),
 ) {
     val density = LocalDensity.current
     val view = LocalView.current
     val (hapticFeedbackEnabled) = rememberPreference(EnableHapticFeedbackKey, true)
+    val (blurNavBar) = rememberPreference(BlurNavBarKey, defaultValue = true)
+    val (disableBlur) = rememberPreference(DisableBlurKey, defaultValue = false)
+    val overlayHazeState = remember { HazeState() }
 
     var isLyricsMenuVisible by remember { mutableStateOf(false) }
     var isQueueMenuVisible by remember { mutableStateOf(false) }
     var showSettingsMenu by remember { mutableStateOf(false) }
+    var showSignalPathOverlay by remember { mutableStateOf(false) }
     var menuInitialScreen by remember { mutableStateOf(PlayerMenuScreen.SETTINGS) }
     val likeBurstState = remember { LikeBurstState() }
     val carousel = rememberSongCarousel(
@@ -107,6 +119,16 @@ fun UnifiedPlayerSheetV2(
             onOpenQueue = onOpenQueue,
             onCloseQueueClick = onCloseQueueClick,
         )
+
+        BackHandler(enabled = showSignalPathOverlay) {
+            showSignalPathOverlay = false
+        }
+
+        LaunchedEffect(motionScope.currentSheetState) {
+            if (motionScope.currentSheetState == PlayerSheetState.COLLAPSED) {
+                showSignalPathOverlay = false
+            }
+        }
 
         val gestures = PlayerSheetGestures(
             motionScope = motionScope,
@@ -156,21 +178,22 @@ fun UnifiedPlayerSheetV2(
             screenWidthPx = motionScope.screenWidthPx,
             density = density,
             pillShape = pillShape,
+            backdropModifier = Modifier
+                .playerSheetBackdrop(
+                    hazeState = hazeState,
+                    hazeStyle = miniHazeStyle,
+                    backgroundBrush = backgroundGradient,
+                    pureBlack = pureBlack,
+                    expansionFractionProvider = { motionScope.expansionFraction.value },
+                )
+                .playerSheetGlassBorder(
+                    expansionFractionProvider = { motionScope.expansionFraction.value },
+                    density = density
+                ),
             dropState = dropState,
             content = {
                 Box(
-                    modifier = Modifier
-                        .playerSheetBackdrop(
-                            hazeState = hazeState,
-                            hazeStyle = miniHazeStyle,
-                            backgroundBrush = backgroundGradient,
-                            pureBlack = pureBlack,
-                            expansionFractionProvider = { motionScope.expansionFraction.value },
-                        )
-                        .playerSheetGlassBorder(
-                            expansionFractionProvider = { motionScope.expansionFraction.value },
-                            density = density
-                        )
+                    modifier = Modifier.hazeSource(overlayHazeState)
                 ) {
                     CompositionLocalProvider(
                         LocalSongCarousel provides carousel,
@@ -207,6 +230,7 @@ fun UnifiedPlayerSheetV2(
                                 showSettingsMenu = true
                             },
                             dragHandler = gestures.dragHandler,
+                            onBadgeClick = { showSignalPathOverlay = !showSignalPathOverlay },
                         )
                     }
 
@@ -234,6 +258,16 @@ fun UnifiedPlayerSheetV2(
             showSettingsMenu = showSettingsMenu,
             menuInitialScreen = menuInitialScreen,
             onDismissSettingsMenu = { showSettingsMenu = false }
+        )
+
+        AudioSignalPathOverlay(
+            visible = showSignalPathOverlay,
+            signalPath = audioSignalPath,
+            accentColor = Color(state.vibrantColor),
+            hazeState = overlayHazeState,
+            blurEnabled = blurNavBar && !disableBlur,
+            blurRadius = blurRadius,
+            onDismiss = { showSignalPathOverlay = false },
         )
     }
 }

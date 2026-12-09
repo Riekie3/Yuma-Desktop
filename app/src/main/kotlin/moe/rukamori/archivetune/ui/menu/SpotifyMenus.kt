@@ -5,35 +5,36 @@
 
 package moe.rukamori.archivetune.ui.menu
 
-import android.content.Context
-import android.content.Intent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import android.widget.Toast
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -44,23 +45,18 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.R
-import moe.rukamori.archivetune.constants.ListThumbnailSize
-import moe.rukamori.archivetune.constants.ThumbnailCornerRadius
 import moe.rukamori.archivetune.db.MusicDatabase
 import moe.rukamori.archivetune.playback.PlayerConnection
 import moe.rukamori.archivetune.playback.queues.YouTubeQueue
+import moe.rukamori.archivetune.spotify.Spotify
 import moe.rukamori.archivetune.spotify.SpotifyMapper
 import moe.rukamori.archivetune.spotify.SpotifyPageTargets
 import moe.rukamori.archivetune.spotify.SpotifyPlaybackResolver
 import moe.rukamori.archivetune.spotify.SpotifyTracksQueue
-import moe.rukamori.archivetune.spotify.models.SpotifyAlbum
-import moe.rukamori.archivetune.spotify.models.SpotifyArtist
-import moe.rukamori.archivetune.spotify.models.SpotifyPlaylist
 import moe.rukamori.archivetune.spotify.models.SpotifyTrack
 import moe.rukamori.archivetune.spotify.sync.SpotifyLibraryMutations
 import moe.rukamori.archivetune.spotify.toPlaceholderId
-import moe.rukamori.archivetune.ui.component.ItemThumbnail
-import moe.rukamori.archivetune.ui.component.ListItem
+import moe.rukamori.archivetune.spotify.toPlaceholderMetadata
 import moe.rukamori.archivetune.ui.component.LocalMenuState
 import moe.rukamori.archivetune.ui.component.MenuSurfaceSection
 import moe.rukamori.archivetune.ui.component.NewAction
@@ -69,9 +65,15 @@ import moe.rukamori.archivetune.ui.component.NewMenuItem
 import moe.rukamori.archivetune.ui.main.LocalDatabase
 import moe.rukamori.archivetune.ui.main.LocalPlayerConnection
 import moe.rukamori.archivetune.ui.utils.ShowMediaInfoContent
-import moe.rukamori.archivetune.ui.utils.resize
 import moe.rukamori.archivetune.utils.isTrackLiked
-import moe.rukamori.archivetune.utils.joinByBullet
+import timber.log.Timber
+
+
+private enum class TrackMenuStep {
+    MAIN,
+    ADD_TO_PLAYLIST,
+}
+
 
 internal fun enqueueSpotifyTrack(
     scope: CoroutineScope,
@@ -93,11 +95,15 @@ internal fun enqueueSpotifyTrack(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SpotifyTrackMenu(
     track: SpotifyTrack,
     navController: NavController,
     onPlay: (() -> Unit)? = null,
+    playlistId: String? = null,
+    trackOccurrence: Int = 0,
+    onRemovedFromPlaylist: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -106,6 +112,12 @@ fun SpotifyTrackMenu(
     val database = playerConnection?.service?.database ?: LocalDatabase.current
     val syncUtils = playerConnection?.service?.syncUtils
     val scope = rememberCoroutineScope()
+
+    var step by remember { mutableStateOf(TrackMenuStep.MAIN) }
+
+    BackHandler(enabled = step != TrackMenuStep.MAIN) {
+        step = TrackMenuStep.MAIN
+    }
 
     val likedKeys by remember(database) {
         database.likedSpotifyTrackKeys().map { it.toSet() }
@@ -117,35 +129,56 @@ fun SpotifyTrackMenu(
     }
     val artistsText = remember(track) { track.artists.joinToString { it.name } }
 
-    SpotifyMenuHeader(
-        title = track.name,
-        subtitle = artistsText.ifBlank { null },
-        thumbnailUrl = thumbnailUrl,
-        placeholderIconRes = R.drawable.music_note,
-        trailingContent = {
-            if (syncUtils != null) {
-                IconButton(
-                    onClick = {
-                        scope.launch(Dispatchers.IO) {
-                            SpotifyLibraryMutations.toggleTrackLike(track, database, syncUtils)
-                        }
-                    },
-                ) {
-                    Icon(
-                        painter = painterResource(if (isLiked) R.drawable.favorite else R.drawable.favorite_border),
-                        tint = if (isLiked) MaterialTheme.colorScheme.error else LocalContentColor.current,
-                        contentDescription = null,
-                    )
-                }
+    AnimatedContent(
+        targetState = step,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .animateContentSize(),
+        transitionSpec = {
+            val isForward = targetState.ordinal > initialState.ordinal
+            if (isForward) {
+                (slideInHorizontally { it } + fadeIn()) togetherWith
+                    (slideOutHorizontally { -it / 3 } + fadeOut())
+            } else {
+                (slideInHorizontally { -it / 3 } + fadeIn()) togetherWith
+                    (slideOutHorizontally { it } + fadeOut())
             }
         },
-    )
+        label = "spotifyTrackMenuStep",
+    ) { currentStep ->
+        when (currentStep) {
+            TrackMenuStep.MAIN -> {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    SpotifyMenuHeader(
+                        title = track.name,
+                        subtitle = artistsText.ifBlank { null },
+                        thumbnailUrl = thumbnailUrl,
+                        placeholderIconRes = R.drawable.music_note,
+                        trailingContent = {
+                            if (syncUtils != null) {
+                                IconButton(
+                                    onClick = {
+                                        scope.launch(Dispatchers.IO) {
+                                            SpotifyLibraryMutations.toggleTrackLike(track, database, syncUtils)
+                                        }
+                                    },
+                                ) {
+                                    Icon(
+                                        painter = painterResource(if (isLiked) R.drawable.favorite else R.drawable.favorite_border),
+                                        tint = if (isLiked) MaterialTheme.colorScheme.error else LocalContentColor.current,
+                                        contentDescription = null,
+                                    )
+                                }
+                            }
+                        },
+                    )
 
-    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
-    LazyColumn(
-        contentPadding = spotifyMenuContentPadding(),
-    ) {
+                    LazyColumn(
+                        contentPadding = spotifyMenuContentPadding(),
+                    ) {
         item {
             Spacer(modifier = Modifier.height(8.dp))
         }
@@ -320,285 +353,111 @@ fun SpotifyTrackMenu(
                 }
             }
         }
-    }
-}
 
-@Composable
-fun SpotifyAlbumMenu(
-    album: SpotifyAlbum,
-    navController: NavController,
-    onOpen: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val context = LocalContext.current
-    val database = LocalDatabase.current
-    val scope = rememberCoroutineScope()
-    val thumbnailUrl = remember(album) { SpotifyMapper.getAlbumThumbnail(album) }
-    val artistsText = remember(album) { album.artists.joinToString { it.name } }
-
-    SpotifyMenuHeader(
-        title = album.name,
-        subtitle = artistsText.ifBlank { null },
-        thumbnailUrl = thumbnailUrl,
-        placeholderIconRes = R.drawable.album,
-    )
-
-    Spacer(modifier = Modifier.height(12.dp))
-
-    LazyColumn(
-        contentPadding = spotifyMenuContentPadding(),
-    ) {
+        val canModifySpotify = Spotify.isAuthenticated() && track.id.isNotBlank()
+        val isReadOnlyOfficialPlaylist =
+            playlistId != null && (playlistId.startsWith("37i9dQZF1") || playlistId.startsWith("37i9dQZEVX"))
+        val canRemoveFromPlaylist = canModifySpotify && !playlistId.isNullOrBlank() && !isReadOnlyOfficialPlaylist
+        val playlistActionCount = 1 + (if (canRemoveFromPlaylist) 1 else 0)
         item {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(12.dp))
         }
-
         item {
-            NewActionGrid(
-                actions = buildList {
-                    add(
-                        NewAction(
-                            icon = { MenuActionIcon(R.drawable.album) },
-                            text = stringResource(R.string.view_album),
-                            onClick = {
-                                onDismiss()
-                                onOpen()
-                            },
-                        ),
-                    )
-                    if (album.id.isNotBlank()) {
-                        add(
-                            NewAction(
-                                icon = { MenuActionIcon(R.drawable.ic_share) },
-                                text = stringResource(R.string.share),
-                                onClick = {
-                                    onDismiss()
-                                    shareUrl(context, "https://open.spotify.com/album/${album.id}")
-                                },
-                            ),
+            MenuSurfaceSection {
+                var idx = 0
+                NewMenuItem(
+                    headlineContent = { Text(text = stringResource(R.string.add_to_playlist)) },
+                    leadingContent = {
+                        Icon(
+                            painter = painterResource(R.drawable.playlist_add),
+                            contentDescription = null,
                         )
-                    }
-                },
-            )
-        }
-
-        val primaryArtist = album.artists.firstOrNull()
-        if (primaryArtist != null) {
-            item {
-                Spacer(modifier = Modifier.height(12.dp))
-            }
-
-            item {
-                MenuSurfaceSection {
+                    },
+                    trailingContent = {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_arrow_right),
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    onClick = { step = TrackMenuStep.ADD_TO_PLAYLIST },
+                    index = idx++,
+                    count = playlistActionCount,
+                )
+                if (canRemoveFromPlaylist) {
                     NewMenuItem(
-                        headlineContent = { Text(text = stringResource(R.string.view_artist)) },
+                        headlineContent = { Text(text = stringResource(R.string.remove_from_playlist)) },
                         leadingContent = {
                             Icon(
-                                painter = painterResource(R.drawable.artist),
+                                painter = painterResource(R.drawable.delete),
                                 contentDescription = null,
                             )
                         },
                         onClick = {
-                            scope.launch {
-                                val ytId = SpotifyPageTargets.artistId(
-                                    songId = "",
-                                    artistId = primaryArtist.id.orEmpty(),
-                                    artistName = primaryArtist.name,
-                                    database = database,
-                                )
-                                if (ytId != null) {
-                                    onDismiss()
-                                    navController.navigate("artist/$ytId")
+                            val targetPlaylistId = playlistId
+                            scope.launch(Dispatchers.IO) {
+                                val result =
+                                    spotifyResultWithTokenRetry(context) {
+                                        Spotify.removeTrackFromPlaylist(targetPlaylistId, track.id, trackOccurrence)
+                                    }
+                                if (result.isSuccess) {
+                                    Timber.tag("SpotifySync").i("remove_tracks count=1 outcome=ok")
                                 } else {
-                                    Toast.makeText(context, R.string.page_not_found_on_youtube, Toast.LENGTH_SHORT).show()
+                                    val err = result.exceptionOrNull()
+                                    Timber.tag("SpotifySync").w(
+                                        "remove_tracks count=1 outcome=error error=%s",
+                                        err?.let { it::class.simpleName } ?: "Unknown",
+                                    )
+                                }
+                                withContext(Dispatchers.Main) {
+                                    if (result.isSuccess) {
+                                        onRemovedFromPlaylist?.invoke()
+                                        onDismiss()
+                                    } else {
+                                        Toast.makeText(context, R.string.spotify_playlist_action_failed, Toast.LENGTH_SHORT).show()
+                                    }
                                 }
                             }
                         },
-                        index = 0,
-                        count = 1,
+                        index = idx,
+                        count = playlistActionCount,
                     )
                 }
             }
         }
     }
 }
-
-@Composable
-fun SpotifyPlaylistMenu(
-    playlist: SpotifyPlaylist,
-    navController: NavController,
-    onOpen: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val context = LocalContext.current
-    val thumbnailUrl = remember(playlist) { SpotifyMapper.getPlaylistThumbnail(playlist) }
-    val trackCount = playlist.tracks?.total ?: 0
-    val countText = if (trackCount > 0) pluralStringResource(R.plurals.n_track, trackCount, trackCount) else null
-    val subtitle = joinByBullet(playlist.owner?.displayName, countText).ifBlank { null }
-
-    SpotifyMenuHeader(
-        title = playlist.name,
-        subtitle = subtitle,
-        thumbnailUrl = thumbnailUrl,
-        placeholderIconRes = R.drawable.queue_music,
-    )
-
-    Spacer(modifier = Modifier.height(12.dp))
-
-    LazyColumn(
-        contentPadding = spotifyMenuContentPadding(),
-    ) {
-        item {
-            Spacer(modifier = Modifier.height(8.dp))
-        }
-
-        item {
-            NewActionGrid(
-                actions = buildList {
-                    add(
-                        NewAction(
-                            icon = { MenuActionIcon(R.drawable.queue_music) },
-                            text = stringResource(R.string.view_all),
-                            onClick = {
-                                onDismiss()
-                                onOpen()
-                            },
-                        ),
-                    )
-                    if (playlist.id.isNotBlank()) {
-                        add(
-                            NewAction(
-                                icon = { MenuActionIcon(R.drawable.ic_share) },
-                                text = stringResource(R.string.share),
-                                onClick = {
-                                    onDismiss()
-                                    shareUrl(context, "https://open.spotify.com/playlist/${playlist.id}")
-                                },
-                            ),
-                        )
-                    }
-                },
-            )
-        }
-    }
 }
 
-@Composable
-fun SpotifyArtistMenu(
-    artist: SpotifyArtist,
-    navController: NavController,
-    onOpen: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val context = LocalContext.current
-    val thumbnailUrl = remember(artist) { SpotifyMapper.getArtistThumbnail(artist) }
-
-    SpotifyMenuHeader(
-        title = artist.name,
-        subtitle = null,
-        thumbnailUrl = thumbnailUrl,
-        placeholderIconRes = R.drawable.artist,
-        isCircular = true,
-    )
-
-    Spacer(modifier = Modifier.height(12.dp))
-
-    LazyColumn(
-        contentPadding = spotifyMenuContentPadding(),
-    ) {
-        item {
-            Spacer(modifier = Modifier.height(8.dp))
-        }
-
-        item {
-            NewActionGrid(
-                actions = buildList {
-                    add(
-                        NewAction(
-                            icon = { MenuActionIcon(R.drawable.artist) },
-                            text = stringResource(R.string.view_artist),
-                            onClick = {
-                                onDismiss()
-                                onOpen()
-                            },
-                        ),
-                    )
-                    if (artist.id.isNotBlank()) {
-                        add(
-                            NewAction(
-                                icon = { MenuActionIcon(R.drawable.ic_share) },
-                                text = stringResource(R.string.share),
-                                onClick = {
-                                    onDismiss()
-                                    shareUrl(context, "https://open.spotify.com/artist/${artist.id}")
-                                },
-                            ),
+            TrackMenuStep.ADD_TO_PLAYLIST -> {
+                UnifiedAddToPlaylistSheetContent(
+                    showBackButton = true,
+                    onBack = { step = TrackMenuStep.MAIN },
+                    allowSyncing = true,
+                    onGetSong = {
+                        listOfNotNull(
+                            track.toPlaceholderMetadata()?.also { database.insert(it) }?.id,
                         )
-                    }
-                },
-            )
-        }
-    }
-}
-
-@Composable
-private fun SpotifyMenuHeader(
-    title: String,
-    subtitle: String?,
-    thumbnailUrl: String?,
-    placeholderIconRes: Int,
-    isCircular: Boolean = false,
-    trailingContent: @Composable () -> Unit = {},
-) {
-    Surface(
-        shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        ListItem(
-            title = title,
-            subtitle = subtitle,
-            thumbnailContent = {
-                ItemThumbnail(
-                    thumbnailUrl = thumbnailUrl?.resize(200, 200),
-                    isActive = false,
-                    isPlaying = false,
-                    shape = if (isCircular) CircleShape else RoundedCornerShape(ThumbnailCornerRadius),
-                    placeholderIconRes = placeholderIconRes,
-                    modifier = Modifier.size(ListThumbnailSize),
+                    },
+                    spotifyTrackIdsOverride = listOfNotNull(track.id.takeIf { it.isNotBlank() }),
+                    onDismiss = onDismiss,
+                    onAddComplete = { songCount, playlistNames ->
+                        val message =
+                            when {
+                                songCount == 1 && playlistNames.size == 1 ->
+                                    context.getString(R.string.added_to_playlist, playlistNames.first())
+                                songCount > 1 && playlistNames.size == 1 ->
+                                    context.getString(R.string.added_n_songs_to_playlist, songCount, playlistNames.first())
+                                songCount == 1 ->
+                                    context.getString(R.string.added_to_n_playlists, playlistNames.size)
+                                else ->
+                                    context.getString(R.string.added_n_songs_to_n_playlists, songCount, playlistNames.size)
+                            }
+                        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                    },
                 )
-            },
-            trailingContent = { trailingContent() },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 4.dp),
-        )
+            }
+        }
     }
-}
-
-@Composable
-private fun MenuActionIcon(resId: Int) {
-    Icon(
-        painter = painterResource(resId),
-        contentDescription = null,
-        modifier = Modifier.size(28.dp),
-        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-}
-
-@Composable
-private fun spotifyMenuContentPadding(): PaddingValues =
-    PaddingValues(
-        start = 0.dp,
-        top = 0.dp,
-        end = 0.dp,
-        bottom = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding(),
-    )
-
-private fun shareUrl(context: Context, url: String) {
-    val intent = Intent().apply {
-        action = Intent.ACTION_SEND
-        type = "text/plain"
-        putExtra(Intent.EXTRA_TEXT, url)
-    }
-    context.startActivity(Intent.createChooser(intent, null))
 }

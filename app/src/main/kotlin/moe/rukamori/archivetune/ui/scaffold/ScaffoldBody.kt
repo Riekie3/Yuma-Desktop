@@ -1,3 +1,7 @@
+/*
+ * YumaPlayer (2026) | Original work by MuwMix / GPL-3.0 License
+ */
+
 package moe.rukamori.archivetune.ui.scaffold
 
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,6 +15,7 @@ import moe.rukamori.archivetune.constants.UpdateChannel
 import moe.rukamori.archivetune.ui.component.LocalMenuState
 import moe.rukamori.archivetune.ui.component.sheet.yumaSheetBackdropRecession
 import moe.rukamori.archivetune.ui.navigation.NavigationHost
+import moe.rukamori.archivetune.ui.screens.recap.RecapTransitionState
 
 @Composable
 internal fun ScaffoldBody(
@@ -42,7 +47,8 @@ internal fun ScaffoldBody(
                 progressProvider = {
                     val playerProgress = if (disableAnimations) 0f else playerExpansionFraction().coerceIn(0f, 1f)
                     val menuProgress = if (disableAnimations) 0f else menuState.progressProvider().coerceIn(0f, 1f)
-                    maxOf(playerProgress, menuProgress)
+                    val recapProgress = if (disableAnimations) 0f else RecapTransitionState.backdropProgress.coerceIn(0f, 1f)
+                    maxOf(playerProgress, menuProgress, recapProgress)
                 },
                 alphaProvider = {
                     val playerProgress = if (disableAnimations) 0f else playerExpansionFraction().coerceIn(0f, 1f)

@@ -1,4 +1,8 @@
 /*
+ * YumaPlayer (2026) | Original work by MuwMix / GPL-3.0 License
+ */
+
+/*
  * Copyright (C) 2026 MuwMix <https://github.com/MuwMix> (YumaPlayer)
  *
  * This program is free software: you can redistribute it and/or modify
@@ -50,10 +54,11 @@ internal fun MusicService.prepareSecondaryCrossfadePlayer(
 
 internal fun MusicService.createSecondaryCrossfadePlayer(): ExoPlayer {
     val djFilter = DjFilterAudioProcessor()
+    val inspector = createDeckStreamInspector()
     return ExoPlayer
-        .Builder(this)
+        .Builder(applicationContext)
         .setMediaSourceFactory(createMediaSourceFactory())
-        .setRenderersFactory(createRenderersFactory(djFilter))
+        .setRenderersFactory(createRenderersFactory(djFilter, streamInspector = inspector))
         .setLoadControl(createCrossfadeLoadControl())
         .setTrackSelector(DefaultTrackSelector(this, SafeTrackSelectionFactory()))
         .setHandleAudioBecomingNoisy(false)
@@ -63,6 +68,7 @@ internal fun MusicService.createSecondaryCrossfadePlayer(): ExoPlayer {
         .setSeekForwardIncrementMs(5000)
         .build()
         .apply {
+            registerStreamInspector(this, inspector)
             djFilterByPlayer[this] = djFilter
             addListener(secondaryCrossfadeListener)
             setOffloadEnabled(false)

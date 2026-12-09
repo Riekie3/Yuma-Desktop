@@ -17,8 +17,13 @@ internal fun AccountDialogsHost(
 ) {
     AccountSpotifyLoginSheet(
         show = state.showSpotifyLogin,
+        spotifyState = state.spotifyState,
         onDismiss = actions.onDismissSpotifyLogin,
-        onCookiesCaptured = actions.onCookiesCaptured,
+        onLoginWithEmail = actions.onSpotifyEmailLogin,
+        onLoginWithPassword = actions.onSpotifyPasswordLogin,
+        onLoginWithGoogle = actions.onSpotifyGoogleLogin,
+        onSubmitOtpCode = actions.onSpotifyOtpSubmit,
+        onCancelLogin = actions.onSpotifyCancelLogin,
     )
 
     if (state.showSpotifyOptionsDialog) {

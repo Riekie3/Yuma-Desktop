@@ -32,7 +32,6 @@ import moe.rukamori.archivetune.ui.screens.settings.account.session.rememberAcco
 import moe.rukamori.archivetune.ui.state.UpdateState
 import moe.rukamori.archivetune.ui.theme.TestThemeWrapper
 import moe.rukamori.archivetune.ui.theme.ThemePreviews
-import moe.rukamori.archivetune.ui.utils.appBarScrollBehavior
 import moe.rukamori.archivetune.ui.utils.backToMain
 import moe.rukamori.archivetune.utils.Updater
 import moe.rukamori.archivetune.home.HomeViewModel
@@ -44,7 +43,6 @@ fun AccountSettings(
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
-    val scrollBehavior = appBarScrollBehavior()
 
     val accountLabel = stringResource(R.string.account)
     val loginLabel = stringResource(R.string.login)
@@ -161,6 +159,7 @@ fun AccountSettings(
             },
             onSpotifySyncLikesChange = session.onSpotifySyncLikesChange,
             onHideYtmLikedSongsChange = session.onHideYtmLikedSongsChange,
+            onNavigateSpotifyTransfer = { navController.navigate("settings/spotify/transfer") },
             onNavigateIntegration = { navController.navigate("settings/integration") },
             onNavigateMusicTogether = { navController.navigate("settings/music_together") },
             onNavigateHiddenPlaylists = { navController.navigate("settings/hidden_playlists") },
@@ -171,7 +170,6 @@ fun AccountSettings(
     AccountSettingsContent(
         state = uiState,
         actions = uiActions,
-        scrollBehavior = scrollBehavior,
     )
 
     AccountDialogsHost(

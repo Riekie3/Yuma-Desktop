@@ -1,3 +1,7 @@
+/*
+ * YumaPlayer (2026) | Original work by MuwMix / GPL-3.0 License
+ */
+
 package moe.rukamori.archivetune.spotify
 
 import androidx.lifecycle.ViewModel
@@ -21,7 +25,6 @@ import moe.rukamori.archivetune.innertube.models.ArtistItem
 import moe.rukamori.archivetune.models.SpotifyRecentItem
 import moe.rukamori.archivetune.spotify.models.SpotifyArtist
 import moe.rukamori.archivetune.spotify.models.SpotifyHomeFeedItem
-import moe.rukamori.archivetune.spotify.models.SpotifyTrack
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -80,7 +83,18 @@ class SpotifyHomeViewModel @Inject constructor(
             }
 
             val cachedData = profileCache.restoreFromDataStore()
-            val hasCachedData = cachedData.recentItems.isNotEmpty() || cachedData.topTracks.isNotEmpty() || cachedData.frequentArtists.isNotEmpty()
+            val hasCachedData =
+                cachedData.recentItems.isNotEmpty() ||
+                    cachedData.topTracks.isNotEmpty() ||
+                    cachedData.frequentArtists.isNotEmpty()
+            Timber.tag(SYNC_TAG).d(
+                "home_load force=%b cache=%s recentItems=%d topTracks=%d artists=%d",
+                force,
+                if (hasCachedData) "hit" else "miss",
+                cachedData.recentItems.size,
+                cachedData.topTracks.size,
+                cachedData.frequentArtists.size,
+            )
 
             if (hasCachedData) {
                 if (_screenState.value !is SpotifyHomeScreenState.Success) {
@@ -97,7 +111,7 @@ class SpotifyHomeViewModel @Inject constructor(
                     _screenState.update {
                         SpotifyHomeScreenState.Success(
                             sections = cachedSections,
-                            recentItems = cachedData.recentItems,
+                            recentItems = cachedData.recentItems.take(MAX_RECENT_ITEMS),
                             frequentArtists = cachedData.frequentArtists,
                         )
                     }
@@ -108,55 +122,27 @@ class SpotifyHomeViewModel @Inject constructor(
 
             try {
                 val session = repository.restoreSession()
+                Timber.tag(SYNC_TAG).d(
+                    "home_session authenticated=%b requiresRelogin=%b",
+                    session.isAuthenticated,
+                    session.requiresRelogin,
+                )
                 if (!session.isAuthenticated) {
                     _screenState.update { SpotifyHomeScreenState.Error(R.string.spotify_not_connected, notAuthenticated = true) }
                     return@launch
                 }
 
                 val sections = mutableListOf<SpotifyHomeSection>()
-                var frequentArtists = emptyList<SpotifyArtist>()
+                val frequentArtists = cachedData.frequentArtists
                 var recentItems = emptyList<SpotifyRecentItem>()
 
-                val recentlyPlayedDeferred = async { Spotify.recentlyPlayed(limit = 20) }
-                val topTracksDeferred = async { Spotify.topTracks(limit = 20) }
                 val newReleasesDeferred = async { Spotify.newReleases(limit = 20) }
                 val homeDeferred = async { Spotify.home(sectionItemsLimit = 10) }
-                val topArtistsDeferred = async { Spotify.topArtists(limit = 20) }
 
-                val recentlyPlayedResult = recentlyPlayedDeferred.await()
-                val topTracksResult = topTracksDeferred.await()
                 val newReleasesResult = newReleasesDeferred.await()
                 val homeResult = homeDeferred.await()
-                val topArtistsResult = topArtistsDeferred.await()
 
-                recentlyPlayedResult.onSuccess { recentlyPlayed ->
-                    val recentTracks = recentlyPlayed.items.map { it.track }.filter { it.name.isNotBlank() }
-                    if (recentTracks.isNotEmpty()) {
-                        sections.add(
-                            SpotifyHomeSection(
-                                title = "spotify_recently_played_tracks",
-                                type = SectionType.TRACKS,
-                                tracks = recentTracks,
-                            )
-                        )
-                    }
-                }
-
-                var topTracksList = emptyList<SpotifyTrack>()
-                topTracksResult.onSuccess { topTracks ->
-                    if (topTracks.items.isNotEmpty()) {
-                        topTracksList = topTracks.items
-                        sections.add(
-                            SpotifyHomeSection(
-                                title = "spotify_top_tracks",
-                                type = SectionType.TRACKS,
-                                tracks = topTracks.items
-                            )
-                        )
-                    }
-                }
-
-                if (topTracksList.isEmpty() && cachedData.topTracks.isNotEmpty()) {
+                if (cachedData.topTracks.isNotEmpty()) {
                     sections.add(
                         SpotifyHomeSection(
                             title = "spotify_top_tracks",
@@ -179,54 +165,60 @@ class SpotifyHomeViewModel @Inject constructor(
                     }
                 }
 
-                topArtistsResult.onSuccess { topArtists ->
-                    frequentArtists = topArtists.items
-                }
-                if (frequentArtists.isEmpty()) {
-                    frequentArtists = cachedData.frequentArtists
-                }
+                var convertedHomeSections = 0
+                homeResult
+                    .onSuccess { feed ->
+                        feed.sections.forEach { raw ->
+                            val isRecent = raw.isShortsOrRecent
 
-                homeResult.onSuccess { feed ->
-                    feed.sections.forEach { raw ->
-                        val isRecent = raw.isShortsOrRecent
-
-                        if (isRecent && recentItems.isEmpty()) {
-                            recentItems = raw.items.mapNotNull { item ->
-                                when (item) {
-                                    is SpotifyHomeFeedItem.Album -> SpotifyRecentItem.Album(
-                                        id = item.id,
-                                        title = item.name,
-                                        subtitle = item.artists.joinToString { it.name },
-                                        thumbnailUrl = item.imageUrl,
-                                        artists = item.artists
-                                    )
-                                    is SpotifyHomeFeedItem.Playlist -> SpotifyRecentItem.Playlist(
-                                        id = item.id,
-                                        title = item.name,
-                                        subtitle = item.ownerName.orEmpty(),
-                                        thumbnailUrl = item.imageUrl,
-                                        trackCount = item.totalCount
-                                    )
-                                    is SpotifyHomeFeedItem.Artist -> null
+                            if (isRecent && recentItems.isEmpty()) {
+                                recentItems = raw.items.mapNotNull { item ->
+                                    when (item) {
+                                        is SpotifyHomeFeedItem.Album -> SpotifyRecentItem.Album(
+                                            id = item.id,
+                                            title = item.name,
+                                            subtitle = item.artists.joinToString { it.name },
+                                            thumbnailUrl = item.imageUrl,
+                                            artists = item.artists
+                                        )
+                                        is SpotifyHomeFeedItem.Playlist -> SpotifyRecentItem.Playlist(
+                                            id = item.id,
+                                            title = item.name,
+                                            subtitle = item.ownerName.orEmpty(),
+                                            thumbnailUrl = item.imageUrl,
+                                            trackCount = item.totalCount
+                                        )
+                                        is SpotifyHomeFeedItem.Artist -> null
+                                    }
+                                }.take(MAX_RECENT_ITEMS)
+                            } else if (!isRecent) {
+                                val converted = convertHomeSection(raw)
+                                if (converted != null) {
+                                    sections.add(converted)
+                                    convertedHomeSections++
                                 }
                             }
-                        } else if (!isRecent) {
-                            val converted = convertHomeSection(raw)
-                            if (converted != null) {
-                                sections.add(converted)
-                            }
                         }
+                        Timber.tag(SYNC_TAG).d(
+                            "home_feed_ok feedSections=%d recentItems=%d converted=%d totalSections=%d",
+                            feed.sections.size,
+                            recentItems.size,
+                            convertedHomeSections,
+                            sections.size,
+                        )
                     }
-                }
+                    .onFailure { err ->
+                        Timber.tag(SYNC_TAG).e(err, "home_feed_failed error=%s message=%s", err::class.simpleName, err.message)
+                    }
 
                 if (recentItems.isEmpty()) {
-                    recentItems = cachedData.recentItems
+                    recentItems = cachedData.recentItems.take(MAX_RECENT_ITEMS)
                 }
 
-                if (recentItems.isNotEmpty() || topTracksList.isNotEmpty() || frequentArtists.isNotEmpty()) {
+                if (recentItems.isNotEmpty() || cachedData.topTracks.isNotEmpty() || frequentArtists.isNotEmpty()) {
                     profileCache.persistToDataStore(
                         recentItems = recentItems,
-                        topTracks = topTracksList.ifEmpty { cachedData.topTracks },
+                        topTracks = cachedData.topTracks,
                         frequentArtists = frequentArtists,
                     )
                 }
@@ -246,6 +238,7 @@ class SpotifyHomeViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                Timber.tag(SYNC_TAG).w(e, "home_load_failed error=%s message=%s", e::class.simpleName, e.message)
                 if (e is Spotify.SpotifyException && e.statusCode == 401) {
                     _screenState.update { SpotifyHomeScreenState.Error(R.string.spotify_not_connected, notAuthenticated = true) }
                 } else if (_screenState.value !is SpotifyHomeScreenState.Success) {
@@ -257,5 +250,10 @@ class SpotifyHomeViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    private companion object {
+        const val SYNC_TAG = "SpotifySync"
+        const val MAX_RECENT_ITEMS = 8
     }
 }

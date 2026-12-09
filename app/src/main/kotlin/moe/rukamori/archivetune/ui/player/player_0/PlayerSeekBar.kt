@@ -1,10 +1,12 @@
 package moe.rukamori.archivetune.ui.player.player_0
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -12,18 +14,20 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
-import moe.rukamori.archivetune.audiodsp.CrossfadeConstants
-import moe.rukamori.archivetune.audiodsp.TrackAnalysisResult
-import moe.rukamori.archivetune.audiodsp.TransitionPlanner
-import moe.rukamori.archivetune.playback.smart.TrackAnalyzer
+import moe.rukamori.archivetune.R
+import moe.rukamori.archivetune.playback.TransitionMarker
 import moe.rukamori.archivetune.ui.player.player_0.buttons.SleepTimerTopBadge
 import moe.rukamori.archivetune.ui.state.PlayerUiState
+import moe.rukamori.archivetune.ui.theme.LocalAccentFontFamily
 import moe.rukamori.archivetune.ui.theme.LocalArchiveTuneFontFamily
+import moe.rukamori.archivetune.ui.theme.yumaClickable
 import moe.rukamori.archivetune.utils.TimeUtils
 import kotlinx.coroutines.flow.StateFlow
 
@@ -35,23 +39,11 @@ internal object PlayerSeekBarDefaults {
     val HorizontalPadding = 16.dp
 }
 
-// The marker has to sit exactly where the ear hears the effect begin, so it comes from the same
-// planner the service uses rather than the raw mixOutTime, which the service is free to reject.
 internal fun resolveTransitionMarkerMs(
-    analysis: TrackAnalysisResult?,
+    marker: TransitionMarker?,
+    currentTrackId: String,
     durationMs: Long,
-    currentPositionMs: Long,
-): Long? {
-    if (analysis == null || durationMs <= 0L) return null
-    val plan = TransitionPlanner.planSmartTransition(
-        outgoingAnalysis = analysis,
-        incomingAnalysis = null,
-        currentDurationMs = durationMs,
-        aggressiveness = CrossfadeConstants.Aggressiveness.STANDARD.name.lowercase(),
-        currentPositionMs = currentPositionMs,
-    )
-    return plan.triggerAtMs?.takeIf { it in 1L until durationMs }
-}
+): Long? = marker?.takeIf { it.mediaId == currentTrackId && it.positionMs in 1L until durationMs }?.positionMs
 
 @Composable
 fun PlayerSeekBar(
@@ -69,26 +61,18 @@ fun PlayerSeekBar(
     isVisible: Boolean = true,
     enabled: Boolean = true,
     codecFractionProvider: () -> Float = { 0f },
-    trackAnalysis: TrackAnalysisResult? = state.trackAnalysis,
+    onBadgeClick: () -> Unit = {},
 ) {
     var progressMs by remember { mutableLongStateOf(playbackProgress.value) }
     var sliderPosition by remember { mutableFloatStateOf(0f) }
     var isDragging by remember { mutableStateOf(false) }
     var localSeekTarget by remember { mutableStateOf<Float?>(null) }
-    var dynamicAnalysis by remember(state.trackUrl) {
-        mutableStateOf(
-            trackAnalysis
-                ?: state.trackAnalysis
-                ?: TrackAnalyzer.getCached(state.trackUrl)
-        )
-    }
 
     LaunchedEffect(state.trackUrl) {
         progressMs = 0L
         sliderPosition = 0f
         localSeekTarget = null
         isDragging = false
-        dynamicAnalysis = trackAnalysis ?: state.trackAnalysis ?: TrackAnalyzer.getCached(state.trackUrl)
     }
 
     LaunchedEffect(isVisible, playbackProgress, state.trackUrl) {
@@ -97,12 +81,6 @@ fun PlayerSeekBar(
         playbackProgress.collect { current ->
             if (!isDragging && progressMs != current) {
                 progressMs = current
-            }
-            if (dynamicAnalysis == null && state.trackUrl.isNotEmpty()) {
-                val cached = TrackAnalyzer.getCached(state.trackUrl)
-                if (cached != null) {
-                    dynamicAnalysis = cached
-                }
             }
         }
     }
@@ -129,17 +107,7 @@ fun PlayerSeekBar(
         else -> progressMs.toFloat()
     }
 
-    val markerAnalysis =
-        trackAnalysis
-            ?: state.trackAnalysis
-            ?: dynamicAnalysis
-    val markerMs = remember(markerAnalysis, durationMs) {
-        resolveTransitionMarkerMs(
-            analysis = markerAnalysis,
-            durationMs = durationMs,
-            currentPositionMs = 0L,
-        )
-    }
+    val markerMs = resolveTransitionMarkerMs(state.transitionMarker, state.trackUrl, durationMs)
 
     val shouldSnap = isDragging || baseProgress <= 500f
     val animatedProgress by animateFloatAsState(
@@ -177,6 +145,7 @@ fun PlayerSeekBar(
             },
             accentColor = animatedAccentColor,
             progressFractionProvider = progressFractionProvider,
+            trackKey = state.trackUrl,
             markerMs = markerMs,
             durationMs = durationMs,
             maxRange = maxRange,
@@ -221,7 +190,7 @@ fun PlayerSeekBar(
             Text(
                 text = currentSecText,
                 color = Color(0x80FFFFFF),
-                fontFamily = LocalArchiveTuneFontFamily.current,
+                fontFamily = LocalAccentFontFamily.current,
                 fontSize = 12.sp,
                 modifier = Modifier.align(Alignment.CenterStart)
             )
@@ -235,20 +204,55 @@ fun PlayerSeekBar(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        val isBadgeVisible = state.isMixing || (showCodecInfo && codecInfo.isNotEmpty())
                         AnimatedVisibility(
-                            visible = showCodecInfo && codecInfo.isNotEmpty(),
+                            visible = isBadgeVisible,
                             enter = fadeIn(tween(300)),
                             exit = fadeOut(tween(300))
                         ) {
-                            Text(
-                                text = codecInfo,
-                                color = Color(0x80FFFFFF),
-                                fontFamily = LocalArchiveTuneFontFamily.current,
-                                fontSize = 10.sp,
+                            Box(
                                 modifier = Modifier
+                                    .yumaClickable(enabled = enabled, onClick = onBadgeClick)
+                                    .clip(CircleShape)
                                     .background(Color(0x1AFFFFFF), CircleShape)
-                                    .padding(horizontal = 8.dp, vertical = 2.dp)
-                            )
+                                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                AnimatedContent(
+                                    targetState = state.isMixing || !showCodecInfo || codecInfo.isEmpty(),
+                                    transitionSpec = {
+                                        fadeIn(tween(240)) togetherWith fadeOut(tween(240))
+                                    },
+                                    label = "QualityBadgeContent"
+                                ) { mixing ->
+                                    if (mixing) {
+                                        val pulseTransition = rememberInfiniteTransition(label = "MixingPulse")
+                                        val pulseAlpha by pulseTransition.animateFloat(
+                                            initialValue = 0.45f,
+                                            targetValue = 1.0f,
+                                            animationSpec = infiniteRepeatable(
+                                                animation = tween(durationMillis = 700, easing = FastOutSlowInEasing),
+                                                repeatMode = RepeatMode.Reverse
+                                            ),
+                                            label = "MixingAlpha"
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.mixing),
+                                            color = Color(0xCCFFFFFF),
+                                            fontFamily = LocalAccentFontFamily.current,
+                                            fontSize = 10.sp,
+                                            modifier = Modifier.graphicsLayer { alpha = pulseAlpha }
+                                        )
+                                    } else {
+                                        Text(
+                                            text = codecInfo,
+                                            color = Color(0x80FFFFFF),
+                                            fontFamily = LocalAccentFontFamily.current,
+                                            fontSize = 10.sp
+                                        )
+                                    }
+                                }
+                            }
                         }
 
                         AnimatedVisibility(
@@ -268,7 +272,7 @@ fun PlayerSeekBar(
             Text(
                 text = durationSecText,
                 color = Color(0x80FFFFFF),
-                fontFamily = LocalArchiveTuneFontFamily.current,
+                fontFamily = LocalAccentFontFamily.current,
                 fontSize = 12.sp,
                 modifier = Modifier.align(Alignment.CenterEnd)
             )

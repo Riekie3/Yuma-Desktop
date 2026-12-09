@@ -95,7 +95,7 @@ fun SpotifyLikedSongsScreen(
     val error by viewModel.error.collectAsStateWithLifecycle()
     val total by viewModel.total.collectAsStateWithLifecycle()
     val spotifyState by spotifyAccountViewModel.uiState.collectAsStateWithLifecycle()
-    var showSpotifyLogin by remember { mutableStateOf(false) }
+    var showSpotifyLogin by rememberSaveable { mutableStateOf(false) }
 
     val playerConnection = LocalPlayerConnection.current
     val database = playerConnection?.service?.database
@@ -221,12 +221,14 @@ fun SpotifyLikedSongsScreen(
 
     if (showSpotifyLogin) {
         SpotifyLoginSheet(
+            uiState = spotifyState,
+            onLoginWithEmail = spotifyAccountViewModel::loginWithEmail,
+            onLoginWithPassword = spotifyAccountViewModel::loginWithPassword,
+            onSubmitOtpCode = spotifyAccountViewModel::submitOtpCode,
+            onCancelLogin = spotifyAccountViewModel::cancelLogin,
             onDismiss = { showSpotifyLogin = false },
-            onCookiesCaptured = { spDc, spKey ->
-                spotifyAccountViewModel.connectWithCookies(spDc = spDc, spKey = spKey)
-                showSpotifyLogin = false
-                viewModel.refresh()
-            },
+            onLoginWithGoogle = spotifyAccountViewModel::loginWithGoogle,
+            onConnected = { viewModel.refresh() },
         )
     }
 

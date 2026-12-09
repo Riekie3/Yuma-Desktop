@@ -1014,3 +1014,16 @@ Test: `desktop/app/src/test/kotlin/app/yumadesktop/download/DownloadSpikeNetwork
 **Rule for later checks:** a "real app" picture must come from the window itself (`SkiaLayer.screenshot()`), not from a page drawn off-screen with its own set of parts.
 
 **Signed-in runs:** the smoke download now logs `signed in:`, so the log shows whether a run was signed in.
+
+## Upstream merge of 2026-12-10 (Android v1.2.0-RC.4, 139 commits since 525b6cf5)
+
+**Taken:** everything in `core/`, `core/innertube/` (YouTube Music song-search filter and client version, top-result card, `isComplete` flag on paged answers), `lyrics/*` (word-synced first, Portato folded into Better Lyrics) and the Android-only folders (not built by the desktop).
+
+**Not taken: `spotifycore/` and `canvas/` stay as they were before the merge.** Upstream replaced the cookie-based Spotify token (`SpotifyAuth.fetchAccessToken`) with its own "Login5" sign-in, and every read the desktop uses (`me`, playlists, liked songs, playlist songs) now goes through Spotify's private phone-app backend with the Android app's identity. Our sign-in (browser, `sp_dc` cookie) cannot feed that, so taking it would have broken Spotify in the desktop. Taking Login5 means the desktop posing as Spotify's Android app, with a Spotify account sign-in of its own, which was not asked for. **Owner decision pending.** On the next `git merge upstream/main`, run `git checkout HEAD -- spotifycore canvas` and remove files the merge added there (`git diff --cached --name-only --diff-filter=A HEAD -- spotifycore canvas | xargs git rm -f --`), until that decision is made.
+
+**Our own upstream edit dropped:** the fixed browser name in `SpotifyGqlExecutor.kt` (task 4.6) conflicted. Upstream has removed its random browser name by itself, so its version was taken (rule 3 stays met). This file is moot while `spotifycore/` is held back.
+
+**Desktop code changed:** the "Better Lyrics Portato" source is gone (upstream removed `getPortatoLyrics`; Better Lyrics now asks the same place). A saved order that still lists it is read fine, as unknown names are skipped.
+
+**Done check:** `gradlew build` passes with 530 tests; live run: a search for "Adele Hello" lists Hello / Adele first, and its lyrics load (49 lines). Workflows: no new upstream workflow appeared (all six upstream ones are still disabled).
+

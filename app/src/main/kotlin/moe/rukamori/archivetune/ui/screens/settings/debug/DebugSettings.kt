@@ -48,13 +48,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -64,14 +59,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import moe.rukamori.archivetune.ui.component.GlassDefaults
+import moe.rukamori.archivetune.ui.component.YumaChip
+import moe.rukamori.archivetune.ui.component.YumaDropdownMenu
+import moe.rukamori.archivetune.ui.component.YumaDropdownMenuItem
 import moe.rukamori.archivetune.ui.screens.settings.components.YumaSettingsScaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -154,12 +147,6 @@ fun DebugSettings(navController: NavController) {
             defaultValue = false,
         )
 
-    val (showCodecOnPlayer, onShowCodecOnPlayerChange) =
-        rememberPreference(
-            key = booleanPreferencesKey("show_codec_on_player"),
-            defaultValue = false,
-        )
-
     val playerConnection = LocalPlayerConnection.current
 
     YumaSettingsScaffold(
@@ -194,16 +181,6 @@ fun DebugSettings(navController: NavController) {
                         onCheckedChange = onShowNerdStatsChange,
                     )
                 }
-
-                item {
-                    SwitchPreference(
-                        title = { Text(stringResource(R.string.display_codec_on_player)) },
-                        description = stringResource(R.string.description_display_codec_on_player),
-                        icon = { Icon(painterResource(R.drawable.graphic_eq), null) },
-                        checked = showCodecOnPlayer,
-                        onCheckedChange = onShowCodecOnPlayerChange,
-                    )
-                }
             }
 
             AnimatedVisibility(
@@ -212,10 +189,10 @@ fun DebugSettings(navController: NavController) {
                 exit = shrinkVertically() + fadeOut(),
             ) {
                 Column(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.padding(horizontal = SettingsDimensions.SpaceL),
+                    verticalArrangement = Arrangement.spacedBy(SettingsDimensions.SpaceL),
                 ) {
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(SettingsDimensions.SpaceS))
                     DiscordDebugSection()
                 }
             }
@@ -226,18 +203,23 @@ fun DebugSettings(navController: NavController) {
                 exit = shrinkVertically() + fadeOut(),
             ) {
                 Column(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.padding(horizontal = SettingsDimensions.SpaceL),
+                    verticalArrangement = Arrangement.spacedBy(SettingsDimensions.SpaceL),
                 ) {
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(SettingsDimensions.SpaceS))
                     NerdStatsSection(playerConnection = playerConnection)
                 }
             }
 
+            Column(
+                modifier = Modifier.padding(horizontal = SettingsDimensions.SpaceL),
+            ) {
+                Spacer(modifier = Modifier.height(SettingsDimensions.SpaceS))
+                LogViewerPanel()
+            }
+
             Spacer(modifier = Modifier.height(SettingsDimensions.ScreenBottomPadding))
         }
-
-        LogViewerPanel()
     }
 
 @Composable
@@ -251,7 +233,7 @@ private fun DiscordDebugSection() {
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(SettingsDimensions.RadiusXL),
         colors =
             CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -263,7 +245,7 @@ private fun DiscordDebugSection() {
                 Modifier
                     .fillMaxWidth()
                     .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(SettingsDimensions.SpaceL),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -323,7 +305,7 @@ private fun DiscordDebugSection() {
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(SettingsDimensions.RadiusM),
                     color =
                         if (isRunning) {
                             Color(0xFF43B581).copy(alpha = 0.2f)
@@ -332,7 +314,7 @@ private fun DiscordDebugSection() {
                         },
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = SettingsDimensions.SpaceM, vertical = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -425,7 +407,7 @@ private fun LogViewerPanel() {
     val clipboard = LocalClipboardManager.current
     val exportInProgress = remember { AtomicBoolean(false) }
 
-    var filterMode by remember { mutableStateOf(0) }
+    var filterMode by remember { mutableStateOf(1) }
     var selectedLevels by remember {
         mutableStateOf(setOf(Log.INFO, Log.WARN, Log.ERROR))
     }
@@ -510,7 +492,7 @@ private fun LogViewerPanel() {
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(SettingsDimensions.RadiusXL),
         colors =
             CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -521,8 +503,8 @@ private fun LogViewerPanel() {
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(SettingsDimensions.SpaceL),
+            verticalArrangement = Arrangement.spacedBy(SettingsDimensions.SpaceM),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -530,7 +512,7 @@ private fun LogViewerPanel() {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(SettingsDimensions.SpaceS),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
@@ -544,7 +526,7 @@ private fun LogViewerPanel() {
                         fontWeight = FontWeight.SemiBold,
                     )
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(SettingsDimensions.RadiusS),
                         color = MaterialTheme.colorScheme.primaryContainer,
                     ) {
                         Text(
@@ -552,7 +534,7 @@ private fun LogViewerPanel() {
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                            modifier = Modifier.padding(horizontal = SettingsDimensions.SpaceS, vertical = 2.dp),
                         )
                     }
                 }
@@ -567,7 +549,7 @@ private fun LogViewerPanel() {
                         )
                     }
 
-                    DropdownMenu(
+                    YumaDropdownMenu(
                         expanded = levelsMenuExpanded,
                         onDismissRequest = { levelsMenuExpanded = false },
                     ) {
@@ -636,53 +618,37 @@ private fun LogViewerPanel() {
                                     }
                             },
                         )
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                        DropdownMenuItem(
+                        Spacer(modifier = Modifier.height(4.dp))
+                        YumaDropdownMenuItem(
+                            text = stringResource(R.string.reset_to_default_levels),
+                            selected = false,
                             onClick = {
                                 selectedLevels = setOf(Log.INFO, Log.WARN, Log.ERROR)
                                 levelsMenuExpanded = false
-                            },
-                            text = {
-                                Text(
-                                    text = stringResource(R.string.reset_to_default_levels),
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    painter = painterResource(R.drawable.restore),
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                )
                             },
                         )
                     }
                 }
             }
 
-            SingleChoiceSegmentedButtonRow(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                SegmentedButton(
+                YumaChip(
+                    label = stringResource(R.string.filter_discord_only),
                     selected = filterMode == 0,
                     onClick = { filterMode = 0 },
-                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                    icon = { },
-                ) {
-                    Text(stringResource(R.string.filter_discord_only))
-                }
-                SegmentedButton(
+                )
+                YumaChip(
+                    label = stringResource(R.string.filter_all_logs),
                     selected = filterMode == 1,
                     onClick = { filterMode = 1 },
-                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                    icon = { },
-                ) {
-                    Text(stringResource(R.string.filter_all_logs))
-                }
+                )
             }
 
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(SettingsDimensions.RadiusL),
                 color = MaterialTheme.colorScheme.surfaceContainerHighest,
                 modifier =
                     Modifier
@@ -699,7 +665,7 @@ private fun LogViewerPanel() {
                                 .fillMaxWidth()
                                 .nestedScroll(logUserScrollConnection)
                                 .nestedScroll(rememberNestedScrollInteropConnection())
-                                .padding(8.dp),
+                                .padding(SettingsDimensions.SpaceS),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         itemsIndexed(
@@ -719,34 +685,31 @@ private fun LogViewerPanel() {
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                FilledTonalButton(
+                YumaChip(
+                    label = stringResource(R.string.clear),
+                    selected = false,
                     onClick = {
+                        if (filtered.isEmpty()) return@YumaChip
                         GlobalLog.clear()
                         clearTimestamp = System.currentTimeMillis()
                     },
-                    enabled = filtered.isNotEmpty(),
+                    leadingIcon = {
+                        Icon(
+                            painter = painterResource(R.drawable.clear_all),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
                     modifier = Modifier.weight(1f),
-                    shapes =
-                        ButtonDefaults.shapes(
-                            shape = ButtonGroupDefaults.connectedLeadingButtonShape,
-                            pressedShape = ButtonGroupDefaults.connectedLeadingButtonPressShape,
-                        ),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.clear_all),
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.clear))
-                }
+                )
 
-                FilledTonalButton(
+                YumaChip(
+                    label = stringResource(R.string.share),
+                    selected = false,
                     onClick = {
-                        if (filtered.isEmpty()) return@FilledTonalButton
+                        if (filtered.isEmpty()) return@YumaChip
                         val sb = StringBuilder()
                         filtered.forEach { sb.appendLine(GlobalLog.format(it)) }
                         val send =
@@ -756,28 +719,22 @@ private fun LogViewerPanel() {
                             }
                         context.startActivity(Intent.createChooser(send, context.getString(R.string.share_logs)))
                     },
-                    enabled = filtered.isNotEmpty(),
+                    leadingIcon = {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_share),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
                     modifier = Modifier.weight(1f),
-                    shapes =
-                        ButtonDefaults.shapes(
-                            shape = MaterialTheme.shapes.small,
-                            pressedShape = ButtonGroupDefaults.connectedMiddleButtonPressShape,
-                        ),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_share),
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.share))
-                }
+                )
 
-                FilledTonalButton(
+                YumaChip(
+                    label = stringResource(R.string.export),
+                    selected = filtered.isNotEmpty(),
                     onClick = {
                         if (filtered.isEmpty() || !exportInProgress.compareAndSet(false, true)) {
-                            return@FilledTonalButton
+                            return@YumaChip
                         }
                         coroutineScope.launch {
                             try {
@@ -795,23 +752,15 @@ private fun LogViewerPanel() {
                             }
                         }
                     },
-                    enabled = filtered.isNotEmpty(),
+                    leadingIcon = {
+                        Icon(
+                            painter = painterResource(R.drawable.download),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
                     modifier = Modifier.weight(1f),
-                    shapes =
-                        ButtonDefaults.shapes(
-                            shape = ButtonGroupDefaults.connectedTrailingButtonShape,
-                            pressedShape = ButtonGroupDefaults.connectedTrailingButtonPressShape,
-                        ),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.download),
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.export))
-                }
+                )
             }
         }
     }
@@ -867,31 +816,10 @@ private fun LogLevelMenuItem(
     selectedLevels: Set<Int>,
     onToggle: (Int) -> Unit,
 ) {
-    val cbStrokeWidthPx = with(LocalDensity.current) { floor(CheckboxDefaults.StrokeWidth.toPx()) }
-    val cbCheckmarkStroke =
-        remember(cbStrokeWidthPx) {
-            Stroke(width = cbStrokeWidthPx, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        }
-    val cbOutlineStroke = remember(cbStrokeWidthPx) { Stroke(width = cbStrokeWidthPx) }
-    DropdownMenuItem(
+    YumaDropdownMenuItem(
+        text = label,
+        selected = selectedLevels.contains(level),
         onClick = { onToggle(level) },
-        text = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Checkbox(
-                    checked = selectedLevels.contains(level),
-                    onCheckedChange = { onToggle(level) },
-                    checkmarkStroke = cbCheckmarkStroke,
-                    outlineStroke = cbOutlineStroke,
-                )
-                Text(label)
-            }
-        },
-        leadingIcon = {
-            LogLevelBadge(level = level, compact = true)
-        },
     )
 }
 
@@ -913,7 +841,7 @@ private fun EmptyLogPlaceholder() {
             verticalArrangement = Arrangement.Center,
         ) {
             Image(
-                painter = painterResource(R.drawable.anime_blank),
+                painter = painterResource(R.drawable.yuma_shrug),
                 contentDescription = null,
                 modifier = Modifier.size(120.dp),
             )
@@ -926,7 +854,7 @@ private fun EmptyLogPlaceholder() {
             Text(
                 text = stringResource(R.string.logs_empty_message),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = SettingsDimensions.AlphaMedium),
                 textAlign = TextAlign.Center,
             )
         }
@@ -951,7 +879,7 @@ private fun LogEntryItem(
         }
 
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(SettingsDimensions.RadiusM),
         color = levelColor.copy(alpha = 0.08f),
         modifier =
             Modifier
@@ -967,7 +895,7 @@ private fun LogEntryItem(
                 ),
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier.padding(SettingsDimensions.SpaceM),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(
@@ -1072,7 +1000,7 @@ private fun NerdStatsSection(playerConnection: moe.rukamori.archivetune.playback
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(SettingsDimensions.RadiusXL),
         colors =
             CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -1084,7 +1012,7 @@ private fun NerdStatsSection(playerConnection: moe.rukamori.archivetune.playback
                 Modifier
                     .fillMaxWidth()
                     .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(SettingsDimensions.SpaceL),
         ) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -1179,13 +1107,13 @@ private fun NerdStatsSection(playerConnection: moe.rukamori.archivetune.playback
                     }
                 } else {
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(SettingsDimensions.RadiusM),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
-                            modifier = Modifier.padding(16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.padding(SettingsDimensions.SpaceL),
+                            horizontalArrangement = Arrangement.spacedBy(SettingsDimensions.SpaceM),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             LinearWavyProgressIndicator(
@@ -1234,7 +1162,7 @@ private fun NerdStatsSection(playerConnection: moe.rukamori.archivetune.playback
                             Modifier
                                 .fillMaxWidth()
                                 .height(8.dp)
-                                .clip(RoundedCornerShape(4.dp)),
+                                .clip(RoundedCornerShape(SettingsDimensions.SpaceXS)),
                         color =
                             when {
                                 bufferPercentage > 70 -> Color(0xFF43B581)
@@ -1284,13 +1212,13 @@ private fun NerdStatsSection(playerConnection: moe.rukamori.archivetune.playback
 
                 OutlinedCard(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(SettingsDimensions.RadiusM),
                 ) {
                     Row(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .padding(12.dp),
+                                .padding(SettingsDimensions.SpaceM),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -1320,7 +1248,7 @@ private fun NerdStatsSection(playerConnection: moe.rukamori.archivetune.playback
                 }
             } else {
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(SettingsDimensions.RadiusL),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -1330,7 +1258,7 @@ private fun NerdStatsSection(playerConnection: moe.rukamori.archivetune.playback
                                 .fillMaxWidth()
                                 .padding(32.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(SettingsDimensions.SpaceM),
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.music_note),
@@ -1338,7 +1266,7 @@ private fun NerdStatsSection(playerConnection: moe.rukamori.archivetune.playback
                             modifier =
                                 Modifier
                                     .size(48.dp)
-                                    .alpha(0.5f),
+                                    .alpha(SettingsDimensions.AlphaLow),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
@@ -1361,13 +1289,13 @@ private fun NerdStatCard(
     accentColor: Color,
 ) {
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(SettingsDimensions.RadiusM),
         color = accentColor.copy(alpha = 0.1f),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
-            modifier = Modifier.padding(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(SettingsDimensions.SpaceM),
+            horizontalArrangement = Arrangement.spacedBy(SettingsDimensions.SpaceM),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Surface(
@@ -1411,13 +1339,13 @@ private fun NerdStatChip(
     valueColor: Color = MaterialTheme.colorScheme.onSurface,
 ) {
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(SettingsDimensions.RadiusM),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = modifier,
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.padding(SettingsDimensions.SpaceM),
+            verticalArrangement = Arrangement.spacedBy(SettingsDimensions.SpaceXS),
         ) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),

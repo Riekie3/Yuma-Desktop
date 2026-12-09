@@ -104,7 +104,6 @@ val SponsorBlockApiUrlKey = stringPreferencesKey("sponsorBlockApiUrl")
 
 /** Lyrics (Phase 6): which places are asked, and in what order. */
 val EnableBetterLyricsKey = booleanPreferencesKey("enableBetterLyrics")
-val EnablePortatoLyricsKey = booleanPreferencesKey("enablePortatoLyrics")
 val EnableYouLyPlusLyricsKey = booleanPreferencesKey("enableYouLyPlusLyrics")
 val EnableLrcLibKey = booleanPreferencesKey("enableLrclib")
 val EnableKugouKey = booleanPreferencesKey("enableKugou")
@@ -133,7 +132,6 @@ val LyricsProviderOrderKey = stringPreferencesKey("lyricsProviderOrder")
 
 enum class PreferredLyricsProvider {
     BETTER_LYRICS,
-    PORTATO,
     YOULY_PLUS,
     LRCLIB,
     KUGOU,
@@ -144,7 +142,6 @@ enum class PreferredLyricsProvider {
 val DefaultLyricsProviderOrder =
     listOf(
         PreferredLyricsProvider.BETTER_LYRICS,
-        PreferredLyricsProvider.PORTATO,
         PreferredLyricsProvider.YOULY_PLUS,
         PreferredLyricsProvider.LRCLIB,
         PreferredLyricsProvider.KUGOU,

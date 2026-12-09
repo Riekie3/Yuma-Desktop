@@ -27,8 +27,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -48,6 +46,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import moe.rukamori.archivetune.ui.component.YumaDropdownMenu
+import moe.rukamori.archivetune.ui.component.YumaDropdownMenuItem
 import coil3.compose.AsyncImage
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.constants.ArtistFilter
@@ -79,7 +79,7 @@ fun SpotlightSection(
             modifier
                 .fillMaxWidth()
                 .height(IntrinsicSize.Max)
-                .padding(vertical = 4.dp),
+                .padding(vertical = SettingsDimensions.SpaceXS),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         // Left Card: Top Artist
@@ -104,7 +104,7 @@ fun SpotlightSection(
                         position = YumaSegmentPosition.Single,
                     )
                     .clip(RoundedCornerShape(SettingsDimensions.LibrarySheetRadius))
-                    .padding(16.dp),
+                    .padding(SettingsDimensions.SpaceL),
         ) {
             Column(
                 modifier = Modifier.fillMaxHeight(),
@@ -204,7 +204,7 @@ fun SpotlightSection(
                         position = YumaSegmentPosition.Single,
                     )
                     .clip(RoundedCornerShape(SettingsDimensions.LibrarySheetRadius))
-                    .padding(16.dp),
+                    .padding(SettingsDimensions.SpaceL),
         ) {
             Column(
                 modifier =
@@ -314,7 +314,7 @@ fun SortFilterBar(
                                 strokeWidth = SettingsDimensions.GlassBorderThickness,
                             )
                             .clip(CircleShape)
-                            .padding(horizontal = 14.dp),
+                            .padding(horizontal = SettingsDimensions.RowHorizontalPadding),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -331,7 +331,7 @@ fun SortFilterBar(
                     )
                 }
 
-                DropdownMenu(
+                YumaDropdownMenu(
                     expanded = showSortMenu,
                     onDismissRequest = { showSortMenu = false },
                 ) {
@@ -343,8 +343,9 @@ fun SortFilterBar(
                                 ArtistSortType.SONG_COUNT -> stringResource(R.string.tracks_count_label)
                                 ArtistSortType.PLAY_TIME -> stringResource(R.string.play_time)
                             }
-                        DropdownMenuItem(
-                            text = { Text(label) },
+                        YumaDropdownMenuItem(
+                            text = label,
+                            selected = sortType == type,
                             onClick = {
                                 onSortTypeChange(type)
                                 if (type == ArtistSortType.NAME) onSortDescendingChange(false)
@@ -399,7 +400,7 @@ fun SortFilterBar(
                         strokeWidth = SettingsDimensions.GlassBorderThickness,
                     )
                     .clip(CircleShape)
-                    .padding(horizontal = 12.dp),
+                    .padding(horizontal = SettingsDimensions.SpaceM),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -486,7 +487,7 @@ fun ArtistGridCard(
             modifier = Modifier.size(32.dp),
             colors =
                 IconButtonDefaults.iconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                    containerColor = MaterialTheme.colorScheme.primary.copy(alpha = SettingsDimensions.AlphaSubtle),
                     contentColor = MaterialTheme.colorScheme.primary,
                 ),
         ) {

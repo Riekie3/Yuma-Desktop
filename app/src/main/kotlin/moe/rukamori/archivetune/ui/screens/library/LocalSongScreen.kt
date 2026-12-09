@@ -12,15 +12,10 @@ import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,13 +30,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeFlexibleTopAppBar
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -51,13 +42,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -79,7 +67,9 @@ import moe.rukamori.archivetune.localmedia.SupportedLocalAudio
 import moe.rukamori.archivetune.playback.queues.ListQueue
 import moe.rukamori.archivetune.ui.component.LibraryEmptyState
 import moe.rukamori.archivetune.ui.component.LocalMenuState
-import moe.rukamori.archivetune.ui.component.SongListItem
+import moe.rukamori.archivetune.ui.component.YumaTrackRow
+import moe.rukamori.archivetune.ui.component.YumaCollapsingScaffold
+import moe.rukamori.archivetune.ui.component.rememberCollapseProgress
 import moe.rukamori.archivetune.ui.haptics.rememberYumaHaptics
 import moe.rukamori.archivetune.ui.menu.SongMenu
 import moe.rukamori.archivetune.ui.screens.library.local.LocalSongControlsCard
@@ -112,10 +102,9 @@ fun LocalSongScreen(
     val songs by viewModel.songs.collectAsState()
     val scanState by viewModel.scanState.collectAsState()
     val listState = rememberLazyListState()
-    val scanSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val collapseProgressState = rememberCollapseProgress(listState)
     var showScanSheet by rememberSaveable { mutableStateOf(false) }
     var isSearchActive by rememberSaveable { mutableStateOf(false) }
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var query by rememberSaveable { mutableStateOf("") }
     val (sortDescending, onSortDescendingChange) = rememberPreference(LocalSongsSortDescendingKey, true)
     val (sortTypeName, onSortTypeNameChange) = rememberPreference(LocalSongsSortTypeKey, LocalSongSortType.MODIFIED.name)
@@ -258,145 +247,95 @@ fun LocalSongScreen(
 
     val queueItems = remember(visibleSongs) { visibleSongs.map { it.toMediaItem() } }
 
-    if (showScanSheet) {
-        LocalSongScanSheet(
-            hasStoragePermission = hasStoragePermission,
-            scanState = scanState,
-            minimumDurationSeconds = minimumDurationSeconds,
-            onMinimumDurationSecondsChange = onMinimumDurationSecondsChange,
-            includedFolders = includedFolders,
-            onIncludedFoldersChange = onIncludedFoldersChange,
-            onAddIncludedFolder = { includedFolderPickerLauncher.launch(null) },
-            excludedFolders = excludedFolders,
-            onExcludedFoldersChange = onExcludedFoldersChange,
-            onAddExcludedFolder = { excludedFolderPickerLauncher.launch(null) },
-            sheetState = scanSheetState,
-            onDismiss = { showScanSheet = false },
-            onPrimaryAction = {
-                if (hasStoragePermission) {
-                    viewModel.scanDevice(scanConfig)
-                } else {
-                    permissionLauncher.launch(storagePermission)
-                }
-            },
-        )
-    }
-
-    Scaffold(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = Color.Transparent,
-        topBar = {
-            AnimatedContent(
-                targetState = isSearchActive,
-                transitionSpec = {
-                    fadeIn(spring(stiffness = Spring.StiffnessMediumLow)) togetherWith
-                        fadeOut(spring(stiffness = Spring.StiffnessMediumLow))
-                },
-                label = "localSongTopBar",
-            ) { searching ->
-                if (searching) {
-                    SearchBar(
-                        inputField = {
-                            SearchBarDefaults.InputField(
-                                query = query,
-                                onQueryChange = { query = it },
-                                onSearch = { isSearchActive = false },
-                                expanded = false,
-                                onExpandedChange = {},
-                                placeholder = {
-                                    Text(text = stringResource(R.string.search_library))
-                                },
-                                leadingIcon = {
-                                    IconButton(
-                                        onClick = {
-                                            query = ""
-                                            isSearchActive = false
-                                        },
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.arrow_back),
-                                            contentDescription = stringResource(R.string.back_button_desc),
-                                        )
-                                    }
-                                },
-                                trailingIcon =
-                                    if (query.isNotEmpty()) {
-                                        {
-                                            IconButton(onClick = { query = "" }) {
-                                                Icon(
-                                                    painter = painterResource(R.drawable.close),
-                                                    contentDescription = stringResource(R.string.close),
-                                                )
-                                            }
-                                        }
-                                    } else {
-                                        null
-                                    },
-                            )
-                        },
-                        expanded = false,
-                        onExpandedChange = {},
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp)
-                                .padding(top = 8.dp, bottom = 4.dp),
-                    ) {}
-                } else {
-                    LargeFlexibleTopAppBar(
-                        title = {
-                            Text(
-                                text = stringResource(R.string.local_history),
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        },
-                        navigationIcon = {
-                            IconButton(onClick = navController::navigateUp) {
-                                Icon(
-                                    painter = painterResource(R.drawable.arrow_back),
-                                    contentDescription = null,
-                                )
-                            }
-                        },
-                        actions = {
-                            IconButton(onClick = { isSearchActive = true }) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_search),
-                                    contentDescription = stringResource(R.string.search),
-                                )
-                            }
-                            IconButton(onClick = { showScanSheet = true }) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_settings),
-                                    contentDescription = stringResource(R.string.settings),
-                                )
-                            }
-                        },
-                        colors =
-                            TopAppBarDefaults.topAppBarColors(
-                                containerColor = Color.Transparent,
-                                scrolledContainerColor = Color.Transparent,
-                            ),
-                        scrollBehavior = scrollBehavior,
+    Box(modifier = Modifier.fillMaxSize()) {
+        YumaCollapsingScaffold(
+            title = stringResource(R.string.local_history),
+            modifier = Modifier.fillMaxSize(),
+            onBack = navController::navigateUp,
+            progressProvider = { collapseProgressState.value },
+            actions = {
+                IconButton(onClick = { isSearchActive = true }) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_search),
+                        contentDescription = stringResource(R.string.search),
                     )
                 }
-            }
-        },
-    ) { paddingValues ->
-        LazyColumn(
-            state = listState,
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues),
-            verticalArrangement = Arrangement.spacedBy(SettingsDimensions.SegmentedItemGap),
-            contentPadding = LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Bottom).asPaddingValues(),
-        ) {
+                IconButton(onClick = { showScanSheet = true }) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_settings),
+                        contentDescription = stringResource(R.string.settings),
+                    )
+                }
+            },
+            searchBar =
+                if (isSearchActive) {
+                    {
+                        SearchBar(
+                            inputField = {
+                                SearchBarDefaults.InputField(
+                                    query = query,
+                                    onQueryChange = { query = it },
+                                    onSearch = { isSearchActive = false },
+                                    expanded = false,
+                                    onExpandedChange = {},
+                                    placeholder = {
+                                        Text(text = stringResource(R.string.search_library))
+                                    },
+                                    leadingIcon = {
+                                        IconButton(
+                                            onClick = {
+                                                query = ""
+                                                isSearchActive = false
+                                            },
+                                        ) {
+                                            Icon(
+                                                painter = painterResource(R.drawable.ic_arrow_right),
+                                                contentDescription = stringResource(R.string.back_button_desc),
+                                                modifier = Modifier.graphicsLayer(scaleX = -1f),
+                                            )
+                                        }
+                                    },
+                                    trailingIcon =
+                                        if (query.isNotEmpty()) {
+                                            {
+                                                IconButton(onClick = { query = "" }) {
+                                                    Icon(
+                                                        painter = painterResource(R.drawable.close),
+                                                        contentDescription = stringResource(R.string.close),
+                                                    )
+                                                }
+                                            }
+                                        } else {
+                                            null
+                                        },
+                                )
+                            },
+                            expanded = false,
+                            onExpandedChange = {},
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp)
+                                    .padding(top = 8.dp, bottom = 4.dp),
+                        ) {}
+                    }
+                } else {
+                    null
+                },
+        ) { headerPadding ->
+            val bottomInset = LocalPlayerAwareWindowInsets.current
+                .only(WindowInsetsSides.Bottom)
+                .asPaddingValues()
+                .calculateBottomPadding()
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(SettingsDimensions.SegmentedItemGap),
+                contentPadding = PaddingValues(
+                    top = headerPadding.calculateTopPadding(),
+                    bottom = bottomInset,
+                ),
+            ) {
             item(
                 key = "controls",
                 contentType = CONTENT_TYPE_HEADER,
@@ -445,70 +384,81 @@ fun LocalSongScreen(
                     contentType = { _, _ -> CONTENT_TYPE_SONG },
                 ) { index, song ->
                     val isActive = song.id == mediaMetadata?.id
-                    SongListItem(
+                    YumaTrackRow(
                         song = song,
+                        onClick = {
+                            if (song.id == mediaMetadata?.id) {
+                                playerConnection.player.togglePlayPause()
+                            } else {
+                                playerConnection.playQueue(
+                                    ListQueue(
+                                        title =
+                                            if (query.isBlank()) {
+                                                context.getString(R.string.local_history)
+                                            } else {
+                                                context.getString(R.string.queue_searched_songs)
+                                            },
+                                        items = queueItems,
+                                        startIndex = index,
+                                    ),
+                                )
+                            }
+                        },
+                        onLongClick = {
+                            haptics.longPress()
+                            menuState.show {
+                                SongMenu(
+                                    originalSong = song,
+                                    navController = navController,
+                                    onDismiss = menuState::dismiss,
+                                )
+                            }
+                        },
+                        onMenuClick = {
+                            menuState.show {
+                                SongMenu(
+                                    originalSong = song,
+                                    navController = navController,
+                                    onDismiss = menuState::dismiss,
+                                )
+                            }
+                        },
                         showInLibraryIcon = false,
                         showDownloadIcon = false,
                         showSongIconPlaceholder = true,
                         isActive = isActive,
                         isPlaying = isPlaying,
-                        trailingContent = {
-                            IconButton(
-                                onClick = {
-                                    menuState.show {
-                                        SongMenu(
-                                            originalSong = song,
-                                            navController = navController,
-                                            onDismiss = menuState::dismiss,
-                                        )
-                                    }
-                                },
-                                modifier = Modifier.size(SettingsDimensions.RowIconSize),
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.more_vert),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SettingsDimensions.RowIconInnerSize),
-                                )
-                            }
-                        },
                         modifier =
                             Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = SettingsDimensions.ScreenHorizontalPadding)
-                                .combinedClickable(
-                                    onClick = {
-                                        if (song.id == mediaMetadata?.id) {
-                                            playerConnection.player.togglePlayPause()
-                                        } else {
-                                            playerConnection.playQueue(
-                                                ListQueue(
-                                                    title =
-                                                        if (query.isBlank()) {
-                                                            context.getString(R.string.local_history)
-                                                        } else {
-                                                            context.getString(R.string.queue_searched_songs)
-                                                        },
-                                                    items = queueItems,
-                                                    startIndex = index,
-                                                ),
-                                            )
-                                        }
-                                    },
-                                    onLongClick = {
-                                        haptics.longPress()
-                                        menuState.show {
-                                            SongMenu(
-                                                originalSong = song,
-                                                navController = navController,
-                                                onDismiss = menuState::dismiss,
-                                            )
-                                        }
-                                    },
-                                ).animateItem(),
+                                .animateItem(),
                     )
                 }
             }
         }
+        }
+
+        LocalSongScanSheet(
+            visible = showScanSheet,
+            hasStoragePermission = hasStoragePermission,
+            scanState = scanState,
+            minimumDurationSeconds = minimumDurationSeconds,
+            onMinimumDurationSecondsChange = onMinimumDurationSecondsChange,
+            includedFolders = includedFolders,
+            onIncludedFoldersChange = onIncludedFoldersChange,
+            onAddIncludedFolder = { includedFolderPickerLauncher.launch(null) },
+            excludedFolders = excludedFolders,
+            onExcludedFoldersChange = onExcludedFoldersChange,
+            onAddExcludedFolder = { excludedFolderPickerLauncher.launch(null) },
+            onDismiss = { showScanSheet = false },
+            onPrimaryAction = {
+                if (hasStoragePermission) {
+                    viewModel.scanDevice(scanConfig)
+                } else {
+                    permissionLauncher.launch(storagePermission)
+                }
+            },
+        )
     }
 }

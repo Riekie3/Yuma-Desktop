@@ -17,7 +17,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -32,11 +31,10 @@ import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.ui.main.LocalDatabase
 import moe.rukamori.archivetune.ui.main.LocalPlayerConnection
 import moe.rukamori.archivetune.R
-import moe.rukamori.archivetune.constants.GridThumbnailCornerRadius
 import moe.rukamori.archivetune.constants.GridThumbnailHeight
 import moe.rukamori.archivetune.constants.ListThumbnailSize
 import moe.rukamori.archivetune.constants.SwipeToSongKey
-import moe.rukamori.archivetune.constants.ThumbnailCornerRadius
+import moe.rukamori.archivetune.constants.YumaThumbnailCornerRadius
 import moe.rukamori.archivetune.db.entities.Song
 import moe.rukamori.archivetune.extensions.toMediaItem
 import moe.rukamori.archivetune.innertube.YouTube
@@ -53,103 +51,6 @@ import moe.rukamori.archivetune.utils.joinByBullet
 import moe.rukamori.archivetune.utils.makeTimeString
 import moe.rukamori.archivetune.utils.rememberPreference
 import moe.rukamori.archivetune.utils.reportException
-
-@Composable
-fun SongListItem(
-    song: Song,
-    modifier: Modifier = Modifier,
-    albumIndex: Int? = null,
-    viewCountText: String? = null,
-    showLikedIcon: Boolean = true,
-    showInLibraryIcon: Boolean = false,
-    showDownloadIcon: Boolean = true,
-    showSongIconPlaceholder: Boolean = false,
-    isDownloaded: Boolean = false,
-    downloadState: Int? = if (isDownloaded) Download.STATE_COMPLETED else null,
-    downloadProgress: Float = -1f,
-    isFavorite: Boolean = song.song.liked,
-    inLibrary: Boolean = song.song.inLibrary != null,
-    onToggleLike: (() -> Unit)? = null,
-    badges: @Composable RowScope.() -> Unit = {
-        if (showLikedIcon && isFavorite && onToggleLike == null) {
-            ItemFavoriteBadge()
-        }
-        if (song.song.explicit) {
-            ItemExplicitBadge()
-        }
-        if (showInLibraryIcon && inLibrary) {
-            ItemLibraryBadge()
-        }
-        if (showDownloadIcon && (downloadState != null || isDownloaded)) {
-            ItemDownloadBadge(downloadState ?: Download.STATE_COMPLETED, percent = downloadProgress)
-        }
-    },
-    isSelected: Boolean = false,
-    isActive: Boolean = false,
-    isPlaying: Boolean = false,
-    isSwipeable: Boolean = true,
-    swipeContentBackgroundColor: Color? = null,
-    trailingContent: @Composable RowScope.() -> Unit = {},
-) {
-    val swipeEnabled by rememberPreference(SwipeToSongKey, defaultValue = false)
-    val resolvedSwipeContentBackgroundColor = swipeContentBackgroundColor ?: MaterialTheme.colorScheme.surface
-    val context = LocalContext.current
-
-    val content: @Composable () -> Unit = {
-        ListItem(
-            title = song.song.title,
-            subtitle =
-                joinByBullet(
-                    song.artists.joinToString { it.name },
-                    makeTimeString(song.song.duration * 1000L, context),
-                    viewCountText,
-                ),
-            badges = badges,
-            thumbnailContent = {
-                ItemThumbnail(
-                    thumbnailUrl = song.song.thumbnailUrl?.resize(200, 200),
-                    albumIndex = albumIndex,
-                    isSelected = isSelected,
-                    isActive = isActive,
-                    isPlaying = isPlaying,
-                    shape = RoundedCornerShape(ThumbnailCornerRadius),
-                    placeholderIconRes = if (showSongIconPlaceholder) R.drawable.music_note else null,
-                    modifier = Modifier.size(ListThumbnailSize),
-                )
-            },
-            trailingContent = {
-                if (onToggleLike != null) {
-                    IconButton(
-                        onClick = onToggleLike,
-                        modifier = Modifier.size(40.dp),
-                    ) {
-                        Icon(
-                            painter = painterResource(if (isFavorite) R.drawable.favorite else R.drawable.favorite_border),
-                            contentDescription = null,
-                            tint = if (isFavorite) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-                trailingContent()
-            },
-            modifier = modifier,
-            isActive = isActive,
-        )
-    }
-
-    if (isSwipeable && swipeEnabled) {
-        SwipeToSongBox(
-            mediaItem = song.toMediaItem(),
-            modifier = Modifier.fillMaxWidth(),
-            contentBackgroundColor = resolvedSwipeContentBackgroundColor,
-        ) {
-            content()
-        }
-    } else {
-        content()
-    }
-}
 
 @Composable
 fun SongGridItem(
@@ -202,7 +103,7 @@ fun SongGridItem(
     },
     badges = badges,
     thumbnailContent = {
-        val shape = RoundedCornerShape(GridThumbnailCornerRadius)
+        val shape = RoundedCornerShape(YumaThumbnailCornerRadius)
         ItemThumbnail(
             thumbnailUrl = song.song.thumbnailUrl,
             isActive = isActive,
@@ -252,7 +153,7 @@ fun MediaMetadataListItem(
                 isActive = isActive,
                 isPlaying = isPlaying,
                 shouldLoadImage = shouldLoadImage,
-                shape = RoundedCornerShape(ThumbnailCornerRadius),
+                shape = RoundedCornerShape(YumaThumbnailCornerRadius),
                 cropToSquare = cropToSquare,
                 modifier = Modifier.size(ListThumbnailSize),
             )
@@ -330,7 +231,7 @@ fun YouTubeListItem(
                     isSelected = isSelected,
                     isActive = isActive,
                     isPlaying = isPlaying,
-                    shape = if (item is ArtistItem) CircleShape else RoundedCornerShape(ThumbnailCornerRadius),
+                    shape = if (item is ArtistItem) CircleShape else RoundedCornerShape(YumaThumbnailCornerRadius),
                     modifier = Modifier.size(ListThumbnailSize),
                 )
             },
@@ -424,7 +325,7 @@ fun YouTubeGridItem(
     thumbnailContent = {
         val database = LocalDatabase.current
         val playerConnection = LocalPlayerConnection.current
-        val shape = if (item is ArtistItem) CircleShape else RoundedCornerShape(GridThumbnailCornerRadius)
+        val shape = if (item is ArtistItem) CircleShape else RoundedCornerShape(YumaThumbnailCornerRadius)
 
         ItemThumbnail(
             thumbnailUrl = item.thumbnail,

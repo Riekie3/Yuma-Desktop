@@ -8,8 +8,10 @@
 
 package moe.rukamori.archivetune.ui.screens.playlist
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -39,12 +41,10 @@ import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -52,10 +52,10 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
@@ -66,14 +66,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.LocalPlayerAwareWindowInsets
+import moe.rukamori.archivetune.ui.main.LocalDatabase
 import moe.rukamori.archivetune.ui.main.LocalPlayerConnection
 import moe.rukamori.archivetune.R
-import moe.rukamori.archivetune.constants.AppBarHeight
 import moe.rukamori.archivetune.constants.DisableBlurKey
+import moe.rukamori.archivetune.constants.PlaylistSongSortType
 import moe.rukamori.archivetune.extensions.togglePlayPause
 import moe.rukamori.archivetune.models.MediaMetadata
 import moe.rukamori.archivetune.playlistcopy.PlaylistCopySource
+import moe.rukamori.archivetune.spotify.Spotify
 import moe.rukamori.archivetune.spotify.SpotifyMapper
+import moe.rukamori.archivetune.spotify.SpotifyPlaceholders
 import moe.rukamori.archivetune.spotify.spotifyAwareQueue
 import moe.rukamori.archivetune.spotify.sync.SpotifyLibraryMutations
 import moe.rukamori.archivetune.spotify.toPlaceholderId
@@ -91,6 +94,7 @@ import moe.rukamori.archivetune.ui.component.YumaMood
 import moe.rukamori.archivetune.ui.component.artworkBackground
 import moe.rukamori.archivetune.ui.component.rememberArtworkBackground
 import moe.rukamori.archivetune.ui.haptics.rememberYumaHaptics
+import moe.rukamori.archivetune.ui.menu.AddToPlaylistDialog
 import moe.rukamori.archivetune.ui.menu.SpotifyTrackMenu
 import moe.rukamori.archivetune.ui.scaffold.HeaderHazeBackdrop
 import moe.rukamori.archivetune.ui.scaffold.rememberHeaderScrollProgress
@@ -100,6 +104,7 @@ import moe.rukamori.archivetune.ui.screens.playlist.spotify.spotifyPlaylistTrack
 import moe.rukamori.archivetune.ui.utils.backToMain
 import moe.rukamori.archivetune.ui.utils.resize
 import moe.rukamori.archivetune.utils.rememberPreference
+import java.util.IdentityHashMap
 import kotlin.math.abs
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -112,10 +117,10 @@ fun SpotifyPlaylistScreen(
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val playerConnection = LocalPlayerConnection.current
-    val database = playerConnection?.service?.database
+    val database = playerConnection?.service?.database ?: LocalDatabase.current
     val syncUtils = playerConnection?.service?.syncUtils
     val likedKeys by remember(database) {
-        database?.likedSpotifyTrackKeys()?.map { it.toSet() } ?: kotlinx.coroutines.flow.flowOf(emptySet())
+        database.likedSpotifyTrackKeys().map { it.toSet() }
     }.collectAsStateWithLifecycle(initialValue = emptySet())
     val scope = rememberCoroutineScope()
     val menuState = LocalMenuState.current
@@ -159,8 +164,30 @@ fun SpotifyPlaylistScreen(
     }
     val contentPadding = contentInsets.union(imeInsets).asPaddingValues()
     var showCopyDialog by rememberSaveable { mutableStateOf(false) }
+    var showBatchAddToPlaylistDialog by rememberSaveable { mutableStateOf(false) }
+    var selection by rememberSaveable { mutableStateOf(false) }
+    var selectedTrackKeys by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var query by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
+    var sortType by rememberSaveable { mutableStateOf(PlaylistSongSortType.CUSTOM) }
+    var sortDescending by rememberSaveable { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
+
+    val trackKeysByIdentity =
+        remember(tracks) {
+            val occurrences = HashMap<String, Int>(tracks.size)
+            IdentityHashMap<SpotifyTrack, String>(tracks.size).apply {
+                tracks.forEach { track ->
+                    val occ = occurrences.getOrDefault(track.id, 0)
+                    occurrences[track.id] = occ + 1
+                    put(track, "spotify_track_${track.id}_$occ")
+                }
+            }
+        }
+
+    fun keyForTrack(index: Int, track: SpotifyTrack): String =
+        trackKeysByIdentity[track] ?: "spotify_track_${track.id}_$index"
+
+    val selectedKeySet = remember(selectedTrackKeys) { selectedTrackKeys.toSet() }
 
     val filteredTracks =
         remember(tracks, query.text) {
@@ -175,6 +202,23 @@ fun SpotifyPlaylistScreen(
             }
         }
 
+    val displayedTracks =
+        remember(filteredTracks, sortType, sortDescending) {
+            sortSpotifyPlaylistTracks(filteredTracks, sortType, sortDescending)
+        }
+
+    val displayedKeys =
+        remember(displayedTracks, trackKeysByIdentity) {
+            displayedTracks.mapIndexed { index, track -> keyForTrack(index, track) }
+        }
+    val selectedTracks =
+        remember(tracks, selectedKeySet, trackKeysByIdentity) {
+            tracks.filterIndexed { index, track ->
+                keyForTrack(index, track) in selectedKeySet
+            }
+        }
+    val isAllSelected = displayedKeys.isNotEmpty() && displayedKeys.all { it in selectedKeySet }
+
     val loadedDurationMs =
         remember(tracks) {
             tracks.sumOf { track -> track.durationMs.toLong() }
@@ -184,11 +228,16 @@ fun SpotifyPlaylistScreen(
         if (isSearching) focusRequester.requestFocus()
     }
 
-    if (isSearching) {
+    if (isSearching && !selection) {
         BackHandler {
             isSearching = false
             query = TextFieldValue()
         }
+    }
+
+    BackHandler(enabled = selection) {
+        selection = false
+        selectedTrackKeys = emptyList()
     }
 
     fun playPlaylist(
@@ -200,6 +249,7 @@ fun SpotifyPlaylistScreen(
         if (queueTracks.isEmpty()) return
         val startId = queueTracks[startIndex.coerceIn(queueTracks.indices)].toPlaceholderId() ?: return
         val items = queueTracks.mapNotNull { it.toPlaceholderMetadata() }
+        SpotifyPlaceholders.register(items)
         val queueStart = items.indexOfFirst { it.id == startId }.takeIf { it >= 0 } ?: return
 
         val requestToken = playerConnection?.beginPlayQueueRequest() ?: return
@@ -239,11 +289,22 @@ fun SpotifyPlaylistScreen(
                             thumbnailUrl = thumbnailUrl,
                             systemBarsTopPadding = systemBarsTopPadding,
                             hasTracks = tracks.isNotEmpty(),
+                            isRefreshing = state.isRefreshing,
                             headerProgress = headerProgress,
                             disableBlur = disableBlur,
                             onReload = { viewModel.reload() },
                             onPlay = { playPlaylist() },
                             onShuffle = { playPlaylist(shuffled = true) },
+                        )
+                    }
+                }
+                if (tracks.isNotEmpty()) {
+                    item(key = "sortHeader", contentType = "sort_header") {
+                        SpotifyPlaylistSortHeader(
+                            sortType = sortType,
+                            sortDescending = sortDescending,
+                            onSortTypeChange = { sortType = it },
+                            onSortDescendingChange = { sortDescending = it },
                         )
                     }
                 }
@@ -291,19 +352,31 @@ fun SpotifyPlaylistScreen(
             }
 
             spotifyPlaylistTrackRows(
-                filteredTracks = filteredTracks,
+                filteredTracks = displayedTracks,
                 mediaMetadata = mediaMetadata,
                 isPlaying = isPlaying,
                 likedKeys = likedKeys,
-                onToggleLike = if (database != null && syncUtils != null) {
+                selection = selection,
+                selectedTrackKeys = selectedKeySet,
+                trackKeyOf = ::keyForTrack,
+                onToggleLike = if (syncUtils != null) {
                     { track ->
                         scope.launch(Dispatchers.IO) {
                             SpotifyLibraryMutations.toggleTrackLike(track, database, syncUtils)
                         }
                     }
                 } else null,
-                onTrackLongClick = { track ->
-                    haptics.longPress()
+                onTrackMenuClick = { track ->
+                    val trackIndex =
+                        tracks.indexOfFirst { item -> item === track }.let { idx ->
+                            if (idx >= 0) idx else tracks.indexOf(track)
+                        }
+                    val occurrence =
+                        if (trackIndex > 0) {
+                            tracks.subList(0, trackIndex).count { item -> item.id == track.id }
+                        } else {
+                            0
+                        }
                     menuState.show {
                         SpotifyTrackMenu(
                             track = track,
@@ -316,12 +389,42 @@ fun SpotifyPlaylistScreen(
                                         ?: 0
                                 playPlaylist(startIndex = startIndex)
                             },
+                            playlistId = if (state.canModifyTracks) playlist?.id else null,
+                            trackOccurrence = occurrence,
+                            onRemovedFromPlaylist = { viewModel.reload() },
                             onDismiss = menuState::dismiss,
                         )
                     }
                 },
+                onTrackLongClick = { track ->
+                    haptics.longPress()
+                    val trackIndex =
+                        tracks.indexOfFirst { item -> item === track }.let { idx ->
+                            if (idx >= 0) idx else tracks.indexOf(track)
+                        }
+                    val key = keyForTrack(trackIndex.coerceAtLeast(0), track)
+                    if (!selection) {
+                        selection = true
+                        selectedTrackKeys = listOf(key)
+                    } else {
+                        selectedTrackKeys =
+                            if (key in selectedKeySet) {
+                                selectedTrackKeys - key
+                            } else {
+                                selectedTrackKeys + key
+                            }
+                    }
+                },
                 onTrackClick = { track, index, trackIsActive ->
-                    if (trackIsActive) {
+                    if (selection) {
+                        val key = keyForTrack(index, track)
+                        selectedTrackKeys =
+                            if (key in selectedKeySet) {
+                                selectedTrackKeys - key
+                            } else {
+                                selectedTrackKeys + key
+                            }
+                    } else if (trackIsActive) {
                         playerConnection?.player?.togglePlayPause()
                     } else {
                         val startIndex =
@@ -342,7 +445,7 @@ fun SpotifyPlaylistScreen(
                         LocalPlayerAwareWindowInsets.current.union(WindowInsets.ime).asPaddingValues(),
                     ).align(Alignment.CenterEnd),
             scrollState = lazyListState,
-            headerItems = if (!isSearching && playlist != null) 1 else 0,
+            headerItems = if (!isSearching) (if (tracks.isNotEmpty()) 2 else 1) else 0,
         )
 
         HeaderHazeBackdrop(
@@ -360,7 +463,13 @@ fun SpotifyPlaylistScreen(
                     scrolledContainerColor = Color.Transparent,
                 ),
             title = {
-                if (isSearching) {
+                if (selection) {
+                    val selectedCount = selectedTracks.size
+                    Text(
+                        text = pluralStringResource(R.plurals.n_song, selectedCount, selectedCount),
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                } else if (isSearching) {
                     TextField(
                         value = query,
                         onValueChange = { query = it },
@@ -386,39 +495,92 @@ fun SpotifyPlaylistScreen(
                                 .fillMaxWidth()
                                 .focusRequester(focusRequester),
                     )
-                } else if (showTopBarTitle) {
-                    Text(
+                } else {
+                    moe.rukamori.archivetune.ui.component.YumaTopBarTitle(
+                        visible = showTopBarTitle,
                         text = playlist?.name ?: stringResource(R.string.spotify_playlists),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             },
             navigationIcon = {
-                IconButton(
-                    onClick = {
-                        if (isSearching) {
-                            isSearching = false
-                            query = TextFieldValue()
-                        } else {
-                            navController.navigateUp()
-                        }
-                    },
-                    onLongClick = {
-                        if (!isSearching) navController.backToMain()
-                    },
-                ) {
-                    Icon(
-                        painter =
-                            painterResource(
-                                if (isSearching) R.drawable.close else R.drawable.arrow_back,
-                            ),
-                        contentDescription = null,
+                if (selection || isSearching) {
+                    IconButton(
+                        onClick = {
+                            if (selection) {
+                                selection = false
+                                selectedTrackKeys = emptyList()
+                            } else {
+                                isSearching = false
+                                query = TextFieldValue()
+                            }
+                        },
+                        onLongClick = {},
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.close),
+                            contentDescription = null,
+                        )
+                    }
+                } else {
+                    moe.rukamori.archivetune.ui.component.YumaBackButton(
+                        onClick = { navController.navigateUp() },
+                        onLongClick = { navController.backToMain() },
+                        modifier = Modifier.padding(start = 8.dp),
                     )
                 }
             },
             actions = {
-                if (!isSearching) {
+                if (selection) {
+                    IconButton(
+                        onClick = {
+                            selectedTrackKeys =
+                                if (isAllSelected) {
+                                    emptyList()
+                                } else {
+                                    displayedKeys
+                                }
+                        },
+                        onLongClick = {},
+                    ) {
+                        Icon(
+                            painter =
+                                painterResource(
+                                    if (isAllSelected) R.drawable.deselect else R.drawable.select_all,
+                                ),
+                            contentDescription = null,
+                        )
+                    }
+                    IconButton(
+                        onClick = {
+                            if (selectedTracks.isNotEmpty()) {
+                                val tracksSnapshot = selectedTracks
+                                menuState.show {
+                                    SpotifyPlaylistSelectionMenu(
+                                        selectedTracks = tracksSnapshot,
+                                        playlistId = playlist?.id,
+                                        canModifyTracks = state.canModifyTracks,
+                                        onAddToPlaylist = {
+                                            menuState.dismiss()
+                                            showBatchAddToPlaylistDialog = true
+                                        },
+                                        onReload = { viewModel.reload() },
+                                        onClearSelection = {
+                                            selection = false
+                                            selectedTrackKeys = emptyList()
+                                        },
+                                        onDismiss = menuState::dismiss,
+                                    )
+                                }
+                            }
+                        },
+                        onLongClick = {},
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.more_vert),
+                            contentDescription = null,
+                        )
+                    }
+                } else if (!isSearching) {
                     IconButton(
                         onClick = { isSearching = true },
                         onLongClick = {},
@@ -439,7 +601,34 @@ fun SpotifyPlaylistScreen(
                     }
                 }
             },
-            scrollBehavior = scrollBehavior,
+            scrollBehavior = null,
+        )
+
+        AddToPlaylistDialog(
+            isVisible = showBatchAddToPlaylistDialog,
+            onGetSong = {
+                selectedTracks.mapNotNull { track ->
+                    track.toPlaceholderMetadata()?.also { database.insert(it) }?.id
+                }
+            },
+            spotifyTrackIdsOverride = selectedTracks.mapNotNull { it.id.takeIf { id -> id.isNotBlank() } },
+            onDismiss = { showBatchAddToPlaylistDialog = false },
+            onAddComplete = { songCount, playlistNames ->
+                val message =
+                    when {
+                        songCount == 1 && playlistNames.size == 1 ->
+                            context.getString(R.string.added_to_playlist, playlistNames.first())
+                        songCount > 1 && playlistNames.size == 1 ->
+                            context.getString(R.string.added_n_songs_to_playlist, songCount, playlistNames.first())
+                        songCount == 1 ->
+                            context.getString(R.string.added_to_n_playlists, playlistNames.size)
+                        else ->
+                            context.getString(R.string.added_n_songs_to_n_playlists, songCount, playlistNames.size)
+                    }
+                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                selection = false
+                selectedTrackKeys = emptyList()
+            },
         )
 
         if (showCopyDialog) {

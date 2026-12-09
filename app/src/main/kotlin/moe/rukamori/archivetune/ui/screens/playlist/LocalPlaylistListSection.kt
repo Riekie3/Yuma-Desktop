@@ -8,8 +8,10 @@
 
 package moe.rukamori.archivetune.ui.screens.playlist
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -44,10 +46,10 @@ import moe.rukamori.archivetune.db.entities.PlaylistSong
 import moe.rukamori.archivetune.db.entities.Song
 import moe.rukamori.archivetune.ui.component.IconButton
 import moe.rukamori.archivetune.ui.component.MenuState
-import moe.rukamori.archivetune.ui.component.SongListItem
-import moe.rukamori.archivetune.ui.component.SortHeader
+import moe.rukamori.archivetune.ui.component.YumaSortHeader
 import moe.rukamori.archivetune.ui.component.YumaEmptyState
 import moe.rukamori.archivetune.ui.component.YumaMood
+import moe.rukamori.archivetune.ui.component.YumaTrackRow
 import moe.rukamori.archivetune.ui.menu.SongMenu
 import moe.rukamori.archivetune.ui.utils.formatCompactCount
 import sh.calvin.reorderable.ReorderableItem
@@ -68,7 +70,7 @@ fun LocalPlaylistSortHeader(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier.padding(start = 16.dp),
     ) {
-        SortHeader(
+        YumaSortHeader(
             sortType = sortType,
             sortDescending = sortDescending,
             onSortTypeChange = onSortTypeChange,
@@ -155,12 +157,18 @@ fun LazyItemScope.LocalPlaylistSongItem(
 ) {
     ReorderableItem(
         state = reorderableState,
-        key = "${song.map.id}_$index",
-        modifier =
-            modifier.graphicsLayer {
-                compositingStrategy = CompositingStrategy.Offscreen
-            },
-    ) {
+        key = song.map.id,
+        modifier = modifier.then(if (reorderableState.isAnyItemDragging) Modifier else Modifier.animateItem()),
+    ) { isDragging ->
+        val scale by animateFloatAsState(
+            targetValue = if (isDragging) 1.02f else 1f,
+            animationSpec =
+                spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+            label = "localPlaylistItemScale",
+        )
         val currentOnDelete by rememberUpdatedState(onDelete)
         val currentIsScrollInProgress by rememberUpdatedState(isScrollInProgress)
 
@@ -188,58 +196,58 @@ fun LazyItemScope.LocalPlaylistSongItem(
         }
 
         val content: @Composable () -> Unit = {
-            SongListItem(
+            YumaTrackRow(
                 song = song.song,
+                onClick = onClick,
+                onLongClick = onLongClick,
+                onMenuClick = {
+                    menuState.show {
+                        SongMenu(
+                            originalSong = song.song,
+                            playlistSong = if (!selection) song else null,
+                            playlistBrowseId = playlistBrowseId,
+                            navController = navController,
+                            onDismiss = menuState::dismiss,
+                        )
+                    }
+                },
                 viewCountText = viewCountText,
                 isActive = isActive,
                 isPlaying = isPlaying,
                 showInLibraryIcon = true,
+                isLiked = song.song.song.liked,
                 onToggleLike = onToggleLike,
-                trailingContent = {
-                    IconButton(
-                        onClick = {
-                            menuState.show {
-                                SongMenu(
-                                    originalSong = song.song,
-                                    playlistSong = if (!selection) song else null,
-                                    playlistBrowseId = playlistBrowseId,
-                                    navController = navController,
-                                    onDismiss = menuState::dismiss,
+                trailingContent =
+                    if (showDragHandle) {
+                        {
+                            IconButton(
+                                onClick = { },
+                                onLongClick = {},
+                                modifier =
+                                    Modifier
+                                        .draggableHandle()
+                                        .graphicsLayer { alpha = 0.99f },
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.drag_handle),
+                                    contentDescription = null,
                                 )
                             }
-                        },
-                        onLongClick = {},
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.more_vert),
-                            contentDescription = null,
-                        )
-                    }
-
-                    if (showDragHandle) {
-                        IconButton(
-                            onClick = { },
-                            onLongClick = {},
-                            modifier =
-                                Modifier
-                                    .draggableHandle()
-                                    .graphicsLayer { alpha = 0.99f },
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.drag_handle),
-                                contentDescription = null,
-                            )
                         }
-                    }
-                },
+                    } else {
+                        null
+                    },
                 isSelected = isSelected,
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .combinedClickable(
-                            onClick = onClick,
-                            onLongClick = onLongClick,
-                        ),
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                            compositingStrategy =
+                                if (isDragging) CompositingStrategy.Offscreen
+                                else CompositingStrategy.Auto
+                        },
             )
         }
 
@@ -280,7 +288,7 @@ fun LazyListScope.localPlaylistSongs(
 ) {
     itemsIndexed(
         items = songs,
-        key = { index, song -> "${song.map.id}_$index" },
+        key = { _, song -> song.map.id },
         contentType = { _, _ -> CONTENT_TYPE_LOCAL_PLAYLIST_SONG },
     ) { index, song ->
         LocalPlaylistSongItem(

@@ -28,8 +28,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -48,6 +46,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
+import moe.rukamori.archivetune.ui.component.YumaDropdownMenu
+import moe.rukamori.archivetune.ui.component.YumaDropdownMenuItem
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -111,7 +111,7 @@ fun ControlRow(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = SettingsDimensions.ScreenHorizontalPadding, vertical = 8.dp),
+                    .padding(horizontal = SettingsDimensions.ScreenHorizontalPadding, vertical = SettingsDimensions.SpaceS),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -161,7 +161,7 @@ fun ControlRow(
                                     strokeWidth = SettingsDimensions.GlassBorderThickness,
                                 )
                                 .clip(CircleShape)
-                                .padding(horizontal = 14.dp),
+                                .padding(horizontal = SettingsDimensions.RowHorizontalPadding),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
@@ -178,7 +178,7 @@ fun ControlRow(
                         )
                     }
 
-                    DropdownMenu(
+                    YumaDropdownMenu(
                         expanded = showSortMenu,
                         onDismissRequest = { showSortMenu = false },
                     ) {
@@ -191,8 +191,9 @@ fun ControlRow(
                                     PlaylistSortType.LAST_UPDATED -> stringResource(R.string.recently_updated)
                                     PlaylistSortType.CUSTOM -> stringResource(R.string.custom_order)
                                 }
-                            DropdownMenuItem(
-                                text = { Text(label) },
+                            YumaDropdownMenuItem(
+                                text = label,
+                                selected = sortType == type,
                                 onClick = {
                                     onSortTypeChange(type)
                                     if (type == PlaylistSortType.NAME) {
@@ -490,7 +491,7 @@ fun rememberArtworkGradient(
     fallbackColor: Color = MaterialTheme.colorScheme.surfaceVariant,
 ): List<Color> {
     val context = LocalContext.current
-    var colors by remember(thumbnailUrl) { mutableStateOf(listOf(fallbackColor, fallbackColor.copy(alpha = 0.5f))) }
+    var colors by remember(thumbnailUrl) { mutableStateOf(listOf(fallbackColor, fallbackColor.copy(alpha = SettingsDimensions.AlphaLow))) }
 
     LaunchedEffect(thumbnailUrl) {
         if (thumbnailUrl == null) return@LaunchedEffect
@@ -527,7 +528,7 @@ fun rememberArtworkGradient(
                 if (extractedColors.size >= 2) {
                     colors = extractedColors
                 } else if (extractedColors.isNotEmpty()) {
-                    colors = listOf(extractedColors[0], extractedColors[0].copy(alpha = 0.5f))
+                    colors = listOf(extractedColors[0], extractedColors[0].copy(alpha = SettingsDimensions.AlphaLow))
                 }
             }
         }
@@ -616,7 +617,7 @@ fun PlaylistListCard(
                     position = position,
                 )
                 .clip(RoundedCornerShape(SettingsDimensions.LibrarySheetRadius))
-                .padding(12.dp),
+                .padding(SettingsDimensions.SpaceM),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AsyncImage(
@@ -672,7 +673,7 @@ fun PlaylistListCard(
                             .height(20.dp)
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                            .padding(horizontal = 8.dp),
+                            .padding(horizontal = SettingsDimensions.SpaceS),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -699,7 +700,7 @@ fun PlaylistListCard(
             onClick = onPlay,
             colors =
                 IconButtonDefaults.iconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                    containerColor = MaterialTheme.colorScheme.primary.copy(alpha = SettingsDimensions.AlphaSubtle),
                     contentColor = MaterialTheme.colorScheme.primary,
                 ),
             modifier = Modifier.size(SettingsDimensions.LibraryChipHeight),
@@ -788,7 +789,7 @@ fun PlaylistGridCard(
                     position = YumaSegmentPosition.Single,
                 )
                 .clip(RoundedCornerShape(SettingsDimensions.LibraryCardRadius))
-                .padding(12.dp),
+                .padding(SettingsDimensions.SpaceM),
     ) {
         Box(
             modifier =
@@ -808,7 +809,7 @@ fun PlaylistGridCard(
                 modifier =
                     Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(8.dp)
+                        .padding(SettingsDimensions.SpaceS)
                         .size(32.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primary)
@@ -830,9 +831,9 @@ fun PlaylistGridCard(
                     modifier =
                         Modifier
                             .align(Alignment.TopEnd)
-                            .padding(8.dp)
+                            .padding(SettingsDimensions.SpaceS)
                             .size(16.dp),
-                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = SettingsDimensions.AlphaMedium),
                 )
             }
         }

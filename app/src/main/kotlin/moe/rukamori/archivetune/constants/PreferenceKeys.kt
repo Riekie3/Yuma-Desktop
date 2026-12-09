@@ -16,6 +16,7 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 
 val ShowCodecInfoKey = booleanPreferencesKey("showCodecInfo")
+val ShowInlineLyricsKey = booleanPreferencesKey("showInlineLyrics")
 val AlbumCoverGlowKey = booleanPreferencesKey("albumCoverGlow")
 
 val LastVibrantColorKey = intPreferencesKey("lastVibrantColor")
@@ -39,11 +40,19 @@ enum class SplashShapePreference {
     RANDOM,
 }
 val ForceHighRefreshRateKey = booleanPreferencesKey("forceHighRefreshRate")
+val ScreenOrientationKey = stringPreferencesKey("screenOrientation")
+
+enum class ScreenOrientation {
+    AUTO,
+    PORTRAIT,
+    LANDSCAPE,
+}
 val EnableHapticFeedbackKey = booleanPreferencesKey("enableHapticFeedback")
 val UseSystemFontKey = booleanPreferencesKey("useSystemFont")
 val FontPreferenceKey = stringPreferencesKey("fontPreference")
 val CustomFontUriKey = stringPreferencesKey("customFontUri")
 val CustomFontNameKey = stringPreferencesKey("customFontName")
+val DotMatrixAccentsKey = booleanPreferencesKey("dotMatrixAccents")
 val DefaultOpenTabKey = stringPreferencesKey("defaultOpenTab")
 val GridItemsSizeKey = stringPreferencesKey("gridItemSize")
 val SliderStyleKey = stringPreferencesKey("sliderStyle")
@@ -93,6 +102,7 @@ val HomeBackgroundParallaxEnabledKey = booleanPreferencesKey("homeBackgroundPara
 val HomeBackgroundParallaxStrengthKey = floatPreferencesKey("homeBackgroundParallaxStrength")
 val HomeBackgroundBrightnessKey = floatPreferencesKey("homeBackgroundBrightness")
 val GraphicsPresetAppliedKey = booleanPreferencesKey("graphicsPresetApplied")
+val RecapDismissedYearKey = intPreferencesKey("recapDismissedYear")
 
 enum class AodThumbnailShape {
     ROUNDED,
@@ -151,6 +161,7 @@ enum class SliderStyle {
     Thick,
     Circular,
     Simple,
+    Stardust,
 }
 
 const val SYSTEM_DEFAULT = "SYSTEM_DEFAULT"
@@ -168,7 +179,6 @@ val PlaylistSuggestionSourceKey = stringPreferencesKey("playlistSuggestionSource
 val EnableKugouKey = booleanPreferencesKey("enableKugou")
 val EnableLrcLibKey = booleanPreferencesKey("enableLrclib")
 val EnableBetterLyricsKey = booleanPreferencesKey("enableBetterLyrics")
-val EnablePortatoLyricsKey = booleanPreferencesKey("enablePortatoLyrics")
 val EnableYouLyPlusLyricsKey = booleanPreferencesKey("enableYouLyPlusLyrics")
 val EnableSimpMusicLyricsKey = booleanPreferencesKey("enableSimpMusicLyrics")
 val EnableUnisonLyricsKey = booleanPreferencesKey("enableUnisonLyrics")
@@ -204,6 +214,7 @@ val TogetherAllowGuestsToControlPlaybackKey = booleanPreferencesKey("together_al
 val TogetherRequireHostApprovalToJoinKey = booleanPreferencesKey("together_require_host_approval_to_join")
 val TogetherLastJoinLinkKey = stringPreferencesKey("together_last_join_link")
 val TogetherWelcomeShownKey = booleanPreferencesKey("together_welcome_shown")
+val TogetherOnlineServersKey = stringPreferencesKey("togetherOnlineServers")
 
 // ListenBrainz scrobbling
 val ListenBrainzEnabledKey = booleanPreferencesKey("listenbrainz_enabled")
@@ -478,14 +489,12 @@ val LastSpotifySyncKey = longPreferencesKey("lastSpotifySync")
 val ArtistViewTypeKey = stringPreferencesKey("artistViewType")
 val AlbumViewTypeKey = stringPreferencesKey("albumViewType")
 
-val PlaylistEditLockKey = booleanPreferencesKey("playlistEditLock")
 val QuickPicksKey = stringPreferencesKey("discover")
 
 val NewsLastReadTimestampKey = longPreferencesKey("news_last_read_timestamp")
 val SpeedDialSongIdsKey = stringPreferencesKey("speedDialSongIds")
 val PreferredLyricsProviderKey = stringPreferencesKey("lyricsProvider")
 val LyricsProviderOrderKey = stringPreferencesKey("lyricsProviderOrder")
-val QueueEditLockKey = booleanPreferencesKey("queueEditLock")
 
 enum class LibraryViewType {
     LIST,
@@ -599,7 +608,6 @@ enum class QuickPicks {
 
 enum class PreferredLyricsProvider {
     BETTER_LYRICS,
-    PORTATO,
     YOULY_PLUS,
     LRCLIB,
     KUGOU,
@@ -610,7 +618,6 @@ enum class PreferredLyricsProvider {
 val DefaultLyricsProviderOrder =
     listOf(
         PreferredLyricsProvider.BETTER_LYRICS,
-        PreferredLyricsProvider.PORTATO,
         PreferredLyricsProvider.YOULY_PLUS,
         PreferredLyricsProvider.LRCLIB,
         PreferredLyricsProvider.KUGOU,
@@ -690,6 +697,10 @@ enum class HomeBackgroundStyle {
     SNOW,
     SPACE,
     LAVA,
+    AURORA_FIELD,
+    PIXEL_SNOW,
+    AURORA_SNOW,
+    DOT_GRID,
 }
 
 // Keys for customized background
@@ -742,6 +753,7 @@ val PlayerVolumeKey = floatPreferencesKey("playerVolume")
 val RepeatModeKey = intPreferencesKey("repeatMode")
 
 val SearchSourceKey = stringPreferencesKey("searchSource")
+val OnlineSearchEngineKey = stringPreferencesKey("onlineSearchEngine")
 val SwipeThumbnailKey = booleanPreferencesKey("swipeThumbnail")
 val SwipeSensitivityKey = floatPreferencesKey("swipeSensitivity")
 
@@ -757,6 +769,18 @@ enum class SearchSource {
         }
 }
 
+enum class OnlineSearchEngine {
+    YOUTUBE_MUSIC,
+    SPOTIFY,
+    ;
+
+    fun toggle() =
+        when (this) {
+            YOUTUBE_MUSIC -> SPOTIFY
+            SPOTIFY -> YOUTUBE_MUSIC
+        }
+}
+
 val VisitorDataKey = stringPreferencesKey("visitorData")
 val DataSyncIdKey = stringPreferencesKey("dataSyncId")
 val InnerTubeCookieKey = stringPreferencesKey("innerTubeCookie")
@@ -768,6 +792,7 @@ val SavedAccountsKey = stringPreferencesKey("savedAccounts")
 val UseLoginForBrowse = booleanPreferencesKey("useLoginForBrowse")
 val SpotifySpDcKey = stringPreferencesKey("spotify_sp_dc")
 val SpotifySpKeyKey = stringPreferencesKey("spotify_sp_key")
+val SpotifyConnectedKey = booleanPreferencesKey("spotify_connected")
 val SpotifyAccessTokenKey = stringPreferencesKey("spotify_access_token")
 val SpotifyAccessTokenExpiresAtKey = longPreferencesKey("spotify_access_token_expires_at")
 val SpotifyAccountNameKey = stringPreferencesKey("spotify_account_name")
@@ -783,6 +808,7 @@ val SpotifyProfileArtistsKey = stringPreferencesKey("spotify_profile_artists_jso
 val SpotifyProfileCacheTsKey = longPreferencesKey("spotify_profile_cache_ts")
 val UseSpotifySearchKey = booleanPreferencesKey("use_spotify_search")
 val SpotifySyncLikesKey = booleanPreferencesKey("spotify_sync_likes")
+val DeletedSpotifyCopyIdsKey = stringSetPreferencesKey("deleted_spotify_copy_ids")
 val HideYtmLikedSongsKey = booleanPreferencesKey("hide_ytm_liked_songs")
 val EnableLosslessKey = booleanPreferencesKey("enable_lossless")
 val EnableMonochromeKey = booleanPreferencesKey("enable_monochrome")
@@ -938,3 +964,5 @@ val SponsorBlockCategoriesKey = stringSetPreferencesKey("sponsorBlockCategories"
 val SponsorBlockApiUrlKey = stringPreferencesKey("sponsorBlockApiUrl")
 
 val AddonRepositoriesKey = stringPreferencesKey("addonRepositories")
+
+val AmbientCanvasPresetKey = stringPreferencesKey("ambientCanvasPreset")

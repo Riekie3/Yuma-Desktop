@@ -7,9 +7,7 @@
 package moe.rukamori.archivetune.ui.screens.home
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -43,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import moe.rukamori.archivetune.ui.theme.yumaClickable
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -52,7 +51,7 @@ import androidx.compose.ui.unit.dp
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.constants.ListItemHeight
 import moe.rukamori.archivetune.constants.ListThumbnailSize
-import moe.rukamori.archivetune.constants.ThumbnailCornerRadius
+import moe.rukamori.archivetune.constants.YumaThumbnailCornerRadius
 import moe.rukamori.archivetune.extensions.togglePlayPause
 import moe.rukamori.archivetune.innertube.models.SongItem
 import moe.rukamori.archivetune.innertube.models.WatchEndpoint
@@ -64,17 +63,18 @@ import moe.rukamori.archivetune.ui.component.YouTubeListItem
 import moe.rukamori.archivetune.ui.menu.YouTubePlaylistMenu
 import moe.rukamori.archivetune.ui.menu.YouTubeSongMenu
 import moe.rukamori.archivetune.ui.navigation.containerTransformSource
+import moe.rukamori.archivetune.ui.settings.SettingsDimensions
 import moe.rukamori.archivetune.ui.theme.TestThemeWrapper
 import moe.rukamori.archivetune.ui.theme.ThemePreviews
 
 // --- Community / Featured Card Geometry ---
 private const val CommunityCardWidthRatio = 0.88f
 private val CommunityCoverSize = 80.dp
-private val CommunityCoverCornerRadius = 12.dp
+private val CommunityCoverCornerRadius = SettingsDimensions.RadiusM
 private val CommunityActionButtonSize = 40.dp
 private val CommunityActionIconSize = 20.dp
-private val CommunityShelfSpacing = 12.dp
-private val CommunityShelfHorizontalPadding = 16.dp
+private val CommunityShelfSpacing = SettingsDimensions.SpaceM
+private val CommunityShelfHorizontalPadding = SettingsDimensions.SpaceL
 
 @Composable
 internal fun CommunityPlaylistSection(
@@ -134,9 +134,9 @@ internal fun CommunityPlaylistSection(
                         }
                     }
                 }
-                val onPlaySong: (SongItem, Int) -> Unit = remember(card.id, mediaContext.playerConnection, mediaContext.mediaMetadata?.id) {
+                val onPlaySong: (SongItem, Int) -> Unit = remember(card.id, mediaContext.playerConnection, mediaContext.mediaMetadata) {
                     { song, index ->
-                        if (song.id == mediaContext.mediaMetadata?.id) {
+                        if (song.id == mediaContext.mediaMetadata()?.id) {
                             mediaContext.playerConnection.player.togglePlayPause()
                         } else {
                             val songEndpoint = song.endpoint?.let { endpoint ->
@@ -161,8 +161,8 @@ internal fun CommunityPlaylistSection(
                 CommunityPlaylistCard(
                     card = card,
                     songs = songs,
-                    isPlaying = mediaContext.isPlaying,
-                    activeSongId = mediaContext.mediaMetadata?.id,
+                    isPlaying = mediaContext.isPlaying(),
+                    activeSongId = mediaContext.mediaMetadata()?.id,
                     onOpen = openPlaylist,
                     onPlay = playPlaylist,
                     onSecondaryPlay = playSecondary,
@@ -177,7 +177,6 @@ internal fun CommunityPlaylistSection(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun CommunityPlaylistCard(
     card: HomePage.Section.FeaturedCard,
@@ -205,8 +204,8 @@ internal fun CommunityPlaylistCard(
             ),
     ) {
         Column(
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(SettingsDimensions.SpaceM),
+            modifier = Modifier.padding(SettingsDimensions.SpaceL),
         ) {
             CommunityPlaylistCardHeader(
                 card = card,
@@ -233,9 +232,10 @@ internal fun CommunityPlaylistCard(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .combinedClickable(
-                                onClick = { onPlaySong(song, index) },
+                            .yumaClickable(
+                                pressedScale = 0.96f,
                                 onLongClick = { onSongMenu(song) },
+                                onClick = { onPlaySong(song, index) },
                             ),
                     )
                 }
@@ -253,7 +253,6 @@ internal fun CommunityPlaylistCard(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CommunityPlaylistCardHeader(
     card: HomePage.Section.FeaturedCard,
@@ -280,11 +279,10 @@ private fun CommunityPlaylistCardHeader(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = CommunityCoverSize)
-            .then(
-                Modifier.combinedClickable(
-                    onClick = onOpen,
-                    onLongClick = onLongClick,
-                ),
+            .yumaClickable(
+                pressedScale = 0.96f,
+                onLongClick = onLongClick,
+                onClick = onOpen,
             ),
     ) {
         PlaylistThumbnail(
@@ -335,13 +333,13 @@ private fun CommunityPlaylistCardPlaceholderRows() {
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(ListItemHeight)
-                    .padding(horizontal = 8.dp),
+                    .padding(horizontal = SettingsDimensions.SpaceS),
             ) {
                 Box(
                     modifier = Modifier
-                        .padding(8.dp)
+                        .padding(SettingsDimensions.SpaceS)
                         .size(ListThumbnailSize)
-                        .clip(RoundedCornerShape(ThumbnailCornerRadius))
+                        .clip(RoundedCornerShape(YumaThumbnailCornerRadius))
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                 )
                 Column(
@@ -362,7 +360,7 @@ private fun CommunityPlaylistCardPlaceholderRows() {
                             .fillMaxWidth(0.38f)
                             .height(11.dp)
                             .clip(RoundedCornerShape(4.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f)),
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = SettingsDimensions.AlphaMedium)),
                     )
                 }
             }
@@ -382,7 +380,7 @@ private fun CommunityPlaylistCardActionsRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 4.dp),
+            .padding(top = SettingsDimensions.SpaceXS),
     ) {
         FilledIconButton(
             onClick = onPlay,
@@ -440,7 +438,7 @@ private fun CommunityPlaylistCardPreview() {
             SongItem(id = "s1", title = "Midnight Coffee", artists = emptyList(), thumbnail = "thumb1"),
             SongItem(id = "s2", title = "Rainy Window", artists = emptyList(), thumbnail = "thumb2"),
         )
-        Box(modifier = Modifier.padding(16.dp)) {
+        Box(modifier = Modifier.padding(SettingsDimensions.SpaceL)) {
             CommunityPlaylistCard(
                 card = sampleCard,
                 songs = sampleSongs,
