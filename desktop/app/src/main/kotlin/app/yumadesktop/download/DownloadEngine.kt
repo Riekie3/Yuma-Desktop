@@ -114,6 +114,8 @@ class DownloadEngine(
     private val maxParallel: Int = 2,
     private val partBytes: Long = PART_BYTES,
     private val retryDelayMs: Long = 2_000,
+    /** Wait before asking again when no stream was found; grows with each try. */
+    private val lookupRetryDelayMs: Long = 750,
     dispatcher: CoroutineDispatcher = Dispatchers.IO,
     /** Told about each song that is now on this computer. Must return at once. */
     private val onDownloaded: (Track) -> Unit = {},
@@ -441,21 +443,42 @@ class DownloadEngine(
         return Outcome.Done
     }
 
-    /** The stream, or why there is none. */
-    private suspend fun resolve(videoId: String): Pair<ResolvedStream?, Outcome?> =
-        try {
-            streams.resolve(videoId) to null
-        } catch (error: StreamResolveException) {
-            Log.i(TAG, "$videoId: no stream (${error.reason})")
-            null to
-                when (error.reason) {
-                    StreamResolveException.Reason.BOT_CHECK -> Outcome.StopQueue(QueueStop.BOT_CHECK)
-                    StreamResolveException.Reason.NETWORK -> Outcome.StopQueue(QueueStop.NETWORK)
-                    StreamResolveException.Reason.SIGN_IN_REQUIRED -> Outcome.Failed(DownloadProblem.SIGN_IN_REQUIRED)
-                    StreamResolveException.Reason.UNAVAILABLE -> Outcome.Failed(DownloadProblem.UNAVAILABLE)
-                    StreamResolveException.Reason.NO_STREAM -> Outcome.Failed(DownloadProblem.NO_STREAM)
+    /**
+     * The stream, or why there is none. "No stream" may be a passing hiccup (idea from the Android
+     * app, #219), so it is asked up to [LOOKUP_ATTEMPTS] times, a little longer apart each time;
+     * every other answer (gone, sign-in, bot check, no network) is final at once.
+     */
+    private suspend fun resolve(videoId: String): Pair<ResolvedStream?, Outcome?> {
+        var attempt = 1
+        while (true) {
+            try {
+                return streams.resolve(videoId) to null
+            } catch (error: StreamResolveException) {
+                if (error.reason == StreamResolveException.Reason.NO_STREAM && attempt < LOOKUP_ATTEMPTS) {
+                    Log.i(TAG, "$videoId: no stream, asking again (try ${attempt + 1} of $LOOKUP_ATTEMPTS)")
+                    streams.invalidate(videoId)
+                    delay(lookupRetryDelayMs * attempt)
+                    attempt++
+                    continue
                 }
+                return null to outcomeOf(videoId, error)
+            }
         }
+    }
+
+    private fun outcomeOf(
+        videoId: String,
+        error: StreamResolveException,
+    ): Outcome {
+        Log.i(TAG, "$videoId: no stream (${error.reason})")
+        return when (error.reason) {
+            StreamResolveException.Reason.BOT_CHECK -> Outcome.StopQueue(QueueStop.BOT_CHECK)
+            StreamResolveException.Reason.NETWORK -> Outcome.StopQueue(QueueStop.NETWORK)
+            StreamResolveException.Reason.SIGN_IN_REQUIRED -> Outcome.Failed(DownloadProblem.SIGN_IN_REQUIRED)
+            StreamResolveException.Reason.UNAVAILABLE -> Outcome.Failed(DownloadProblem.UNAVAILABLE)
+            StreamResolveException.Reason.NO_STREAM -> Outcome.Failed(DownloadProblem.NO_STREAM)
+        }
+    }
 
     private sealed interface PartResult {
         data class Saved(
@@ -517,6 +540,7 @@ class DownloadEngine(
 
     companion object {
         const val PART_BYTES = 1024L * 1024L
+        const val LOOKUP_ATTEMPTS = 3
         private const val TAG = "download"
         private const val BUFFER = 64 * 1024
 

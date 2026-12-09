@@ -160,6 +160,7 @@ class DownloadEngineTest {
             maxParallel = parallel,
             partBytes = 1_000,
             retryDelayMs = 10,
+            lookupRetryDelayMs = 10,
         ).also { engines += it }
 
     @After
@@ -340,6 +341,37 @@ class DownloadEngineTest {
             engine.retry(listOf(one.id))
             engine.await("done") { it.items.isEmpty() && store.fileOf(one.id) != null }
             assertDownloaded(one.id)
+        }
+
+    @Test
+    fun aPassingNoStreamAnswerIsAskedAgainButAGoneSongIsNot() =
+        runBlocking {
+            val flaky = song("ccccccccccc")
+            val gone = song("ddddddddddd")
+            val hopeless = song("eeeeeeeeeee")
+            val asked = java.util.concurrent.ConcurrentHashMap<String, AtomicInteger>()
+            streams.refuse = {
+                val n = asked.getOrPut(it) { AtomicInteger() }.incrementAndGet()
+                when {
+                    it == flaky.id && n <= 2 -> StreamResolveException.Reason.NO_STREAM
+                    it == gone.id -> StreamResolveException.Reason.UNAVAILABLE
+                    it == hopeless.id -> StreamResolveException.Reason.NO_STREAM
+                    else -> null
+                }
+            }
+            val engine = engine()
+            engine.start()
+            engine.download(listOf(flaky, gone, hopeless))
+            val state =
+                engine.await("two failed, flaky done") { s ->
+                    s.items.size == 2 && s.items.all { it.status == DownloadStatus.FAILED }
+                }
+            assertDownloaded(flaky.id)
+            assertEquals(3, asked.getValue(flaky.id).get())
+            assertEquals(1, asked.getValue(gone.id).get())
+            assertEquals(3, asked.getValue(hopeless.id).get())
+            assertEquals(DownloadProblem.UNAVAILABLE, state.items.first { it.track.id == gone.id }.problem)
+            assertEquals(DownloadProblem.NO_STREAM, state.items.first { it.track.id == hopeless.id }.problem)
         }
 
     @Test

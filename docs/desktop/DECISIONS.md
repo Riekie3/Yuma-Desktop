@@ -1027,3 +1027,11 @@ Test: `desktop/app/src/test/kotlin/app/yumadesktop/download/DownloadSpikeNetwork
 
 **Done check:** `gradlew build` passes with 530 tests; live run: a search for "Adele Hello" lists Hello / Adele first, and its lyrics load (49 lines). Workflows: no new upstream workflow appeared (all six upstream ones are still disabled).
 
+## Download ideas from the Android 1.2.0-RC.4 (2026-12-10)
+
+Checked against our own engine (`download/DownloadEngine.kt`) one by one:
+- **Ask again when the stream lookup finds nothing: added.** "No stream" is asked up to 3 times (0.75 s, then 1.5 s apart) before the song is marked failed; a gone song, a sign-in need, a bot check and no network are final at once, as before. Test: `aPassingNoStreamAnswerIsAskedAgainButAGoneSongIsNot` (531 tests pass).
+- **Show why a download failed: already there.** The Downloads page names the problem per song (gone, needs sign-in, no stream, server refused, file damaged). Android's "timed out" is covered by "server refused" here.
+- **Cancel queued playlist downloads: already there.** `cancel()` takes songs out of the queue, stops running ones and deletes half files; `pause()` holds them. Tests `pauseResumeAndCancel`.
+- **Smaller chunks for two YouTube clients: not done.** Our parts are 1 MB with Range and resume, and the 50-song runs of 9.9 (incl. a crash in the middle) had no refusals. Android needed it for streams that refuse big ranges; nothing here shows that. Revisit only if real downloads start failing with refusals.
+
