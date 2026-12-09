@@ -345,6 +345,7 @@ Reviewed 2026-12-10 (merge: DECISIONS.md "Upstream merge of 2026-12-10"). The ow
   **Done check:** the decision is written in `DECISIONS.md`.
 - [ ] **10.1 Karaoke lyrics strip** — a compact two-line, word-synced strip above the song title in the player (lyrics already come word-synced from Better Lyrics / YouLyPlus). Off switch in Settings.
   **Done check:** picture of the strip in the real window while a word-synced song plays; unit tests for the line picking; 60 fps check on the strip.
+  ↳ 2026-12-10, **built, not ticked**: strip + switch in Settings > Lyrics (`KaraokeStrip`, `karaokeView`); 539 tests pass (5 line-picking, 3 screen tests; picture of the strip in the 900 px player on the Queue tab looked right). Shown only where the lyrics panel is not (narrow window on the Queue tab); beside the cover it would say the same twice. Still open: a look with a real word-synced song in the real window, and the 60 fps check.
 - [ ] **10.2 Crossfade between songs** [Opus] — fade the end of one song into the start of the next (length in Settings, off by default), gapless as the base. Needs a second player or fades in libmpv.
   **Done check:** two songs played back to back with no gap and no double volume, measured from the audio level in a test; CPU/RAM figures in `PERFORMANCE.md`.
 - [ ] **10.3 Yuma Recap** — year-in-review story from the listening stats (top songs, artists, minutes, genres) with a shareable card saved as a picture. Rebuilt for the desktop from Android's idea, not copied.

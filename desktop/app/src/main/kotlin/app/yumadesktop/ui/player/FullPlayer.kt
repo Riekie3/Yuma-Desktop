@@ -57,12 +57,16 @@ import app.yumadesktop.resources.lyrics
 import app.yumadesktop.resources.now_playing
 import app.yumadesktop.resources.queue
 import app.yumadesktop.resources.together_playback_empty
+import app.yumadesktop.settings.KaraokeStripKey
+import app.yumadesktop.ui.library.LocalLibrary
+import app.yumadesktop.ui.lyrics.KaraokeStrip
 import app.yumadesktop.ui.lyrics.LyricsPanel
 import app.yumadesktop.ui.items.albumScreen
 import app.yumadesktop.ui.items.screen
 import app.yumadesktop.ui.library.DownloadButton
 import app.yumadesktop.ui.library.LikeButton
 import app.yumadesktop.ui.queue.QueueList
+import app.yumadesktop.ui.settings.savedValue
 import app.yumadesktop.ui.shell.PlayerPane
 import app.yumadesktop.ui.shell.Screen
 import app.yumadesktop.ui.shell.SeekRow
@@ -116,7 +120,9 @@ fun FullPlayer(
                 Column(Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
                     Header(onClose = shell::closePlayer)
                     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                        MainColumn(player, track, sleepTimer, open, Modifier.weight(if (sideBySide) 1.2f else 1f).fillMaxHeight())
+                        // Beside the lyrics panel a strip would say the same twice.
+                        val strip = !sideBySide && shell.playerPane != PlayerPane.LYRICS
+                        MainColumn(player, track, sleepTimer, open, strip, Modifier.weight(if (sideBySide) 1.2f else 1f).fillMaxHeight())
                         if (sideBySide) {
                             Panel(Res.string.lyrics, "player-lyrics", Modifier.weight(1f)) { LyricsPanel(player, track) }
                             Panel(Res.string.queue, "player-queue", Modifier.weight(1f)) { QueueList(player) }
@@ -159,6 +165,7 @@ private fun MainColumn(
     track: Track?,
     sleepTimer: SleepTimer?,
     onOpen: (Screen) -> Unit,
+    karaokeStrip: Boolean,
     modifier: Modifier,
 ) {
     val state by player.state.collectAsState()
@@ -169,6 +176,9 @@ private fun MainColumn(
             Cover(track?.thumbnailUrl, side, Modifier.testTag("full-cover"), shape = coverShape(radius = 18.dp))
         }
         Spacer(Modifier.height(20.dp))
+        val settings = LocalLibrary.current?.settings
+        val stripOn = settings?.savedValue(KaraokeStripKey, true) != false
+        if (karaokeStrip && stripOn) KaraokeStrip(player, track, Modifier.widthIn(max = 560.dp))
         Column(Modifier.widthIn(max = 560.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             if (track == null) {
                 Text(stringResource(Res.string.together_playback_empty), style = MaterialTheme.typography.titleLarge)

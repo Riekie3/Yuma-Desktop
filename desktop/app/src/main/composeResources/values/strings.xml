@@ -512,6 +512,8 @@
     <string name="desktop_translate_into">Translate into</string>
     <string name="preload_queue_lyrics">Preload queue lyrics</string>
     <string name="queue_lyrics_preload_count">Number of songs to preload</string>
+    <string name="desktop_karaoke_strip">Lyrics strip in the player</string>
+    <string name="desktop_karaoke_strip_description">Shows the line being sung, word by word, and the next one above the song name. Only for songs with time-synced lyrics, and when the lyrics are not already beside the cover.</string>
     <string name="desktop_preload_queue_lyrics_description">Gets the lyrics of the next songs while music plays, so they show at once. Not in low data mode.</string>
     <string name="desktop_lyrics_order_description">All providers switched on are asked at once. Word-by-word lyrics win over line-by-line ones; among equals, the one higher in this list is used.</string>
     <string name="desktop_move_up">Move up</string>

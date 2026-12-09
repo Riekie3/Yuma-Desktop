@@ -25,12 +25,15 @@ import app.yumadesktop.lyrics.provider
 import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.arrow_downward
 import app.yumadesktop.resources.arrow_upward
+import app.yumadesktop.resources.desktop_karaoke_strip
+import app.yumadesktop.resources.desktop_karaoke_strip_description
 import app.yumadesktop.resources.desktop_lyrics_order_description
 import app.yumadesktop.resources.desktop_move_down
 import app.yumadesktop.resources.desktop_move_up
 import app.yumadesktop.resources.desktop_preload_queue_lyrics_description
 import app.yumadesktop.resources.desktop_translate_into
 import app.yumadesktop.resources.desktop_translate_lyrics_description
+import app.yumadesktop.resources.lyrics
 import app.yumadesktop.resources.lyrics_provider
 import app.yumadesktop.resources.lyrics_romanize_chinese
 import app.yumadesktop.resources.lyrics_romanize_hindi
@@ -56,6 +59,7 @@ import app.yumadesktop.settings.PreferredLyricsProvider
 import app.yumadesktop.settings.PreloadQueueLyricsEnabledKey
 import app.yumadesktop.settings.QueueLyricsPreloadCountKey
 import app.yumadesktop.settings.SettingsStore
+import app.yumadesktop.settings.KaraokeStripKey
 import app.yumadesktop.settings.TranslateLyricsKey
 import app.yumadesktop.settings.TranslatorTargetLangKey
 import app.yumadesktop.settings.deserializeLyricsProviderOrder
@@ -69,10 +73,24 @@ import org.jetbrains.compose.resources.stringResource
 /** Lyrics: which places are asked and in what order (task 6.1). */
 @Composable
 internal fun LyricsSettings(settings: SettingsStore) {
+    KaraokeStripSetting(settings)
     LyricsProviders(settings)
     Romanization(settings)
     Translation(settings)
     QueueLyrics(settings)
+}
+
+@Composable
+private fun KaraokeStripSetting(settings: SettingsStore) {
+    SettingsSection(stringResource(Res.string.lyrics))
+    SwitchSetting(
+        settings = settings,
+        key = KaraokeStripKey,
+        default = true,
+        title = stringResource(Res.string.desktop_karaoke_strip),
+        description = stringResource(Res.string.desktop_karaoke_strip_description),
+        testTag = "lyrics-karaoke-strip",
+    )
 }
 
 @Composable

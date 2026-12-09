@@ -124,6 +124,9 @@ val LyricsRomanizeHindiKey = booleanPreferencesKey("lyricsRomanizeHindi")
 val LyricsRomanizeOtherLanguagesKey = booleanPreferencesKey("lyricsRomanizeOtherLanguages")
 
 /** Translations under the lyrics (task 6.5): off unless switched on, as the words are sent away. */
+/** The two-line lyrics strip above the song name in the player (on unless switched off). */
+val KaraokeStripKey = booleanPreferencesKey("karaokeStrip")
+
 val TranslateLyricsKey = booleanPreferencesKey("translateLyrics")
 
 /** A language name or code as Android saves it; empty means Windows' language. */
