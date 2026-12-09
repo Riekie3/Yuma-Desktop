@@ -282,3 +282,7 @@ So the list itself is not the cost; fetching is. The slow spells are uneven (fro
 ### The first run was not valid for the screen
 
 The first 50-song run scrolled an empty page: the real window had never been given the downloads feature (see DECISIONS.md "9.9"). Its download results were the same (50 of 50, playback unaffected, memory 305 to 348 MB); its scrolling figures are not used.
+
+### Start-up of 1.1.0
+
+The installed 1.0.0 and a 1.1.0 build, started in turn 7 times each, both on the C: drive with their quick-start file: **1.64 s** median for 1.1.0 (1.50 to 3.19 s) and 1.72 s for 1.0.0 (1.48 to 3.60 s). Starts of 3 to 6 s seen earlier the same day were the same for both and came from the PC being busy.
