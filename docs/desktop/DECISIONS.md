@@ -1046,3 +1046,11 @@ Checked against our own engine (`download/DownloadEngine.kt`) one by one:
 **Not done: gapless.** With crossfade off, the next song still opens after the last one ends (as before); mpv's own gapless playlist would mean another way of loading songs. Left for later.
 
 **Checks:** `CrossfadeTest` (5, pretend engines: every volume step recorded, the sum never above the chosen volume, no third engine, skip during a fade, off/repeat-one/last song) and `CrossfadeMpvTest` (real libmpv, silent output, two 30 s tones, 3 s fade sampled every 50 ms): both played together 2.4 s, loudest sum 1.0, the first stopped at the end of the fade with the second at full. A first version ran the fade ~0.7 s long (steps counted, not timed), so the old tone ran out early and the volume dipped; fixed by timing by the clock, starting 0.4 s early and ending the fade when the old song ends.
+
+## Installer: same version again (2026-12-11)
+
+**Problem:** running the 1.1.0 installer on a PC that already had a 1.1.0 (a local test build) failed with Windows' error 1638; its message box opened behind other windows, so it looked like nothing happened, and the installer stayed running.
+
+**Fix:** jpackage's own recipe (`main.wxs`, read from the JDK at build time) with two changes: a new product code for every build, and the upgrade rule includes the same version. Another build of the same version now replaces the installed one; the very same file run twice shows "Repair or Remove". Compose empties its jpackage resource folder and puts it last, so the release installers are made by our own `yumaInstallerExe`/`Msi` tasks from the release app folder; `packageReleaseExe`/`Msi` run them (CI unchanged). **The vendor, description, shortcut and upgrade-id settings are repeated there: change both places.** If a JDK update changes the recipe, the build stops and says so.
+
+**Checked on the build PC:** installed over the 1.1.0 that was there (exit 0, one entry, app opens, data folder untouched); same file again exit 0 and shows Repair/Remove. Published v1.1.0 installers still have the old behaviour; the fix ships with the next release.

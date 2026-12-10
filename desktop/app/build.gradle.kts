@@ -1,6 +1,7 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import java.io.ByteArrayOutputStream
 import java.net.URI
+import java.nio.file.FileSystems
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
@@ -293,6 +294,75 @@ compose.desktop {
                 licenseFile.set(project.file("../../LICENSE"))
             }
         }
+    }
+}
+
+// Running the installer of the version that is already installed (a second build of it, or
+// the release over a test build) made Windows refuse with a message box that opened behind
+// the other windows, so the installer seemed to hang. The installer's own recipe, taken from
+// the JDK at build time and changed in two places, now replaces the same version too:
+// every build gets its own product id, and the upgrade rule includes the same version.
+val installerResources = layout.buildDirectory.dir("installer-resources")
+val installerRecipe =
+    tasks.register("installerRecipe") {
+        description = "Writes the Windows installer recipe that also replaces the same version."
+        val out = installerResources.map { it.file("main.wxs") }
+        inputs.property("javaVersion", System.getProperty("java.version"))
+        outputs.file(out)
+        doLast {
+            val jrt = FileSystems.getFileSystem(URI.create("jrt:/"))
+            var text = Files.readString(jrt.getPath("/modules/jdk.jpackage/jdk/jpackage/internal/resources/main.wxs"))
+            fun swap(old: String, new: String) {
+                check(text.contains(old)) { "The JDK's installer recipe changed; look again at installerRecipe ($old)" }
+                text = text.replace(old, new)
+            }
+            swap("Id=\"\$(var.JpProductCode)\"", "Id=\"*\"")
+            swap("IncludeMaximum=\"\$(var.JpUpgradeVersionOnlyDetectUpgrade)\"", "IncludeMaximum=\"yes\"")
+            out.get().asFile.apply { parentFile.mkdirs() }.writeText(text)
+        }
+    }
+
+// Compose empties its own jpackage resource folder just before it runs jpackage and puts that
+// folder last, so the recipe cannot be slipped in there. The two release installers are made
+// here instead, from the finished app folder (the same one createReleaseDistributable makes,
+// with the same settings as above); Compose's packageReleaseExe/Msi only run these, so the
+// release workflow and the output folders stay as they were.
+for ((type, composeTask) in listOf("exe" to "packageReleaseExe", "msi" to "packageReleaseMsi")) {
+    val dest = layout.buildDirectory.dir("compose/binaries/main-release/$type").get().asFile
+    val appImage = layout.buildDirectory.dir("compose/binaries/main-release/app/Yuma Desktop").get().asFile
+    val ours =
+        tasks.register<Exec>("yumaInstaller${type.replaceFirstChar { it.uppercase() }}") {
+            description = "Makes the $type installer with the installer recipe that also replaces the same version."
+            group = "distribution"
+            // WiX: Compose fetches it into the root build folder; jpackage finds it on the PATH.
+            dependsOn("createReleaseDistributable", installerRecipe, ":unzipWix")
+            val wix = rootProject.layout.buildDirectory.dir("wix311").get().asFile.absolutePath
+            environment("PATH", wix + File.pathSeparator + System.getenv("PATH").orEmpty())
+            inputs.dir(appImage)
+            inputs.dir(installerResources)
+            outputs.dir(dest)
+            doFirst { dest.deleteRecursively() }
+            commandLine(
+                File(System.getProperty("java.home"), "bin/jpackage.exe").absolutePath,
+                "--type", type,
+                "--app-image", appImage.absolutePath,
+                "--dest", dest.absolutePath,
+                "--name", "Yuma Desktop",
+                "--app-version", yumaVersion,
+                "--vendor", "Yuma Desktop contributors",
+                "--description", "Unofficial desktop port of YumaPlayer",
+                "--icon", project.file("icons/yuma.ico").absolutePath,
+                "--license-file", project.file("../../LICENSE").absolutePath,
+                "--resource-dir", installerResources.get().asFile.absolutePath,
+                "--win-dir-chooser", "--win-per-user-install", "--win-shortcut", "--win-menu",
+                "--win-menu-group", "",
+                "--win-upgrade-uuid", "faad6dc3-11c0-4ab1-a281-48638413d240",
+            )
+        }
+    tasks.matching { it.name == composeTask }.configureEach {
+        dependsOn(ours)
+        // Not `enabled = false`: Compose sets that itself (by system) after this runs.
+        onlyIf("the installer is made by ${ours.name}") { false }
     }
 }
 
