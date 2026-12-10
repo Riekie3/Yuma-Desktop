@@ -1,6 +1,6 @@
 _Write what is new in {{TAG}} here before publishing: this draft was made by the release workflow._
 
-Yuma Desktop is an unofficial Windows port of the Android app [YumaPlayer](https://github.com/MuwMx/YumaPlayer). It is not affiliated with YouTube, Google or Spotify.
+Yuma Desktop is an unofficial Windows port, by Rie, of the Android app [YumaPlayer](https://github.com/MuwMx/YumaPlayer). It is not affiliated with YouTube, Google or Spotify.
 
 ### How to install
 1. Download **`YumaDesktop-{{VERSION}}-windows-x64.exe`** (or the `.msi`, the same program) below and open it.

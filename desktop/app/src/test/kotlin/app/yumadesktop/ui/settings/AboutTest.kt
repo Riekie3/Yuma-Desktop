@@ -85,6 +85,7 @@ class AboutTest {
             onNodeWithTag("about-version").assertTextEquals("Version 9.8.7")
             onNodeWithTag("about-unofficial")
                 .assertTextEquals("Unofficial, not affiliated with YouTube, Google or Spotify.")
+            onNodeWithTag("about-author").assertTextContains("by Rie", substring = true)
             onNodeWithTag("about-licence-notice").assertTextContains("GNU General Public License, version 3", substring = true)
             for (name in listOf("YumaPlayer", "ArchiveTune", "Metrolist", "SimpMusic")) {
                 assertEquals(name, 1, onAllNodesWithTag("credit-$name").fetchSemanticsNodes().size)

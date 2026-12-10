@@ -2,17 +2,19 @@
 
 An **unofficial Windows desktop port** of [YumaPlayer](https://github.com/MuwMx/YumaPlayer), the Android music app.
 It is **not affiliated with YouTube, Google or Spotify**, and not with the YumaPlayer authors.
+The Windows version is by **Rie**.
 
 It is written in Kotlin with Compose Multiplatform, and plays through libmpv. The Android app and its code are unchanged; everything for the desktop is in this `desktop/` folder.
 
-> **Version 1.1.** Adds offline listening. It works, but is young. See [Known limits](#known-limits) before you rely on it.
+> **Version 1.2.** Adds a karaoke lyrics strip and crossfade between songs. It works, but is young. See [Known limits](#known-limits) before you rely on it.
 
 ## What it does
 
 - Search and play music from YouTube Music, signed in or not. Signing in (optional, several accounts) syncs liked songs, the library and playlists, and sends likes and playlist changes back.
 - Home feed, albums, artists, playlists, Explore, new releases, charts and news; quick picks with a roll button.
 - A full player with queue, shuffle, repeat, speed, volume levelling, silence skipping, sleep timer, media keys and Windows media controls.
-- Lyrics: time-synced from several providers, romanised, preloaded for the next songs.
+- Lyrics: time-synced from several providers, romanised, preloaded for the next songs, with a two-line karaoke strip above the song name for word-timed lyrics.
+- Crossfade between songs, 3 to 12 seconds (off until you turn it on).
 - Your own library: likes, local playlists, tags, history, stats and "Year in Music".
 - Offline listening: keep songs, albums and playlists in the app and play them, with covers and lyrics, without internet.
 - Spotify: sign in, see your playlists, copy one into a new YouTube Music or local playlist.

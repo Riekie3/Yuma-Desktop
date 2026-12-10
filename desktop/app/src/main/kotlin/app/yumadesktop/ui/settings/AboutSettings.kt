@@ -40,6 +40,7 @@ import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.about_contributors
 import app.yumadesktop.resources.close
 import app.yumadesktop.resources.desktop_all_contributors
+import app.yumadesktop.resources.desktop_author
 import app.yumadesktop.resources.desktop_credits
 import app.yumadesktop.resources.desktop_licence
 import app.yumadesktop.resources.desktop_licence_missing
@@ -90,7 +91,8 @@ internal fun AboutSettings(
             }
         }
     }
-    Text(stringResource(Res.string.desktop_unofficial), modifier = Modifier.padding(top = 12.dp).testTag("about-unofficial"))
+    Text(stringResource(Res.string.desktop_author), modifier = Modifier.padding(top = 12.dp).testTag("about-author"))
+    Text(stringResource(Res.string.desktop_unofficial), modifier = Modifier.padding(top = 4.dp).testTag("about-unofficial"))
 
     if (settings != null && updates != null) UpdateSettings(settings, updates)
 

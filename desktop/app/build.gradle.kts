@@ -210,7 +210,7 @@ compose.resources {
 }
 
 /** The app's version, shown in About and used to name the packages. */
-val yumaVersion = "1.1.0"
+val yumaVersion = "1.2.0"
 
 compose.desktop {
     application {
@@ -274,7 +274,7 @@ compose.desktop {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             packageName = "Yuma Desktop"
             packageVersion = yumaVersion
-            vendor = "Yuma Desktop contributors"
+            vendor = "Rie"
             description = "Unofficial desktop port of YumaPlayer"
             // The app's own icon (task 8.1); app/icons/yuma.png is the 1024 px original.
             // tools/make_icon.py redraws both files.
@@ -349,7 +349,7 @@ for ((type, composeTask) in listOf("exe" to "packageReleaseExe", "msi" to "packa
                 "--dest", dest.absolutePath,
                 "--name", "Yuma Desktop",
                 "--app-version", yumaVersion,
-                "--vendor", "Yuma Desktop contributors",
+                "--vendor", "Rie",
                 "--description", "Unofficial desktop port of YumaPlayer",
                 "--icon", project.file("icons/yuma.ico").absolutePath,
                 "--license-file", project.file("../../LICENSE").absolutePath,

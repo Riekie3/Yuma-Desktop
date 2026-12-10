@@ -461,6 +461,7 @@
     <string name="desktop_data_folder_description">Your library, settings, sign-ins and downloaded files are kept here.</string>
     <string name="desktop_open_folder">Open folder</string>
     <string name="desktop_version">Version %1$s</string>
+    <string name="desktop_author">Windows version by Rie.</string>
     <string name="desktop_unofficial">Unofficial, not affiliated with YouTube, Google or Spotify.</string>
     <string name="desktop_licence">Yuma Desktop is free software: you can share and change it under the terms of the GNU General Public License, version 3, as published by the Free Software Foundation. It comes with no warranty, to the extent the law allows.</string>
     <string name="desktop_source_code">Source code</string>
