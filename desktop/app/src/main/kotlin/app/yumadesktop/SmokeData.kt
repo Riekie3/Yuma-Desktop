@@ -5,6 +5,7 @@
 package app.yumadesktop
 
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import app.yumadesktop.library.Library
 import app.yumadesktop.library.SpeedDialItem
@@ -62,6 +63,10 @@ private const val UNUSED_PORT = 9
  *   lyrics (task 9.7); `playdownloads` plays what is downloaded, at volume 0
  * - `offline` points the app at a proxy nothing listens on, so it cannot reach the internet
  * - `lyrics` logs what the playing song's lyrics are
+ * - `setint:<key>=<number>` saves a number setting (crossfade seconds, task 10.2)
+ * - `playresults:<count>` plays the first songs of the search results as a queue, very quietly
+ * - `seekend:<seconds>` jumps to that many seconds before the end of the playing song
+ * - `state` logs which song plays, its status and place
  */
 suspend fun smokeData(
     steps: String,
@@ -80,6 +85,26 @@ suspend fun smokeData(
         Log.i(TAG, "Step $step")
         when (name) {
             "wait" -> delay(value.toLong() * 1000)
+            "setint" -> library.settings.set(intPreferencesKey(value.substringBefore('=')), value.substringAfter('=').toInt())
+            "playresults" -> {
+                val songs =
+                    search.state.value.current.page
+                        ?.items
+                        .orEmpty()
+                        .filterIsInstance<SongItem>()
+                        .take(value.toInt())
+                        .map { it.toTrack() }
+                player.setVolume(0.03f)
+                player.play(songs, 0)
+            }
+            "seekend" -> {
+                val length = player.durationMs.value ?: 0
+                player.seekTo((length - value.toLong() * 1000).coerceAtLeast(0))
+            }
+            "state" -> {
+                val now = player.state.value
+                Log.i(TAG, "State: '${now.track?.title}' ${now.status}, ${player.positionMs.value / 1000} s of ${(player.durationMs.value ?: 0) / 1000} s")
+            }
             "play" -> {
                 player.setVolume(0f)
                 player.resume()

@@ -286,3 +286,7 @@ The first 50-song run scrolled an empty page: the real window had never been giv
 ### Start-up of 1.1.0
 
 The installed 1.0.0 and a 1.1.0 build, started in turn 7 times each, both on the C: drive with their quick-start file: **1.64 s** median for 1.1.0 (1.50 to 3.19 s) and 1.72 s for 1.0.0 (1.48 to 3.60 s). Starts of 3 to 6 s seen earlier the same day were the same for both and came from the PC being busy.
+
+## Crossfade, 10.2 (2026-12-10)
+
+Measured in `CrossfadeMpvTest` (real libmpv, silent output): the test process had 238 MB with one player and 232 MB with two, i.e. the second player adds nothing measurable above the noise. **Not measured: the real app playing real songs with sound** (YouTube was blocked on this network without WARP); CPU of the 50 ms fade steps is one small task for the fade's few seconds.

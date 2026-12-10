@@ -50,6 +50,9 @@ import app.yumadesktop.resources.desktop_sponsorblock_none
 import app.yumadesktop.resources.desktop_sponsorblock_url_invalid
 import app.yumadesktop.resources.history_duration
 import app.yumadesktop.resources.history_duration_desc
+import app.yumadesktop.resources.dark_theme_off
+import app.yumadesktop.resources.desktop_crossfade
+import app.yumadesktop.resources.desktop_crossfade_description
 import app.yumadesktop.resources.history_duration_seconds
 import app.yumadesktop.resources.listen_history
 import app.yumadesktop.resources.low_data_mode_title
@@ -76,6 +79,7 @@ import app.yumadesktop.resources.sponsor_block_use
 import app.yumadesktop.search.SearchHistory
 import app.yumadesktop.settings.AudioNormalizationKey
 import app.yumadesktop.settings.AutoSkipNextOnErrorKey
+import app.yumadesktop.settings.CrossfadeSecondsKey
 import app.yumadesktop.settings.HistoryDurationKey
 import app.yumadesktop.settings.LowDataModeKey
 import app.yumadesktop.settings.PauseListenHistoryKey
@@ -122,6 +126,7 @@ internal fun PlayerSettings(settings: SettingsStore) {
         description = stringResource(Res.string.desktop_skip_silence_description),
         testTag = "setting-skip-silence",
     )
+    CrossfadeSetting(settings)
     SwitchSetting(
         settings = settings,
         key = AutoSkipNextOnErrorKey,
@@ -141,6 +146,25 @@ internal fun PlayerSettings(settings: SettingsStore) {
     SponsorBlockSettingsGroup(settings)
     HistorySettingsGroup(settings)
 }
+
+/** Crossfade length: off, or a few seconds (task 10.2). */
+@Composable
+private fun CrossfadeSetting(settings: SettingsStore) {
+    val scope = rememberCoroutineScope()
+    val seconds = settings.savedValue(CrossfadeSecondsKey, 0)
+    ChipRow(
+        title = stringResource(Res.string.desktop_crossfade),
+        choices =
+            CrossfadeChoices.map {
+                it.toString() to if (it == 0) stringResource(Res.string.dark_theme_off) else stringResource(Res.string.history_duration_seconds, it.toString())
+            },
+        selected = seconds?.toString(),
+        testTag = "setting-crossfade",
+        description = stringResource(Res.string.desktop_crossfade_description),
+    ) { chosen -> scope.launch { settings.set(CrossfadeSecondsKey, chosen.toInt()) } }
+}
+
+private val CrossfadeChoices = listOf(0, 3, 5, 8, 12)
 
 @Composable
 private fun QualitySettings(settings: SettingsStore) {

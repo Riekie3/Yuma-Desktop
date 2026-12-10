@@ -8,6 +8,7 @@ import app.yumadesktop.notice.Notice
 import app.yumadesktop.notice.Notices
 import app.yumadesktop.platform.Log
 import app.yumadesktop.settings.AutoSkipNextOnErrorKey
+import app.yumadesktop.settings.CrossfadeSecondsKey
 import app.yumadesktop.settings.PlayerVolumeKey
 import app.yumadesktop.settings.SettingsStore
 import app.yumadesktop.stream.ResolvedStream
@@ -31,6 +32,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.IdentityHashMap
 import kotlin.math.roundToInt
 
 /** Turns a song's YouTube id into something the engine can play. */
@@ -65,6 +67,8 @@ data class PlayerState(
  * when it ends. Every action returns at once, so it is safe to call from the UI thread.
  *
  * The engine is only created (loading libmpv) when the first song is played.
+ * With crossfade on, a second engine is made at the first fade: it starts the next song quietly
+ * while the first fades out, and from then on the two take turns.
  * Reorder, shuffle and repeat can be changed on [queue] directly; actions that change which
  * song is playing go through this class.
  */
@@ -99,7 +103,17 @@ class PlayerController(
     private var onSongEndPause: (() -> Unit)? = null
     private var audioOptions = AudioOptions()
     private var loudnessDb: Double? = null
-    private var appliedFilters: List<String> = emptyList()
+
+    /** The filters each engine has, so only a change is sent. */
+    private val appliedFilters = IdentityHashMap<PlayerEngine, List<String>>()
+
+    /** Crossfade: the engine waiting for the next fade, the one fading out now, and the fade. */
+    private var spare: PlayerEngine? = null
+    private var fadingOut: PlayerEngine? = null
+    private var fadeJob: Job? = null
+    private var crossfadeMs = 0L
+    private var crossfadedFor = -1
+    private var preloadedFor = -1
     private var skipOnError = true
     private var retried = false
     private var songsSkippedInRow = 0
@@ -145,6 +159,9 @@ class PlayerController(
             }
             scope.launch {
                 store.observe(AutoSkipNextOnErrorKey, true).collect { synchronized(lock) { skipOnError = it } }
+            }
+            scope.launch {
+                store.observe(CrossfadeSecondsKey, 0).collect { synchronized(lock) { crossfadeMs = it.coerceIn(0, MAX_CROSSFADE_SECONDS) * 1000L } }
             }
             scope.launch {
                 val saved = store.get(PlayerVolumeKey) ?: return@launch
@@ -261,6 +278,7 @@ class PlayerController(
                 }
                 playRequested -> {
                     playRequested = false
+                    endFade()
                     engine?.pause()
                 }
                 else -> {
@@ -397,14 +415,15 @@ class PlayerController(
         synchronized(lock) {
             val value = speed.coerceIn(MIN_SPEED, MAX_SPEED)
             mutableSpeed.value = value
-            engine?.setSpeed(value)
+            for (each in listOfNotNull(engine, fadingOut, spare)) each.setSpeed(value)
         }
 
     /** Turns the sound down for a while (the sleep timer) without changing the chosen volume. 1 = not at all. */
     fun setFade(factor: Float) =
         synchronized(lock) {
             fade = factor.coerceIn(0f, 1f)
-            engine?.setVolume(mutableVolume.value * fade)
+            // During a crossfade the next step of the fade uses the new level.
+            if (fadingOut == null) engine?.setVolume(mutableVolume.value * fade)
         }
 
     /**
@@ -437,15 +456,15 @@ class PlayerController(
 
     override fun close() {
         scope.cancel()
-        synchronized(lock) { engine }?.close()
+        synchronized(lock) { listOfNotNull(engine, fadingOut, spare) }.forEach { it.close() }
     }
 
     /** Must be called holding [lock]. Only tells the player when something changed. */
     private fun applyFilters() {
         val player = engine ?: return
         val filters = audioFilters(audioOptions, loudnessDb)
-        if (filters == appliedFilters) return
-        appliedFilters = filters
+        if (filters == (appliedFilters[player] ?: emptyList<String>())) return
+        appliedFilters[player] = filters
         Log.i(TAG, "Sound filters: ${filters.ifEmpty { listOf("none") }.joinToString()}")
         player.setAudioFilters(filters)
     }
@@ -453,7 +472,7 @@ class PlayerController(
     private fun applyVolume(volume: Float) {
         val value = volume.coerceIn(0f, 1f)
         mutableVolume.value = value
-        engine?.setVolume(value * fade)
+        if (fadingOut == null) engine?.setVolume(value * fade)
     }
 
     /** Saves the volume once it has stopped changing (a drag changes it many times a second). */
@@ -473,6 +492,7 @@ class PlayerController(
         play: Boolean = true,
         retry: Boolean = false,
         samePlay: Boolean = retry,
+        crossfade: Boolean = false,
     ) {
         val entry = queue.state.value.current ?: return
         waitingAtMs = null
@@ -485,7 +505,16 @@ class PlayerController(
         resolving = true
         playRequested = play
         problem = null
-        engine?.stop() // the previous song goes quiet at once
+        if (crossfade && engine != null) {
+            // The playing song keeps going and fades out; the next one starts on the other engine.
+            endFade()
+            fadingOut = engine
+            engine = spare
+            spare = null
+        } else {
+            endFade()
+            engine?.stop() // the previous song goes quiet at once
+        }
         mutablePosition.value = startMs
         mutableDuration.value = knownDuration()
         publish()
@@ -499,7 +528,10 @@ class PlayerController(
                         resolving = false
                         loudnessDb = stream.loudnessDb
                         applyFilters() // set before loading, so the song starts at its level
+                        val outgoing = fadingOut
+                        if (outgoing != null) player.setVolume(0f)
                         player.load(stream.url, stream.headers, startMs, playRequested)
+                        if (outgoing != null) startFade(player, outgoing, mine)
                         publish()
                     }
                 } catch (error: CancellationException) {
@@ -511,6 +543,81 @@ class PlayerController(
             }
     }
 
+    /**
+     * Turns the volume of the incoming song up and of the outgoing one down, in steps, over the
+     * crossfade length. The two always add up to the chosen volume (no louder middle).
+     */
+    private fun startFade(
+        incoming: PlayerEngine,
+        outgoing: PlayerEngine,
+        mine: Int,
+    ) {
+        val length = crossfadeMs.coerceAtLeast(FADE_STEP_MS)
+        Log.i(TAG, "Crossfade over ${length / 1000} s")
+        fadeJob =
+            scope.launch {
+                // By the clock, so the fade takes its length however late each step wakes up.
+                val began = System.nanoTime()
+                while (true) {
+                    delay(FADE_STEP_MS)
+                    val share = ((System.nanoTime() - began) / 1_000_000f / length).coerceAtMost(1f)
+                    synchronized(lock) {
+                        if (mine != generation || fadingOut !== outgoing) return@launch
+                        val full = mutableVolume.value * fade
+                        // Down first, then up: never louder than chosen, even between the two.
+                        outgoing.setVolume(full * (1f - share))
+                        incoming.setVolume(full * share)
+                    }
+                    if (share >= 1f) break
+                }
+                synchronized(lock) { if (fadingOut === outgoing) endFade() }
+            }
+    }
+
+    /**
+     * Ends a crossfade at once: the outgoing song stops and the playing one gets the full volume.
+     * Must be called holding [lock].
+     */
+    private fun endFade() {
+        val outgoing = fadingOut ?: return
+        fadeJob?.cancel()
+        fadeJob = null
+        fadingOut = null
+        outgoing.stop()
+        spare = outgoing
+        engine?.setVolume(mutableVolume.value * fade)
+    }
+
+    /**
+     * Starts the crossfade when the song is that close to its end, and gets the next song's
+     * address a little earlier, so the next song can start at once. Must be called holding [lock].
+     */
+    private fun maybeCrossfade(position: Long) {
+        val length = crossfadeMs
+        if (length <= 0 || fadingOut != null || resolving || problem != null || !playRequested) return
+        // "Pause when the song ends" (sleep timer) wants the end, not a fade.
+        if (onSongEndPause != null) return
+        if (engine?.status?.value != PlaybackStatus.PLAYING) return
+        val duration = mutableDuration.value ?: return
+        val songs = queue.state.value
+        if (!songs.hasNext || songs.repeat == RepeatMode.ONE) return
+        // Short songs play whole.
+        if (duration < length * 2 + MIN_FADED_SONG_MS) return
+        val left = ((duration - position) / mutableSpeed.value).toLong()
+        if (left <= length + PRELOAD_AHEAD_MS && preloadedFor != generation) {
+            preloadedFor = generation
+            val next = songs.entries.getOrNull(songs.currentIndex + 1) ?: songs.entries.firstOrNull()
+            next?.let { entry -> scope.launch { runCatching { streams.resolve(entry.track.id) } } }
+        }
+        // A little early: the next song needs a moment to open before it sounds.
+        if (left > length + FADE_START_LEAD_MS || crossfadedFor == generation) return
+        crossfadedFor = generation
+        if (queue.onTrackEnded() == null) return
+        Log.i(TAG, "Crossfading into the next song")
+        songsSkippedInRow = 0
+        loadCurrent(crossfade = true)
+    }
+
     /** Must be called holding [lock]. */
     private fun stopPlayback() {
         waitingAtMs = null
@@ -519,6 +626,7 @@ class PlayerController(
         resolving = false
         playRequested = false
         problem = null
+        endFade()
         engine?.stop()
         mutablePosition.value = 0
         mutableDuration.value = knownDuration()
@@ -560,6 +668,7 @@ class PlayerController(
         Log.w(TAG, "${track.id}: gave up ($why)")
         playRequested = false
         problem = why
+        endFade()
         engine?.stop()
         publish()
     }
@@ -581,12 +690,21 @@ class PlayerController(
             created.setSpeed(mutableSpeed.value)
         }
         // Subscribes before returning, so no event of the first song is missed.
-        scope.launch(start = CoroutineStart.UNDISPATCHED) { created.events.collect(::onEvent) }
-        scope.launch { created.status.collect { synchronized(lock) { publish() } } }
+        // Each engine reports only while it is the one playing the current song.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { created.events.collect { onEvent(created, it) } }
+        scope.launch {
+            created.status.collect { status ->
+                synchronized(lock) {
+                    if (created === engine) publish()
+                    // The outgoing song ran out before the fade was over: the new one gets its full volume.
+                    if (created === fadingOut && status == PlaybackStatus.ENDED) endFade()
+                }
+            }
+        }
         scope.launch {
             created.positionMs.collect {
                 synchronized(lock) {
-                    if (resolving || problem != null) return@synchronized
+                    if (created !== engine || resolving || problem != null) return@synchronized
                     // The newest, not the collected one: a jump may have happened while waiting
                     // for the lock, and the older place must not undo it.
                     val position = created.positionMs.value
@@ -598,19 +716,23 @@ class PlayerController(
                         retried = false
                         songsSkippedInRow = 0
                     }
+                    maybeCrossfade(position)
                 }
             }
         }
         scope.launch {
             created.durationMs.collect { duration ->
-                synchronized(lock) { if (!resolving) mutableDuration.value = duration ?: knownDuration() }
+                synchronized(lock) { if (created === engine && !resolving) mutableDuration.value = duration ?: knownDuration() }
             }
         }
     }
 
-    private fun onEvent(event: PlayerEvent) =
-        synchronized(lock) {
-            if (resolving) return@synchronized // about a song that has been replaced
+    private fun onEvent(
+        from: PlayerEngine,
+        event: PlayerEvent,
+    ) = synchronized(lock) {
+            // About a song that has been replaced, or the one fading out.
+            if (resolving || from !== engine) return@synchronized
             when (event) {
                 PlayerEvent.Ended -> {
                     val sleeping = onSongEndPause
@@ -670,5 +792,15 @@ class PlayerController(
             setOf(PlaybackProblem.NETWORK, PlaybackProblem.NO_STREAM, PlaybackProblem.PLAYER)
         const val MIN_SPEED = 0.5f
         const val MAX_SPEED = 2f
+
+        const val MAX_CROSSFADE_SECONDS = 12
+        private const val FADE_STEP_MS = 50L
+        private const val FADE_START_LEAD_MS = 400L
+
+        /** The next song's address is fetched this long before the fade. */
+        private const val PRELOAD_AHEAD_MS = 20_000L
+
+        /** A song must be at least this much longer than two fades to be faded. */
+        private const val MIN_FADED_SONG_MS = 10_000L
     }
 }

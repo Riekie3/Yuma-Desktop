@@ -512,6 +512,8 @@
     <string name="desktop_translate_into">Translate into</string>
     <string name="preload_queue_lyrics">Preload queue lyrics</string>
     <string name="queue_lyrics_preload_count">Number of songs to preload</string>
+    <string name="desktop_crossfade">Crossfade</string>
+    <string name="desktop_crossfade_description">The end of a song fades into the start of the next. Not with repeat one, short songs, or when the sleep timer waits for the song to end.</string>
     <string name="desktop_karaoke_strip">Lyrics strip in the player</string>
     <string name="desktop_karaoke_strip_description">Shows the line being sung, word by word, and the next one above the song name. Only for songs with time-synced lyrics, and when the lyrics are not already beside the cover.</string>
     <string name="desktop_preload_queue_lyrics_description">Gets the lyrics of the next songs while music plays, so they show at once. Not in low data mode.</string>

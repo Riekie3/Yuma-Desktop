@@ -42,6 +42,9 @@ val ContentCountryKey = stringPreferencesKey("contentCountry")
 val VisitorDataKey = stringPreferencesKey("visitorData")
 val PauseSearchHistoryKey = booleanPreferencesKey("pauseSearchHistory")
 val PlayerVolumeKey = floatPreferencesKey("playerVolume")
+
+/** Seconds the end of a song fades into the next (task 10.2); 0 = off, the default. */
+val CrossfadeSecondsKey = intPreferencesKey("desktopCrossfadeSeconds")
 val PauseListenHistoryKey = booleanPreferencesKey("pauseListenHistory")
 
 /** The library tab last used, and how its lists are filtered and sorted. */

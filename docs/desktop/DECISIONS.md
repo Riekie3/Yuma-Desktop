@@ -1035,3 +1035,14 @@ Checked against our own engine (`download/DownloadEngine.kt`) one by one:
 - **Cancel queued playlist downloads: already there.** `cancel()` takes songs out of the queue, stops running ones and deletes half files; `pause()` holds them. Tests `pauseResumeAndCancel`.
 - **Smaller chunks for two YouTube clients: not done.** Our parts are 1 MB with Range and resume, and the 50-song runs of 9.9 (incl. a crash in the middle) had no refusals. Android needed it for streams that refuse big ranges; nothing here shows that. Revisit only if real downloads start failing with refusals.
 
+## 10.2 Crossfade (2026-12-10)
+
+**How:** `PlayerController` keeps a second engine (made at the first fade, then reused: the two take turns). When the playing song is the fade length (+0.4 s to open the next one) from its end, the queue moves on and the next song loads on the other engine at volume 0; every 50 ms the old one goes down and the new one up, timed by the clock, **down first** so the two never add up to more than the chosen volume. The fade ends early (new song at full) when the user skips, pauses, or the old song runs out. Each engine only reports (position, length, end, errors) while it plays the current song, so the fading one's end does not skip a song. The next song's address is fetched 20 s before the fade, so it starts at once.
+
+**Not faded:** setting off (default), repeat one, the last song, songs shorter than two fades + 10 s, and when the sleep timer waits for the song to end.
+
+**Setting:** Settings > Player > Crossfade: Off, 3, 5, 8, 12 s (`desktopCrossfadeSeconds`).
+
+**Not done: gapless.** With crossfade off, the next song still opens after the last one ends (as before); mpv's own gapless playlist would mean another way of loading songs. Left for later.
+
+**Checks:** `CrossfadeTest` (5, pretend engines: every volume step recorded, the sum never above the chosen volume, no third engine, skip during a fade, off/repeat-one/last song) and `CrossfadeMpvTest` (real libmpv, silent output, two 30 s tones, 3 s fade sampled every 50 ms): both played together 2.4 s, loudest sum 1.0, the first stopped at the end of the fade with the second at full. A first version ran the fade ~0.7 s long (steps counted, not timed), so the old tone ran out early and the volume dipped; fixed by timing by the clock, starting 0.4 s early and ending the fade when the old song ends.
