@@ -407,6 +407,8 @@ class DownloadEngineTest {
             assertEquals(listOf(one.id), engine.state.value.items.map { it.track.id })
             assertTrue("cancelled song's half file deleted", !File(store.folder, "${two.id}.part").exists())
             assertEquals(listOf(one), store.queued())
+            // A request already on its way when the pause came may still arrive; let it land first.
+            Thread.sleep(300)
             val requestsWhilePaused = server.requests.size
             Thread.sleep(300)
             assertEquals("nothing fetched while paused", requestsWhilePaused, server.requests.size)

@@ -210,7 +210,7 @@ compose.resources {
 }
 
 /** The app's version, shown in About and used to name the packages. */
-val yumaVersion = "1.2.0"
+val yumaVersion = "1.3.0"
 
 compose.desktop {
     application {

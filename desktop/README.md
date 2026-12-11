@@ -6,7 +6,7 @@ The Windows version is by **Rie**.
 
 It is written in Kotlin with Compose Multiplatform, and plays through libmpv. The Android app and its code are unchanged; everything for the desktop is in this `desktop/` folder.
 
-> **Version 1.2.** Adds a karaoke lyrics strip and crossfade between songs. It works, but is young. See [Known limits](#known-limits) before you rely on it.
+> **Version 1.3.** A new glass look: soft colour from the cover behind see-through panels. It works, but is young. See [Known limits](#known-limits) before you rely on it.
 
 ## What it does
 
@@ -19,6 +19,7 @@ It is written in Kotlin with Compose Multiplatform, and plays through libmpv. Th
 - Offline listening: keep songs, albums and playlists in the app and play them, with covers and lyrics, without internet.
 - Spotify: sign in, see your playlists, copy one into a new YouTube Music or local playlist.
 - Last.fm and ListenBrainz scrobbling (you enter your own key or token).
+- A glass look that takes its colour from the cover (**Settings, Appearance, Disable blur effects** gives flat panels).
 - Many languages, light and dark looks, proxy and DNS-over-HTTPS settings, and an update notice (it only tells you; it never installs by itself).
 
 No lossless sources. Songs kept for offline listening stay inside the app: there is no export and no "save as MP3".
