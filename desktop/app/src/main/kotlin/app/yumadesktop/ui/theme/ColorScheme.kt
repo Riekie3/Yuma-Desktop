@@ -17,6 +17,7 @@ import com.materialkolor.dynamiccolor.MaterialDynamicColors
 import com.materialkolor.hct.Hct
 import com.materialkolor.scheme.DynamicScheme
 import com.materialkolor.scheme.SchemeFidelity
+import com.materialkolor.scheme.SchemeNeutral
 
 val DefaultThemeColor = Color(0xFFED5564)
 
@@ -26,14 +27,32 @@ fun yumaColorScheme(
     pureBlack: Boolean = false,
     seed: Color = DefaultThemeColor,
 ): ColorScheme {
+    val source = Hct.fromInt(seed.toArgb())
+    // Same colour rules as the Android library upstream uses.
+    val accent = SchemeFidelity(source, dark, 0.0, ColorSpec.SpecVersion.SPEC_2021).toComposeColorScheme()
+    val calm = SchemeNeutral(source, dark, 0.0, ColorSpec.SpecVersion.SPEC_2021).toComposeColorScheme()
+    // Desktop look: the colour of the cover is for buttons and highlights; the backgrounds and
+    // the writing on them stay near-neutral, so a strong cover does not wash over the window.
     val scheme =
-        SchemeFidelity(
-            Hct.fromInt(seed.toArgb()),
-            dark,
-            0.0,
-            // Same colour rules as the Android library upstream uses.
-            ColorSpec.SpecVersion.SPEC_2021,
-        ).toComposeColorScheme()
+        accent.copy(
+            background = calm.background,
+            onBackground = calm.onBackground,
+            surface = calm.surface,
+            onSurface = calm.onSurface,
+            surfaceVariant = calm.surfaceVariant,
+            onSurfaceVariant = calm.onSurfaceVariant,
+            surfaceBright = calm.surfaceBright,
+            surfaceDim = calm.surfaceDim,
+            surfaceContainerLowest = calm.surfaceContainerLowest,
+            surfaceContainerLow = calm.surfaceContainerLow,
+            surfaceContainer = calm.surfaceContainer,
+            surfaceContainerHigh = calm.surfaceContainerHigh,
+            surfaceContainerHighest = calm.surfaceContainerHighest,
+            inverseSurface = calm.inverseSurface,
+            inverseOnSurface = calm.inverseOnSurface,
+            outline = calm.outline,
+            outlineVariant = calm.outlineVariant,
+        )
     return if (dark && pureBlack) scheme.copy(surface = Color.Black, background = Color.Black) else scheme
 }
 

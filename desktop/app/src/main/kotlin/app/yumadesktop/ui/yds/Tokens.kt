@@ -24,9 +24,9 @@ object YdsDimens {
     val GridThumbnailHeight = 160.dp
     val AlbumThumbnailSize = 200.dp
     val ThumbnailCornerRadius = 10.dp
-    val GridThumbnailCornerRadius = 8.dp
+    val GridThumbnailCornerRadius = 14.dp
 
-    val GlassCornerRadius = 18.dp
+    val GlassCornerRadius = 20.dp
     val GlassBorderThickness = 1.dp
     val CoverBorderThickness = 1.dp
     const val CoverBorderAlpha = 0.14f

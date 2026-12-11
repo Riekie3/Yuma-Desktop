@@ -55,17 +55,17 @@ import app.yumadesktop.player.QueueEntry
 import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.close
 import app.yumadesktop.resources.desktop_drag_to_reorder
-import app.yumadesktop.resources.playing_desc
 import app.yumadesktop.resources.desktop_queue_empty
 import app.yumadesktop.resources.drag_handle
 import app.yumadesktop.resources.play
 import app.yumadesktop.resources.play_next
+import app.yumadesktop.resources.playing_desc
 import app.yumadesktop.resources.queue
 import app.yumadesktop.resources.remove_from_queue
 import app.yumadesktop.search.formatDuration
 import app.yumadesktop.ui.images.SongArtwork
-import app.yumadesktop.ui.library.MenuAction
 import app.yumadesktop.ui.library.DownloadBadge
+import app.yumadesktop.ui.library.MenuAction
 import app.yumadesktop.ui.library.SongMenu
 import app.yumadesktop.ui.theme.LocalYumaColors
 import org.jetbrains.compose.resources.painterResource
@@ -84,7 +84,6 @@ fun QueuePanel(
 ) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = modifier.testTag("queue-panel")) {
         Row(Modifier.width(QueuePanelWidth).fillMaxHeight()) {
-            VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Column(Modifier.weight(1f)) {
                 Row(
                     Modifier.height(64.dp).padding(start = 16.dp, end = 8.dp),
@@ -193,7 +192,7 @@ private fun QueueRow(
     val background =
         when {
             dragging -> colors.surfaceContainerHighest
-            current -> colors.primaryContainer.copy(alpha = 0.45f)
+            current -> colors.primary.copy(alpha = 0.14f)
             hovered -> colors.onSurface.copy(alpha = 0.07f)
             else -> Color.Transparent
         }

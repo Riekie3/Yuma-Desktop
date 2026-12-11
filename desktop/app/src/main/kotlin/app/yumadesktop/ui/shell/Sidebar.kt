@@ -5,12 +5,14 @@
 package app.yumadesktop.ui.shell
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.TooltipArea
 import androidx.compose.foundation.background
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,12 +25,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -39,22 +43,16 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.yumadesktop.resources.Res
-import app.yumadesktop.resources.filter_library
+import app.yumadesktop.resources.desktop_news
 import app.yumadesktop.resources.desktop_no_pinned_playlists
 import app.yumadesktop.resources.desktop_pinned_playlists
 import app.yumadesktop.resources.explore
-import app.yumadesktop.resources.shortcut_explore
-import app.yumadesktop.resources.trending_up
-import app.yumadesktop.resources.stats
-import app.yumadesktop.ui.news.LocalNews
-import app.yumadesktop.resources.newspaper
-import app.yumadesktop.resources.desktop_news
-import androidx.compose.runtime.collectAsState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.layout.Box
+import app.yumadesktop.resources.filter_library
+import app.yumadesktop.resources.history
 import app.yumadesktop.resources.home
 import app.yumadesktop.resources.ic_home
 import app.yumadesktop.resources.ic_home_outline
@@ -62,11 +60,16 @@ import app.yumadesktop.resources.ic_library
 import app.yumadesktop.resources.ic_library_outline
 import app.yumadesktop.resources.ic_search
 import app.yumadesktop.resources.ic_settings
-import app.yumadesktop.resources.history
 import app.yumadesktop.resources.ic_settings_outline
+import app.yumadesktop.resources.newspaper
 import app.yumadesktop.resources.queue_music
 import app.yumadesktop.resources.search
 import app.yumadesktop.resources.settings
+import app.yumadesktop.resources.shortcut_explore
+import app.yumadesktop.resources.stats
+import app.yumadesktop.resources.trending_up
+import app.yumadesktop.resources.yuma_app_icon
+import app.yumadesktop.ui.news.LocalNews
 import app.yumadesktop.ui.theme.LocalYumaColors
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -84,14 +87,17 @@ fun Sidebar(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = MaterialTheme.colorScheme.surface,
+        shape = PanelShape,
+        border = panelBorder,
         modifier =
             modifier
                 .width(if (collapsed) SidebarCollapsedWidth else SidebarWidth)
                 .fillMaxHeight()
                 .testTag(if (collapsed) "sidebar-collapsed" else "sidebar-expanded"),
     ) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Brand(collapsed)
             SidebarItem(
                 label = stringResource(Res.string.home),
                 icon = if (current == Screen.Home) Res.drawable.ic_home else Res.drawable.ic_home_outline,
@@ -196,6 +202,21 @@ fun Sidebar(
     }
 }
 
+/** The app's icon, with its name when there is room. */
+@Composable
+private fun Brand(collapsed: Boolean) {
+    Row(
+        Modifier.fillMaxWidth().height(44.dp).padding(horizontal = if (collapsed) 0.dp else 8.dp),
+        horizontalArrangement = if (collapsed) Arrangement.Center else Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(painterResource(Res.drawable.yuma_app_icon), contentDescription = null, modifier = Modifier.size(28.dp))
+        if (!collapsed) {
+            Text("Yuma", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+    }
+}
+
 /** One row. When [collapsed] only the icon shows, with the label as a tooltip. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -214,11 +235,16 @@ private fun SidebarItem(
     val colors = MaterialTheme.colorScheme
     val background =
         when {
-            selected -> colors.secondaryContainer
+            selected -> colors.primary.copy(alpha = 0.14f)
             hovered -> colors.onSurface.copy(alpha = 0.07f)
             else -> Color.Transparent
         }
-    val content = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant
+    val content =
+        when {
+            selected -> colors.primary
+            hovered -> colors.onSurface
+            else -> colors.onSurfaceVariant
+        }
 
     val row: @Composable () -> Unit = {
         Row(

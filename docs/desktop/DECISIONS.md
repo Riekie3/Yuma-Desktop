@@ -1054,3 +1054,7 @@ Checked against our own engine (`download/DownloadEngine.kt`) one by one:
 **Fix:** jpackage's own recipe (`main.wxs`, read from the JDK at build time) with two changes: a new product code for every build, and the upgrade rule includes the same version. Another build of the same version now replaces the installed one; the very same file run twice shows "Repair or Remove". Compose empties its jpackage resource folder and puts it last, so the release installers are made by our own `yumaInstallerExe`/`Msi` tasks from the release app folder; `packageReleaseExe`/`Msi` run them (CI unchanged). **The vendor, description, shortcut and upgrade-id settings are repeated there: change both places.** If a JDK update changes the recipe, the build stops and says so.
 
 **Checked on the build PC:** installed over the 1.1.0 that was there (exit 0, one entry, app opens, data folder untouched); same file again exit 0 and shows Repair/Remove. Published v1.1.0 installers still have the old behaviour; the fix ships with the next release.
+
+## 10.4 Modern look (2026-12-11)
+
+Asked for as "make the UI/UX more modern". **Colours:** buttons and highlights still follow the cover (SchemeFidelity), but backgrounds and writing now come from the near-neutral scheme (SchemeNeutral) of the same colour, so a strong cover no longer washes the whole window. **Layout:** sidebar, page, queue and player bar are rounded panels with 8 dp gaps (`ui/shell/Panel.kt`) instead of flat bars with divider lines. No new dependency. This is a desktop-only departure from the Android look.

@@ -4,6 +4,7 @@
  */
 package app.yumadesktop.ui.shell
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -22,7 +24,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -30,8 +31,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -48,34 +50,35 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.yumadesktop.library.AutoPlaylistKind
 import app.yumadesktop.notice.Notices
 import app.yumadesktop.player.PlayerController
 import app.yumadesktop.player.SleepTimer
 import app.yumadesktop.resources.Res
-import app.yumadesktop.ui.settings.SettingsPage
-import app.yumadesktop.resources.charts
-import app.yumadesktop.resources.explore
-import app.yumadesktop.resources.new_releases
-import app.yumadesktop.resources.news
-import app.yumadesktop.resources.stats
-import app.yumadesktop.resources.year_in_music
 import app.yumadesktop.resources.arrow_back
 import app.yumadesktop.resources.back_button_desc
+import app.yumadesktop.resources.charts
 import app.yumadesktop.resources.desktop_home_empty
-import app.yumadesktop.resources.filter_library
 import app.yumadesktop.resources.desktop_library_empty
 import app.yumadesktop.resources.desktop_playlist_empty
+import app.yumadesktop.resources.downloaded_songs
+import app.yumadesktop.resources.explore
+import app.yumadesktop.resources.filter_library
 import app.yumadesktop.resources.history
+import app.yumadesktop.resources.home
 import app.yumadesktop.resources.liked_songs
 import app.yumadesktop.resources.my_top
-import app.yumadesktop.resources.downloaded_songs
-import app.yumadesktop.resources.home
+import app.yumadesktop.resources.new_releases
+import app.yumadesktop.resources.news
 import app.yumadesktop.resources.search
 import app.yumadesktop.resources.settings
+import app.yumadesktop.resources.stats
+import app.yumadesktop.resources.year_in_music
 import app.yumadesktop.ui.library.LocalLibrary
 import app.yumadesktop.ui.queue.QueuePanel
+import app.yumadesktop.ui.settings.SettingsPage
 import app.yumadesktop.ui.theme.LocalYumaColors
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -270,24 +273,28 @@ fun AppShell(
     LaunchedEffect(covered) { if (covered) focusManager.clearFocus() }
     CompositionLocalProvider(LocalShellState provides shell) {
         // A click on empty space leaves the text box, so the keys control the player again.
-        Surface(modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } }) {
+        Surface(
+            color = MaterialTheme.colorScheme.windowBase,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            modifier = modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } },
+        ) {
         // The pages stay as they are under the full player, but are not drawn.
         BoxWithConstraints(Modifier.drawWithContent { if (!covered) drawContent() }) {
             val collapsed = maxWidth < SidebarCollapseBelow
             Column {
-                Row(Modifier.weight(1f)) {
+                Row(Modifier.weight(1f).padding(PanelGap), horizontalArrangement = Arrangement.spacedBy(PanelGap)) {
                     Sidebar(
                         collapsed = collapsed,
                         current = navigator.current,
                         pinned = pinned,
                         onSelect = navigator::navigate,
                     )
-                    Box(Modifier.weight(1f)) {
+                    Box(Modifier.weight(1f).fillMaxHeight().panel().background(MaterialTheme.colorScheme.surface)) {
                         ContentArea(navigator, Modifier, screenContent)
                         if (notices != null && !covered) NoticePopup(notices, Modifier.align(Alignment.BottomCenter))
                     }
                     if (shell.queueOpen && player != null && !covered) {
-                        QueuePanel(player, onClose = { shell.queueOpen = false })
+                        QueuePanel(player, onClose = { shell.queueOpen = false }, modifier = Modifier.panel())
                     }
                 }
                 NowPlayingBar(
@@ -324,7 +331,7 @@ private fun ContentArea(
 
     val screen = navigator.current
     Column(modifier.fillMaxSize()) {
-        Row(Modifier.height(64.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.height(72.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             if (navigator.canGoBack) {
                 IconButton(onClick = { navigator.back() }, modifier = Modifier.testTag("nav-back")) {
                     Icon(painterResource(Res.drawable.arrow_back), contentDescription = stringResource(Res.string.back_button_desc))
@@ -333,7 +340,8 @@ private fun ContentArea(
             }
             Text(
                 screenTitle(screen),
-                style = MaterialTheme.typography.headlineSmall,
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(start = 8.dp).testTag("screen-title"),
                 maxLines = 1,
             )

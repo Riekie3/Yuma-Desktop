@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -63,15 +62,12 @@ import app.yumadesktop.resources.desktop_error_sign_in
 import app.yumadesktop.resources.desktop_error_unavailable
 import app.yumadesktop.resources.desktop_loading_song
 import app.yumadesktop.resources.desktop_mute
-import app.yumadesktop.resources.together_playback_empty
-import app.yumadesktop.resources.widget_pause
-import app.yumadesktop.resources.widget_previous
 import app.yumadesktop.resources.desktop_seek
 import app.yumadesktop.resources.desktop_shuffle_on
 import app.yumadesktop.resources.desktop_unmute
 import app.yumadesktop.resources.expand_less
-import app.yumadesktop.resources.now_playing
 import app.yumadesktop.resources.next
+import app.yumadesktop.resources.now_playing
 import app.yumadesktop.resources.pause
 import app.yumadesktop.resources.play
 import app.yumadesktop.resources.queue
@@ -84,16 +80,19 @@ import app.yumadesktop.resources.repeat_one
 import app.yumadesktop.resources.shuffle
 import app.yumadesktop.resources.skip_next
 import app.yumadesktop.resources.skip_previous
+import app.yumadesktop.resources.together_playback_empty
 import app.yumadesktop.resources.volume
 import app.yumadesktop.resources.volume_off
 import app.yumadesktop.resources.volume_up
+import app.yumadesktop.resources.widget_pause
+import app.yumadesktop.resources.widget_previous
 import app.yumadesktop.search.formatDuration
 import app.yumadesktop.ui.images.SongArtwork
 import app.yumadesktop.ui.library.DownloadButton
 import app.yumadesktop.ui.library.LikeButton
 import app.yumadesktop.ui.theme.LocalYumaColors
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
@@ -114,16 +113,19 @@ fun NowPlayingBar(
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = modifier.fillMaxWidth().testTag("now-playing-bar"),
+        shape = PanelShape,
+        border = panelBorder,
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(start = PanelGap, end = PanelGap, bottom = PanelGap)
+                .testTag("now-playing-bar"),
     ) {
-        Column {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Row(Modifier.height(88.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (player == null) {
-                    SongInfo(null, null, Modifier.weight(1f))
-                } else {
-                    PlayerControls(player, queueOpen, onToggleQueue, sleepTimer, onOpenPlayer)
-                }
+        Row(Modifier.height(84.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (player == null) {
+                SongInfo(null, null, Modifier.weight(1f))
+            } else {
+                PlayerControls(player, queueOpen, onToggleQueue, sleepTimer, onOpenPlayer)
             }
         }
     }

@@ -66,7 +66,7 @@ fun NavigationTitle(
                 title,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -94,7 +94,7 @@ fun <E> ChipsRow(
     onSelect: (E) -> Unit,
     modifier: Modifier = Modifier,
     testTag: String = "chips",
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     icons: Map<E, DrawableResource> = emptyMap(),
 ) {
     val scroll = rememberScrollState()

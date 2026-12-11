@@ -354,6 +354,9 @@ Reviewed 2026-12-10 (merge: DECISIONS.md "Upstream merge of 2026-12-10"). The ow
   **Done check:** the story opens from Home with real stats of a test library; the card saves a PNG; numbers match the Stats screen.
 
 ---
+- [ ] **10.4 Modern look** — calmer backgrounds, floating rounded panels (sidebar, page, queue, player bar), app name in the sidebar, bigger page titles, rounder covers.
+  **Done check:** tests pass; pictures from the real app, dark and light; the owner likes it.
+  ↳ 2026-12-11, **built, not ticked**: 545 tests; pictures from the real app (dark) and from tests with made-up songs (dark and light). Waits for the owner to look. Full player not restyled.
 
 ## After v1.0 (not started — do not begin without the owner)
 - v1.1: offline downloads (Phase 9 above); local files incl. FLAC and desktop backup & restore are **not broken into tasks yet**
