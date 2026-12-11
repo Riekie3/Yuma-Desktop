@@ -87,13 +87,13 @@ fun Sidebar(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        color = MaterialTheme.colorScheme.surface,
-        shape = PanelShape,
-        border = panelBorder,
+        color = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
         modifier =
             modifier
                 .width(if (collapsed) SidebarCollapsedWidth else SidebarWidth)
                 .fillMaxHeight()
+                .panel()
                 .testTag(if (collapsed) "sidebar-collapsed" else "sidebar-expanded"),
     ) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {

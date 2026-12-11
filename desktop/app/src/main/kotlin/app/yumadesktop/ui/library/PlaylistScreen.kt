@@ -106,7 +106,13 @@ fun PlaylistScreen(
                         onClick = onPlay?.let { start -> { start(tracks, index) } },
                         testTag = "playlist-song",
                         menu = listOf(MenuAction(removeLabel) { library.playlists.remove(entry.map) }),
-                        background = MaterialTheme.colorScheme.surface,
+                        // Solid only while it is being dragged over the others.
+                        background =
+                            if (dragged?.map?.id == entry.map.id) {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            } else {
+                                Color.Transparent
+                            },
                         // The whole row can be dragged; a click without moving plays the song.
                         modifier =
                             Modifier.draggableHandle(

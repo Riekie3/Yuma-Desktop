@@ -82,7 +82,7 @@ fun QueuePanel(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = modifier.testTag("queue-panel")) {
+    Surface(color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface, modifier = modifier.testTag("queue-panel")) {
         Row(Modifier.width(QueuePanelWidth).fillMaxHeight()) {
             Column(Modifier.weight(1f)) {
                 Row(

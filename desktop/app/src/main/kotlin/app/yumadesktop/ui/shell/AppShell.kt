@@ -4,7 +4,6 @@
  */
 package app.yumadesktop.ui.shell
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -279,7 +278,7 @@ fun AppShell(
             modifier = modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } },
         ) {
         // The pages stay as they are under the full player, but are not drawn.
-        BoxWithConstraints(Modifier.drawWithContent { if (!covered) drawContent() }) {
+        BoxWithConstraints(Modifier.drawWithContent { if (!covered) drawContent() }.windowGlow()) {
             val collapsed = maxWidth < SidebarCollapseBelow
             Column {
                 Row(Modifier.weight(1f).padding(PanelGap), horizontalArrangement = Arrangement.spacedBy(PanelGap)) {
@@ -289,7 +288,7 @@ fun AppShell(
                         pinned = pinned,
                         onSelect = navigator::navigate,
                     )
-                    Box(Modifier.weight(1f).fillMaxHeight().panel().background(MaterialTheme.colorScheme.surface)) {
+                    Box(Modifier.weight(1f).fillMaxHeight().panel()) {
                         ContentArea(navigator, Modifier, screenContent)
                         if (notices != null && !covered) NoticePopup(notices, Modifier.align(Alignment.BottomCenter))
                     }

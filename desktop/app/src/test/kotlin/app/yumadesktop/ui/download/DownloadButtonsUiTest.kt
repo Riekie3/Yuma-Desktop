@@ -32,13 +32,13 @@ import app.yumadesktop.ui.items.Online
 import app.yumadesktop.ui.shell.Navigator
 import app.yumadesktop.ui.shell.Screen
 import app.yumadesktop.ui.theme.ThemeSettings
+import java.io.File
+import javax.imageio.ImageIO
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.File
-import javax.imageio.ImageIO
 
 /** Done check of task 9.5: the download buttons, menu lines and marks. */
 @OptIn(ExperimentalTestApi::class)
@@ -88,7 +88,8 @@ class DownloadButtonsUiTest {
     private fun ComposeUiTest.waitForCount(
         tag: String,
         expected: Int,
-    ) = waitUntil("$expected of $tag", 10_000) { count(tag) == expected }
+        // Generous: tests draw without a graphics chip, where each frame of the window takes a while.
+    ) = waitUntil("$expected of $tag", 30_000) { count(tag) == expected }
 
     private fun ComposeUiTest.menuOf(tag: String) {
         waitUntil(tag, 5_000) { count(tag) > 0 }

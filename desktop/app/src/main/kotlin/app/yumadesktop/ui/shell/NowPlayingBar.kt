@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.testTag
@@ -112,13 +113,13 @@ fun NowPlayingBar(
     onOpenPlayer: () -> Unit = {},
 ) {
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        shape = PanelShape,
-        border = panelBorder,
+        color = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
         modifier =
             modifier
                 .fillMaxWidth()
                 .padding(start = PanelGap, end = PanelGap, bottom = PanelGap)
+                .panel()
                 .testTag("now-playing-bar"),
     ) {
         Row(Modifier.height(84.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
