@@ -83,6 +83,9 @@ private const val WM_LBUTTONUP = 0x0202
 
 /** Our own message, so that a move or resize starts on the thread the window belongs to. */
 private const val WM_START_DRAG = 0x8000 + 0x51
+
+/** Our own message for minimise, maximise and close, for the same reason. */
+private const val WM_OWN_COMMAND = 0x8000 + 0x52
 private const val SC_MINIMIZE = 0xF020L
 private const val SC_MAXIMIZE = 0xF030L
 private const val SC_CLOSE = 0xF060L
@@ -135,6 +138,11 @@ class WindowsWindowFrame private constructor(
                 drag(previous, handle, wParam)
                 0L
             }
+            message == WM_OWN_COMMAND -> {
+                // Windows ignores these commands while something still holds the mouse.
+                user32.ReleaseCapture()
+                user32.CallWindowProcW(previous, handle, WM_SYSCOMMAND, wParam, 0L)
+            }
             else -> user32.CallWindowProcW(previous, handle, message, wParam, lParam)
         }
 
@@ -161,7 +169,7 @@ class WindowsWindowFrame private constructor(
     }
 
     private fun command(value: Long) {
-        user32.PostMessageW(window, WM_SYSCOMMAND, value, 0L)
+        user32.PostMessageW(window, WM_OWN_COMMAND, value, 0L)
     }
 
     override fun minimize() = command(SC_MINIMIZE)

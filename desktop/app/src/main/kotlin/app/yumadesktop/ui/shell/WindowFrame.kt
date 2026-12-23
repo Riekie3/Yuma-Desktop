@@ -141,16 +141,13 @@ fun Modifier.windowDrag(): Modifier {
         awaitEachGesture {
             val down = awaitFirstDown()
             if (!currentEvent.buttons.isPrimaryPressed) return@awaitEachGesture
-            if (down.uptimeMillis - lastClick < viewConfiguration.doubleTapTimeoutMillis) {
-                lastClick = Long.MIN_VALUE / 2
-                down.consume()
-                frame.toggleMaximize()
-                return@awaitEachGesture
-            }
+            val second = down.uptimeMillis - lastClick < viewConfiguration.doubleTapTimeoutMillis
             while (true) {
                 val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                 if (!change.pressed) {
-                    lastClick = change.uptimeMillis
+                    // Only now: Windows will not maximise while the button is still held.
+                    if (second) frame.toggleMaximize()
+                    lastClick = if (second) Long.MIN_VALUE / 2 else change.uptimeMillis
                     break
                 }
                 if ((change.position - down.position).getDistance() > slop) {

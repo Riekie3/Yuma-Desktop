@@ -360,7 +360,7 @@ Reviewed 2026-12-10 (merge: DECISIONS.md "Upstream merge of 2026-12-10"). The ow
 
 - [ ] **10.5 Own title bar** — no Windows title bar; round close, minimise and enlarge buttons at the top of the sidebar (also in the full player and setup); drag the top to move, double-click to enlarge; Windows' own resize edges and snapping stay.
   **Done check:** tests pass; on the real window: no title bar, drag, double-click, top and side resize, snap, minimise, enlarge stays above the taskbar; the owner likes it.
-  ↳ 2026-12-24, **built, not ticked**: 551 of 552 tests pass; the slow download-button test timed out with another program compiling on the PC, and timed out the same way without this change. The real window is not checked yet.
+  ↳ 2026-12-24, **built, not ticked**: 552 tests, 0 failed. On a test window: no title bar, enlarge stops at the taskbar, restore, minimise, drag, double-click, top-edge resize and the three buttons work (double-click first failed: Windows ignores enlarge while the button is held). Not tried: snapping to a screen edge, side resize. Waits for the owner to try it.
 
 ## After v1.0 (not started — do not begin without the owner)
 - v1.1: offline downloads (Phase 9 above); local files incl. FLAC and desktop backup & restore are **not broken into tasks yet**
