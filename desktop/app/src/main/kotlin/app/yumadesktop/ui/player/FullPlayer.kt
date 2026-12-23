@@ -58,15 +58,16 @@ import app.yumadesktop.resources.now_playing
 import app.yumadesktop.resources.queue
 import app.yumadesktop.resources.together_playback_empty
 import app.yumadesktop.settings.KaraokeStripKey
-import app.yumadesktop.ui.library.LocalLibrary
-import app.yumadesktop.ui.lyrics.KaraokeStrip
-import app.yumadesktop.ui.lyrics.LyricsPanel
 import app.yumadesktop.ui.items.albumScreen
 import app.yumadesktop.ui.items.screen
 import app.yumadesktop.ui.library.DownloadButton
 import app.yumadesktop.ui.library.LikeButton
+import app.yumadesktop.ui.library.LocalLibrary
+import app.yumadesktop.ui.lyrics.KaraokeStrip
+import app.yumadesktop.ui.lyrics.LyricsPanel
 import app.yumadesktop.ui.queue.QueueList
 import app.yumadesktop.ui.settings.savedValue
+import app.yumadesktop.ui.shell.LocalWindowFrame
 import app.yumadesktop.ui.shell.PlayerPane
 import app.yumadesktop.ui.shell.Screen
 import app.yumadesktop.ui.shell.SeekRow
@@ -75,7 +76,9 @@ import app.yumadesktop.ui.shell.SleepButton
 import app.yumadesktop.ui.shell.SpeedButton
 import app.yumadesktop.ui.shell.TransportRow
 import app.yumadesktop.ui.shell.VolumeControl
+import app.yumadesktop.ui.shell.WindowButtons
 import app.yumadesktop.ui.shell.message
+import app.yumadesktop.ui.shell.windowDrag
 import app.yumadesktop.ui.theme.LocalYumaColors
 import app.yumadesktop.ui.yds.Cover
 import app.yumadesktop.ui.yds.coverShape
@@ -145,7 +148,11 @@ fun FullPlayer(
 
 @Composable
 private fun Header(onClose: () -> Unit) {
-    Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().windowDrag().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (LocalWindowFrame.current != null) {
+            WindowButtons()
+            Spacer(Modifier.width(16.dp))
+        }
         IconButton(onClick = onClose, modifier = Modifier.pointerHoverIcon(PointerIcon.Hand).testTag("player-close")) {
             Icon(painterResource(Res.drawable.expand_more), contentDescription = stringResource(Res.string.close))
         }

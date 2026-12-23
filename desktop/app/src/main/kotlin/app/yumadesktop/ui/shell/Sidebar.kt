@@ -97,6 +97,11 @@ fun Sidebar(
                 .testTag(if (collapsed) "sidebar-collapsed" else "sidebar-expanded"),
     ) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (LocalWindowFrame.current != null) {
+                Row(Modifier.fillMaxWidth().windowDrag().height(24.dp), verticalAlignment = Alignment.CenterVertically) {
+                    WindowButtons(compact = collapsed)
+                }
+            }
             Brand(collapsed)
             SidebarItem(
                 label = stringResource(Res.string.home),
@@ -206,7 +211,7 @@ fun Sidebar(
 @Composable
 private fun Brand(collapsed: Boolean) {
     Row(
-        Modifier.fillMaxWidth().height(44.dp).padding(horizontal = if (collapsed) 0.dp else 8.dp),
+        Modifier.fillMaxWidth().windowDrag().height(44.dp).padding(horizontal = if (collapsed) 0.dp else 8.dp),
         horizontalArrangement = if (collapsed) Arrangement.Center else Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

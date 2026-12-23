@@ -358,6 +358,8 @@
     <string name="news_important_badge">Important</string>
     <string name="news_author_on_date">%1$s · %2$s</string>
     <string name="desktop_news">News</string>
+    <string name="desktop_window_minimize">Minimise</string>
+    <string name="desktop_window_maximize">Maximise or restore</string>
 
     <string name="continuous">Continuous</string>
     <string name="day_fri">Fri</string>

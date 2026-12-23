@@ -358,6 +358,10 @@ Reviewed 2026-12-10 (merge: DECISIONS.md "Upstream merge of 2026-12-10"). The ow
   **Done check:** tests pass; pictures from the real app, dark and light; the owner likes it.
   ↳ 2026-12-11: 545 tests; pictures from the real app (dark) and from tests with made-up songs (dark and light). Then made a glass look (DECISIONS 10.4) at the owner's asking. **Owner keeps the glass look.** Silent playback on Home, one 30 s sample each: glass 0.23% of the whole PC / 450 MB, flat 0.58% / 437 MB (no extra cost seen; the gap is run-to-run noise). Full player not restyled. Released in v1.3.0.
 
+- [ ] **10.5 Own title bar** — no Windows title bar; round close, minimise and enlarge buttons at the top of the sidebar (also in the full player and setup); drag the top to move, double-click to enlarge; Windows' own resize edges and snapping stay.
+  **Done check:** tests pass; on the real window: no title bar, drag, double-click, top and side resize, snap, minimise, enlarge stays above the taskbar; the owner likes it.
+  ↳ 2026-12-24, **built, not ticked**: 551 of 552 tests pass; the slow download-button test timed out with another program compiling on the PC, and timed out the same way without this change. The real window is not checked yet.
+
 ## After v1.0 (not started — do not begin without the owner)
 - v1.1: offline downloads (Phase 9 above); local files incl. FLAC and desktop backup & restore are **not broken into tasks yet**
 - v1.2: Discord status, crossfade + gapless, mini-player + tray, deep links

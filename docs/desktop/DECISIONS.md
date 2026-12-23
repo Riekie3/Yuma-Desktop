@@ -1060,3 +1060,10 @@ Checked against our own engine (`download/DownloadEngine.kt`) one by one:
 Asked for as "make the UI/UX more modern". **Colours:** buttons and highlights still follow the cover (SchemeFidelity), but backgrounds and writing now come from the near-neutral scheme (SchemeNeutral) of the same colour, so a strong cover no longer washes the whole window. **Layout:** sidebar, page, queue and player bar are rounded panels with 8 dp gaps (`ui/shell/Panel.kt`) instead of flat bars with divider lines. No new dependency. This is a desktop-only departure from the Android look.
 
 **Glass (same day, "how about gradient or liquid glass?"):** soft light in the cover's colours behind see-through panels with a bright top edge. No real blur: the light is already soft, and it is painted once at 1/8 size and stretched. Off on pure black and with Settings > Appearance > "Disable blur effects", which gives the flat panels. Cost: nothing redraws by itself; without a graphics chip (tests) a redraw is clearly slower (one test 4.3 s flat, 8.1 s glass), so its wait was raised from 10 to 30 s.
+
+## 10.5 Own title bar (2026-12-24)
+
+The owner showed a player with no title bar and three round buttons at the top left, and asked for the same.
+- The window stays an ordinary Windows window; only the title bar is taken off (`platform/WindowsWindowFrame.kt`, a few user32 calls through JNA, already a dependency). So shadow, rounded corners, snapping, side resizing and animations are Windows' own. A window without any decoration (`undecorated`) would have lost most of these.
+- If Windows refuses, the normal title bar stays and the app's buttons do not show.
+- Not offered: the Windows 11 layout picker that pops up over a title bar's maximise button (Win+Z still works).

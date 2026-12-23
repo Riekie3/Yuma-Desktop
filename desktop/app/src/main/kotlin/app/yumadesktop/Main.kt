@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -25,38 +26,32 @@ import androidx.compose.ui.use
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import app.yumadesktop.account.BrowserRuntime
+import app.yumadesktop.account.SignInController
+import app.yumadesktop.di.appModules
 import app.yumadesktop.download.DownloadEngine
 import app.yumadesktop.download.DownloadExtras
-import app.yumadesktop.library.AutoPlaylistKind
 import app.yumadesktop.download.DownloadStore
-import app.yumadesktop.download.SavedCovers
 import app.yumadesktop.download.Downloads
-import app.yumadesktop.ui.library.LocalDownloads
-import app.yumadesktop.resources.Res
-import app.yumadesktop.resources.yuma_app_icon
-import org.jetbrains.compose.resources.painterResource
+import app.yumadesktop.download.SavedCovers
+import app.yumadesktop.history.HistoryRecorder
+import app.yumadesktop.library.AutoPlaylistKind
+import app.yumadesktop.library.Library
+import app.yumadesktop.library.SpeedDialItem
 import app.yumadesktop.lyrics.LocalLyrics
 import app.yumadesktop.lyrics.LyricsController
 import app.yumadesktop.lyrics.LyricsPreloader
-import app.yumadesktop.playlistcopy.PlaylistCopyController
-import app.yumadesktop.scrobble.ScrobbleServices
-import app.yumadesktop.platform.QuickStart
-import app.yumadesktop.scrobble.Scrobbler
-import app.yumadesktop.ui.settings.appVersion
-import app.yumadesktop.ui.update.UpdateBanner
-import app.yumadesktop.update.UpdateChecker
-import app.yumadesktop.di.appModules
-import app.yumadesktop.history.HistoryRecorder
-import app.yumadesktop.library.Library
-import app.yumadesktop.library.SpeedDialItem
 import app.yumadesktop.media.MediaSession
 import app.yumadesktop.media.systemMediaControls
 import app.yumadesktop.network.NetworkWatcher
+import app.yumadesktop.news.NewsController
 import app.yumadesktop.notice.Notices
 import app.yumadesktop.online.HomeController
 import app.yumadesktop.platform.AppPaths
 import app.yumadesktop.platform.Log
+import app.yumadesktop.platform.QuickStart
 import app.yumadesktop.platform.RotatingFileLog
+import app.yumadesktop.platform.WindowsWindowFrame
 import app.yumadesktop.player.BlockedArtistEvictor
 import app.yumadesktop.player.MpvLibrary
 import app.yumadesktop.player.PlayerController
@@ -64,67 +59,78 @@ import app.yumadesktop.player.QueuePersistence
 import app.yumadesktop.player.SleepTimer
 import app.yumadesktop.player.Track
 import app.yumadesktop.player.toTrack
+import app.yumadesktop.playlistcopy.PlaylistCopyController
+import app.yumadesktop.resources.Res
+import app.yumadesktop.resources.yuma_app_icon
+import app.yumadesktop.scrobble.ScrobbleServices
+import app.yumadesktop.scrobble.Scrobbler
 import app.yumadesktop.search.SearchController
 import app.yumadesktop.search.SearchScreen
 import app.yumadesktop.settings.DarkMode
+import app.yumadesktop.settings.OnboardingCompletedKey
 import app.yumadesktop.settings.QuickPicksDisplayMode
 import app.yumadesktop.settings.QuickPicksDisplayModeKey
 import app.yumadesktop.settings.SettingsStore
 import app.yumadesktop.sponsorblock.SponsorBlockSkipper
 import app.yumadesktop.sync.SyncController
 import app.yumadesktop.ui.history.HistoryScreen
+import app.yumadesktop.ui.home.HomeScreen
 import app.yumadesktop.ui.items.LocalMenuHost
 import app.yumadesktop.ui.items.LocalNotices
-import app.yumadesktop.ui.items.MenuHost
 import app.yumadesktop.ui.items.LocalOnline
+import app.yumadesktop.ui.items.MenuHost
 import app.yumadesktop.ui.items.Online
-import app.yumadesktop.ui.online.OnlineScreens
-import app.yumadesktop.ui.online.isOnline
-import app.yumadesktop.ui.player.FullPlayer
 import app.yumadesktop.ui.language.AppLanguages
 import app.yumadesktop.ui.language.InAppLanguage
-import app.yumadesktop.ui.home.HomeScreen
 import app.yumadesktop.ui.library.AutoPlaylistScreen
 import app.yumadesktop.ui.library.CollectionScreen
 import app.yumadesktop.ui.library.LibraryDialogState
 import app.yumadesktop.ui.library.LibraryDialogs
 import app.yumadesktop.ui.library.LibraryScreen
+import app.yumadesktop.ui.library.LocalDownloads
 import app.yumadesktop.ui.library.LocalLibrary
 import app.yumadesktop.ui.library.LocalLibraryDialogs
 import app.yumadesktop.ui.library.PlaylistScreen
-import app.yumadesktop.ui.settings.SettingsScreen
-import app.yumadesktop.ui.settings.SignInWindow
-import app.yumadesktop.ui.shell.AppShell
-import app.yumadesktop.ui.shell.LocalShellState
-import app.yumadesktop.news.NewsController
 import app.yumadesktop.ui.news.LocalNews
 import app.yumadesktop.ui.news.NewsArticleScreen
 import app.yumadesktop.ui.news.NewsScreen
+import app.yumadesktop.ui.online.OnlineScreens
+import app.yumadesktop.ui.online.isOnline
+import app.yumadesktop.ui.player.FullPlayer
+import app.yumadesktop.ui.settings.AppStorage
+import app.yumadesktop.ui.settings.SettingsPage
+import app.yumadesktop.ui.settings.SettingsScreen
+import app.yumadesktop.ui.settings.SignInWindow
+import app.yumadesktop.ui.settings.appVersion
+import app.yumadesktop.ui.setup.FirstRun
+import app.yumadesktop.ui.setup.SetupScreen
+import app.yumadesktop.ui.setup.finishSetup
+import app.yumadesktop.ui.shell.AppShell
+import app.yumadesktop.ui.shell.LocalShellState
+import app.yumadesktop.ui.shell.LocalWindowFrame
 import app.yumadesktop.ui.shell.Navigator
 import app.yumadesktop.ui.shell.PlaceholderScreen
 import app.yumadesktop.ui.shell.Screen
 import app.yumadesktop.ui.shell.ShellState
-import app.yumadesktop.ui.settings.AppStorage
-import app.yumadesktop.ui.settings.SettingsPage
-import app.yumadesktop.settings.OnboardingCompletedKey
-import app.yumadesktop.ui.setup.FirstRun
-import app.yumadesktop.ui.setup.SetupScreen
-import app.yumadesktop.ui.setup.finishSetup
+import app.yumadesktop.ui.shell.WindowArea
+import app.yumadesktop.ui.shell.WindowTitleStrip
 import app.yumadesktop.ui.shell.handleEscape
 import app.yumadesktop.ui.shell.handleShortcut
-import app.yumadesktop.ui.theme.DefaultThemeColor
 import app.yumadesktop.ui.stats.StatsScreen
 import app.yumadesktop.ui.stats.YearInMusicScreen
+import app.yumadesktop.ui.theme.DefaultThemeColor
 import app.yumadesktop.ui.theme.ThemeSettings
 import app.yumadesktop.ui.theme.YumaTheme
 import app.yumadesktop.ui.theme.themeSettings
+import app.yumadesktop.ui.update.UpdateBanner
 import app.yumadesktop.ui.yds.artworkThemeColor
-import app.yumadesktop.account.BrowserRuntime
-import app.yumadesktop.account.SignInController
+import app.yumadesktop.update.UpdateChecker
 import app.yumadesktop.youtube.YouTubeSession
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import com.sun.jna.Native
+import java.io.File
+import kotlin.system.exitProcess
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -139,11 +145,10 @@ import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.innertube.SearchFilter
 import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.models.SongItem
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.skia.EncodedImageFormat
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
-import java.io.File
-import kotlin.system.exitProcess
 
 const val APP_NAME = "Yuma Desktop"
 
@@ -511,7 +516,33 @@ fun main() {
         ) {
             window.minimumSize = java.awt.Dimension(900, 600)
             val theme by remember { settings.themeSettings }.collectAsState(initialTheme)
-            FirstRun(settings, needsSetup, setup = { SetupScreen(theme, settings, youTube, signIn) }) {
+            // No Windows title bar: the app draws the window buttons itself. If Windows will not
+            // give the bar up, it stays and the app's buttons do not show.
+            var frame by remember { mutableStateOf<WindowsWindowFrame?>(null) }
+            DisposableEffect(Unit) { onDispose { frame?.remove() } }
+            LaunchedEffect(Unit) {
+                withFrameNanos {} // the window exists by now
+                frame = runCatching { Native.getWindowPointer(window) }.getOrNull()?.let(WindowsWindowFrame::install)
+                if (frame != null) {
+                    // Java measured the window with a title bar: a change of size makes it look again.
+                    window.setSize(window.width, window.height + 1)
+                    window.setSize(window.width, window.height - 1)
+                    delay(200)
+                    Log.i("window", "Own title bar: insets ${window.insets}, content ${window.contentPane.width}x${window.contentPane.height}")
+                }
+            }
+            CompositionLocalProvider(LocalWindowFrame provides frame) {
+            WindowArea {
+            FirstRun(
+                settings,
+                needsSetup,
+                setup = {
+                    Box {
+                        SetupScreen(theme, settings, youTube, signIn)
+                        WindowTitleStrip()
+                    }
+                },
+            ) {
                 // Every one of them by name: MainWindowWiringTest checks that none is left out.
                 AppContent(
                     theme = theme,
@@ -536,6 +567,8 @@ fun main() {
                     updates = updates,
                     downloads = downloads,
                 )
+            }
+            }
             }
             signIn?.let { controller ->
                 val browser by controller.browser.collectAsState()
