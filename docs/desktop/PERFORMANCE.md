@@ -290,3 +290,23 @@ The installed 1.0.0 and a 1.1.0 build, started in turn 7 times each, both on the
 ## Crossfade, 10.2 (2026-12-10)
 
 Measured in `CrossfadeMpvTest` (real libmpv, silent output): the test process had 238 MB with one player and 232 MB with two, i.e. the second player adds nothing measurable above the noise. **Not measured: the real app playing real songs with sound** (YouTube was blocked on this network without WARP); CPU of the 50 ms fade steps is one small task for the fade's few seconds.
+
+## Audit after the glass look and the own title bar (2026-12-24)
+
+**How:** the app's real window (normal build with the shipped Java options, 1200x780, same laptop, 300 Hz screen), a silent made-up tone, a made-up Home of 14 rows with local covers; no YouTube. States held 12 s, one run each, other programs busy on the PC, so small differences mean nothing. "Drawn by the processor" is Skia's software mode, which stands in for a PC without a working graphics chip. The glass runs always came first, so their first scroll also carries the warm-up.
+
+| State | Graphics chip: glass / flat (% of one core) | Drawn by the processor: glass / flat |
+|---|---|---|
+| Playing, visible | 3.0 / 6.1 (noise) | 29.9 / 10.3 |
+| Playing, **minimised** | 6.9 / 5.1, **still 4 frames a second** | 31.0 / 6.5, still 4 frames a second |
+| Paused, visible | 0.7 / 1.2, 0 frames | 0.1 / 1.2, 0 frames |
+
+- **The player itself** (libmpv, no window): 13 position updates a second, 1.1% of one core. The rest of the cost while playing is redrawing for the seek bar.
+- **Scrolling Home, graphics chip:** first time 13.8% of the time over 17.5 ms (12 frames over 33 ms, worst 145 ms); afterwards 3 to 4%, none over 33 ms. The slow frames come one by one as new rows appear. Glass or flat makes no clear difference.
+- **Scrolling Home, drawn by the processor:** about 25 to 33 frames a second with either look.
+- **Colours of a new song:** 2 to 6 ms on the UI thread, twice while the full player is open.
+- **Start-up and memory of this build were not measured.**
+
+- **Japanese word list** (Latin letters for Japanese lyrics): 36 MB, kept until the app closes once one Japanese song has shown lyrics.
+
+Possible improvements, by gain: stop the seek bar (and lyrics) while the window is minimised; prepare Home's next rows before they scroll in (Compose's cache window; its desktop scheduler exists in 1.12.2); use the flat look by itself when the processor has to draw; let go of the Japanese word list when it is not needed; work out a song's colours off the UI thread.
