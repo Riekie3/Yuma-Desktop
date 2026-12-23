@@ -8,6 +8,16 @@ It is written in Kotlin with Compose Multiplatform, and plays through libmpv. Th
 
 > **Version 1.3.** A new glass look: soft colour from the cover behind see-through panels. It works, but is young. See [Known limits](#known-limits) before you rely on it.
 
+## What it looks like
+
+![Home, with the player bar and the glass look](screenshots/home-dark.png)
+
+| The queue at the side | Light look |
+|---|---|
+| ![Home with the queue open](screenshots/queue-dark.png) | ![Home in the light look](screenshots/home-light.png) |
+
+The songs, artists and covers in these pictures are made up. The window's own minimise, enlarge and close buttons shown at the top right come in the next version; 1.3.0 still has the Windows title bar.
+
 ## What it does
 
 - Search and play music from YouTube Music, signed in or not. Signing in (optional, several accounts) syncs liked songs, the library and playlists, and sends likes and playlist changes back.
@@ -20,6 +30,7 @@ It is written in Kotlin with Compose Multiplatform, and plays through libmpv. Th
 - Spotify: sign in, see your playlists, copy one into a new YouTube Music or local playlist.
 - Last.fm and ListenBrainz scrobbling (you enter your own key or token).
 - A glass look that takes its colour from the cover (**Settings, Appearance, Disable blur effects** gives flat panels).
+- No Windows title bar (next version): the minimise, enlarge and close buttons sit in the app, and dragging the top moves the window. Snapping and edge resizing work as usual.
 - Many languages, light and dark looks, proxy and DNS-over-HTTPS settings, and an update notice (it only tells you; it never installs by itself).
 
 No lossless sources. Songs kept for offline listening stay inside the app: there is no export and no "save as MP3".

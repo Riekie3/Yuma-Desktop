@@ -72,7 +72,8 @@ class DownloadButtonsUiTest {
         fixture.engine.start()
         setContent {
             AppContent(
-                ThemeSettings(DarkMode.ON),
+                // Flat panels: these tests are about downloading, and glass is slow to draw without a graphics chip.
+                ThemeSettings(DarkMode.ON, disableBlur = true),
                 navigator,
                 player = player,
                 library = saved.library,
@@ -89,7 +90,7 @@ class DownloadButtonsUiTest {
         tag: String,
         expected: Int,
         // Generous: tests draw without a graphics chip, where each frame of the window takes a while.
-    ) = waitUntil("$expected of $tag", 30_000) { count(tag) == expected }
+    ) = waitUntil("$expected of $tag", 90_000) { count(tag) == expected }
 
     private fun ComposeUiTest.menuOf(tag: String) {
         waitUntil(tag, 5_000) { count(tag) > 0 }
