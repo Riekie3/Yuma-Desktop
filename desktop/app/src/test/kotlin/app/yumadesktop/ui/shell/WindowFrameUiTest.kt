@@ -14,7 +14,6 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -168,13 +167,20 @@ class WindowFrameUiTest {
         }
 
     @Test
-    fun theButtonsFitTheNarrowSidebar() =
+    fun theButtonsSitInTheTopRightCorner() =
         app(width = 900) {
+            val root = onRoot().getBoundsInRoot()
             val buttons = onNodeWithTag("window-buttons").getBoundsInRoot()
-            val sidebar = onNodeWithTag("sidebar-collapsed").getBoundsInRoot()
-            assertTrue("$buttons in $sidebar", buttons.left >= sidebar.left && buttons.right <= sidebar.right)
-            assertEquals(48f, (buttons.right - buttons.left).value, 1f)
-            picture("window-frame-narrow")
+            assertTrue("$buttons in $root", root.right - buttons.right <= 24.dp && buttons.top <= 24.dp)
+            // Windows' order: minimise, enlarge, close in the corner.
+            val lefts = listOf("minimize", "maximize", "close").map { onNodeWithTag("window-$it").getBoundsInRoot().left }
+            assertEquals(lefts.sorted(), lefts)
+
+            runOnUiThread { shell.queueOpen = true }
+            waitUntil("queue", 5_000) { onAllNodesWithTag("queue-panel").fetchSemanticsNodes().isNotEmpty() }
+            val close = onNodeWithTag("queue-close").getBoundsInRoot()
+            assertTrue("$close under $buttons", close.top >= buttons.bottom)
+            picture("window-frame-queue")
         }
 
     @Test
@@ -191,8 +197,7 @@ class WindowFrameUiTest {
 
             runOnUiThread { shell.openPlayer() }
             waitUntil("full player", 5_000) { onAllNodesWithTag("player-close").fetchSemanticsNodes().isNotEmpty() }
-            // The pages stay, undrawn, under the player; the player's own buttons come last.
-            onAllNodesWithTag("window-minimize").onLast().performClick()
+            onNodeWithTag("window-minimize").performClick()
             assertEquals(listOf("minimize"), frame.asked)
             picture("window-frame-player")
         }

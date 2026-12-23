@@ -97,11 +97,6 @@ fun Sidebar(
                 .testTag(if (collapsed) "sidebar-collapsed" else "sidebar-expanded"),
     ) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            if (LocalWindowFrame.current != null) {
-                Row(Modifier.fillMaxWidth().windowDrag().height(24.dp), verticalAlignment = Alignment.CenterVertically) {
-                    WindowButtons(compact = collapsed)
-                }
-            }
             Brand(collapsed)
             SidebarItem(
                 label = stringResource(Res.string.home),

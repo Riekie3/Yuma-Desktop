@@ -1067,3 +1067,4 @@ The owner showed a player with no title bar and three round buttons at the top l
 - The window stays an ordinary Windows window; only the title bar is taken off (`platform/WindowsWindowFrame.kt`, a few user32 calls through JNA, already a dependency). So shadow, rounded corners, snapping, side resizing and animations are Windows' own. A window without any decoration (`undecorated`) would have lost most of these.
 - If Windows refuses, the normal title bar stays and the app's buttons do not show.
 - Not offered: the Windows 11 layout picker that pops up over a title bar's maximise button (Win+Z still works).
+- Buttons: first at the top of the sidebar, as in the owner's picture; the owner then asked for the right side, so they sit at the top right in Windows' order.

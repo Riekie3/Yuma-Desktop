@@ -305,6 +305,8 @@ fun AppShell(
                     onOpenPlayer = shell::openPlayer,
                 )
             }
+            // Over whichever panel is on the right; the full player has its own.
+            if (!covered) WindowButtons(Modifier.align(Alignment.TopEnd).padding(top = 18.dp, end = 20.dp))
         }
         if (covered) {
             Box(Modifier.fillMaxSize()) {
@@ -342,7 +344,11 @@ private fun ContentArea(
                 screenTitle(screen),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(start = 8.dp).testTag("screen-title"),
+                // A long title stops short of the window buttons.
+                modifier =
+                    Modifier
+                        .padding(start = 8.dp, end = if (LocalWindowFrame.current != null) 80.dp else 0.dp)
+                        .testTag("screen-title"),
                 maxLines = 1,
             )
         }

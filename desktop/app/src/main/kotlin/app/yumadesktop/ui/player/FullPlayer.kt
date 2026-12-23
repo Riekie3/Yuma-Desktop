@@ -67,7 +67,6 @@ import app.yumadesktop.ui.lyrics.KaraokeStrip
 import app.yumadesktop.ui.lyrics.LyricsPanel
 import app.yumadesktop.ui.queue.QueueList
 import app.yumadesktop.ui.settings.savedValue
-import app.yumadesktop.ui.shell.LocalWindowFrame
 import app.yumadesktop.ui.shell.PlayerPane
 import app.yumadesktop.ui.shell.Screen
 import app.yumadesktop.ui.shell.SeekRow
@@ -149,10 +148,6 @@ fun FullPlayer(
 @Composable
 private fun Header(onClose: () -> Unit) {
     Row(Modifier.fillMaxWidth().windowDrag().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (LocalWindowFrame.current != null) {
-            WindowButtons()
-            Spacer(Modifier.width(16.dp))
-        }
         IconButton(onClick = onClose, modifier = Modifier.pointerHoverIcon(PointerIcon.Hand).testTag("player-close")) {
             Icon(painterResource(Res.drawable.expand_more), contentDescription = stringResource(Res.string.close))
         }
@@ -162,6 +157,8 @@ private fun Header(onClose: () -> Unit) {
             style = MaterialTheme.typography.titleMedium,
             color = LocalYumaColors.current.textSecondary,
         )
+        Spacer(Modifier.weight(1f))
+        WindowButtons()
     }
 }
 

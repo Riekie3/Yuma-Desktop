@@ -67,6 +67,8 @@ import app.yumadesktop.ui.images.SongArtwork
 import app.yumadesktop.ui.library.DownloadBadge
 import app.yumadesktop.ui.library.MenuAction
 import app.yumadesktop.ui.library.SongMenu
+import app.yumadesktop.ui.shell.LocalWindowFrame
+import app.yumadesktop.ui.shell.windowDrag
 import app.yumadesktop.ui.theme.LocalYumaColors
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -85,6 +87,8 @@ fun QueuePanel(
     Surface(color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface, modifier = modifier.testTag("queue-panel")) {
         Row(Modifier.width(QueuePanelWidth).fillMaxHeight()) {
             Column(Modifier.weight(1f)) {
+                // Room for the window buttons, which sit over this corner.
+                if (LocalWindowFrame.current != null) Spacer(Modifier.fillMaxWidth().windowDrag().height(32.dp))
                 Row(
                     Modifier.height(64.dp).padding(start = 16.dp, end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,

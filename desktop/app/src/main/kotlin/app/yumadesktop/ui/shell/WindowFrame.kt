@@ -12,6 +12,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,8 +44,8 @@ import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.close
 import app.yumadesktop.resources.desktop_window_maximize
 import app.yumadesktop.resources.desktop_window_minimize
-import org.jetbrains.compose.resources.stringResource
 import java.awt.Cursor
+import org.jetbrains.compose.resources.stringResource
 
 /*
  * The window without Windows' title bar: the app draws minimise, maximise and close itself and
@@ -76,12 +77,12 @@ private val GlyphColor = Color(0xB3000000)
 
 private enum class Glyph { CLOSE, MINIMIZE, MAXIMIZE }
 
-/** The three round window buttons; their signs show while the mouse is over them. */
+/**
+ * The three round window buttons, in Windows' order; their signs show while the mouse is over
+ * them. They belong in the window's top right corner.
+ */
 @Composable
-fun WindowButtons(
-    modifier: Modifier = Modifier,
-    compact: Boolean = false,
-) {
+fun WindowButtons(modifier: Modifier = Modifier) {
     val frame = LocalWindowFrame.current ?: return
     val source = remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
@@ -89,7 +90,7 @@ fun WindowButtons(
         val dot: @Composable (Color, Glyph, String, String, () -> Unit) -> Unit = { color, glyph, label, tag, onClick ->
             Box(
                 Modifier
-                    .size(if (compact) 16.dp else 20.dp)
+                    .size(20.dp)
                     .testTag(tag)
                     .semantics { contentDescription = label }
                     // No highlight: a square behind a round button looks wrong.
@@ -101,9 +102,9 @@ fun WindowButtons(
                 }
             }
         }
-        dot(CloseColor, Glyph.CLOSE, stringResource(Res.string.close), "window-close", frame::close)
         dot(MinimizeColor, Glyph.MINIMIZE, stringResource(Res.string.desktop_window_minimize), "window-minimize", frame::minimize)
         dot(MaximizeColor, Glyph.MAXIMIZE, stringResource(Res.string.desktop_window_maximize), "window-maximize", frame::toggleMaximize)
+        dot(CloseColor, Glyph.CLOSE, stringResource(Res.string.close), "window-close", frame::close)
     }
 }
 
@@ -166,7 +167,8 @@ fun Modifier.windowDrag(): Modifier {
 fun WindowTitleStrip() {
     if (LocalWindowFrame.current == null) return
     Row(
-        Modifier.fillMaxWidth().windowDrag().height(40.dp).padding(start = 16.dp),
+        Modifier.fillMaxWidth().windowDrag().height(40.dp).padding(end = 16.dp),
+        horizontalArrangement = Arrangement.End,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         WindowButtons()
