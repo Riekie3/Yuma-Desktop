@@ -68,8 +68,8 @@ import app.yumadesktop.ui.yds.Cover
 import app.yumadesktop.ui.yds.coverShape
 import app.yumadesktop.ui.yds.yumaClickable
 import kotlinx.coroutines.flow.flowOf
-import moe.rukamori.archivetune.innertube.models.AlbumReleaseType
-import moe.rukamori.archivetune.innertube.pages.AlbumPage
+import re.muwmix.yuma.innertube.models.AlbumReleaseType
+import re.muwmix.yuma.innertube.pages.AlbumPage
 import org.jetbrains.compose.resources.stringResource
 
 private val CoverSize = 220.dp

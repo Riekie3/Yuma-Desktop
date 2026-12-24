@@ -83,12 +83,12 @@ import app.yumadesktop.ui.library.TrackRow
 import app.yumadesktop.ui.shell.Screen
 import app.yumadesktop.ui.yds.NavigationTitle
 import app.yumadesktop.ui.yds.YdsDimens
-import moe.rukamori.archivetune.innertube.models.AlbumItem
-import moe.rukamori.archivetune.innertube.models.AlbumReleaseType
-import moe.rukamori.archivetune.innertube.models.SongItem
-import moe.rukamori.archivetune.innertube.models.YTItem
-import moe.rukamori.archivetune.innertube.pages.ChartsPage
-import moe.rukamori.archivetune.innertube.pages.MoodAndGenres
+import re.muwmix.yuma.innertube.models.AlbumItem
+import re.muwmix.yuma.innertube.models.AlbumReleaseType
+import re.muwmix.yuma.innertube.models.SongItem
+import re.muwmix.yuma.innertube.models.YTItem
+import re.muwmix.yuma.innertube.pages.ChartsPage
+import re.muwmix.yuma.innertube.pages.MoodAndGenres
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 

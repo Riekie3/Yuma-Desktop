@@ -14,7 +14,7 @@ import app.yumadesktop.library.toTrack
 import app.yumadesktop.platform.Log
 import app.yumadesktop.player.Track
 import app.yumadesktop.player.toTrack
-import moe.rukamori.archivetune.innertube.models.SongItem
+import re.muwmix.yuma.innertube.models.SongItem
 import moe.rukamori.archivetune.spotify.mapping.SpotifyQueryBuilder
 import moe.rukamori.archivetune.spotify.matching.SpotifySearchScorer
 import moe.rukamori.archivetune.spotify.matching.TrackMatcher

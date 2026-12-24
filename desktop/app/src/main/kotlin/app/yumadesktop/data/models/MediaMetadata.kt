@@ -11,9 +11,9 @@ package app.yumadesktop.data.models
 import androidx.compose.runtime.Immutable
 import app.yumadesktop.data.db.entities.Song
 import app.yumadesktop.data.db.entities.SongEntity
-import moe.rukamori.archivetune.innertube.models.SongItem
-import moe.rukamori.archivetune.innertube.models.WatchEndpoint.WatchEndpointMusicSupportedConfigs.WatchEndpointMusicConfig.Companion.MUSIC_VIDEO_TYPE_OMV
-import moe.rukamori.archivetune.innertube.models.WatchEndpoint.WatchEndpointMusicSupportedConfigs.WatchEndpointMusicConfig.Companion.MUSIC_VIDEO_TYPE_UGC
+import re.muwmix.yuma.innertube.models.SongItem
+import re.muwmix.yuma.innertube.models.WatchEndpoint.WatchEndpointMusicSupportedConfigs.WatchEndpointMusicConfig.Companion.MUSIC_VIDEO_TYPE_OMV
+import re.muwmix.yuma.innertube.models.WatchEndpoint.WatchEndpointMusicSupportedConfigs.WatchEndpointMusicConfig.Companion.MUSIC_VIDEO_TYPE_UGC
 import app.yumadesktop.data.utils.resize
 import java.io.Serializable
 import java.time.LocalDateTime

@@ -48,7 +48,7 @@ class MusicDatabaseTest {
 
     /** Upstream's layout file for this version: the desktop database must be the same. */
     private val upstreamSchema: JsonObject by lazy {
-        val file = File("../../database/schemas/moe.rukamori.archivetune.db.InternalDatabase/$DATABASE_VERSION.json")
+        val file = File("../../database/schemas/re.muwmix.yuma.db.InternalDatabase/$DATABASE_VERSION.json")
         assertTrue("upstream schema not found at ${file.absolutePath}", file.isFile)
         Json.parseToJsonElement(file.readText()).jsonObject["database"]!!.jsonObject
     }

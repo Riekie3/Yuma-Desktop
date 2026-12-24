@@ -32,8 +32,8 @@ import app.yumadesktop.ui.items.Online
 import app.yumadesktop.ui.shell.Navigator
 import app.yumadesktop.ui.shell.Screen
 import app.yumadesktop.ui.theme.ThemeSettings
-import moe.rukamori.archivetune.innertube.models.Artist
-import moe.rukamori.archivetune.innertube.pages.ChartsPage
+import re.muwmix.yuma.innertube.models.Artist
+import re.muwmix.yuma.innertube.pages.ChartsPage
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

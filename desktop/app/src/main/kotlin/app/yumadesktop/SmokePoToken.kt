@@ -21,9 +21,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import moe.rukamori.archivetune.innertube.SearchFilter
-import moe.rukamori.archivetune.innertube.YouTube
-import moe.rukamori.archivetune.innertube.models.SongItem
+import re.muwmix.yuma.innertube.SearchFilter
+import re.muwmix.yuma.innertube.YouTube
+import re.muwmix.yuma.innertube.models.SongItem
 import org.koin.core.Koin
 
 /**

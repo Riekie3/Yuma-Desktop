@@ -7,24 +7,24 @@ package app.yumadesktop.online
 import app.yumadesktop.youtube.YouTubeSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import moe.rukamori.archivetune.innertube.YouTube
-import moe.rukamori.archivetune.innertube.models.AlbumItem
-import moe.rukamori.archivetune.innertube.models.BrowseEndpoint
-import moe.rukamori.archivetune.innertube.models.PlaylistItem
-import moe.rukamori.archivetune.innertube.models.SongItem
-import moe.rukamori.archivetune.innertube.models.WatchEndpoint
-import moe.rukamori.archivetune.innertube.pages.AlbumPage
-import moe.rukamori.archivetune.innertube.pages.ArtistItemsContinuationPage
-import moe.rukamori.archivetune.innertube.pages.ArtistItemsPage
-import moe.rukamori.archivetune.innertube.pages.ArtistPage
-import moe.rukamori.archivetune.innertube.pages.BrowseResult
-import moe.rukamori.archivetune.innertube.pages.ChartsPage
-import moe.rukamori.archivetune.innertube.pages.HomePage
-import moe.rukamori.archivetune.innertube.pages.MoodAndGenres
-import moe.rukamori.archivetune.innertube.pages.PlaylistContinuationPage
-import moe.rukamori.archivetune.innertube.pages.PlaylistPage
-import moe.rukamori.archivetune.innertube.pages.RelatedPage
-import moe.rukamori.archivetune.innertube.utils.completed
+import re.muwmix.yuma.innertube.YouTube
+import re.muwmix.yuma.innertube.models.AlbumItem
+import re.muwmix.yuma.innertube.models.BrowseEndpoint
+import re.muwmix.yuma.innertube.models.PlaylistItem
+import re.muwmix.yuma.innertube.models.SongItem
+import re.muwmix.yuma.innertube.models.WatchEndpoint
+import re.muwmix.yuma.innertube.pages.AlbumPage
+import re.muwmix.yuma.innertube.pages.ArtistItemsContinuationPage
+import re.muwmix.yuma.innertube.pages.ArtistItemsPage
+import re.muwmix.yuma.innertube.pages.ArtistPage
+import re.muwmix.yuma.innertube.pages.BrowseResult
+import re.muwmix.yuma.innertube.pages.ChartsPage
+import re.muwmix.yuma.innertube.pages.HomePage
+import re.muwmix.yuma.innertube.pages.MoodAndGenres
+import re.muwmix.yuma.innertube.pages.PlaylistContinuationPage
+import re.muwmix.yuma.innertube.pages.PlaylistPage
+import re.muwmix.yuma.innertube.pages.RelatedPage
+import re.muwmix.yuma.innertube.utils.completed
 
 /**
  * What the pages ask YouTube Music for. Every call throws when it fails. The defaults refuse,

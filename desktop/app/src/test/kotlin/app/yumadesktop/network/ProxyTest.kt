@@ -10,7 +10,7 @@ import app.yumadesktop.sponsorblock.segmentsToSkip
 import app.yumadesktop.stream.OkHttpStreamProbe
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.runBlocking
-import moe.rukamori.archivetune.innertube.YouTube
+import re.muwmix.yuma.innertube.YouTube
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.junit.After

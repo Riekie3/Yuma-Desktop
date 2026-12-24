@@ -4,9 +4,9 @@
  */
 package app.yumadesktop.stream
 
-import moe.rukamori.archivetune.innertube.models.ResponseContext
-import moe.rukamori.archivetune.innertube.models.YouTubeClient
-import moe.rukamori.archivetune.innertube.models.response.PlayerResponse
+import re.muwmix.yuma.innertube.models.ResponseContext
+import re.muwmix.yuma.innertube.models.YouTubeClient
+import re.muwmix.yuma.innertube.models.response.PlayerResponse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

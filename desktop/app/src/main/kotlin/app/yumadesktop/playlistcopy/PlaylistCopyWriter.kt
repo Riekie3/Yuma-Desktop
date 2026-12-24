@@ -20,7 +20,7 @@ import app.yumadesktop.youtube.YouTubeSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
-import moe.rukamori.archivetune.innertube.YouTube
+import re.muwmix.yuma.innertube.YouTube
 import java.time.LocalDateTime
 
 /** Where the signed-in account's playlists are made and filled. [InnerTubePlaylists] asks YouTube Music. */

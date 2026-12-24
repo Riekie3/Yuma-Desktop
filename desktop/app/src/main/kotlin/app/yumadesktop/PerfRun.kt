@@ -13,7 +13,7 @@ import app.yumadesktop.ui.shell.Screen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
-import moe.rukamori.archivetune.innertube.models.SongItem
+import re.muwmix.yuma.innertube.models.SongItem
 
 private const val SETTLE_MS = 20_000L
 private const val SKIPS = 15

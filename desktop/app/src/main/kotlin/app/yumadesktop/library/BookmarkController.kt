@@ -19,8 +19,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import moe.rukamori.archivetune.innertube.models.ArtistItem
-import moe.rukamori.archivetune.innertube.pages.AlbumPage
+import re.muwmix.yuma.innertube.models.ArtistItem
+import re.muwmix.yuma.innertube.pages.AlbumPage
 
 /**
  * Albums saved to the library and artists subscribed to. Saved on this computer, and sent to

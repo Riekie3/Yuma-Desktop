@@ -20,8 +20,8 @@ import app.yumadesktop.stream.StreamResolver
 import app.yumadesktop.ui.settings.NetworkForm
 import app.yumadesktop.youtube.YouTubeSession
 import kotlinx.coroutines.runBlocking
-import moe.rukamori.archivetune.innertube.SearchFilter
-import moe.rukamori.archivetune.innertube.YouTube
+import re.muwmix.yuma.innertube.SearchFilter
+import re.muwmix.yuma.innertube.YouTube
 import okhttp3.Request
 import org.junit.After
 import org.junit.Assert.assertEquals

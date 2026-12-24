@@ -1075,3 +1075,19 @@ The owner showed a player with no title bar and three round buttons at the top l
 - **No graphics chip:** when Skiko draws in software, the app behaves as if "Disable blur effects" were on. The saved setting is not changed, and on such a PC the switch cannot bring the glass back.
 - **Japanese word list:** let go after 5 minutes without use, then `System.gc()` once so Java returns the memory to Windows (one short pause; playback is native and not affected).
 - **Home rows made ahead of time:** tried, no clear gain, not kept (figures in PERFORMANCE.md).
+
+## Upstream merge of 2026-12-24 (Android v1.3.0, 357 commits since 8d68d4b2)
+
+**Taken:** `core/`, `core/innertube/`, `lyrics/*`, `lastfm/`, `shazamkit/`, `moriextractor/`, `morideobfuscator/`, `cipher-api/` and the Android-only folders (not built by the desktop). For the desktop that means upstream's search and browse fixes (guest visitor data, search results without login) and the removal of dead YouLyPlus lyrics mirrors.
+
+**Package rename:** upstream moved its code from `moe.rukamori.archivetune` to `re.muwmix.yuma`. The desktop's imports, ProGuard rules and start-up class list were renamed to match. "Ported from" header notes still name the old paths, which is where the files were at the commit they name.
+
+**Not taken: `spotifycore/` and `canvas/` stay as they were** (same reason and same commands as on 2026-12-10, owner decision still pending). Their classes keep the old package names, so the desktop uses both names, and ProGuard keeps both.
+
+**Not ported (rules):** upstream's Qobuz login and FLAC download work (no lossless sources).
+
+**Android features that could be ported, not done yet:** dislike a song (skip it from then on), AI-music filter from open blocklists, auto-translate lyrics, 5-minute artist page cache, 24-hour time in stats. YouTube video mode, the new particle backgrounds and Spotify mixes are larger or need the held-back Spotify sign-in.
+
+**One small upstream edit:** a live signed-out search once returned an item whose picture had no list of sizes, and the whole search failed to read. The list now defaults to none (UPSTREAM-CHANGES.md). The code from before the merge reads it the same way, so this was not caused by the merge.
+
+**Done check:** `gradlew build packageReleaseExe` passes with 557 desktop tests; live without a window: signed-out search, three songs resolved and played silently, synced lyrics from two providers; the shrunk `app.jar` still holds the Spotify classes. Not checked: the new build opened as a window, and anything signed in. Run `:app:cdsClassList` before the next release, as the class list was renamed by hand.

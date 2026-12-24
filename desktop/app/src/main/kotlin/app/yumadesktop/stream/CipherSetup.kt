@@ -9,12 +9,12 @@
  */
 package app.yumadesktop.stream
 
-import moe.rukamori.archivetune.cipher.CipherBridge
-import moe.rukamori.archivetune.cipher.CipherEngineType
-import moe.rukamori.archivetune.innertube.YouTube
-import moe.rukamori.archivetune.obfuscator.MoriCipherConfig
-import moe.rukamori.archivetune.obfuscator.MoriCipherRuntime
-import moe.rukamori.archivetune.obfuscator.MoriRhinoCipherAdapter
+import re.muwmix.yuma.cipher.CipherBridge
+import re.muwmix.yuma.cipher.CipherEngineType
+import re.muwmix.yuma.innertube.YouTube
+import re.muwmix.yuma.obfuscator.MoriCipherConfig
+import re.muwmix.yuma.obfuscator.MoriCipherRuntime
+import re.muwmix.yuma.obfuscator.MoriRhinoCipherAdapter
 import java.io.File
 
 /** Connects the stream deciphering code to its JavaScript engine. Safe to call more than once. */

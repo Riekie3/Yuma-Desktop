@@ -96,8 +96,8 @@ import app.yumadesktop.ui.library.LocalLibrary
 import app.yumadesktop.ui.shell.Screen
 import app.yumadesktop.ui.shell.reportsTextFocus
 import app.yumadesktop.ui.theme.LocalYumaColors
-import moe.rukamori.archivetune.innertube.models.SongItem
-import moe.rukamori.archivetune.innertube.models.YTItem
+import re.muwmix.yuma.innertube.models.SongItem
+import re.muwmix.yuma.innertube.models.YTItem
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource

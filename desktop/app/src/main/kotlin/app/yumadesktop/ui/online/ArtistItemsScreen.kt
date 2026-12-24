@@ -46,9 +46,9 @@ import app.yumadesktop.ui.library.PlayButtons
 import app.yumadesktop.ui.library.TrackRow
 import app.yumadesktop.ui.shell.Screen
 import app.yumadesktop.ui.yds.YdsDimens
-import moe.rukamori.archivetune.innertube.models.BrowseEndpoint
-import moe.rukamori.archivetune.innertube.models.SongItem
-import moe.rukamori.archivetune.innertube.models.YTItem
+import re.muwmix.yuma.innertube.models.BrowseEndpoint
+import re.muwmix.yuma.innertube.models.SongItem
+import re.muwmix.yuma.innertube.models.YTItem
 import org.jetbrains.compose.resources.stringResource
 
 /** The items read so far, and where the next ones are. */

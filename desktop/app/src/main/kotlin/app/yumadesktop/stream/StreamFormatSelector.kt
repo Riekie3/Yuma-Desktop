@@ -10,7 +10,7 @@
 package app.yumadesktop.stream
 
 import androidx.datastore.preferences.core.stringPreferencesKey
-import moe.rukamori.archivetune.innertube.models.response.PlayerResponse
+import re.muwmix.yuma.innertube.models.response.PlayerResponse
 
 /** Same names and stored values as Android. */
 enum class AudioQuality {

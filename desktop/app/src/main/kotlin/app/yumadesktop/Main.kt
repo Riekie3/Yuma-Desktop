@@ -146,9 +146,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import moe.rukamori.archivetune.innertube.SearchFilter
-import moe.rukamori.archivetune.innertube.YouTube
-import moe.rukamori.archivetune.innertube.models.SongItem
+import re.muwmix.yuma.innertube.SearchFilter
+import re.muwmix.yuma.innertube.YouTube
+import re.muwmix.yuma.innertube.models.SongItem
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.skia.EncodedImageFormat
 import org.koin.core.context.startKoin

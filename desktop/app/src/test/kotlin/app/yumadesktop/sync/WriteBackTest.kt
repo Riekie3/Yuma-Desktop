@@ -24,10 +24,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import moe.rukamori.archivetune.innertube.YouTube
-import moe.rukamori.archivetune.innertube.models.AccountInfo
-import moe.rukamori.archivetune.innertube.network.PlaybackAuthState
-import moe.rukamori.archivetune.innertube.pages.AlbumPage
+import re.muwmix.yuma.innertube.YouTube
+import re.muwmix.yuma.innertube.models.AccountInfo
+import re.muwmix.yuma.innertube.network.PlaybackAuthState
+import re.muwmix.yuma.innertube.pages.AlbumPage
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

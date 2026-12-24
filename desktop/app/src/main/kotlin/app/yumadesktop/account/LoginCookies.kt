@@ -8,7 +8,7 @@
  */
 package app.yumadesktop.account
 
-import moe.rukamori.archivetune.innertube.utils.hasYouTubeLoginCookie
+import re.muwmix.yuma.innertube.utils.hasYouTubeLoginCookie
 import java.net.URI
 
 /** Google's sign-in page, which returns to YouTube Music afterwards. */

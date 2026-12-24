@@ -5,9 +5,9 @@
 package app.yumadesktop.stream
 
 import kotlinx.coroutines.runBlocking
-import moe.rukamori.archivetune.obfuscator.CipherRuntimeStatus
-import moe.rukamori.archivetune.obfuscator.MoriCipherConfig
-import moe.rukamori.archivetune.obfuscator.MoriCipherRuntime
+import re.muwmix.yuma.obfuscator.CipherRuntimeStatus
+import re.muwmix.yuma.obfuscator.MoriCipherConfig
+import re.muwmix.yuma.obfuscator.MoriCipherRuntime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -26,7 +26,7 @@ class CipherNetworkTest {
     @Test
     fun newPipeFallbackLoadsPlayer() = runBlocking {
         // Same setup the upstream app uses (NewPipeUtils initialises NewPipe with its downloader).
-        moe.rukamori.archivetune.innertube.pages.NewPipeUtils.hashCode()
+        re.muwmix.yuma.innertube.pages.NewPipeUtils.hashCode()
         val pm = org.schabi.newpipe.extractor.services.youtube.YoutubeJavaScriptPlayerManager::class.java
         val sts: Int
         val stsMs = measureTimeMillis {

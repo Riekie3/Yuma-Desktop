@@ -8,8 +8,8 @@
 
 package app.yumadesktop.lyrics
 
-import moe.rukamori.archivetune.betterlyrics.QRCParser
-import moe.rukamori.archivetune.betterlyrics.TTMLParser
+import re.muwmix.yuma.betterlyrics.QRCParser
+import re.muwmix.yuma.betterlyrics.TTMLParser
 import app.yumadesktop.data.db.entities.LyricsEntity
 
 @Suppress("RegExpRedundantEscape")

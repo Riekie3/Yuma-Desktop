@@ -25,7 +25,7 @@ import app.yumadesktop.data.db.entities.Artist
 import app.yumadesktop.data.db.entities.ArtistEntity
 import app.yumadesktop.data.db.entities.SongArtistMap
 import app.yumadesktop.data.extensions.reversed
-import moe.rukamori.archivetune.innertube.pages.ArtistPage
+import re.muwmix.yuma.innertube.pages.ArtistPage
 import app.yumadesktop.data.utils.resize
 import java.time.LocalDateTime
 

@@ -98,8 +98,8 @@ import app.yumadesktop.ui.yds.YdsGridItem
 import app.yumadesktop.ui.yds.YumaEmptyState
 import app.yumadesktop.ui.yds.YumaMood
 import app.yumadesktop.ui.yds.coverShape
-import moe.rukamori.archivetune.innertube.models.SongItem
-import moe.rukamori.archivetune.innertube.pages.HomePage
+import re.muwmix.yuma.innertube.models.SongItem
+import re.muwmix.yuma.innertube.pages.HomePage
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource

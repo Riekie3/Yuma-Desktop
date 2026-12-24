@@ -30,9 +30,9 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import moe.rukamori.archivetune.innertube.YouTube
-import moe.rukamori.archivetune.innertube.YouTube.SearchFilter
-import moe.rukamori.archivetune.innertube.models.SongItem
+import re.muwmix.yuma.innertube.YouTube
+import re.muwmix.yuma.innertube.YouTube.SearchFilter
+import re.muwmix.yuma.innertube.models.SongItem
 import org.jetbrains.skiko.SkiaLayer
 import java.awt.Component
 import java.awt.Container

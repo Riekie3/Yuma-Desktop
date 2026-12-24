@@ -9,13 +9,13 @@ package app.yumadesktop.library
 
 import app.yumadesktop.data.db.entities.Song
 import app.yumadesktop.player.Track
-import moe.rukamori.archivetune.innertube.models.AlbumItem
-import moe.rukamori.archivetune.innertube.models.ArtistItem
-import moe.rukamori.archivetune.innertube.models.PlaylistItem
-import moe.rukamori.archivetune.innertube.models.SongItem
-import moe.rukamori.archivetune.innertube.models.YTItem
-import moe.rukamori.archivetune.innertube.models.filterExplicit
-import moe.rukamori.archivetune.innertube.models.filterVideo
+import re.muwmix.yuma.innertube.models.AlbumItem
+import re.muwmix.yuma.innertube.models.ArtistItem
+import re.muwmix.yuma.innertube.models.PlaylistItem
+import re.muwmix.yuma.innertube.models.SongItem
+import re.muwmix.yuma.innertube.models.YTItem
+import re.muwmix.yuma.innertube.models.filterExplicit
+import re.muwmix.yuma.innertube.models.filterVideo
 
 /** How a name is compared with a blocked artist's name. */
 fun artistNameKey(name: String): String = name.trim().lowercase()

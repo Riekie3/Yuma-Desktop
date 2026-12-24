@@ -11,10 +11,10 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
-import moe.rukamori.archivetune.innertube.SearchFilter
-import moe.rukamori.archivetune.innertube.YouTube
-import moe.rukamori.archivetune.innertube.models.YTItem
-import moe.rukamori.archivetune.innertube.pages.SearchResult
+import re.muwmix.yuma.innertube.SearchFilter
+import re.muwmix.yuma.innertube.YouTube
+import re.muwmix.yuma.innertube.models.YTItem
+import re.muwmix.yuma.innertube.pages.SearchResult
 
 enum class SearchTab { SONGS, ALBUMS, ARTISTS, PLAYLISTS }
 

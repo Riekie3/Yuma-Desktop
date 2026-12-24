@@ -43,9 +43,9 @@ import app.yumadesktop.ui.theme.ThemeSettings
 import app.yumadesktop.youtube.AccountApi
 import app.yumadesktop.youtube.YouTubeSession
 import kotlinx.coroutines.runBlocking
-import moe.rukamori.archivetune.innertube.YouTube
-import moe.rukamori.archivetune.innertube.models.AccountInfo
-import moe.rukamori.archivetune.innertube.network.PlaybackAuthState
+import re.muwmix.yuma.innertube.YouTube
+import re.muwmix.yuma.innertube.models.AccountInfo
+import re.muwmix.yuma.innertube.network.PlaybackAuthState
 import okhttp3.OkHttpClient
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image

@@ -26,7 +26,7 @@ import app.yumadesktop.data.db.entities.PlaylistSong
 import app.yumadesktop.data.db.entities.PlaylistSongMap
 import app.yumadesktop.data.db.entities.SongArtistMap
 import app.yumadesktop.data.db.entities.SongEntity
-import moe.rukamori.archivetune.innertube.models.PlaylistItem
+import re.muwmix.yuma.innertube.models.PlaylistItem
 import java.text.Collator
 import java.time.LocalDateTime
 import java.util.Locale

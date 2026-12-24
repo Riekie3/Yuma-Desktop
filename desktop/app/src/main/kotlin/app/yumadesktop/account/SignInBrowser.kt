@@ -17,7 +17,7 @@ import dev.datlag.kcef.KCEFClient
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withTimeoutOrNull
-import moe.rukamori.archivetune.innertube.utils.hasYouTubeLoginCookie
+import re.muwmix.yuma.innertube.utils.hasYouTubeLoginCookie
 import org.cef.browser.CefBrowser
 import org.cef.browser.CefFrame
 import org.cef.browser.CefRendering

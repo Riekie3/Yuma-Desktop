@@ -5,7 +5,7 @@
 package app.yumadesktop.network
 
 import app.yumadesktop.platform.Log
-import moe.rukamori.archivetune.innertube.YouTube
+import re.muwmix.yuma.innertube.YouTube
 import okhttp3.Call
 import okhttp3.Credentials
 import okhttp3.Dns

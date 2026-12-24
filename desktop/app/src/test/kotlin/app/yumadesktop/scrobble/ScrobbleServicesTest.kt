@@ -262,7 +262,7 @@ class ScrobbleServicesTest {
                 services.lastFmScrobble(play)
                 fail("expected an error")
             } catch (error: Exception) {
-                assertTrue(error.javaClass.simpleName, error is moe.rukamori.archivetune.lastfm.LastFM.LastFmException)
+                assertTrue(error.javaClass.simpleName, error is re.muwmix.yuma.lastfm.LastFM.LastFmException)
             }
         }
 

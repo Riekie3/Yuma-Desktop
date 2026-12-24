@@ -28,15 +28,15 @@ import com.kmpalette.palette.graphics.Palette
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import moe.rukamori.archivetune.core.common.math.calculateColorWeight
-import moe.rukamori.archivetune.core.common.math.calculateGreyStops
-import moe.rukamori.archivetune.core.common.math.calculateSaturationFactor
-import moe.rukamori.archivetune.core.common.math.enhanceColorVividness
-import moe.rukamori.archivetune.core.common.math.hueShift
-import moe.rukamori.archivetune.core.common.math.isGreyscaleImage
-import moe.rukamori.archivetune.core.common.math.isNearGray
-import moe.rukamori.archivetune.core.common.math.isSimilarColor
-import moe.rukamori.archivetune.core.common.math.tuneColorForMesh
+import re.muwmix.yuma.core.common.math.calculateColorWeight
+import re.muwmix.yuma.core.common.math.calculateGreyStops
+import re.muwmix.yuma.core.common.math.calculateSaturationFactor
+import re.muwmix.yuma.core.common.math.enhanceColorVividness
+import re.muwmix.yuma.core.common.math.hueShift
+import re.muwmix.yuma.core.common.math.isGreyscaleImage
+import re.muwmix.yuma.core.common.math.isNearGray
+import re.muwmix.yuma.core.common.math.isSimilarColor
+import re.muwmix.yuma.core.common.math.tuneColorForMesh
 
 /** Side of the small copy of a cover that colours are read from. */
 private const val SAMPLE_SIZE = 128

@@ -26,7 +26,7 @@ import app.yumadesktop.player.PlayerController
 import app.yumadesktop.ui.shell.Navigator
 import app.yumadesktop.ui.shell.Screen
 import app.yumadesktop.ui.theme.ThemeSettings
-import moe.rukamori.archivetune.innertube.models.Artist
+import re.muwmix.yuma.innertube.models.Artist
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

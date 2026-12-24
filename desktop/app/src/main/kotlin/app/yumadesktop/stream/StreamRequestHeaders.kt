@@ -7,7 +7,7 @@
  */
 package app.yumadesktop.stream
 
-import moe.rukamori.archivetune.innertube.models.YouTubeClient
+import re.muwmix.yuma.innertube.models.YouTubeClient
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.util.Locale
 

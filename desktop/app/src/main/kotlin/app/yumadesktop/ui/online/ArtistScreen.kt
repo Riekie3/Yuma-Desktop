@@ -72,10 +72,10 @@ import app.yumadesktop.ui.yds.NavigationTitle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
-import moe.rukamori.archivetune.innertube.models.SongItem
-import moe.rukamori.archivetune.innertube.models.WatchEndpoint
-import moe.rukamori.archivetune.innertube.pages.ArtistPage
-import moe.rukamori.archivetune.innertube.pages.ArtistSection
+import re.muwmix.yuma.innertube.models.SongItem
+import re.muwmix.yuma.innertube.models.WatchEndpoint
+import re.muwmix.yuma.innertube.pages.ArtistPage
+import re.muwmix.yuma.innertube.pages.ArtistSection
 import org.jetbrains.compose.resources.stringResource
 
 private val PictureSize = 180.dp

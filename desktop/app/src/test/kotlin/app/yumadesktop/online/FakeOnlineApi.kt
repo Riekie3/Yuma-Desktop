@@ -4,27 +4,27 @@
  */
 package app.yumadesktop.online
 
-import moe.rukamori.archivetune.innertube.models.AlbumItem
-import moe.rukamori.archivetune.innertube.models.AlbumReleaseType
-import moe.rukamori.archivetune.innertube.models.Artist
-import moe.rukamori.archivetune.innertube.models.ArtistItem
-import moe.rukamori.archivetune.innertube.models.BrowseEndpoint
-import moe.rukamori.archivetune.innertube.models.PlaylistItem
-import moe.rukamori.archivetune.innertube.models.SongItem
-import moe.rukamori.archivetune.innertube.models.WatchEndpoint
-import moe.rukamori.archivetune.innertube.pages.AlbumPage
-import moe.rukamori.archivetune.innertube.pages.ArtistItemsContinuationPage
-import moe.rukamori.archivetune.innertube.pages.ArtistItemsPage
-import moe.rukamori.archivetune.innertube.pages.ArtistItemsPageLayout
-import moe.rukamori.archivetune.innertube.pages.ArtistPage
-import moe.rukamori.archivetune.innertube.pages.ArtistSection
-import moe.rukamori.archivetune.innertube.pages.ArtistSectionLayout
-import moe.rukamori.archivetune.innertube.pages.BrowseResult
-import moe.rukamori.archivetune.innertube.pages.ChartsPage
-import moe.rukamori.archivetune.innertube.pages.HomePage
-import moe.rukamori.archivetune.innertube.pages.MoodAndGenres
-import moe.rukamori.archivetune.innertube.pages.PlaylistContinuationPage
-import moe.rukamori.archivetune.innertube.pages.PlaylistPage
+import re.muwmix.yuma.innertube.models.AlbumItem
+import re.muwmix.yuma.innertube.models.AlbumReleaseType
+import re.muwmix.yuma.innertube.models.Artist
+import re.muwmix.yuma.innertube.models.ArtistItem
+import re.muwmix.yuma.innertube.models.BrowseEndpoint
+import re.muwmix.yuma.innertube.models.PlaylistItem
+import re.muwmix.yuma.innertube.models.SongItem
+import re.muwmix.yuma.innertube.models.WatchEndpoint
+import re.muwmix.yuma.innertube.pages.AlbumPage
+import re.muwmix.yuma.innertube.pages.ArtistItemsContinuationPage
+import re.muwmix.yuma.innertube.pages.ArtistItemsPage
+import re.muwmix.yuma.innertube.pages.ArtistItemsPageLayout
+import re.muwmix.yuma.innertube.pages.ArtistPage
+import re.muwmix.yuma.innertube.pages.ArtistSection
+import re.muwmix.yuma.innertube.pages.ArtistSectionLayout
+import re.muwmix.yuma.innertube.pages.BrowseResult
+import re.muwmix.yuma.innertube.pages.ChartsPage
+import re.muwmix.yuma.innertube.pages.HomePage
+import re.muwmix.yuma.innertube.pages.MoodAndGenres
+import re.muwmix.yuma.innertube.pages.PlaylistContinuationPage
+import re.muwmix.yuma.innertube.pages.PlaylistPage
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -268,7 +268,7 @@ open class FakeOnlineApi : OnlineApi {
 
     private fun chartRow(
         title: String,
-        items: List<moe.rukamori.archivetune.innertube.models.YTItem>,
+        items: List<re.muwmix.yuma.innertube.models.YTItem>,
     ) = ChartsPage.ChartSection(title, items, ChartsPage.ChartType.TOP)
 
     private fun chip(
@@ -278,7 +278,7 @@ open class FakeOnlineApi : OnlineApi {
 
     private fun section(
         title: String,
-        items: List<moe.rukamori.archivetune.innertube.models.YTItem>,
+        items: List<re.muwmix.yuma.innertube.models.YTItem>,
         more: BrowseEndpoint? = null,
     ) = HomePage.Section(title, null, null, more, items)
 }

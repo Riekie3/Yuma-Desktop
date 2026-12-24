@@ -21,7 +21,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import moe.rukamori.archivetune.lastfm.LastFM
+import re.muwmix.yuma.lastfm.LastFM
 import java.io.IOException
 
 /** A Last.fm sign-in that was started: the page the user must open, and the token it will approve. */

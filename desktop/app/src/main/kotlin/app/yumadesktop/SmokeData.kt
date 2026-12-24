@@ -29,8 +29,8 @@ import app.yumadesktop.player.toTrack
 import app.yumadesktop.settings.ProxyEnabledKey
 import app.yumadesktop.settings.ProxyHostKey
 import app.yumadesktop.settings.ProxyPortKey
-import moe.rukamori.archivetune.innertube.YouTube
-import moe.rukamori.archivetune.innertube.models.SongItem
+import re.muwmix.yuma.innertube.YouTube
+import re.muwmix.yuma.innertube.models.SongItem
 
 private const val TAG = "smoke"
 private const val SearchWaitMs = 20_000L

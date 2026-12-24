@@ -33,11 +33,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import moe.rukamori.archivetune.innertube.YouTube
-import moe.rukamori.archivetune.innertube.models.AccountInfo
-import moe.rukamori.archivetune.innertube.models.YouTubeLocale
-import moe.rukamori.archivetune.innertube.network.PlaybackAuthState
-import moe.rukamori.archivetune.innertube.utils.hasYouTubeLoginCookie
+import re.muwmix.yuma.innertube.YouTube
+import re.muwmix.yuma.innertube.models.AccountInfo
+import re.muwmix.yuma.innertube.models.YouTubeLocale
+import re.muwmix.yuma.innertube.network.PlaybackAuthState
+import re.muwmix.yuma.innertube.utils.hasYouTubeLoginCookie
 import java.io.IOException
 import java.util.Locale
 

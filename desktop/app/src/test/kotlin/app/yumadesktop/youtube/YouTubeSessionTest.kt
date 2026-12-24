@@ -12,10 +12,10 @@ import app.yumadesktop.settings.SYSTEM_DEFAULT
 import app.yumadesktop.settings.SettingsStore
 import app.yumadesktop.settings.VisitorDataKey
 import kotlinx.coroutines.runBlocking
-import moe.rukamori.archivetune.innertube.YouTube
-import moe.rukamori.archivetune.innertube.models.AccountInfo
-import moe.rukamori.archivetune.innertube.models.YouTubeLocale
-import moe.rukamori.archivetune.innertube.network.PlaybackAuthState
+import re.muwmix.yuma.innertube.YouTube
+import re.muwmix.yuma.innertube.models.AccountInfo
+import re.muwmix.yuma.innertube.models.YouTubeLocale
+import re.muwmix.yuma.innertube.network.PlaybackAuthState
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

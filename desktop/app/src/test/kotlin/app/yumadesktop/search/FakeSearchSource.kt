@@ -4,8 +4,8 @@
  */
 package app.yumadesktop.search
 
-import moe.rukamori.archivetune.innertube.models.Artist
-import moe.rukamori.archivetune.innertube.models.SongItem
+import re.muwmix.yuma.innertube.models.Artist
+import re.muwmix.yuma.innertube.models.SongItem
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 

@@ -9,6 +9,8 @@
 
 # ---- Our code and upstream's modules (Koin, Room, serialization, JNA interfaces live here) ----
 -keep class app.yumadesktop.** { *; }
+-keep class re.muwmix.yuma.** { *; }
+# spotifycore and canvas are held back at their older version, which still has the old package names.
 -keep class moe.rukamori.archivetune.** { *; }
 
 # ---- Found by name or called from native code ----

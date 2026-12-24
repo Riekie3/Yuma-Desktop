@@ -16,14 +16,14 @@ import app.yumadesktop.settings.EnableLrcLibKey
 import app.yumadesktop.settings.EnableSimpMusicLyricsKey
 import app.yumadesktop.settings.EnableUnisonLyricsKey
 import app.yumadesktop.settings.EnableYouLyPlusLyricsKey
-import moe.rukamori.archivetune.betterlyrics.BetterLyrics
-import moe.rukamori.archivetune.innertube.YouTube
-import moe.rukamori.archivetune.innertube.models.WatchEndpoint
-import moe.rukamori.archivetune.kugou.KuGou
-import moe.rukamori.archivetune.lrclib.LrcLib
-import moe.rukamori.archivetune.simpmusic.SimpMusicLyrics
-import moe.rukamori.archivetune.unison.Unison
-import moe.rukamori.archivetune.youlyplus.YouLyPlus
+import re.muwmix.yuma.betterlyrics.BetterLyrics
+import re.muwmix.yuma.innertube.YouTube
+import re.muwmix.yuma.innertube.models.WatchEndpoint
+import re.muwmix.yuma.kugou.KuGou
+import re.muwmix.yuma.lrclib.LrcLib
+import re.muwmix.yuma.simpmusic.SimpMusicLyrics
+import re.muwmix.yuma.unison.Unison
+import re.muwmix.yuma.youlyplus.YouLyPlus
 
 /** A place lyrics can be asked from. */
 interface LyricsProvider {
