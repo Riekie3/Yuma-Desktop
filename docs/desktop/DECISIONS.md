@@ -1116,3 +1116,7 @@ Asked for by the owner ("like Spotify, never ending"). Android has this as "auto
 - Songs already queued, disliked songs, blocked artists and (if set) explicit songs and videos are left out.
 - Nothing is asked while paused, with repeat on, or while a long playlist is still being read into the queue.
 - A sleep timer waiting for the end of the last song is not woken by songs that arrive late.
+
+## Release v1.5.0 (2026-12-25)
+
+Asked for by the owner, for task 11.4. The quick-start class list was not recorded again (that needs app windows on screen, and only a couple of classes are new). Not ticked: 11.2, 11.3 and 11.4 (switching it off not yet tried in the app).

@@ -8,7 +8,7 @@ The Windows version is by **Rie**.
 
 It is written in Kotlin with Compose Multiplatform, and plays through libmpv. Everything for the desktop is in the [`desktop/`](../desktop) folder.
 
-> **Version 1.4.** Dislike a song to skip it from then on, window buttons inside the app, and the Android app's 1.3.0 updates. It works, but is young. See [Known limits](#known-limits) before you rely on it.
+> **Version 1.5.** Music that does not stop: similar songs are added when the queue is nearly over. New in 1.4 too: dislike a song, and window buttons inside the app. It works, but is young. See [Known limits](#known-limits) before you rely on it.
 
 ## What it looks like
 
@@ -30,6 +30,7 @@ These are pictures of the app in real use; album covers belong to their owners.
 - Home feed, albums, artists, playlists, Explore, new releases, charts and news; quick picks with a roll button.
 - A full player with queue, shuffle, repeat, speed, volume levelling, silence skipping, sleep timer, media keys and Windows media controls.
 - Lyrics: time-synced from several providers, romanised, preloaded for the next songs, with a two-line karaoke strip above the song name for word-timed lyrics.
+- When the queue is nearly over, songs like the last one are added, so the music carries on (**Settings, Keep playing similar songs** turns it off).
 - Crossfade between songs, 3 to 12 seconds (off until you turn it on).
 - Your own library: likes, local playlists, tags, history, stats and "Year in Music".
 - Dislike a song and it is skipped from then on; **Library, Playlists, Disliked songs** lists them, and each can be brought back. Signed in with sync on, the dislike is sent to your account too.
