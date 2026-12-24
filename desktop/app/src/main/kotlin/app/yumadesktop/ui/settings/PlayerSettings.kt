@@ -53,6 +53,8 @@ import app.yumadesktop.resources.history_duration_desc
 import app.yumadesktop.resources.dark_theme_off
 import app.yumadesktop.resources.desktop_crossfade
 import app.yumadesktop.resources.desktop_crossfade_description
+import app.yumadesktop.resources.desktop_endless
+import app.yumadesktop.resources.desktop_endless_description
 import app.yumadesktop.resources.history_duration_seconds
 import app.yumadesktop.resources.listen_history
 import app.yumadesktop.resources.low_data_mode_title
@@ -78,6 +80,7 @@ import app.yumadesktop.resources.sponsor_block_subscription_reminders
 import app.yumadesktop.resources.sponsor_block_use
 import app.yumadesktop.search.SearchHistory
 import app.yumadesktop.settings.AudioNormalizationKey
+import app.yumadesktop.settings.AutoLoadMoreKey
 import app.yumadesktop.settings.AutoSkipNextOnErrorKey
 import app.yumadesktop.settings.CrossfadeSecondsKey
 import app.yumadesktop.settings.HistoryDurationKey
@@ -127,6 +130,14 @@ internal fun PlayerSettings(settings: SettingsStore) {
         testTag = "setting-skip-silence",
     )
     CrossfadeSetting(settings)
+    SwitchSetting(
+        settings = settings,
+        key = AutoLoadMoreKey,
+        default = true,
+        title = stringResource(Res.string.desktop_endless),
+        description = stringResource(Res.string.desktop_endless_description),
+        testTag = "setting-endless",
+    )
     SwitchSetting(
         settings = settings,
         key = AutoSkipNextOnErrorKey,

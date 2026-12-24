@@ -28,4 +28,6 @@
     <string name="disliked_hint">Lagu di sini akan dilangkau. Tekan ibu jari untuk batalkan tak suka.</string>
     <string name="no_disliked_songs">Tiada lagu yang tak disukai</string>
     <string name="unknown_song">Lagu tidak diketahui</string>
+    <string name="desktop_endless">Terus mainkan lagu serupa</string>
+    <string name="desktop_endless_description">Apabila giliran lagu hampir habis, lagu seperti yang terakhir ditambah. Tidak berlaku semasa ulang dihidupkan.</string>
 </resources>

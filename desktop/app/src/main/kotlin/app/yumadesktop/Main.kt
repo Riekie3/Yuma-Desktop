@@ -55,6 +55,7 @@ import app.yumadesktop.platform.WindowsWindowFrame
 import app.yumadesktop.platform.uses24HourClock
 import app.yumadesktop.player.BlockedArtistEvictor
 import app.yumadesktop.player.DislikeSkipper
+import app.yumadesktop.player.EndlessQueue
 import app.yumadesktop.player.MpvLibrary
 import app.yumadesktop.player.PlayerController
 import app.yumadesktop.player.QueuePersistence
@@ -615,6 +616,7 @@ fun main() {
                 savedQueue = koin.get<QueuePersistence>() // brings the last queue back, paused
                 koin.get<BlockedArtistEvictor>() // keeps blocked artists out of the queue
                 koin.get<DislikeSkipper>() // passes over disliked songs
+                koin.get<EndlessQueue>() // adds similar songs when the queue is nearly over
                 koin.get<LyricsPreloader>() // fetches the next songs' lyrics once music plays
                 withContext(Dispatchers.IO) { scrobbling.load() }
                 koin.get<Scrobbler>() // tells Last.fm and ListenBrainz what is played, if switched on

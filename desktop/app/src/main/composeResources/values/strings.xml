@@ -647,4 +647,6 @@
     <string name="disliked_hint">These are skipped when you play. Press the thumb down to bring a song back.</string>
     <string name="no_disliked_songs">No disliked songs</string>
     <string name="unknown_song">Unknown song</string>
+    <string name="desktop_endless">Keep playing similar songs</string>
+    <string name="desktop_endless_description">When the queue is nearly over, songs like the last one are added. Not with repeat on.</string>
 </resources>

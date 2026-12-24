@@ -187,4 +187,6 @@
     <string name="disliked_hint">播放时会跳过这些歌曲。点击大拇指即可取消。</string>
     <string name="no_disliked_songs">还没有不喜欢的歌曲</string>
     <string name="unknown_song">未知歌曲</string>
+    <string name="desktop_endless">继续播放相似歌曲</string>
+    <string name="desktop_endless_description">播放队列快播完时，自动加入与最后一首相似的歌曲。开启循环时不适用。</string>
 </resources>

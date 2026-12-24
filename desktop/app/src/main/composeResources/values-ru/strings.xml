@@ -273,4 +273,6 @@
     <string name="disliked_hint">Эти треки пропускаются. Нажмите на палец вниз, чтобы вернуть трек.</string>
     <string name="no_disliked_songs">Нет треков с дизлайком</string>
     <string name="unknown_song">Неизвестный трек</string>
+    <string name="desktop_endless">Продолжать похожими песнями</string>
+    <string name="desktop_endless_description">Когда очередь подходит к концу, добавляются песни, похожие на последнюю. Не при включённом повторе.</string>
 </resources>

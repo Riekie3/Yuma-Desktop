@@ -203,4 +203,6 @@
     <string name="disliked_hint">播放時會略過這些歌曲。按下拇指圖示即可取消。</string>
     <string name="no_disliked_songs">還沒有不喜歡的歌曲</string>
     <string name="unknown_song">未知歌曲</string>
+    <string name="desktop_endless">繼續播放類似歌曲</string>
+    <string name="desktop_endless_description">播放佇列快播完時，自動加入與最後一首類似的歌曲。開啟重複播放時不適用。</string>
 </resources>

@@ -122,6 +122,9 @@ class PlayerController(
 
     private var queueCount = 0
 
+    /** The last song of the queue finished, so songs that arrive now are played. */
+    private var ranOut = false
+
     /** Ids of disliked songs: the queue passes over them. Guarded by [lock]. */
     private var disliked: Set<String> = emptySet()
     private val passedOver: (Track) -> Boolean = { it.id in disliked }
@@ -279,6 +282,30 @@ class PlayerController(
             queue.add(tracks)
             publish()
             true
+        }
+
+    /**
+     * Adds songs like the ones queued to the end, only if the queue is still the one numbered
+     * [number]; songs already in it and disliked ones are left out. When the last song has
+     * already finished, the first new one plays. Returns how many were added.
+     */
+    fun addSimilar(
+        tracks: List<Track>,
+        number: Int,
+    ): Int =
+        synchronized(lock) {
+            if (queueCount != number) return@synchronized 0
+            val queued = queue.state.value.entries.mapTo(HashSet()) { it.track.id }
+            val fresh = tracks.filter { queued.add(it.id) && !passedOver(it) }
+            if (fresh.isEmpty()) return@synchronized 0
+            queue.add(fresh)
+            if (ranOut && queue.next(passedOver) != null) {
+                songsSkippedInRow = 0
+                loadCurrent()
+            } else {
+                publish()
+            }
+            fresh.size
         }
 
     /** Puts songs right after the playing one; with nothing queued, they start playing. */
@@ -526,6 +553,7 @@ class PlayerController(
         crossfade: Boolean = false,
     ) {
         val entry = queue.state.value.current ?: return
+        ranOut = false
         waitingAtMs = null
         if (!samePlay) playNumber++
         retried = retry
@@ -651,6 +679,7 @@ class PlayerController(
 
     /** Must be called holding [lock]. */
     private fun stopPlayback() {
+        ranOut = false
         waitingAtMs = null
         generation++
         loadJob?.cancel()
@@ -771,6 +800,8 @@ class PlayerController(
                     if (queue.onTrackEnded(passedOver) != null) {
                         loadCurrent(play = sleeping == null)
                     } else {
+                        // Not when the sleep timer was waiting for this song to end.
+                        ranOut = sleeping == null
                         playRequested = false
                         publish()
                     }

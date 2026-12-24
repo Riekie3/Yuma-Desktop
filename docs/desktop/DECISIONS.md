@@ -1107,3 +1107,12 @@ The owner showed a player with no title bar and three round buttons at the top l
 Asked for by the owner. Version raised, quick-start class list recorded again after the package rename, README pictures replaced with captures of the owner's running app (their wish): the app window only, checked for personal details before pushing. 573 desktop tests passed; the local build was installed over 1.3.0 on the owner's PC with matching files. GitHub built the installers from tag `v1.4.0` and the release was published as Latest.
 
 Not ticked: 11.2 (24-hour stats, never seen on a 24-hour clock) and 11.3 (disliked list, not yet tried by the owner).
+
+## Keep playing similar songs (task 11.4, 2026-12-25)
+
+Asked for by the owner ("like Spotify, never ending"). Android has this as "auto load more"; it is ported as `player/EndlessQueue.kt` with the same setting key and default (on).
+
+- Songs are asked for when two or fewer follow the playing one, from YouTube Music's radio of the **last** song queued; the playing song is tried if that brings nothing new.
+- Songs already queued, disliked songs, blocked artists and (if set) explicit songs and videos are left out.
+- Nothing is asked while paused, with repeat on, or while a long playlist is still being read into the queue.
+- A sleep timer waiting for the end of the last song is not woken by songs that arrive late.

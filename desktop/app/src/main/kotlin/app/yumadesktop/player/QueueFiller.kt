@@ -13,6 +13,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
@@ -29,6 +32,11 @@ class QueueFiller(
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private var job: Job? = null
 
+    private val mutableFilling = MutableStateFlow(false)
+
+    /** True while parts of a list are still on their way. */
+    val filling: StateFlow<Boolean> = mutableFilling.asStateFlow()
+
     /**
      * Plays the first part of [parts], starting at [startIndex] in it. [onNothing] is called if
      * no part held a song.
@@ -42,6 +50,7 @@ class QueueFiller(
         job?.cancel()
         // Nothing may start if another list is chosen while the first part is on its way.
         val before = player.queueNumber
+        mutableFilling.value = true
         val started =
             scope.launch {
                 var number: Int? = null
@@ -69,6 +78,7 @@ class QueueFiller(
                 if (number == null && !replaced) onNothing()
             }
         job = started
+        started.invokeOnCompletion { synchronized(this) { if (job === started) mutableFilling.value = false } }
         return started
     }
 

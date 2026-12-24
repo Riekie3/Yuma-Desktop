@@ -379,6 +379,10 @@ Asked for by the owner on 2026-12-24.
   **Done check:** tests pass; in the real app the list shows what was disliked and removing works.
   ↳ 2026-12-25, **built, not ticked**: screen test with made-up songs. Not tried in the real app. Songs disliked before this list and never played show as "Unknown song".
 
+- [ ] **11.4 Keep playing similar songs** — when the queue is nearly over, songs like the last one are added (YouTube Music's radio); a switch in Settings > Playback, on by default. Not with repeat on.
+  **Done check:** tests pass; in the real app a short queue grows by itself and playback carries on; switching it off stops that.
+  ↳ 2026-12-25, **built, not ticked**: unit tests pass and one real request returned 51 songs. Not tried in the real app.
+
 ## After v1.0 (not started — do not begin without the owner)
 - v1.1: offline downloads (Phase 9 above); local files incl. FLAC and desktop backup & restore are **not broken into tasks yet**
 - v1.2: Discord status, crossfade + gapless, mini-player + tray, deep links

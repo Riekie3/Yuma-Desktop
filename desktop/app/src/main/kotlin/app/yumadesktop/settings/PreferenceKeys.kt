@@ -84,6 +84,9 @@ val AudioNormalizationKey = booleanPreferencesKey("audioNormalization")
 val SkipSilenceKey = booleanPreferencesKey("skipSilence")
 val AutoSkipNextOnErrorKey = booleanPreferencesKey("autoSkipNextOnError")
 
+/** Songs like the last one are added when the queue is nearly over (Android's key and default). */
+val AutoLoadMoreKey = booleanPreferencesKey("autoLoadMore")
+
 /** Android calls this "low data mode"; the saved name is the old one. */
 val LowDataModeKey = booleanPreferencesKey("networkMetered")
 /** Sound quality for downloads: an [app.yumadesktop.stream.AudioQuality] name, anything else = as playing. */

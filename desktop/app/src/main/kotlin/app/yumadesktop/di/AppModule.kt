@@ -8,6 +8,13 @@ import app.yumadesktop.account.AccountStore
 import app.yumadesktop.account.BrowserRuntime
 import app.yumadesktop.account.SignInController
 import app.yumadesktop.data.db.MusicDatabase
+import app.yumadesktop.download.DownloadEngine
+import app.yumadesktop.download.DownloadExtras
+import app.yumadesktop.download.DownloadStore
+import app.yumadesktop.download.Downloads
+import app.yumadesktop.download.OfflineStreamSource
+import app.yumadesktop.download.ResolverDownloadStreams
+import app.yumadesktop.download.SavedCovers
 import app.yumadesktop.history.DatabaseHistoryStore
 import app.yumadesktop.history.HistoryRecorder
 import app.yumadesktop.history.historySettings
@@ -29,41 +36,37 @@ import app.yumadesktop.online.OnlineApi
 import app.yumadesktop.online.OnlinePages
 import app.yumadesktop.online.YouTubeOnlineApi
 import app.yumadesktop.platform.AppPaths
-import app.yumadesktop.playlistcopy.InnerTubePlaylists
-import app.yumadesktop.playlistcopy.PlaylistCopier
-import app.yumadesktop.playlistcopy.PlaylistCopyController
-import app.yumadesktop.playlistcopy.PlaylistCopyWriter
 import app.yumadesktop.player.BlockedArtistEvictor
 import app.yumadesktop.player.DislikeSkipper
+import app.yumadesktop.player.EndlessQueue
 import app.yumadesktop.player.MpvPlayerEngine
 import app.yumadesktop.player.PlayerController
 import app.yumadesktop.player.PlayerEngine
 import app.yumadesktop.player.QueueFiller
 import app.yumadesktop.player.QueuePersistence
 import app.yumadesktop.player.SleepTimer
-import app.yumadesktop.download.DownloadEngine
-import app.yumadesktop.download.DownloadExtras
-import app.yumadesktop.download.SavedCovers
-import app.yumadesktop.download.DownloadStore
-import app.yumadesktop.download.Downloads
-import app.yumadesktop.download.OfflineStreamSource
-import app.yumadesktop.download.ResolverDownloadStreams
-import app.yumadesktop.scrobble.ListenBrainzClient
-import app.yumadesktop.scrobble.ListenBrainzTarget
-import app.yumadesktop.scrobble.LastFmTarget
-import app.yumadesktop.scrobble.ScrobbleAccountStore
-import app.yumadesktop.scrobble.ScrobbleServices
-import app.yumadesktop.scrobble.Scrobbler
-import app.yumadesktop.scrobble.scrobbleSettings
+import app.yumadesktop.player.toTrack
+import app.yumadesktop.playlistcopy.InnerTubePlaylists
+import app.yumadesktop.playlistcopy.PlaylistCopier
+import app.yumadesktop.playlistcopy.PlaylistCopyController
+import app.yumadesktop.playlistcopy.PlaylistCopyWriter
 import app.yumadesktop.potoken.BrowserBotGuardFactory
 import app.yumadesktop.potoken.GeneratorPoTokenSource
 import app.yumadesktop.potoken.PoTokenGenerator
 import app.yumadesktop.potoken.PoTokenKeys
 import app.yumadesktop.potoken.poTokenSettings
+import app.yumadesktop.scrobble.LastFmTarget
+import app.yumadesktop.scrobble.ListenBrainzClient
+import app.yumadesktop.scrobble.ListenBrainzTarget
+import app.yumadesktop.scrobble.ScrobbleAccountStore
+import app.yumadesktop.scrobble.ScrobbleServices
+import app.yumadesktop.scrobble.Scrobbler
+import app.yumadesktop.scrobble.scrobbleSettings
 import app.yumadesktop.search.SearchController
 import app.yumadesktop.search.SearchHistory
 import app.yumadesktop.search.SearchSource
 import app.yumadesktop.search.YouTubeSearchSource
+import app.yumadesktop.settings.AutoLoadMoreKey
 import app.yumadesktop.settings.MaxImageCacheSizeKey
 import app.yumadesktop.settings.SettingsStore
 import app.yumadesktop.sponsorblock.SponsorBlockRepository
@@ -87,24 +90,25 @@ import app.yumadesktop.ui.images.createImageLoader
 import app.yumadesktop.ui.images.imageCacheBytes
 import app.yumadesktop.ui.items.Online
 import app.yumadesktop.ui.language.AppLanguages
+import app.yumadesktop.ui.settings.AppStorage
 import app.yumadesktop.ui.settings.appVersion
 import app.yumadesktop.update.GitHubUpdateApi
 import app.yumadesktop.update.UpdateChecker
-import app.yumadesktop.ui.settings.AppStorage
 import app.yumadesktop.youtube.YouTubeSession
 import app.yumadesktop.youtube.contentChoices
 import coil3.ImageLoader
+import java.io.File
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.runBlocking
-import re.muwmix.yuma.innertube.SearchFilter
-import re.muwmix.yuma.innertube.YouTube
-import re.muwmix.yuma.innertube.models.SongItem
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.onClose
 import org.koin.core.module.dsl.withOptions
 import org.koin.dsl.module
-import java.io.File
+import re.muwmix.yuma.innertube.SearchFilter
+import re.muwmix.yuma.innertube.YouTube
+import re.muwmix.yuma.innertube.models.SongItem
+import re.muwmix.yuma.innertube.models.WatchEndpoint
 
 /** All Koin modules of the app. Later tasks add their own modules here. */
 fun appModules(paths: AppPaths): List<Module> =
@@ -224,6 +228,21 @@ private fun playerModule() =
             BlockedArtistEvictor(get(), get<Library>().contentFilter.filterNotNull())
         } withOptions { onClose { it?.close() } }
         single { DislikeSkipper(get(), get<Library>().dislikes.ids) } withOptions { onClose { it?.close() } }
+        single {
+            val api = get<OnlineApi>()
+            val youTube = get<YouTubeSession>()
+            val library = get<Library>()
+            EndlessQueue(
+                player = get(),
+                similar = { songId ->
+                    youTube.prepare()
+                    val found = api.queue(WatchEndpoint(videoId = songId))
+                    library.currentFilter().apply(found).map { it.toTrack() }
+                },
+                enabled = get<SettingsStore>().observe(AutoLoadMoreKey, true),
+                busy = get<QueueFiller>().filling,
+            )
+        } withOptions { onClose { it?.close() } }
     }
 
 /** What is saved: likes, history and (later) playlists. The database opens on first use. */
