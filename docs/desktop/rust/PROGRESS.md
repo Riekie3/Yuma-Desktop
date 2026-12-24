@@ -12,7 +12,7 @@ Status: `todo`, `doing`, `done`, `blocked`, `needs-owner-check` (built and teste
 
 | Session | Step | Name | Status | Date | Notes (what was checked, what was seen) |
 |---|---|---|---|---|---|
-| 1 | R0.1 | Both halves build together | todo | | |
+| 1 | R0.1 | Both halves build together | done | 2026-12-25 | Proof run first: `RESULT failed=0`. Clean export of the tree: `:brain:stage` (75 jars, 37 MB Java) and `cargo build --workspace` work; `YumaRust.exe` shows Yuma Desktop, Rie, 2.0.0, manifest inside; old `:app:compileKotlin` still works. Database layout equals the app's (`SchemaTest`). The staged brain run by the proof program: start, echo, database, encryption ok; **play not verified from the staged folder** (YouTube answered "confirm you're not a bot" for that song; not retried) |
 | 1 | R0.2 | Checks | todo | | |
 | 1 | R0.3 | Reference pictures and made-up answers | todo | | |
 | 2 | R1.1 | ★ Start and stop | todo | | |

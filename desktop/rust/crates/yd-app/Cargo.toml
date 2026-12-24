@@ -1,0 +1,21 @@
+[package]
+name = "yd-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "YumaRust"
+path = "src/main.rs"
+
+[features]
+# Real names and the real data folder. Only the owner and Opus turn it on, after Gate B.
+final-identity = []
+# Keeps the test options in a release build, for measuring.
+dev-tools = []
+
+[dependencies]
+
+[build-dependencies]
+embed-resource = "3"

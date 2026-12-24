@@ -72,6 +72,8 @@ upstream(":shazamkit", "shazamkit")
 // Not included on purpose: flaccore (lossless sources are out) and every Android module.
 
 include(":app")
+// The Rust rebuild (docs/desktop/PLAN-RUST-REBUILD.md): the same logic without its Compose window.
+include(":brain")
 
 // Throwaway spikes (git-ignored, see desktop/.gitignore): included only when present on disk.
 file("spikes").listFiles()?.filter { File(it, "build.gradle.kts").exists() }?.forEach { include(":spikes:${it.name}") }
