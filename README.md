@@ -1,4 +1,4 @@
-> **This fork, [Riekie3/Yuma-Desktop](https://github.com/Riekie3/Yuma-Desktop), adds an unofficial Windows desktop app: see [desktop/README.md](desktop/README.md) and the [Releases](https://github.com/Riekie3/Yuma-Desktop/releases). Not affiliated with YouTube, Google or Spotify. The rest of this page is the original Android app's README.**
+> **This is the Android app's read-me, kept for reference.** This repository is [Yuma Desktop](.github/README.md), an unofficial Windows port with its own [Releases](https://github.com/Riekie3/Yuma-Desktop/releases). Not affiliated with YouTube, Google or Spotify.
 
 <div align="center">
 
