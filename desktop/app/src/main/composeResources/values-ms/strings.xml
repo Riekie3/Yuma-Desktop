@@ -24,4 +24,8 @@
     <string name="remove_dislike">Batalkan tak suka</string>
     <string name="disliked_track">Ditanda tak suka</string>
     <string name="undo">Buat asal</string>
+    <string name="disliked_songs">Lagu tak disukai</string>
+    <string name="disliked_hint">Lagu di sini akan dilangkau. Tekan ibu jari untuk batalkan tak suka.</string>
+    <string name="no_disliked_songs">Tiada lagu yang tak disukai</string>
+    <string name="unknown_song">Lagu tidak diketahui</string>
 </resources>

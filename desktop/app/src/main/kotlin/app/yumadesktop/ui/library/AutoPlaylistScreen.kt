@@ -59,6 +59,10 @@ fun AutoPlaylistScreen(
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) { DownloadsList(nowPlayingId, onPlay) }
         return
     }
+    if (kind == AutoPlaylistKind.DISLIKED) {
+        DislikedList(nowPlayingId, onPlay)
+        return
+    }
     val library = LocalLibrary.current ?: return
     val settings = library.settings
     val scope = rememberCoroutineScope()

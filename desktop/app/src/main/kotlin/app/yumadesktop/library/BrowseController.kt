@@ -33,7 +33,7 @@ enum class SongFilter { LIKED, LIBRARY }
 enum class CollectionFilter { LIBRARY, LIKED }
 
 /** The lists the app makes itself. */
-enum class AutoPlaylistKind { LIKED, TOP, DOWNLOADED }
+enum class AutoPlaylistKind { LIKED, TOP, DOWNLOADED, DISLIKED }
 
 /** The time "My top" looks back over, as on Android (`MyTopFilter`). */
 enum class TopPeriod {

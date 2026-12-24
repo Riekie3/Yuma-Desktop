@@ -63,6 +63,7 @@ import app.yumadesktop.resources.charts
 import app.yumadesktop.resources.desktop_home_empty
 import app.yumadesktop.resources.desktop_library_empty
 import app.yumadesktop.resources.desktop_playlist_empty
+import app.yumadesktop.resources.disliked_songs
 import app.yumadesktop.resources.downloaded_songs
 import app.yumadesktop.resources.explore
 import app.yumadesktop.resources.filter_library
@@ -382,6 +383,7 @@ private fun screenTitle(screen: Screen): String =
                     AutoPlaylistKind.LIKED -> Res.string.liked_songs
                     AutoPlaylistKind.TOP -> Res.string.my_top
                     AutoPlaylistKind.DOWNLOADED -> Res.string.downloaded_songs
+                    AutoPlaylistKind.DISLIKED -> Res.string.disliked_songs
                 },
             )
         is Screen.Album -> screen.title

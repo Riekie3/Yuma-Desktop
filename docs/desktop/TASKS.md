@@ -375,6 +375,10 @@ Asked for by the owner on 2026-12-24.
   **Done check:** tests pass; the Stats page in the real app matches the taskbar clock.
   ↳ 2026-12-24, **built, not ticked**: unit tests pass; not looked at in the real app.
 
+- [ ] **11.3 Disliked songs list** — Library > Playlists > "Disliked songs": every disliked song, each with a button that takes the dislike back.
+  **Done check:** tests pass; in the real app the list shows what was disliked and removing works.
+  ↳ 2026-12-25, **built, not ticked**: screen test with made-up songs. Not tried in the real app. Songs disliked before this list and never played show as "Unknown song".
+
 ## After v1.0 (not started — do not begin without the owner)
 - v1.1: offline downloads (Phase 9 above); local files incl. FLAC and desktop backup & restore are **not broken into tasks yet**
 - v1.2: Discord status, crossfade + gapless, mini-player + tray, deep links

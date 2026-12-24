@@ -15,8 +15,10 @@ import app.yumadesktop.settings.DislikedSongIdsKey
 import app.yumadesktop.settings.SettingsStore
 import app.yumadesktop.sync.YtmWriteBack
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /**
@@ -36,6 +38,18 @@ class DislikesController(
         settings.observe(DislikedSongIdsKey, emptySet()).stateIn(jobs.scope, SharingStarted.Eagerly, emptySet())
     }
 
+    /**
+     * The disliked songs by title. One whose details were never saved here has a blank title,
+     * and comes last.
+     */
+    val tracks: Flow<List<Track>>
+        get() =
+            ids.map { wanted ->
+                val saved = wanted.chunked(QUERY_SIZE).flatMap { database.getSongsByIds(it) }.map { it.toTrack() }
+                val nameless = (wanted - saved.map { it.id }.toSet()).sorted().map { Track(it, "", "") }
+                saved.sortedBy { it.title.lowercase() } + nameless
+            }
+
     /** Dislikes the song, or takes the dislike away. Returns at once. */
     fun toggle(track: Track): Job =
         jobs.launch("save the dislike of ${track.id}") {
@@ -52,7 +66,13 @@ class DislikesController(
     private suspend fun add(track: Track) {
         var wasLiked = false
         database.withTransaction {
-            val song = getSongById(track.id)?.song ?: return@withTransaction
+            // Saved even if never played, so that the list of disliked songs can name it.
+            val saved =
+                getSongById(track.id) ?: run {
+                    insert(track.toMediaMetadata())
+                    getSongById(track.id)
+                }
+            val song = saved?.song ?: return@withTransaction
             if (!song.liked && !song.likedYtm && !song.likedSpotify) return@withTransaction
             update(song.copy(liked = false, likedYtm = false, likedSpotify = false, likedDate = null))
             wasLiked = true
@@ -91,5 +111,9 @@ class DislikesController(
 
     private fun send(songId: String) {
         writeBack?.dislikeChanged(songId) { songId in saved() }
+    }
+
+    private companion object {
+        const val QUERY_SIZE = 900
     }
 }

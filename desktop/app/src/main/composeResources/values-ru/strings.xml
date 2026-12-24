@@ -269,4 +269,8 @@
     <string name="remove_dislike">Убрать дизлайк</string>
     <string name="disliked_track">Трек добавлен в дизлайки</string>
     <string name="undo">Отменить</string>
+    <string name="disliked_songs">Дизлайки</string>
+    <string name="disliked_hint">Эти треки пропускаются. Нажмите на палец вниз, чтобы вернуть трек.</string>
+    <string name="no_disliked_songs">Нет треков с дизлайком</string>
+    <string name="unknown_song">Неизвестный трек</string>
 </resources>

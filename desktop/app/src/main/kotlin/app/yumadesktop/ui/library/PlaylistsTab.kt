@@ -4,6 +4,8 @@
  */
 package app.yumadesktop.ui.library
 
+import app.yumadesktop.resources.disliked_songs
+import app.yumadesktop.resources.thumb_down
 import app.yumadesktop.ui.settings.SettingsPage
 import app.yumadesktop.ui.shell.LocalShellState
 import androidx.compose.foundation.layout.Arrangement
@@ -257,6 +259,8 @@ private fun autoPlaylists(onOpen: (Screen) -> Unit): List<LibraryLine> {
     val top by remember(library) { library.browse.topSongs(TopPeriod.ALL_TIME) }.collectAsState(emptyList())
     val likedTitle = stringResource(Res.string.liked_songs)
     val topTitle = stringResource(Res.string.my_top)
+    val disliked by library.dislikes.ids.collectAsState()
+    val dislikedTitle = stringResource(Res.string.disliked_songs)
     return listOf(
         LibraryLine.Entry(
             key = "auto-liked",
@@ -275,6 +279,15 @@ private fun autoPlaylists(onOpen: (Screen) -> Unit): List<LibraryLine> {
             icon = Res.drawable.trending_up,
             testTag = "auto-top",
             onClick = { onOpen(Screen.AutoPlaylist(AutoPlaylistKind.TOP)) },
+        ),
+        LibraryLine.Entry(
+            key = "auto-disliked",
+            title = dislikedTitle,
+            detail = stringResource(Res.string.desktop_song_count, disliked.size),
+            picture = null,
+            icon = Res.drawable.thumb_down,
+            testTag = "auto-disliked",
+            onClick = { onOpen(Screen.AutoPlaylist(AutoPlaylistKind.DISLIKED)) },
         ),
     )
 }

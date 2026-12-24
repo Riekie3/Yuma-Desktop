@@ -1099,3 +1099,5 @@ The owner showed a player with no title bar and three round buttons at the top l
 **Clock:** Windows' short-time pattern is read once at start (`GetLocaleInfoEx`, through JNA already in the app).
 
 **Not needed, the desktop had them already:** auto-translated lyrics (the "Translate Lyrics" switch stays on for every song) and keeping artist pages (the last 30 online pages are kept for the whole session, longer than Android's 5 minutes).
+
+**Disliked songs list (task 11.3, asked for by the owner):** a third automatic playlist beside "Liked songs" and "My top". A dislike now saves the song's details (not into the library) so the list can name it. A click plays that song alone. No "Play all": every song there is one to be skipped.

@@ -183,4 +183,8 @@
     <string name="remove_dislike">取消不喜欢</string>
     <string name="disliked_track">已标记为不喜欢</string>
     <string name="undo">撤销</string>
+    <string name="disliked_songs">不喜欢的歌曲</string>
+    <string name="disliked_hint">播放时会跳过这些歌曲。点击大拇指即可取消。</string>
+    <string name="no_disliked_songs">还没有不喜欢的歌曲</string>
+    <string name="unknown_song">未知歌曲</string>
 </resources>

@@ -20,6 +20,7 @@ import app.yumadesktop.player.FakeEngine
 import app.yumadesktop.player.FakeStreams
 import app.yumadesktop.player.PlayerController
 import app.yumadesktop.settings.DarkMode
+import app.yumadesktop.settings.DislikedSongIdsKey
 import app.yumadesktop.settings.SettingsStore
 import app.yumadesktop.ui.theme.ThemeSettings
 import kotlinx.coroutines.runBlocking
@@ -58,6 +59,36 @@ class DislikeUiTest {
     private fun ComposeUiTest.has(tag: String) = onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
 
     private val playing: String? get() = player.queue.state.value.current?.track?.id
+
+    @Test
+    fun theLibraryListsDislikedSongsAndBringsOneBack() {
+        runBlocking { settings.set(DislikedSongIdsKey, setOf("old-one")) }
+        runDesktopComposeUiTest(width = 1200, height = 800) {
+            val navigator = Navigator()
+            setContent {
+                AppContent(ThemeSettings(DarkMode.ON), navigator, player = player, settings = settings, library = library)
+            }
+            library.dislikes.toggle(savedTrack("a", "Morning Light", "Aster"))
+            waitUntil("saved", 10_000) { library.dislikes.ids.value.size == 2 }
+
+            onNodeWithTag("nav-library").performClick()
+            waitUntil("tabs", 10_000) { has("library-tab-playlists") }
+            onNodeWithTag("library-tab-playlists").performClick()
+            waitUntil("the entry", 10_000) { has("auto-disliked") }
+            onNodeWithTag("auto-disliked").performClick()
+            waitUntil("both songs", 10_000) { onAllNodesWithTag("disliked-song").fetchSemanticsNodes().size == 2 }
+            waitForIdle()
+            File("build/screenshots").mkdirs()
+            ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File("build/screenshots/disliked-list.png"))
+
+            // By title, so the named song is first and the one known only by its id is last.
+            onAllNodesWithTag("remove-dislike")[0].performClick()
+            waitUntil("one left", 10_000) { library.dislikes.ids.value == setOf("old-one") }
+            waitUntil("one row", 10_000) { onAllNodesWithTag("disliked-song").fetchSemanticsNodes().size == 1 }
+            onAllNodesWithTag("remove-dislike")[0].performClick()
+            waitUntil("empty", 10_000) { has("empty-list") }
+        }
+    }
 
     @Test
     fun theThumbDownLeavesTheSongAndUndoTakesTheDislikeBack() =

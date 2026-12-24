@@ -199,4 +199,8 @@
     <string name="remove_dislike">取消不喜歡</string>
     <string name="disliked_track">已標記為不喜歡</string>
     <string name="undo">復原</string>
+    <string name="disliked_songs">不喜歡的歌曲</string>
+    <string name="disliked_hint">播放時會略過這些歌曲。按下拇指圖示即可取消。</string>
+    <string name="no_disliked_songs">還沒有不喜歡的歌曲</string>
+    <string name="unknown_song">未知歌曲</string>
 </resources>

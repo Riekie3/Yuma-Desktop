@@ -643,4 +643,8 @@
     <string name="remove_dislike">Remove dislike</string>
     <string name="disliked_track">Track disliked</string>
     <string name="undo">Undo</string>
+    <string name="disliked_songs">Disliked songs</string>
+    <string name="disliked_hint">These are skipped when you play. Press the thumb down to bring a song back.</string>
+    <string name="no_disliked_songs">No disliked songs</string>
+    <string name="unknown_song">Unknown song</string>
 </resources>
