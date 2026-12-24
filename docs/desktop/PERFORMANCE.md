@@ -322,3 +322,33 @@ Possible improvements, by gain: stop the seek bar (and lyrics) while the window 
 | 5 | A new song's colour schemes are worked out beside the cover's colour, off the UI thread, and then looked up | Tests only; the time is the audit's 2 to 6 ms | kept |
 
 Why 2 did not help was not looked into. Start-up and total memory of this build were still not measured.
+
+### Start-up, memory and the first scroll of Home, checked before 1.4.0 (2026-12-24)
+
+**Installed app** (the release build of 9f09ff92, still labelled 1.3.0), same laptop, on mains, `tools/measure.ps1`.
+
+| Check | Now | 1.0.0 (task 8.6) | Target |
+|---|---|---|---|
+| Window ready, 7 runs | **1.71 s** median (1.64 to 1.86) | 1.48 s (1.37 to 1.69) | ≤ 2 s: met |
+| Memory: start page | 252 MB | 248 MB | |
+| Memory: playing (visible / minimised / after 15 skips) | 365 / 364 / 395 MB | 364 / 365 / 397 MB | ≤ 300 MB: **over**, unchanged |
+| Processor, playing (share of the PC) | 0.18% | 0.45 to 0.59% | |
+| Processor, paused | 0.06% | 0.06% | about 0%: met |
+| First scroll of the real Home, time over 17.5 ms (two runs) | 12.5 and 10.7% (14 and 17 frames over 33 ms, worst 127 and 162 ms) | 10.1% (11 frames, worst 95 ms) | 60 fps: **missed**, about as before |
+| Second scroll | 3.0 and 3.3% | 2.8% | |
+
+States were held 30 s (60 s at 8.6), one walk each.
+
+**Why the first scroll stutters.** A test build (not shortened or packaged like the release) scrolled a made-up Home three times: first, again, then after loading rows and pictures never seen before, while a second thread noted what the app was doing during each late frame. Two runs with the graphics chip:
+
+| Pass | Late frames (25 ms or more), together | Classes Java loaded during them | Java compiling during them |
+|---|---|---|---|
+| First scroll | 1078 and 950 ms | 196 and 154 | 627 and 550 ms |
+| Same rows again | 156 and 237 ms | 0 | 32 and 96 ms |
+| New rows, app already warm | 467 and 308 ms | 0 | 23 and 20 ms |
+
+So most of it is **Java's warm-up**: code that runs for the first time has to be loaded and compiled. It happens once per start. While busy, the app was building rows, laying them out, painting and measuring text; loading pictures was a small share, and the graphics card did not show up. Without covers there were fewer frames over 33 ms (6 against 15 to 21), and Java's fuller compiler (without `TieredStopAtLevel=1`) did not help (one run each).
+
+**Not done.** A warm-up that draws rows out of sight after start might take some of it away. It would add work at start-up and memory, which is already over target, and the gain is not proven, so it was not built.
+
+**Drawn by the processor** (no working graphics chip, test build, glass on): about 30 frames a second on all three passes, three quarters of the time painting the window. The app now takes the flat look there; scrolling in that state was not measured.
