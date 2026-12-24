@@ -60,6 +60,7 @@ import app.yumadesktop.resources.together_playback_empty
 import app.yumadesktop.settings.KaraokeStripKey
 import app.yumadesktop.ui.items.albumScreen
 import app.yumadesktop.ui.items.screen
+import app.yumadesktop.ui.library.DislikeButton
 import app.yumadesktop.ui.library.DownloadButton
 import app.yumadesktop.ui.library.LikeButton
 import app.yumadesktop.ui.library.LocalLibrary
@@ -249,6 +250,7 @@ private fun SongNames(
         }
         DownloadButton(track)
         LikeButton(track, modifier = Modifier.testTag("full-like"))
+        DislikeButton(track, modifier = Modifier.testTag("full-dislike"))
     }
 }
 

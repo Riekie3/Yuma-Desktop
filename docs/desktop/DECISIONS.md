@@ -1086,8 +1086,16 @@ The owner showed a player with no title bar and three round buttons at the top l
 
 **Not ported (rules):** upstream's Qobuz login and FLAC download work (no lossless sources).
 
-**Android features that could be ported, not done yet:** dislike a song (skip it from then on), AI-music filter from open blocklists, auto-translate lyrics, 5-minute artist page cache, 24-hour time in stats. YouTube video mode, the new particle backgrounds and Spotify mixes are larger or need the held-back Spotify sign-in.
+**Android features that could be ported:** dislike a song and 24-hour time in stats (both done the same day, below), and an AI-music filter from open blocklists (not done). YouTube video mode, the new particle backgrounds and Spotify mixes are larger or need the held-back Spotify sign-in.
 
 **One small upstream edit:** a live signed-out search once returned an item whose picture had no list of sizes, and the whole search failed to read. The list now defaults to none (UPSTREAM-CHANGES.md). The code from before the merge reads it the same way, so this was not caused by the merge.
 
 **Done check:** `gradlew build packageReleaseExe` passes with 557 desktop tests; live without a window: signed-out search, three songs resolved and played silently, synced lyrics from two providers; the shrunk `app.jar` still holds the Spotify classes. Not checked: the new build opened as a window, and anything signed in. Run `:app:cdsClassList` before the next release, as the class list was renamed by hand.
+
+## Dislike and the 24-hour clock (2026-12-24, tasks 11.1 and 11.2)
+
+**Dislike** follows Android (`DislikeStore`, `dislikeSong`): ids are saved under the same settings key, a dislike removes the like, a like removes the dislike, and the account gets the rating when signed in with sync on. Choices for the desktop: a song the user clicks still plays even if disliked (only Next, Previous, the end of a song, "Play all" and Shuffle pass over it); with nothing else left, playback pauses; Undo also puts a removed like back.
+
+**Clock:** Windows' short-time pattern is read once at start (`GetLocaleInfoEx`, through JNA already in the app).
+
+**Not needed, the desktop had them already:** auto-translated lyrics (the "Translate Lyrics" switch stays on for every song) and keeping artist pages (the last 30 online pages are kept for the whole session, longer than Android's 5 minutes).

@@ -20,4 +20,8 @@
     <string name="months">Bulan</string>
     <string name="weeks">Minggu</string>
     <string name="years">Tahun</string>
+    <string name="dislike">Tak suka</string>
+    <string name="remove_dislike">Batalkan tak suka</string>
+    <string name="disliked_track">Ditanda tak suka</string>
+    <string name="undo">Buat asal</string>
 </resources>

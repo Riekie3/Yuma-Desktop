@@ -52,7 +52,9 @@ import app.yumadesktop.platform.Log
 import app.yumadesktop.platform.QuickStart
 import app.yumadesktop.platform.RotatingFileLog
 import app.yumadesktop.platform.WindowsWindowFrame
+import app.yumadesktop.platform.uses24HourClock
 import app.yumadesktop.player.BlockedArtistEvictor
+import app.yumadesktop.player.DislikeSkipper
 import app.yumadesktop.player.MpvLibrary
 import app.yumadesktop.player.PlayerController
 import app.yumadesktop.player.QueuePersistence
@@ -118,6 +120,7 @@ import app.yumadesktop.ui.shell.WindowTitleStrip
 import app.yumadesktop.ui.shell.handleEscape
 import app.yumadesktop.ui.shell.handleShortcut
 import app.yumadesktop.ui.shell.isDrawnByProcessor
+import app.yumadesktop.ui.stats.LocalClock24
 import app.yumadesktop.ui.stats.StatsScreen
 import app.yumadesktop.ui.stats.YearInMusicScreen
 import app.yumadesktop.ui.theme.DefaultThemeColor
@@ -552,7 +555,12 @@ fun main() {
                     Log.i("window", "Own title bar: insets ${window.insets}, content ${window.contentPane.width}x${window.contentPane.height}")
                 }
             }
-            CompositionLocalProvider(LocalWindowFrame provides frame, LocalWindowSeen provides !state.isMinimized) {
+            val clock24 = remember { uses24HourClock() }
+            CompositionLocalProvider(
+                LocalWindowFrame provides frame,
+                LocalWindowSeen provides !state.isMinimized,
+                LocalClock24 provides clock24,
+            ) {
             WindowArea {
             FirstRun(
                 settings,
@@ -606,6 +614,7 @@ fun main() {
                 history = koin.get<HistoryRecorder>() // records what is played from now on
                 savedQueue = koin.get<QueuePersistence>() // brings the last queue back, paused
                 koin.get<BlockedArtistEvictor>() // keeps blocked artists out of the queue
+                koin.get<DislikeSkipper>() // passes over disliked songs
                 koin.get<LyricsPreloader>() // fetches the next songs' lyrics once music plays
                 withContext(Dispatchers.IO) { scrobbling.load() }
                 koin.get<Scrobbler>() // tells Last.fm and ListenBrainz what is played, if switched on

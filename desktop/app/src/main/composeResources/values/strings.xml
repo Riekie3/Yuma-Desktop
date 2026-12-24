@@ -639,4 +639,8 @@
     <string name="desktop_download_liked_description">Songs you like in this app from now on are downloaded. Likes brought over from your account are not.</string>
     <string name="desktop_remove_all_downloads">Remove all downloads</string>
     <string name="desktop_remove_all_downloads_confirm">Remove all downloaded songs from this computer? They stay in your library. A song playing right now is deleted the next time the app starts.</string>
+    <string name="dislike">Dislike</string>
+    <string name="remove_dislike">Remove dislike</string>
+    <string name="disliked_track">Track disliked</string>
+    <string name="undo">Undo</string>
 </resources>

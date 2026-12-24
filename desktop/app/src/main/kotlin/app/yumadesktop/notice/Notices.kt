@@ -35,6 +35,11 @@ sealed interface Notice {
         val name: String,
     ) : Notice
 
+    /** A song was disliked; [undo] takes that back. */
+    data class Disliked(
+        val undo: () -> Unit,
+    ) : Notice
+
     /** Speed dial holds as many things as it can. */
     data object SpeedDialFull : Notice
 

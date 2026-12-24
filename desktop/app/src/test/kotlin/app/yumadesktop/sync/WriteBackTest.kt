@@ -104,6 +104,21 @@ class WriteBackTest {
         }
 
     @Test
+    fun aDislikeIsSentAndCanBeTakenBack() =
+        signedIn {
+            library.likes.toggle(savedTrack("a")).join()
+            waitFor("like sent") { recorded() == setOf("a") }
+
+            library.dislikes.toggle(savedTrack("a")).join()
+            waitFor("dislike sent") { edits().last() == "dislike a" }
+            waitFor("no longer noted as liked") { recorded().isEmpty() }
+            assertEquals(emptyList<String>(), likedIds())
+
+            library.dislikes.toggle(savedTrack("a")).join()
+            waitFor("rating taken away") { edits().last() == "like a false" }
+        }
+
+    @Test
     fun nothingIsSentSignedOutOrWithSyncOff() =
         runBlocking<Unit> {
             library.likes.toggle(savedTrack("a")).join()

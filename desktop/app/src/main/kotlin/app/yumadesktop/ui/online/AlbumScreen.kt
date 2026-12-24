@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.yumadesktop.player.PlayerController
 import app.yumadesktop.player.Track
 import app.yumadesktop.player.toTrack
 import app.yumadesktop.resources.Res
@@ -198,7 +199,7 @@ private fun AlbumHeader(
                     stringResource(Res.string.play_all),
                     Res.drawable.play,
                     "album-play",
-                    onClick = { actions.play?.invoke(tracks, 0) },
+                    onClick = { actions.play?.invoke(tracks, PlayerController.FROM_START) },
                     primary = true,
                     enabled = canPlay,
                 )
@@ -206,7 +207,7 @@ private fun AlbumHeader(
                     stringResource(Res.string.shuffle),
                     Res.drawable.shuffle,
                     "album-shuffle",
-                    onClick = { actions.play?.invoke(tracks.shuffled(), 0) },
+                    onClick = { actions.play?.invoke(tracks.shuffled(), PlayerController.FROM_START) },
                     enabled = canPlay,
                 )
                 DownloadAllButtons(tracks)

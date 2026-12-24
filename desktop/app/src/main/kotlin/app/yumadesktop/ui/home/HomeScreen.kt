@@ -51,6 +51,7 @@ import app.yumadesktop.online.HomeController
 import app.yumadesktop.online.HomeFeed
 import app.yumadesktop.online.HomeShelves
 import app.yumadesktop.online.SimilarShelf
+import app.yumadesktop.player.PlayerController
 import app.yumadesktop.player.Track
 import app.yumadesktop.player.toTrack
 import app.yumadesktop.resources.Res
@@ -298,7 +299,7 @@ private fun QuickPicks(
         title = stringResource(Res.string.quick_picks),
         songCount = tracks.size,
         modifier = Modifier.testTag("quick-picks"),
-        actions = actions.play?.let { play -> { PlayAll("quick-picks-play") { play(tracks, 0) } } },
+        actions = actions.play?.let { play -> { PlayAll("quick-picks-play") { play(tracks, PlayerController.FROM_START) } } },
     ) { width ->
         items(tracks.size, key = { tracks[it].id }) { index ->
             ShelfSong(tracks, index, width, "quick-pick")
@@ -313,7 +314,7 @@ private fun Forgotten(songs: List<Song>) {
     SongShelf(
         title = stringResource(Res.string.forgotten_favorites),
         songCount = tracks.size,
-        actions = actions.play?.let { play -> { PlayAll("forgotten-play") { play(tracks, 0) } } },
+        actions = actions.play?.let { play -> { PlayAll("forgotten-play") { play(tracks, PlayerController.FROM_START) } } },
     ) { width ->
         items(tracks.size, key = { tracks[it].id }) { index ->
             ShelfSong(tracks, index, width, "forgotten-song")
@@ -379,7 +380,7 @@ private fun FeedSection(section: HomePage.Section) {
             title = section.title,
             songCount = tracks.size,
             onTitleClick = open,
-            actions = actions.play?.let { play -> { PlayAll("section-play") { play(tracks, 0) } } },
+            actions = actions.play?.let { play -> { PlayAll("section-play") { play(tracks, PlayerController.FROM_START) } } },
         ) { width ->
             items(tracks.size, key = { "$it-${tracks[it].id}" }) { index ->
                 ShelfSong(tracks, index, width, "section-song")

@@ -89,6 +89,7 @@ import app.yumadesktop.resources.widget_pause
 import app.yumadesktop.resources.widget_previous
 import app.yumadesktop.search.formatDuration
 import app.yumadesktop.ui.images.SongArtwork
+import app.yumadesktop.ui.library.DislikeButton
 import app.yumadesktop.ui.library.DownloadButton
 import app.yumadesktop.ui.library.LikeButton
 import app.yumadesktop.ui.theme.LocalYumaColors
@@ -281,6 +282,7 @@ private fun SongInfo(
             }
             Spacer(Modifier.width(4.dp))
             LikeButton(track)
+            DislikeButton(track)
             DownloadButton(track)
         }
     }

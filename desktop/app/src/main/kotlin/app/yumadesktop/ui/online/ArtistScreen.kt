@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.yumadesktop.library.toTrack
 import app.yumadesktop.platform.Log
+import app.yumadesktop.player.PlayerController
 import app.yumadesktop.player.Track
 import app.yumadesktop.player.toTrack
 import app.yumadesktop.resources.Res
@@ -220,7 +221,7 @@ private fun ArtistHeader(
     ) {
         val play = actions.play ?: return
         if (endpoint == null || online == null) {
-            if (fallback.isNotEmpty()) play(fallback, 0)
+            if (fallback.isNotEmpty()) play(fallback, PlayerController.FROM_START)
             return
         }
         fetching = true
@@ -236,7 +237,7 @@ private fun ArtistHeader(
                 }
             fetching = false
             val tracks = queue.ifEmpty { fallback }
-            if (tracks.isNotEmpty()) play(tracks, 0)
+            if (tracks.isNotEmpty()) play(tracks, PlayerController.FROM_START)
         }
     }
 

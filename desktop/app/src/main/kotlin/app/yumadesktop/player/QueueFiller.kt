@@ -36,7 +36,7 @@ class QueueFiller(
     @Synchronized
     fun play(
         parts: Flow<List<Track>>,
-        startIndex: Int = 0,
+        startIndex: Int = PlayerController.FROM_START,
         onNothing: () -> Unit = {},
     ): Job {
         job?.cancel()

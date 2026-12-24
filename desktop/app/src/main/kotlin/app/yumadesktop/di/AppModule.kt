@@ -34,6 +34,7 @@ import app.yumadesktop.playlistcopy.PlaylistCopier
 import app.yumadesktop.playlistcopy.PlaylistCopyController
 import app.yumadesktop.playlistcopy.PlaylistCopyWriter
 import app.yumadesktop.player.BlockedArtistEvictor
+import app.yumadesktop.player.DislikeSkipper
 import app.yumadesktop.player.MpvPlayerEngine
 import app.yumadesktop.player.PlayerController
 import app.yumadesktop.player.PlayerEngine
@@ -222,6 +223,7 @@ private fun playerModule() =
         single {
             BlockedArtistEvictor(get(), get<Library>().contentFilter.filterNotNull())
         } withOptions { onClose { it?.close() } }
+        single { DislikeSkipper(get(), get<Library>().dislikes.ids) } withOptions { onClose { it?.close() } }
     }
 
 /** What is saved: likes, history and (later) playlists. The database opens on first use. */

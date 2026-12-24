@@ -52,6 +52,8 @@ class FakeYtmApi :
         liked: Boolean,
     ) = change("like", "like $songId $liked", Unit)
 
+    override suspend fun dislike(songId: String) = change("dislike", "dislike $songId", Unit)
+
     override suspend fun addToPlaylist(
         playlistId: String,
         songId: String,

@@ -42,6 +42,7 @@ import app.yumadesktop.library.ContentFilter
 import app.yumadesktop.online.OnlineApi
 import app.yumadesktop.online.PageLoader
 import app.yumadesktop.platform.Log
+import app.yumadesktop.player.PlayerController
 import app.yumadesktop.player.Track
 import app.yumadesktop.player.toTrack
 import app.yumadesktop.resources.Res
@@ -292,7 +293,7 @@ private fun PlaylistHeader(
                     // Shuffling needs the whole list first.
                     onClick = {
                         withAllSongs { all ->
-                            actions.play?.invoke(filter.apply(all).map { it.toTrack() }.shuffled(), 0)
+                            actions.play?.invoke(filter.apply(all).map { it.toTrack() }.shuffled(), PlayerController.FROM_START)
                         }
                     },
                     enabled = canPlay,

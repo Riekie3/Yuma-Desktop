@@ -122,6 +122,10 @@ class PlayerController(
 
     private var queueCount = 0
 
+    /** Ids of disliked songs: the queue passes over them. Guarded by [lock]. */
+    private var disliked: Set<String> = emptySet()
+    private val passedOver: (Track) -> Boolean = { it.id in disliked }
+
     private val mutableState = MutableStateFlow(PlayerState())
     private val mutablePosition = MutableStateFlow(0L)
     private val mutableDuration = MutableStateFlow<Long?>(null)
@@ -200,13 +204,40 @@ class PlayerController(
             true
         }
 
-    /** Replaces the queue with [tracks] and plays the one at [startIndex]. */
+    /**
+     * The disliked songs. A song that becomes disliked while it plays (or is about to) is left
+     * for the next one; with none left, playback pauses.
+     */
+    fun setDisliked(ids: Set<String>) =
+        synchronized(lock) {
+            val added = ids - disliked
+            disliked = ids
+            val current = queue.state.value.current ?: return@synchronized
+            if (current.track.id !in added) return@synchronized
+            val status = mutableState.value.status
+            // A restored or finished song is not playing, so nothing has to move.
+            val open = resolving || (status != PlaybackStatus.IDLE && status != PlaybackStatus.ENDED)
+            if (!open) return@synchronized
+            val playing = playRequested
+            if (queue.next(passedOver) != null) {
+                songsSkippedInRow = 0
+                loadCurrent(play = playing)
+            } else if (playing) {
+                togglePlayPause()
+            }
+        }
+
+    /**
+     * Replaces the queue with [tracks] and plays the one at [startIndex]: the one the user picked.
+     * Without it ([FROM_START]) the first song that is not disliked plays.
+     */
     fun play(
         tracks: List<Track>,
-        startIndex: Int = 0,
+        startIndex: Int = FROM_START,
     ) = synchronized(lock) {
         queueCount++
-        queue.setQueue(tracks, startIndex)
+        val start = if (startIndex == FROM_START) tracks.indexOfFirst { !passedOver(it) } else startIndex
+        queue.setQueue(tracks, start.coerceAtLeast(0))
         songsSkippedInRow = 0
         loadCurrent()
     }
@@ -218,7 +249,7 @@ class PlayerController(
     fun playIfUnchanged(
         number: Int,
         tracks: List<Track>,
-        startIndex: Int = 0,
+        startIndex: Int = FROM_START,
     ): Int? =
         synchronized(lock) {
             if (queueCount != number) return@synchronized null
@@ -313,7 +344,7 @@ class PlayerController(
 
     fun next() =
         synchronized(lock) {
-            if (queue.next() != null) {
+            if (queue.next(passedOver) != null) {
                 songsSkippedInRow = 0
                 loadCurrent()
             }
@@ -324,10 +355,9 @@ class PlayerController(
         synchronized(lock) {
             val songs = queue.state.value
             if (songs.current == null) return@synchronized
-            if (mutablePosition.value > RESTART_AFTER_MS || !songs.hasPrevious) {
+            if (mutablePosition.value > RESTART_AFTER_MS || queue.previous(passedOver) == null) {
                 seekTo(0)
             } else {
-                queue.previous()
                 songsSkippedInRow = 0
                 loadCurrent()
             }
@@ -348,6 +378,7 @@ class PlayerController(
             val wasCurrent = queue.state.value.current?.key == key
             val following = queue.remove(key)
             if (!wasCurrent) return@synchronized
+            if (following != null && passedOver(following.track)) queue.next(passedOver)
             if (following != null) loadCurrent(play = playRequested) else stopPlayback()
         }
 
@@ -606,13 +637,13 @@ class PlayerController(
         val left = ((duration - position) / mutableSpeed.value).toLong()
         if (left <= length + PRELOAD_AHEAD_MS && preloadedFor != generation) {
             preloadedFor = generation
-            val next = songs.entries.getOrNull(songs.currentIndex + 1) ?: songs.entries.firstOrNull()
+            val next = queue.peekNext(passedOver)
             next?.let { entry -> scope.launch { runCatching { streams.resolve(entry.track.id) } } }
         }
         // A little early: the next song needs a moment to open before it sounds.
         if (left > length + FADE_START_LEAD_MS || crossfadedFor == generation) return
         crossfadedFor = generation
-        if (queue.onTrackEnded() == null) return
+        if (queue.onTrackEnded(passedOver) == null) return
         Log.i(TAG, "Crossfading into the next song")
         songsSkippedInRow = 0
         loadCurrent(crossfade = true)
@@ -658,7 +689,7 @@ class PlayerController(
         val skip =
             skipOnError && playRequested && why != PlaybackProblem.BOT_CHECK &&
                 songsSkippedInRow < MAX_SKIPS_IN_ROW && queue.state.value.hasNext
-        if (skip && queue.next() != null) {
+        if (skip && queue.next(passedOver) != null) {
             songsSkippedInRow++
             Log.w(TAG, "${track.id}: gave up ($why), skipping to the next song")
             notices?.show(Notice.SongSkipped(track.title))
@@ -737,7 +768,7 @@ class PlayerController(
                 PlayerEvent.Ended -> {
                     val sleeping = onSongEndPause
                     onSongEndPause = null
-                    if (queue.onTrackEnded() != null) {
+                    if (queue.onTrackEnded(passedOver) != null) {
                         loadCurrent(play = sleeping == null)
                     } else {
                         playRequested = false
@@ -787,6 +818,9 @@ class PlayerController(
 
         /** A song that played this long without trouble counts as working. */
         const val PLAYING_WELL_MS = 5_000L
+
+        /** As a start index: no particular song was picked. */
+        const val FROM_START = -1
         const val MAX_SKIPS_IN_ROW = 3
         private val WORTH_RETRYING =
             setOf(PlaybackProblem.NETWORK, PlaybackProblem.NO_STREAM, PlaybackProblem.PLAYER)

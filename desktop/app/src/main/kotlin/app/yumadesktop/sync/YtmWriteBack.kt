@@ -67,6 +67,39 @@ class YtmWriteBack(
         }
     }
 
+    /**
+     * The dislike of [songId] was changed here; [disliked] says how it stands when it is sent.
+     * Returns at once.
+     */
+    fun dislikeChanged(
+        songId: String,
+        disliked: suspend () -> Boolean,
+    ): Job {
+        recent.mark(songId)
+        return scope.launch {
+            likes.withLock {
+                try {
+                    val (account, changes) = target() ?: return@withLock
+                    val song = database.getSongById(songId)?.song
+                    if (song?.isLocal == true || session.accountChanges != changes) return@withLock
+                    val now = disliked()
+                    // A like made meanwhile has replaced the rating already.
+                    if (now) {
+                        api.dislike(songId).getOrThrow()
+                        remember(SyncPart.LIKED_SONGS, account, songId, false)
+                    } else if (song?.likedYtm != true) {
+                        api.like(songId, false).getOrThrow()
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    Log.w(TAG, "A dislike was not sent to YouTube Music: ${error.javaClass.simpleName}")
+                    notices?.show(Notice.LikeNotSent)
+                }
+            }
+        }
+    }
+
     /** The album [albumId] was saved to or taken out of the library here. Returns at once. */
     fun albumChanged(albumId: String): Job =
         send("An album") { (account, changes) ->

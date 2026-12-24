@@ -196,27 +196,47 @@ class QueueManager(
         return if (index < 0) null else goTo(index)
     }
 
-    /** The Next button. Returns null at the end of the queue (unless repeat-all wraps around). */
+    /**
+     * The Next button. Returns null at the end of the queue (unless repeat-all wraps around).
+     * Songs [skip] says yes to are passed over.
+     */
     @Synchronized
-    fun next(): QueueEntry? {
-        val old = mutableState.value
-        if (!old.hasNext) return null
-        return goTo(if (old.currentIndex < old.entries.lastIndex) old.currentIndex + 1 else 0)
-    }
+    fun next(skip: (Track) -> Boolean = { false }): QueueEntry? = indexAfter(1, skip)?.let(::goTo)
 
     /** The Previous button. Returns null at the start of the queue (unless repeat-all wraps around). */
     @Synchronized
-    fun previous(): QueueEntry? {
-        val old = mutableState.value
-        if (!old.hasPrevious) return null
-        return goTo(if (old.currentIndex > 0) old.currentIndex - 1 else old.entries.lastIndex)
-    }
+    fun previous(skip: (Track) -> Boolean = { false }): QueueEntry? = indexAfter(-1, skip)?.let(::goTo)
+
+    /** What [next] would move to, without moving. */
+    @Synchronized
+    fun peekNext(skip: (Track) -> Boolean = { false }): QueueEntry? =
+        indexAfter(1, skip)?.let { mutableState.value.entries[it] }
 
     /** What to play after a song finished on its own: the same one again with repeat-one. */
     @Synchronized
-    fun onTrackEnded(): QueueEntry? {
+    fun onTrackEnded(skip: (Track) -> Boolean = { false }): QueueEntry? {
         val old = mutableState.value
-        return if (old.repeat == RepeatMode.ONE) old.current else next()
+        val current = old.current
+        return if (old.repeat == RepeatMode.ONE && (current == null || !skip(current.track))) current else next(skip)
+    }
+
+    /** The nearest song in [step]'s direction that is not skipped. Must be called holding this. */
+    private fun indexAfter(
+        step: Int,
+        skip: (Track) -> Boolean,
+    ): Int? {
+        val old = mutableState.value
+        if (old.current == null) return null
+        var index = old.currentIndex
+        repeat(old.entries.size) {
+            index += step
+            if (index !in old.entries.indices) {
+                if (old.repeat != RepeatMode.ALL) return null
+                index = if (step > 0) 0 else old.entries.lastIndex
+            }
+            if (!skip(old.entries[index].track)) return index
+        }
+        return null
     }
 
     /**

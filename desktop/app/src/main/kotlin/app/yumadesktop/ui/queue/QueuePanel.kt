@@ -39,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -67,6 +68,7 @@ import app.yumadesktop.ui.images.SongArtwork
 import app.yumadesktop.ui.library.DownloadBadge
 import app.yumadesktop.ui.library.MenuAction
 import app.yumadesktop.ui.library.SongMenu
+import app.yumadesktop.ui.library.isDisliked
 import app.yumadesktop.ui.shell.LocalWindowFrame
 import app.yumadesktop.ui.shell.windowDrag
 import app.yumadesktop.ui.theme.LocalYumaColors
@@ -201,10 +203,14 @@ private fun QueueRow(
             else -> Color.Transparent
         }
 
+    // A disliked song stays in the queue but is faded: playback passes over it.
+    val disliked = isDisliked(entry.track.id)
+
     Row(
         Modifier
             .fillMaxWidth()
             .height(56.dp)
+            .then(if (disliked && !current) Modifier.alpha(0.45f) else Modifier)
             .then(if (dragging) Modifier.shadow(6.dp, MaterialTheme.shapes.small) else Modifier)
             .clip(MaterialTheme.shapes.small)
             .background(background)

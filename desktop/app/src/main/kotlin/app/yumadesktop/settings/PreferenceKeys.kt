@@ -103,6 +103,9 @@ val DnsOverHttpsProviderKey = stringPreferencesKey("dnsOverHttpsProvider")
 val CustomDnsUrlKey = stringPreferencesKey("customDnsUrl")
 val SponsorBlockEnabledKey = booleanPreferencesKey("sponsorBlockEnabled")
 val SponsorBlockCategoriesKey = stringSetPreferencesKey("sponsorBlockCategories")
+
+/** Ids of disliked songs, under Android's key. */
+val DislikedSongIdsKey = stringSetPreferencesKey("dislikedSongIds")
 val SponsorBlockApiUrlKey = stringPreferencesKey("sponsorBlockApiUrl")
 
 /** Lyrics (Phase 6): which places are asked, and in what order. */

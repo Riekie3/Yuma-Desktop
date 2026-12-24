@@ -48,6 +48,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -470,6 +471,9 @@ private fun Highlight(
     }
 }
 
+/** Whether hours are written on a 24-hour clock, as Windows is set. */
+val LocalClock24 = staticCompositionLocalOf { false }
+
 @Composable
 private fun Charts(stats: Stats) {
     val days =
@@ -477,21 +481,26 @@ private fun Charts(stats: Stats) {
             Res.string.day_sun, Res.string.day_mon, Res.string.day_tue, Res.string.day_wed,
             Res.string.day_thu, Res.string.day_fri, Res.string.day_sat,
         ).map { stringResource(it) }
+    val clock24 = LocalClock24.current
     val axis =
-        mapOf(
-            0 to stringResource(Res.string.stats_axis_12am),
-            6 to stringResource(Res.string.stats_axis_6am),
-            12 to stringResource(Res.string.stats_axis_12pm),
-            18 to stringResource(Res.string.stats_axis_6pm),
-        )
+        if (clock24) {
+            listOf(0, 6, 12, 18).associateWith { hourName(it, true) }
+        } else {
+            mapOf(
+                0 to stringResource(Res.string.stats_axis_12am),
+                6 to stringResource(Res.string.stats_axis_6am),
+                12 to stringResource(Res.string.stats_axis_12pm),
+                18 to stringResource(Res.string.stats_axis_6pm),
+            )
+        }
     val peak = stats.byHour.indices.maxByOrNull { stats.byHour[it] }?.takeIf { stats.byHour[it] > 0 }
     val hourChart: @Composable (Modifier) -> Unit = { modifier ->
         ChartCard(
             stringResource(Res.string.stats_listening_by_hour),
-            peak?.let { stringResource(Res.string.stats_peak_hour, hourName(it)) },
+            peak?.let { stringResource(Res.string.stats_peak_hour, hourName(it, clock24)) },
             modifier,
         ) {
-            Bars(stats.byHour, List(24, ::hourName), "hour-bar")
+            Bars(stats.byHour, List(24) { hourName(it, clock24) }, "hour-bar")
             Row(Modifier.fillMaxWidth()) {
                 for (hour in 0 until 24 step 6) {
                     AxisLabel(axis.getValue(hour), Modifier.weight(1f), TextAlign.Start)
@@ -522,7 +531,11 @@ private fun Charts(stats: Stats) {
     }
 }
 
-fun hourName(hour: Int): String {
+fun hourName(
+    hour: Int,
+    clock24: Boolean = false,
+): String {
+    if (clock24) return "${hour.toString().padStart(2, '0')}:00"
     val twelve = if (hour % 12 == 0) 12 else hour % 12
     return "$twelve ${if (hour < 12) "AM" else "PM"}"
 }

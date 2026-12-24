@@ -179,4 +179,8 @@
     <plurals name="n_year">
         <item quantity="other">%1$d 年</item>
     </plurals>
+    <string name="dislike">不喜欢</string>
+    <string name="remove_dislike">取消不喜欢</string>
+    <string name="disliked_track">已标记为不喜欢</string>
+    <string name="undo">撤销</string>
 </resources>

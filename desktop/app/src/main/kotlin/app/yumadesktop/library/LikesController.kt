@@ -18,6 +18,8 @@ class LikesController(
     private val database: MusicDatabase,
     private val jobs: LibraryJobs,
     private val writeBack: YtmWriteBack? = null,
+    /** Told the id of a song that got a like here, before the like is sent on. */
+    private val liking: suspend (String) -> Unit = {},
 ) {
     /** Ids of the liked songs, for the heart buttons. Only read while something shows them. */
     val likedIds: StateFlow<Set<String>> by lazy {
@@ -56,6 +58,7 @@ class LikesController(
                     likedNow = it.liked
                 }
             }
+            if (likedNow) liking(track.id)
             writeBack?.likeChanged(track.id)
             if (likedNow) onLiked(track)
         }

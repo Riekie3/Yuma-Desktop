@@ -23,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.yumadesktop.library.Library
 import app.yumadesktop.library.SpeedDialPin
@@ -31,8 +33,12 @@ import app.yumadesktop.player.Track
 import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.action_like
 import app.yumadesktop.resources.action_remove_like
+import app.yumadesktop.resources.dislike
 import app.yumadesktop.resources.favorite
 import app.yumadesktop.resources.favorite_border
+import app.yumadesktop.resources.remove_dislike
+import app.yumadesktop.resources.thumb_down
+import app.yumadesktop.resources.thumb_down_border
 import app.yumadesktop.ui.items.albumScreen
 import app.yumadesktop.ui.items.blockChoices
 import app.yumadesktop.ui.items.linkChoice
@@ -96,6 +102,13 @@ fun SongMenu(
             val label = stringResource(if (isLiked(track.id)) Res.string.action_remove_like else Res.string.action_like)
             listOf(MenuAction(label) { library.likes.toggle(track) })
         }
+    val disliking =
+        if (library == null) {
+            emptyList()
+        } else {
+            val label = stringResource(if (isDisliked(track.id)) Res.string.remove_dislike else Res.string.dislike)
+            listOf(MenuAction(label) { library.dislikes.toggle(track) })
+        }
     val pages = pageChoices(track.artistList, track.albumScreen())
     val link = linkChoice("https://music.youtube.com/watch?v=${track.id}")
     val pinning =
@@ -106,7 +119,7 @@ fun SongMenu(
             listOf(MenuAction(label) { library.speedDial.toggle(track) })
         }
     val keeping = downloadChoices(track)
-    val actions = queued + adding + liking + keeping + pages + link + pinning + extra + blockChoices(track.artistList)
+    val actions = queued + adding + liking + disliking + keeping + pages + link + pinning + extra + blockChoices(track.artistList)
     if (actions.isEmpty()) content() else YumaMenu({ actions }, content)
 }
 
@@ -143,6 +156,36 @@ fun LikeButton(
             painterResource(if (liked) Res.drawable.favorite else Res.drawable.favorite_border),
             contentDescription = stringResource(if (liked) Res.string.action_remove_like else Res.string.action_like),
             tint = if (liked) MaterialTheme.colorScheme.primary else LocalYumaColors.current.textSecondary,
+            modifier = Modifier.size(18.dp),
+        )
+    }
+}
+
+@Composable
+fun isDisliked(songId: String): Boolean {
+    val library = LocalLibrary.current ?: return false
+    val disliked by
+        remember(library, songId) { library.dislikes.ids.map { songId in it }.distinctUntilChanged() }
+            .collectAsState(songId in library.dislikes.ids.value)
+    return disliked
+}
+
+/** The thumb down of the playing song. */
+@Composable
+fun DislikeButton(
+    track: Track,
+    modifier: Modifier = Modifier,
+) {
+    val library = LocalLibrary.current ?: return
+    val disliked = isDisliked(track.id)
+    IconButton(
+        onClick = { library.dislikes.toggle(track) },
+        modifier = modifier.size(36.dp).pointerHoverIcon(PointerIcon.Hand).semantics { selected = disliked }.testTag("dislike"),
+    ) {
+        Icon(
+            painterResource(if (disliked) Res.drawable.thumb_down else Res.drawable.thumb_down_border),
+            contentDescription = stringResource(if (disliked) Res.string.remove_dislike else Res.string.dislike),
+            tint = if (disliked) MaterialTheme.colorScheme.primary else LocalYumaColors.current.textSecondary,
             modifier = Modifier.size(18.dp),
         )
     }

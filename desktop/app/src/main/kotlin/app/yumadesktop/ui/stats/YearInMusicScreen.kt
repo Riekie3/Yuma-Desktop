@@ -47,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.yumadesktop.library.toTrack
+import app.yumadesktop.player.PlayerController
 import app.yumadesktop.player.Track
 import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.artist
@@ -296,7 +297,7 @@ private fun Songs(
         }
         if (onPlay != null) {
             Button(
-                onClick = { onPlay(tracks, 0) },
+                onClick = { onPlay(tracks, PlayerController.FROM_START) },
                 colors = ButtonDefaults.buttonColors(containerColor = RecapCream, contentColor = RecapInk),
                 modifier = Modifier.pointerHoverIcon(PointerIcon.Hand).testTag("year-play"),
             ) {

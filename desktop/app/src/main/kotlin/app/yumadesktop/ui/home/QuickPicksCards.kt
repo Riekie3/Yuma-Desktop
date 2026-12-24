@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.yumadesktop.player.PlayerController
 import app.yumadesktop.player.Track
 import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.quick_picks
@@ -118,7 +119,7 @@ internal fun QuickPicksCards(
             if (hero) {
                 { RollControls(phase, tracks.getOrNull(lit ?: -1), enabled = play != null, onRoll = ::roll) }
             } else {
-                play?.let { start -> { PlayAll("quick-picks-play") { start(tracks, 0) } } }
+                play?.let { start -> { PlayAll("quick-picks-play") { start(tracks, PlayerController.FROM_START) } } }
             },
     ) {
         val size = if (hero) HeroCover else CardCover

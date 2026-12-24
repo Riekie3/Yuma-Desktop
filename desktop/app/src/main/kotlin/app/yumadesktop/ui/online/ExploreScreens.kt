@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.yumadesktop.data.db.entities.Artist
 import app.yumadesktop.library.ContentFilter
+import app.yumadesktop.player.PlayerController
 import app.yumadesktop.player.toTrack
 import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.albums
@@ -273,7 +274,7 @@ private fun ItemRowView(row: ItemRow) {
         SongShelf(
             title = row.title,
             songCount = tracks.size,
-            actions = actions.play?.let { play -> { PlayAll("row-play") { play(tracks, 0) } } },
+            actions = actions.play?.let { play -> { PlayAll("row-play") { play(tracks, PlayerController.FROM_START) } } },
         ) { width ->
             items(tracks.size, key = { "$it-${tracks[it].id}" }) { index ->
                 val track = tracks[index]

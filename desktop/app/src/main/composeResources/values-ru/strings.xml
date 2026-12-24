@@ -265,4 +265,8 @@
         <item quantity="many">%1$d лет</item>
         <item quantity="other">%1$d лет</item>
     </plurals>
+    <string name="dislike">Не нравится</string>
+    <string name="remove_dislike">Убрать дизлайк</string>
+    <string name="disliked_track">Трек добавлен в дизлайки</string>
+    <string name="undo">Отменить</string>
 </resources>

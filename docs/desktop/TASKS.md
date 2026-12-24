@@ -363,6 +363,17 @@ Reviewed 2026-12-10 (merge: DECISIONS.md "Upstream merge of 2026-12-10"). The ow
   ↳ 2026-12-24, **built, not ticked**: 552 tests, 0 failed. On a test window: no title bar, enlarge stops at the taskbar, restore, minimise, drag, double-click, top-edge resize and the three buttons work (double-click first failed: Windows ignores enlarge while the button is held). Not tried: snapping to a screen edge, side resize. Waited for the owner to try it. Then moved the buttons from the sidebar to the top right at the owner's asking (554 tests pass, not rechecked on a real window). README has new pictures.
   ↳ 2026-12-24, **ticked**: the build with the buttons at the top right was installed and the owner said the buttons and resizing are all good.
 
+## Phase 11 — ideas from the Android 1.3.0 release
+
+Asked for by the owner on 2026-12-24.
+
+- [ ] **11.1 Dislike** — a thumb down beside the heart (player bar and full player) and in the right-click menu. A disliked song is passed over, faded in the queue, loses its like, and is rated on the account when signed in with sync on. A message offers Undo.
+  **Done check:** tests pass; in the real window: the button, the skip, the faded queue row and Undo work, and the owner likes it.
+  ↳ 2026-12-24, **built, not ticked**: tests for skipping, saving, undo and sending to a made-up account; picture from a test with made-up songs. Not tried in the real window or with a real account.
+- [ ] **11.2 Stats follow Windows' clock** — hours in Stats are written "13:00" when Windows shows a 24-hour clock, "1 PM" otherwise.
+  **Done check:** tests pass; the Stats page in the real app matches the taskbar clock.
+  ↳ 2026-12-24, **built, not ticked**: unit tests pass; not looked at in the real app.
+
 ## After v1.0 (not started — do not begin without the owner)
 - v1.1: offline downloads (Phase 9 above); local files incl. FLAC and desktop backup & restore are **not broken into tasks yet**
 - v1.2: Discord status, crossfade + gapless, mini-player + tray, deep links

@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import app.yumadesktop.data.db.entities.Song
 import app.yumadesktop.library.toTrack
+import app.yumadesktop.player.PlayerController
 import app.yumadesktop.player.Track
 import app.yumadesktop.resources.Res
 import app.yumadesktop.resources.desktop_no_library_songs
@@ -75,7 +76,7 @@ fun PlayButtons(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Button(
-            onClick = { onPlay?.invoke(tracks, 0) },
+            onClick = { onPlay?.invoke(tracks, PlayerController.FROM_START) },
             enabled = canPlay,
             modifier = Modifier.pointerHoverIcon(PointerIcon.Hand).testTag("playlist-play"),
         ) {
@@ -84,7 +85,7 @@ fun PlayButtons(
             Text(stringResource(Res.string.play))
         }
         OutlinedButton(
-            onClick = { onPlay?.invoke(tracks.shuffled(), 0) },
+            onClick = { onPlay?.invoke(tracks.shuffled(), PlayerController.FROM_START) },
             enabled = canPlay,
             modifier = Modifier.pointerHoverIcon(PointerIcon.Hand).testTag("playlist-shuffle"),
         ) {

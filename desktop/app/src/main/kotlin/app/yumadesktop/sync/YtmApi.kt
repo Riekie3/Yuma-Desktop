@@ -49,6 +49,9 @@ interface YtmEdits {
         liked: Boolean,
     ): Result<Unit>
 
+    /** Rates the song "dislike" on the account. Taking that away is [like] with false. */
+    suspend fun dislike(songId: String): Result<Unit>
+
     /** Returns the id of the new playlist entry. */
     suspend fun addToPlaylist(
         playlistId: String,
@@ -136,6 +139,8 @@ object YouTubeMusicApi : YtmApi, YtmEdits {
         songId: String,
         liked: Boolean,
     ) = fetch<Unit> { YouTube.likeVideo(songId, liked).getOrThrow() }
+
+    override suspend fun dislike(songId: String) = fetch<Unit> { YouTube.dislikeVideo(songId).getOrThrow() }
 
     override suspend fun addToPlaylist(
         playlistId: String,
