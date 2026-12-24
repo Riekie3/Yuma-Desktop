@@ -1101,3 +1101,9 @@ The owner showed a player with no title bar and three round buttons at the top l
 **Not needed, the desktop had them already:** auto-translated lyrics (the "Translate Lyrics" switch stays on for every song) and keeping artist pages (the last 30 online pages are kept for the whole session, longer than Android's 5 minutes).
 
 **Disliked songs list (task 11.3, asked for by the owner):** a third automatic playlist beside "Liked songs" and "My top". A dislike now saves the song's details (not into the library) so the list can name it. A click plays that song alone. No "Play all": every song there is one to be skipped.
+
+## Release v1.4.0 (2026-12-25)
+
+Asked for by the owner. Version raised, quick-start class list recorded again after the package rename, README and its pictures redrawn (now by `ReadmeShotsTest`, so they can be redrawn any time). 573 desktop tests passed; the local build was installed over 1.3.0 on the owner's PC with matching files. GitHub built the installers from tag `v1.4.0` and the release was published as Latest.
+
+Not ticked: 11.2 (24-hour stats, never seen on a 24-hour clock) and 11.3 (disliked list, not yet tried by the owner).
