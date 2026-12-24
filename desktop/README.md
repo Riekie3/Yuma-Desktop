@@ -6,17 +6,17 @@ The Windows version is by **Rie**.
 
 It is written in Kotlin with Compose Multiplatform, and plays through libmpv. The Android app and its code are unchanged; everything for the desktop is in this `desktop/` folder.
 
-> **Version 1.3.** A new glass look: soft colour from the cover behind see-through panels. It works, but is young. See [Known limits](#known-limits) before you rely on it.
+> **Version 1.4.** Dislike a song to skip it from then on, window buttons inside the app, and the Android app's 1.3.0 updates. It works, but is young. See [Known limits](#known-limits) before you rely on it.
 
 ## What it looks like
 
 ![Home, with the player bar and the glass look](screenshots/home-dark.png)
 
-| The queue at the side | Light look |
+| The queue at the side (a disliked song is faded) | Light look |
 |---|---|
 | ![Home with the queue open](screenshots/queue-dark.png) | ![Home in the light look](screenshots/home-light.png) |
 
-The songs, artists and covers in these pictures are made up. The window's own minimise, enlarge and close buttons shown at the top right come in the next version; 1.3.0 still has the Windows title bar.
+The songs, artists and covers in these pictures are made up.
 
 ## What it does
 
@@ -26,11 +26,13 @@ The songs, artists and covers in these pictures are made up. The window's own mi
 - Lyrics: time-synced from several providers, romanised, preloaded for the next songs, with a two-line karaoke strip above the song name for word-timed lyrics.
 - Crossfade between songs, 3 to 12 seconds (off until you turn it on).
 - Your own library: likes, local playlists, tags, history, stats and "Year in Music".
+- Dislike a song and it is skipped from then on; **Library, Playlists, Disliked songs** lists them, and each can be brought back. Signed in with sync on, the dislike is sent to your account too.
 - Offline listening: keep songs, albums and playlists in the app and play them, with covers and lyrics, without internet.
 - Spotify: sign in, see your playlists, copy one into a new YouTube Music or local playlist.
 - Last.fm and ListenBrainz scrobbling (you enter your own key or token).
 - A glass look that takes its colour from the cover (**Settings, Appearance, Disable blur effects** gives flat panels).
-- No Windows title bar (next version): the minimise, enlarge and close buttons sit in the app, and dragging the top moves the window. Snapping and edge resizing work as usual.
+- No Windows title bar: the minimise, enlarge and close buttons sit in the app, and dragging the top moves the window. Snapping and edge resizing work as usual.
+- Stats show hours the way your Windows clock is set (12 or 24 hour).
 - Many languages, light and dark looks, proxy and DNS-over-HTTPS settings, and an update notice (it only tells you; it never installs by itself).
 
 No lossless sources. Songs kept for offline listening stay inside the app: there is no export and no "save as MP3".
@@ -52,7 +54,8 @@ Needs 64-bit Windows 10 or 11. No separate Java is needed. The first sign-in dow
 - Playing depends on YouTube's access methods; if YouTube changes them, playback can stop until an update.
 - Some songs may not play even when signed in (for example age-restricted ones).
 - On networks that block `music.youtube.com`, search finds nothing and songs cannot play.
-- Last.fm, ListenBrainz, Spotify and playlist copy have so far only been tried against stand-in services in tests.
+- Last.fm, ListenBrainz, Spotify, playlist copy and sending dislikes to your account have so far only been tried against stand-ins in tests.
+- Dislikes made on your phone or on the website are not brought into the app.
 - Start-up memory and the installer size are over the targets (see [docs/desktop/PERFORMANCE.md](../docs/desktop/PERFORMANCE.md)).
 - Songs kept for offline listening can only be played in Yuma Desktop. If YouTube refuses or asks to confirm you are not a bot, the download queue stops and says so.
 - No local music files, mini-player or tray icon yet.
