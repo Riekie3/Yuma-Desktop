@@ -32,6 +32,7 @@ import app.yumadesktop.renderToPng
 import app.yumadesktop.settings.DarkMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -53,6 +54,14 @@ class ThemeTest {
         assertEquals(Color.Black, yumaColorScheme(dark = true, pureBlack = true).background)
         assertNotEquals(Color.Black, yumaColorScheme(dark = true).surface)
         assertEquals(yumaColorScheme(dark = false).surface, yumaColorScheme(dark = false, pureBlack = true).surface)
+    }
+
+    @Test
+    fun aSchemeIsWorkedOutOnceAndThenLookedUp() {
+        val seed = Color(0xFF2266AA)
+        val first = yumaColorScheme(dark = true, seed = seed)
+        assertSame(first, yumaColorScheme(dark = true, seed = seed))
+        assertNotEquals(first.primary, yumaColorScheme(dark = true, seed = Color(0xFFAA6622)).primary)
     }
 
     /** Done check of task 1.3: renders the test screen to build/screenshots (off-screen). */

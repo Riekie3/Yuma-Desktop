@@ -27,6 +27,32 @@ fun yumaColorScheme(
     pureBlack: Boolean = false,
     seed: Color = DefaultThemeColor,
 ): ColorScheme {
+    val key = SchemeKey(dark, pureBlack, seed)
+    synchronized(madeSchemes) { madeSchemes[key] }?.let { return it }
+    val made = makeColorScheme(dark, pureBlack, seed)
+    return synchronized(madeSchemes) { madeSchemes.getOrPut(key) { made } }
+}
+
+private data class SchemeKey(
+    val dark: Boolean,
+    val pureBlack: Boolean,
+    val seed: Color,
+)
+
+/**
+ * The last few schemes. Working one out takes some milliseconds, so it is done beside the cover's
+ * colour, off the UI thread, and the screen then only looks it up.
+ */
+private val madeSchemes =
+    object : LinkedHashMap<SchemeKey, ColorScheme>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: Map.Entry<SchemeKey, ColorScheme>): Boolean = size > 8
+    }
+
+private fun makeColorScheme(
+    dark: Boolean,
+    pureBlack: Boolean,
+    seed: Color,
+): ColorScheme {
     val source = Hct.fromInt(seed.toArgb())
     // Same colour rules as the Android library upstream uses.
     val accent = SchemeFidelity(source, dark, 0.0, ColorSpec.SpecVersion.SPEC_2021).toComposeColorScheme()

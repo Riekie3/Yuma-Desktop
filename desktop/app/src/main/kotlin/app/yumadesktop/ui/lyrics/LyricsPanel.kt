@@ -71,6 +71,7 @@ import app.yumadesktop.resources.together_playback_empty
 import app.yumadesktop.resources.translate
 import app.yumadesktop.resources.translate_lyrics
 import app.yumadesktop.resources.translation_failed
+import app.yumadesktop.ui.shell.collectWhileSeen
 import app.yumadesktop.ui.theme.LocalYumaColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -201,7 +202,7 @@ private fun Lines(
     val current by
         remember(player, lyrics) {
             if (lyrics.synced) player.positionMs.map { currentLine(lines, it) }.distinctUntilChanged() else flowOf(-1)
-        }.collectAsState(if (lyrics.synced) currentLine(lines, player.positionMs.value) else -1)
+        }.collectWhileSeen(if (lyrics.synced) currentLine(lines, player.positionMs.value) else -1)
     val listState = rememberLazyListState()
     // Counts the user's own scrolling; 0 while the list follows the song.
     var userScrolls by remember { mutableIntStateOf(0) }

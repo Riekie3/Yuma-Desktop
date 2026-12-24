@@ -31,6 +31,15 @@ val YumaShapes =
         extraLarge = RoundedCornerShape(32.dp),
     )
 
+/** Whether these settings mean the dark look right now. */
+@Composable
+fun ThemeSettings.isDark(): Boolean =
+    when (darkMode) {
+        DarkMode.ON -> true
+        DarkMode.OFF -> false
+        DarkMode.AUTO -> isSystemInDarkTheme()
+    }
+
 /** Material3 theme plus the YDS tokens in [LocalYumaColors]. */
 @Composable
 fun YumaTheme(
@@ -38,12 +47,7 @@ fun YumaTheme(
     seed: Color = DefaultThemeColor,
     content: @Composable () -> Unit,
 ) {
-    val dark =
-        when (settings.darkMode) {
-            DarkMode.ON -> true
-            DarkMode.OFF -> false
-            DarkMode.AUTO -> isSystemInDarkTheme()
-        }
+    val dark = settings.isDark()
     val colors = remember(dark, settings.pureBlack, seed) { yumaColorScheme(dark, settings.pureBlack, seed) }
     val yumaColors = remember(colors, dark) { if (dark) darkYumaColorScheme(colors) else lightYumaColorScheme(colors) }
 

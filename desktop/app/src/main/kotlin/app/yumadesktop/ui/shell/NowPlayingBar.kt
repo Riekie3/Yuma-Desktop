@@ -375,7 +375,7 @@ internal fun SeekRow(
 ) {
     val position by
         remember(player) { player.positionMs.map { it - it % PositionStepMs }.distinctUntilChanged() }
-            .collectAsState(0L)
+            .collectWhileSeen(0L)
     val duration by player.durationMs.collectAsState()
     // While the user drags, the bar follows the mouse; the song jumps when they let go.
     var drag by remember { mutableStateOf<Float?>(null) }

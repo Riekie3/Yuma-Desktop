@@ -310,3 +310,15 @@ Measured in `CrossfadeMpvTest` (real libmpv, silent output): the test process ha
 - **Japanese word list** (Latin letters for Japanese lyrics): 36 MB, kept until the app closes once one Japanese song has shown lyrics.
 
 Possible improvements, by gain: stop the seek bar (and lyrics) while the window is minimised; prepare Home's next rows before they scroll in (Compose's cache window; its desktop scheduler exists in 1.12.2); use the flat look by itself when the processor has to draw; let go of the Japanese word list when it is not needed; work out a song's colours off the UI thread.
+
+### Fixes after the audit (2026-12-24)
+
+| # | Change | Measured | Verdict |
+|---|---|---|---|
+| 1 | The seek bar, the lyrics and the karaoke strip stop following the song while the window is minimised | Minimised while playing, graphics chip: **0 frames a second** and 2.6% of one core (was 4 frames and 5 to 7%). Visible again: 4 frames as before. Tried with the app's own minimise button | kept |
+| 2 | Home prepared 600 dp ahead of what shows (Compose's cache window) | Two runs each, old and new in turn. First scroll, time over 17.5 ms: old 16.7 and 20.3%, new 17.2 and 18.4%; frames over 33 ms: old 11 and 13, new 11 and 15; worst: old 128 and 124 ms, new 93 and 118 ms | **no clear gain, taken out** |
+| 3 | Flat look (no glass, no blur) when the processor has to draw | The real app, forced to software drawing, logs that it takes the flat look; with the graphics chip it does not. The gain is the audit's 30% against 10% of a core; not measured again | kept |
+| 4 | The Japanese word list is let go after 5 minutes without use, followed by one memory clean-up | Off-screen: 43 MB in use with the list, 8 MB after letting go; memory held by Java 77 MB to 30 MB. Reading it again takes about 0.4 s, off the UI thread | kept |
+| 5 | A new song's colour schemes are worked out beside the cover's colour, off the UI thread, and then looked up | Tests only; the time is the audit's 2 to 6 ms | kept |
+
+Why 2 did not help was not looked into. Start-up and total memory of this build were still not measured.

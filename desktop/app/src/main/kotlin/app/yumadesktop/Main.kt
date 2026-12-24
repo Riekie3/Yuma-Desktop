@@ -108,6 +108,7 @@ import app.yumadesktop.ui.setup.finishSetup
 import app.yumadesktop.ui.shell.AppShell
 import app.yumadesktop.ui.shell.LocalShellState
 import app.yumadesktop.ui.shell.LocalWindowFrame
+import app.yumadesktop.ui.shell.LocalWindowSeen
 import app.yumadesktop.ui.shell.Navigator
 import app.yumadesktop.ui.shell.PlaceholderScreen
 import app.yumadesktop.ui.shell.Screen
@@ -116,12 +117,15 @@ import app.yumadesktop.ui.shell.WindowArea
 import app.yumadesktop.ui.shell.WindowTitleStrip
 import app.yumadesktop.ui.shell.handleEscape
 import app.yumadesktop.ui.shell.handleShortcut
+import app.yumadesktop.ui.shell.isDrawnByProcessor
 import app.yumadesktop.ui.stats.StatsScreen
 import app.yumadesktop.ui.stats.YearInMusicScreen
 import app.yumadesktop.ui.theme.DefaultThemeColor
 import app.yumadesktop.ui.theme.ThemeSettings
 import app.yumadesktop.ui.theme.YumaTheme
+import app.yumadesktop.ui.theme.isDark
 import app.yumadesktop.ui.theme.themeSettings
+import app.yumadesktop.ui.theme.yumaColorScheme
 import app.yumadesktop.ui.update.UpdateBanner
 import app.yumadesktop.ui.yds.artworkThemeColor
 import app.yumadesktop.update.UpdateChecker
@@ -345,7 +349,12 @@ private fun themeSeed(
     val cover by
         remember(player) { player.queue.state.map { it.current?.track?.thumbnailUrl }.distinctUntilChanged() }
             .collectAsState(null)
-    return artworkThemeColor(cover)
+    val dark = theme.isDark()
+    return artworkThemeColor(cover) { seed ->
+        // Worked out now, off the UI thread: for the window, and for the always dark full player.
+        yumaColorScheme(dark, theme.pureBlack, seed)
+        yumaColorScheme(dark = true, pureBlack = false, seed = seed)
+    }
 }
 
 /** The playlists pinned to speed dial, which the sidebar lists too. */
@@ -515,7 +524,19 @@ fun main() {
             onKeyEvent = { handleEscape(it, shell) },
         ) {
             window.minimumSize = java.awt.Dimension(900, 600)
-            val theme by remember { settings.themeSettings }.collectAsState(initialTheme)
+            val savedTheme by remember { settings.themeSettings }.collectAsState(initialTheme)
+            // Without a graphics chip the glass and blur cost several times as much: they are left out.
+            var byProcessor by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                fun look() {
+                    byProcessor = isDrawnByProcessor(window.renderApi)
+                    if (byProcessor) Log.i("window", "Drawn by the processor: flat look")
+                }
+                window.onRenderApiChanged(::look)
+                withFrameNanos {} // the way of drawing is settled with the first frame
+                look()
+            }
+            val theme = if (byProcessor) savedTheme.copy(disableBlur = true) else savedTheme
             // No Windows title bar: the app draws the window buttons itself. If Windows will not
             // give the bar up, it stays and the app's buttons do not show.
             var frame by remember { mutableStateOf<WindowsWindowFrame?>(null) }
@@ -531,7 +552,7 @@ fun main() {
                     Log.i("window", "Own title bar: insets ${window.insets}, content ${window.contentPane.width}x${window.contentPane.height}")
                 }
             }
-            CompositionLocalProvider(LocalWindowFrame provides frame) {
+            CompositionLocalProvider(LocalWindowFrame provides frame, LocalWindowSeen provides !state.isMinimized) {
             WindowArea {
             FirstRun(
                 settings,

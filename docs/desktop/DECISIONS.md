@@ -1068,3 +1068,10 @@ The owner showed a player with no title bar and three round buttons at the top l
 - If Windows refuses, the normal title bar stays and the app's buttons do not show.
 - Not offered: the Windows 11 layout picker that pops up over a title bar's maximise button (Win+Z still works).
 - Buttons: first at the top of the sidebar, as in the owner's picture; the owner then asked for the right side, so they sit at the top right in Windows' order.
+
+## Speed fixes after the audit (2026-12-24)
+
+- **Minimised window:** Compose keeps drawing a minimised window when its state changes, so the parts that follow the song's position read it only while the window can be seen (`ui/shell/WindowCosts.kt`).
+- **No graphics chip:** when Skiko draws in software, the app behaves as if "Disable blur effects" were on. The saved setting is not changed, and on such a PC the switch cannot bring the glass back.
+- **Japanese word list:** let go after 5 minutes without use, then `System.gc()` once so Java returns the memory to Windows (one short pause; playback is native and not affected).
+- **Home rows made ahead of time:** tried, no clear gain, not kept (figures in PERFORMANCE.md).

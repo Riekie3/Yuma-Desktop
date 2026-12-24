@@ -34,6 +34,7 @@ import app.yumadesktop.lyrics.SongLyrics
 import app.yumadesktop.lyrics.karaokeView
 import app.yumadesktop.player.Track
 import app.yumadesktop.player.PlayerController
+import app.yumadesktop.ui.shell.collectWhileSeen
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
@@ -67,7 +68,7 @@ private fun Synced(
         val view by
             remember(found) {
                 player.positionMs.map { karaokeView(found.lines, it) }.distinctUntilChanged()
-            }.collectAsState(karaokeView(found.lines, player.positionMs.value))
+            }.collectWhileSeen(karaokeView(found.lines, player.positionMs.value))
         view?.let { Strip(it, modifier) }
     }
 }

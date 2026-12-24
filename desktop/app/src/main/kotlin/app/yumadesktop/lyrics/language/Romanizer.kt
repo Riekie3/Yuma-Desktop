@@ -8,10 +8,14 @@
 package app.yumadesktop.lyrics.language
 
 import app.yumadesktop.lyrics.LyricsEntry
+import app.yumadesktop.platform.DropWhenIdle
 import com.atilika.kuromoji.ipadic.Tokenizer
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.lang.Character.UnicodeScript
+import kotlin.time.Duration.Companion.minutes
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.withContext
 
 // YUMA-DESKTOP: Windows' own ICU stands in for android.icu, a plain map for android.util.LruCache,
 // and the word-by-word functions are left out (the desktop lights up whole lines).
@@ -356,10 +360,14 @@ object Romanizer {
                 ),
         )
 
-    // Lazy initialized Tokenizer
-    private val kuromojiTokenizer: Tokenizer by lazy {
-        Tokenizer()
-    }
+    // The Japanese word list is about 36 MB: made when needed, dropped when unused for a while.
+    private val kuromojiTokenizer =
+        DropWhenIdle(
+            idle = 5.minutes,
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            // Gives the memory back to Windows; without this Java may hold on to it.
+            dropped = { System.gc() },
+        ) { Tokenizer() }
 
     private val romanizationCache =
         object : LinkedHashMap<String, String>(16, 0.75f, true) {
@@ -415,8 +423,7 @@ object Romanizer {
      */
     suspend fun romanizeJapanese(text: String): String =
         withContext(Dispatchers.Default) {
-            // Use the lazily initialized tokenizer
-            val tokens = kuromojiTokenizer.tokenize(text)
+            val tokens = kuromojiTokenizer.get().tokenize(text)
 
             val romanizedTokens =
                 tokens.mapIndexed { index, token ->

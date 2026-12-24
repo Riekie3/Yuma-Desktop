@@ -153,11 +153,13 @@ object ArtworkColors {
 /**
  * The theme colour of the cover at [url]; [fallback] while there is none. The previous colour
  * stays until the next cover is read, so the app does not flash between songs.
+ * [prepare] gets the new colour first, off the UI thread.
  */
 @Composable
 fun artworkThemeColor(
     url: String?,
     fallback: Color = DefaultThemeColor,
+    prepare: (Color) -> Unit = {},
 ): Color {
     val color by produceState(fallback, url) {
         if (url.isNullOrBlank()) {
@@ -165,7 +167,7 @@ fun artworkThemeColor(
             return@produceState
         }
         val image = ArtworkColors.load(url) ?: return@produceState
-        value = withContext(Dispatchers.Default) { ArtworkColors.themeColor(image) }
+        value = withContext(Dispatchers.Default) { ArtworkColors.themeColor(image).also(prepare) }
     }
     return color
 }
