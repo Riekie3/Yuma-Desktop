@@ -16,9 +16,9 @@ It is written in Kotlin with Compose Multiplatform, and plays through libmpv. Ev
 
 | The queue at the side | Light look |
 |---|---|
-| ![Home with the queue open](../desktop/screenshots/queue-live.png) | ![Home in the light look](../desktop/screenshots/home-light.png) |
+| ![Home with the queue open](../desktop/screenshots/queue-live.png) | ![The light look with the queue open](../desktop/screenshots/light-live.png) |
 
-The large picture and the queue are the app in real use; album covers belong to their owners. The songs, artists and covers in the light-look picture are made up.
+These are pictures of the app in real use; album covers belong to their owners.
 
 ## What it does
 
