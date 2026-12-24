@@ -42,8 +42,9 @@ import java.io.File
 import javax.imageio.ImageIO
 
 /**
- * The pictures of the README, drawn off screen with made-up songs and covers. They land in
- * build/screenshots/readme; copy them to desktop/screenshots.
+ * The smaller pictures of the README, drawn off screen with made-up songs and covers. They land in
+ * build/screenshots/readme; copy them to desktop/screenshots. The large one (home-live.png) is a
+ * capture of the owner's running app, not made here.
  */
 @OptIn(ExperimentalTestApi::class)
 class ReadmeShotsTest {
@@ -139,9 +140,6 @@ class ReadmeShotsTest {
             saved.close()
         }
     }
-
-    @Test
-    fun home() = shot("home-dark", DarkMode.ON, queueOpen = false)
 
     @Test
     fun queue() = shot("queue-dark", DarkMode.ON, queueOpen = true)
