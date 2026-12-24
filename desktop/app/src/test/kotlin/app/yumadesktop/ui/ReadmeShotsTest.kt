@@ -5,7 +5,6 @@
 package app.yumadesktop.ui
 
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
@@ -24,7 +23,6 @@ import app.yumadesktop.player.PlayerController
 import app.yumadesktop.settings.DarkMode
 import app.yumadesktop.settings.DislikedSongIdsKey
 import app.yumadesktop.ui.shell.LocalWindowFrame
-import app.yumadesktop.ui.shell.ShellState
 import app.yumadesktop.ui.shell.WindowArea
 import app.yumadesktop.ui.shell.WindowFrame
 import app.yumadesktop.ui.theme.ThemeSettings
@@ -42,9 +40,9 @@ import java.io.File
 import javax.imageio.ImageIO
 
 /**
- * The smaller pictures of the README, drawn off screen with made-up songs and covers. They land in
- * build/screenshots/readme; copy them to desktop/screenshots. The large one (home-live.png) is a
- * capture of the owner's running app, not made here.
+ * The light-look picture of the README, drawn off screen with made-up songs and covers. It lands
+ * in build/screenshots/readme; copy it to desktop/screenshots. The "-live" pictures are captures
+ * of the owner's running app, not made here.
  */
 @OptIn(ExperimentalTestApi::class)
 class ReadmeShotsTest {
@@ -85,7 +83,6 @@ class ReadmeShotsTest {
     private fun shot(
         name: String,
         dark: DarkMode,
-        queueOpen: Boolean,
     ) {
         val saved = TestLibrary(temp.newFolder(name))
         val engine = FakeEngine()
@@ -110,13 +107,11 @@ class ReadmeShotsTest {
             }
             runDesktopComposeUiTest(width = 1280, height = 820) {
                 setContent {
-                    val shell = remember { ShellState().apply { this.queueOpen = queueOpen } }
                     CompositionLocalProvider(LocalWindowFrame provides NoFrame) {
                         WindowArea {
                             AppContent(
                                 ThemeSettings(dark),
                                 player = player,
-                                shell = shell,
                                 settings = saved.settings,
                                 library = saved.library,
                                 home = home,
@@ -142,10 +137,7 @@ class ReadmeShotsTest {
     }
 
     @Test
-    fun queue() = shot("queue-dark", DarkMode.ON, queueOpen = true)
-
-    @Test
-    fun light() = shot("home-light", DarkMode.OFF, queueOpen = false)
+    fun light() = shot("home-light", DarkMode.OFF)
 
     private object NoFrame : WindowFrame {
         override fun minimize() = Unit

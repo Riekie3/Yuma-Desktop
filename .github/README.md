@@ -14,11 +14,11 @@ It is written in Kotlin with Compose Multiplatform, and plays through libmpv. Ev
 
 ![Home while a song is playing, with its cover and name in the player bar](../desktop/screenshots/home-live.png)
 
-| The queue at the side (a disliked song is faded) | Light look |
+| The queue at the side | Light look |
 |---|---|
-| ![Home with the queue open](../desktop/screenshots/queue-dark.png) | ![Home in the light look](../desktop/screenshots/home-light.png) |
+| ![Home with the queue open](../desktop/screenshots/queue-live.png) | ![Home in the light look](../desktop/screenshots/home-light.png) |
 
-The large picture is the app in real use; album covers belong to their owners. The songs, artists and covers in the two smaller pictures are made up.
+The large picture and the queue are the app in real use; album covers belong to their owners. The songs, artists and covers in the light-look picture are made up.
 
 ## What it does
 
