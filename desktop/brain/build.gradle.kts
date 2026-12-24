@@ -33,6 +33,25 @@ sourceSets.main {
     resources.srcDir("../app/src/main/resources")
 }
 
+// The logic tests of :app, linked too. Left out: tests of the window, which the brain does not have.
+sourceSets.test {
+    kotlin.srcDir("../app/src/test/kotlin")
+    kotlin.exclude(
+        "app/yumadesktop/ui/**",
+        "app/yumadesktop/MainWindowWiringTest.kt",
+        "app/yumadesktop/account/SignInTest.kt",
+        "app/yumadesktop/download/DownloadExtrasTest.kt", // one of its tests needs Coil
+        "app/yumadesktop/network/LiveProxyNetworkTest.kt", // uses the settings window's form
+        "app/yumadesktop/platform/QuickStartTest.kt",
+        "app/yumadesktop/player/PlaybackUiNetworkTest.kt",
+        "app/yumadesktop/search/BlockingUiTest.kt",
+        "app/yumadesktop/search/SearchScreenTest.kt",
+        "app/yumadesktop/search/SearchFormattingTest.kt",
+        "app/yumadesktop/search/SearchUiNetworkTest.kt",
+    )
+    resources.srcDir("../app/src/test/resources")
+}
+
 // The same files :app puts into its resources, because the logic reads them from there.
 tasks.processResources {
     from(layout.projectDirectory.file("../../LICENSE")) {
@@ -67,6 +86,9 @@ dependencies {
     }
 
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.newpipe.extractor) // used by one network test
+    testImplementation(libs.rhino) // used by one network test
 }
 
 // The database layout goes to build/, and SchemaTest compares it with the one :app keeps in git.
@@ -77,13 +99,28 @@ ksp {
 // Declared as an output, so that a build taken from Gradle's cache brings the layout back too.
 tasks.matching { it.name == "kspKotlin" }.configureEach { outputs.dir(schemas) }
 
-tasks.test {
+// As in :app: tests named *NetworkTest need the internet and run only with `networkTest`.
+tasks.withType<Test>().configureEach {
     useJUnit()
+    dependsOn(":app:fetchLibmpv") // the player tests play silently through the real libmpv
+    systemProperty("yuma.libmpvDir", layout.projectDirectory.dir("../app/resources/windows-x64").asFile.absolutePath)
+    systemProperty("java.awt.headless", "true") // no test can open a window on the owner's screen
     systemProperty("yuma.schemas.brain", schemas.get().asFile.absolutePath)
     systemProperty("yuma.schemas.app", layout.projectDirectory.dir("../app/schemas").asFile.absolutePath)
     inputs.dir(layout.projectDirectory.dir("../app/schemas"))
     testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     testLogging.events("failed")
+}
+tasks.test {
+    exclude("**/*NetworkTest*")
+}
+tasks.register<Test>("networkTest") {
+    description = "Runs the tests that talk to real services (YouTube etc.)."
+    group = "verification"
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
+    include("**/*NetworkTest*")
+    testLogging { events("passed", "failed"); showStandardStreams = true }
 }
 
 /** Makes a small Java with only the parts the brain needs (no window parts), with `jlink`. */

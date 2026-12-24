@@ -13,7 +13,7 @@ Status: `todo`, `doing`, `done`, `blocked`, `needs-owner-check` (built and teste
 | Session | Step | Name | Status | Date | Notes (what was checked, what was seen) |
 |---|---|---|---|---|---|
 | 1 | R0.1 | Both halves build together | done | 2026-12-25 | Proof run first: `RESULT failed=0`. Clean export of the tree: `:brain:stage` (75 jars, 37 MB Java) and `cargo build --workspace` work; `YumaRust.exe` shows Yuma Desktop, Rie, 2.0.0, manifest inside; old `:app:compileKotlin` still works. Database layout equals the app's (`SchemaTest`). The staged brain run by the proof program: start, echo, database, encryption ok; **play not verified from the staged folder** (YouTube answered "confirm you're not a bot" for that song; not retried) |
-| 1 | R0.2 | Checks | todo | | |
+| 1 | R0.2 | Checks | done | 2026-12-25 | `check.ps1`: `ALL GREEN (Rust tests: 0, Kotlin tests: 404)`; seen to fail with a badly formatted Rust file and with a broken Kotlin test. 403 linked tests + `SchemaTest`. Left out: see below. `:brain:networkTest` exists and was not run |
 | 1 | R0.3 | Reference pictures and made-up answers | todo | | |
 | 2 | R1.1 | ★ Start and stop | todo | | |
 | 2 | R1.2 | ★ The bridge | todo | | |
@@ -94,5 +94,20 @@ Status: `todo`, `doing`, `done`, `blocked`, `needs-owner-check` (built and teste
 ## Needs the owner
 
 ## Tests left out of the brain
+
+The old app has 425 offline tests outside `ui/**`; 403 are linked and run, 22 are left out. `ui/**` (window tests) is not linked at all.
+
+| File (under `desktop/app/src/test/kotlin/app/yumadesktop/`) | Tests | Why |
+|---|---|---|
+| `MainWindowWiringTest` | 1 | reads the Compose window's `Main.kt` |
+| `account/SignInTest` | 3 | uses the window and the Chromium browser |
+| `platform/QuickStartTest` | 7 | the quick-start file is not part of the brain |
+| `search/BlockingUiTest` | 2 | Compose screen |
+| `search/SearchScreenTest` | 1 | Compose screen |
+| `search/SearchFormattingTest` | 3 | functions of the Compose search screen (R4.3 rebuilds them) |
+| `download/DownloadExtrasTest` | 5 | one of them needs Coil, and a file cannot be linked in part. The other 4 check that a download keeps its cover and lyrics: **not checked against the `SavedCovers` stand-in** (R1.6 should) |
+| `player/PlaybackUiNetworkTest`, `search/SearchUiNetworkTest`, `network/LiveProxyNetworkTest` | (network) | Compose screen or the settings window's form |
+
+For these linked tests to compile, plain functions were copied word for word into `brain/src/main/kotlin/standin/`: `pageSetting`, `cookieNames` (`Browser.kt`), `loadPageScript`, `pageScripts`, `bridgeMessage`, `BRIDGE_URL` (`BotGuard.kt`), `hourName` (`HourName.kt`).
 
 ## Ideas for later

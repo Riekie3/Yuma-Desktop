@@ -28,3 +28,28 @@ class SignInBrowser {
     fun close() = Unit
     companion object { suspend fun open(runtime: BrowserRuntime, startUrl: String = YOUTUBE_LOGIN_URL): SignInBrowser = TODO() }
 }
+
+// The two functions below are copied word for word from account/SignInBrowser.kt: they are plain text work.
+/**
+ * A value from the page's `ytcfg` settings in its HTML, e.g. `"DATASYNC_ID":"..."`
+ * (Android's last fallback, LoginScreen.kt). Null when missing or empty.
+ */
+internal fun pageSetting(
+    html: String,
+    name: String,
+): String? =
+    Regex("""["']${Regex.escape(name)}["']\s*:\s*["']([^"']*)["']""")
+        .find(html)
+        ?.groupValues
+        ?.get(1)
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() && it != "||" && it != "null" }
+
+/** The cookie names in a cookie header, for the log (never the values). */
+internal fun cookieNames(cookie: String): String =
+    cookie
+        .split(';')
+        .map { it.substringBefore('=').trim() }
+        .filter { it.isNotEmpty() }
+        .sorted()
+        .joinToString(", ")
