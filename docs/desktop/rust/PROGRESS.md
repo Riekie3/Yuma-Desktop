@@ -4,7 +4,14 @@ Branch `rust-rebuild`. Plan: [PLAN-RUST-REBUILD.md](../PLAN-RUST-REBUILD.md). St
 
 ## Handover
 
-**Next: session 1, step R0.1.** Nothing is built yet. The proof in [`bridge-example/`](bridge-example/) works (2026-12-25).
+**Next: session 2, step R1.1.** Session 1 is done: both halves build, `check.ps1` is green, the old pictures exist. `YumaRust.exe` does nothing yet.
+
+- Run `desktop\rust\tools\check.ps1` first. It needs `JAVA_HOME` or finds Temurin 21 itself.
+- `brain/src/main/kotlin/Brain.kt` is still the proof's (`echo`, `secret`, `database`, `play`, `where`). R1.1 and R1.2 replace it.
+- Stand-ins are in `brain/src/main/kotlin/standin/`. Some functions there are copies of window-file code (see "Tests left out of the brain"): if `desktop/app` changes, check them.
+- `BotGuardEngine.start` and `SignInBrowser.open` are `TODO()`. That throws an `Error`, not an `Exception`, so `catch (e: Exception)` does not stop it. Token making is not reached (`isInstalled` is false); a sign-in command would be. Keep sign-in away from it until R7.1.
+- The proof program also runs against the staged brain (class path = the jars in `rust/target/brain/lib`). Its `play` got "confirm you're not a bot" from YouTube once; check live play in R1.4.
+- `compare.ps1` calls `YumaRust.exe --data --fixtures --size --scale 1 --theme --language --shot <picture name>=<file>`. A name the program cannot draw: write nothing and end with 0 ("not yet"). `rust/fixtures/` does not exist yet; R1.2 and R1.5 make it.
 
 ## Steps
 
@@ -14,7 +21,7 @@ Status: `todo`, `doing`, `done`, `blocked`, `needs-owner-check` (built and teste
 |---|---|---|---|---|---|
 | 1 | R0.1 | Both halves build together | done | 2026-12-25 | Proof run first: `RESULT failed=0`. Clean export of the tree: `:brain:stage` (75 jars, 37 MB Java) and `cargo build --workspace` work; `YumaRust.exe` shows Yuma Desktop, Rie, 2.0.0, manifest inside; old `:app:compileKotlin` still works. Database layout equals the app's (`SchemaTest`). The staged brain run by the proof program: start, echo, database, encryption ok; **play not verified from the staged folder** (YouTube answered "confirm you're not a bot" for that song; not retried) |
 | 1 | R0.2 | Checks | done | 2026-12-25 | `check.ps1`: `ALL GREEN (Rust tests: 0, Kotlin tests: 404)`; seen to fail with a badly formatted Rust file and with a broken Kotlin test. 403 linked tests + `SchemaTest`. Left out: see below. `:brain:networkTest` exists and was not run |
-| 1 | R0.3 | Reference pictures and made-up answers | todo | | |
+| 1 | R0.3 | Reference pictures and made-up answers | done | 2026-12-25 | 158 window tests passed; 68 old pictures copied to `shots/old/`. Opened `home-fake`, `album-fake`, `full-player-1400`, `language-arabic` (made-up names, mirrored in Arabic) and looked over all the others in overview sheets. `compare.ps1`: all 68 "not yet"; the side-by-side joining tried once with a stand-in picture. Made-up answers of the brain come with R1.5 |
 | 2 | R1.1 | ★ Start and stop | todo | | |
 | 2 | R1.2 | ★ The bridge | todo | | |
 | 2 | R1.3 | Settings, theme, notices | todo | | |
@@ -76,6 +83,35 @@ Status: `todo`, `doing`, `done`, `blocked`, `needs-owner-check` (built and teste
 | 25 | R8.6 | Measure | todo | | |
 | 25 | R8.7 | Parity and Gate B | todo | | |
 | | **Gate B** | Opus review | todo | | |
+
+## Reference pictures
+
+Drawn by the old app's window tests at scale 1.0, in `desktop/rust/shots/old/` (not in git). The list `compare.ps1` uses is `desktop/rust/tools/shots.csv`. Language is English unless named.
+
+| Size | Theme | Pictures |
+|---|---|---|
+| 1000x700 | dark | account-download-question, account-signed-in, account-signed-out |
+| 1000x900 | dark | account-choose-playlists, account-synced, account-two, playlist-copy-choose, playlist-copy-report, settings-po-token, spotify-playlists-failed, spotify-playlists, spotify-signed-in, spotify-signed-out |
+| 1100x780 | dark | settings-appearance, settings-content, settings-player, settings-storage, setup-welcome |
+| 1100x780 | light | setup-sign-in (ja), setup-theme (ja) |
+| 1100x800 | dark | language-arabic (ar), language-chinese (zh-CN) |
+| 1180x1210 | dark | yds-gallery-dark, yds-gallery-lightweight |
+| 1180x1210 | light | yds-gallery-light |
+| 1200x1000 | dark | library-albums-grid, library-playlists-grid, library-playlists, library-top, stats-lists, stats-top, year-songs, year-top |
+| 1200x1400 | dark | home-fake |
+| 1200x800 | dark | dislike, disliked-list, news-article-fake, news-badge, news-list-fake |
+| 1200x900 | dark | album-fake, artist-fake, charts-fake, explore-fake, new-releases-fake, playlist-online-fake, playlist-spotify-fake, quick-picks-cards, quick-picks-carousel, quick-picks-list |
+| 1400x700 | light | shell-1400 |
+| 1400x860 | dark | full-player-1400, full-player-no-blur, lyrics-1400, lyrics-japanese, lyrics-scrolled, lyrics-translated |
+| 700x2020 | dark | about-credits |
+| 900x600 | dark | full-player-900, lyrics-900, player-bar-900, settings-900, settings-about-900 |
+| 900x600 | light | queue-900 |
+| 900x700 | dark | about-licence, shell-900 |
+| 900x750 | dark | window-frame-queue |
+| 900x860 | dark | karaoke-strip-900 |
+| 900x900 | dark | lyrics-settings |
+
+Left out on purpose: `theme-dark`, `theme-light`, `theme-pure-black`, `window-frame`, `window-frame-player` (they show real song or artist names), and every picture of the network tests (real YouTube content). There is therefore no old picture in pure black.
 
 ## Measurements
 
