@@ -18,6 +18,10 @@ It is written in Kotlin with Compose Multiplatform, and plays through libmpv. Ev
 |---|---|
 | ![Home with the queue open](../desktop/screenshots/queue-live.png) | ![The light look with the queue open](../desktop/screenshots/light-live.png) |
 
+![The full player: cover and controls, synced lyrics with the current line highlighted, and the queue](../desktop/screenshots/lyrics-live.png)
+
+The full player, with synced lyrics beside the queue. The words are blurred here on purpose.
+
 These are pictures of the app in real use; album covers belong to their owners.
 
 ## What it does
