@@ -38,6 +38,7 @@ use yd_ui::window::{Waker, Window, WindowCx, WindowEvent, WindowHandler, WindowO
 
 use crate::pages::home::{QuickPicksMode, RollState, quick_picks_shelf_key};
 use crate::pages::menus::{self, AllSongsOp, DIALOG_NAME_INPUT, DialogState};
+use crate::pages::search::SEARCH_BOX;
 use crate::seed::Seed;
 use crate::shell::{self, Act, Page, State};
 use crate::shortcuts::{self, Shortcuts};
@@ -146,6 +147,9 @@ struct App {
     songs_sub: Option<u32>,
     home_sub: Option<u32>,
     home_more_asked: bool,
+    search_sub: Option<u32>,
+    search_more_asked: bool,
+    focus_search_box: bool,
     next_req: u32,
     pending_all_songs: HashMap<u32, AllSongsOp>,
     /// The areas that look different since the last event: only these are drawn again.
@@ -254,6 +258,21 @@ impl App {
     }
 
     fn on_typed(&mut self, cx: &mut WindowCx, typed: yd_ui::interact::Typed) {
+        if typed.key == Some(Key::from(SEARCH_BOX)) {
+            let text = typed.text.to_string();
+            let changed = text != self.state.search_input;
+            self.state.search_input = text.clone();
+            if changed {
+                self.command(Command::Page(PageCommand::SearchInput { text: text.clone() }));
+                self.dirty(&[shell::PAGE]);
+            }
+            if typed.submitted {
+                self.ui.clear_focus();
+                self.command(Command::Page(PageCommand::SearchSubmit { text: Some(text) }));
+                self.dirty(&[shell::PAGE]);
+            }
+            return;
+        }
         if typed.key == Some(Key::from(DIALOG_NAME_INPUT)) {
             if let Some((_, DialogState::CreatePlaylist { name, .. })) = &mut self.state.dialog {
                 *name = typed.text.to_string();
@@ -350,6 +369,17 @@ impl App {
                 self.send(ToBrain::Unwatch(messages::Unwatch { unwatch: sub }));
             }
         }
+        let want_search = self.state.page == Page::Search && self.visible;
+        if want_search != self.search_sub.is_some() {
+            if want_search {
+                let sub = self.fresh_sub();
+                self.search_sub = Some(sub);
+                self.search_more_asked = false;
+                self.watch(messages::Watch::Page(messages::PageWatch::Search { sub }));
+            } else if let Some(sub) = self.search_sub.take() {
+                self.send(ToBrain::Unwatch(messages::Unwatch { unwatch: sub }));
+            }
+        }
     }
 
     fn dirty_all(&mut self) {
@@ -391,6 +421,11 @@ impl App {
 
     fn page_changed(&mut self) {
         self.state.deep = self.back.len();
+        if self.state.page == Page::Search
+            && !self.state.search.as_ref().is_some_and(|p| p.value.as_ref().is_some_and(|v| v.show_results))
+        {
+            self.focus_search_box = true;
+        }
         self.watch_page();
         self.dirty(&[shell::SIDEBAR, shell::PAGE]);
     }
@@ -553,6 +588,43 @@ impl App {
                 self.command(Command::Page(PageCommand::HomeRefresh));
             }
             Act::QuickPicksRoll => self.start_roll(cx),
+            Act::SearchClear => {
+                self.state.search_input.clear();
+                self.state.search_box_revision += 1;
+                self.focus_search_box = true;
+                self.command(Command::Page(PageCommand::SearchInput { text: String::new() }));
+                self.dirty(&[shell::PAGE]);
+            }
+            Act::SearchFill(text) => {
+                self.state.search_input = text.clone();
+                self.state.search_box_revision += 1;
+                self.focus_search_box = true;
+                self.command(Command::Page(PageCommand::SearchFill { text }));
+                self.dirty(&[shell::PAGE]);
+            }
+            Act::SearchSubmit(text) => {
+                if let Some(q) = &text {
+                    self.state.search_input = q.clone();
+                    self.state.search_box_revision += 1;
+                }
+                self.ui.clear_focus();
+                self.command(Command::Page(PageCommand::SearchSubmit { text }));
+                self.dirty(&[shell::PAGE]);
+            }
+            Act::SearchTab(tab) => {
+                self.search_more_asked = false;
+                self.command(Command::Page(PageCommand::SearchTab { tab }));
+            }
+            Act::SearchRetry => {
+                self.search_more_asked = false;
+                self.command(Command::Page(PageCommand::SearchRetry));
+            }
+            Act::SearchForget(query) => {
+                self.command(Command::Page(PageCommand::SearchForget { query }));
+            }
+            Act::SearchForgetAll => {
+                self.command(Command::Page(PageCommand::SearchForgetAll));
+            }
             Act::QueueSelect(key) => self.player(PlayerCommand::QueueSelect { key }),
             Act::Notice(n) => {
                 self.command(Command::NoticeAction { n });
@@ -590,7 +662,11 @@ impl App {
         match command {
             Key::PlayPause => self.run(cx, Act::PlayPause),
             Key::Back => self.go_back(),
-            Key::Search => self.open(Page::Search),
+            Key::Search => {
+                self.open(Page::Search);
+                self.focus_search_box = true;
+                self.dirty(&[shell::PAGE]);
+            }
             Key::Queue => self.run(cx, Act::Queue),
             Key::Previous => self.run(cx, Act::Previous),
             Key::Next => self.run(cx, Act::Next),
@@ -752,6 +828,22 @@ impl App {
                 if let Some(value) = read::<messages::PageValue<messages::HomeValue>>(value) {
                     self.home_more_asked = false;
                     self.state.home = Some(value);
+                    self.dirty(&[shell::PAGE]);
+                }
+            }
+            sub if Some(sub) == self.search_sub => {
+                if let Some(page) = read::<messages::PageValue<messages::SearchValue>>(value) {
+                    self.search_more_asked = false;
+                    if let Some(val) = &page.value
+                        && val.input_revision > self.state.search_brain_revision
+                    {
+                        self.state.search_brain_revision = val.input_revision;
+                        if val.input != self.state.search_input {
+                            self.state.search_input = val.input.clone();
+                            self.state.search_box_revision += 1;
+                        }
+                    }
+                    self.state.search = Some(page);
                     self.dirty(&[shell::PAGE]);
                 }
             }
@@ -1015,6 +1107,20 @@ impl App {
             cx.invalidate();
             return;
         }
+        if let Input::Key { key: key::ESCAPE, down: true, .. } = input
+            && !self.state.overlays.has_modal()
+            && self.state.page == Page::Search
+            && self.ui.typing(&mut areas(&mut self.hosts))
+        {
+            if self.state.search_input.is_empty() {
+                self.ui.clear_focus();
+                self.dirty(&[shell::PAGE]);
+            } else {
+                self.run(cx, Act::SearchClear);
+            }
+            cx.invalidate();
+            return;
+        }
         if let Input::Down { button: Button::Back, .. } = input {
             self.go_back();
             cx.invalidate();
@@ -1166,23 +1272,36 @@ impl App {
     }
 
     fn maybe_load_more(&mut self) {
-        if self.state.page != Page::Home || self.home_more_asked {
-            return;
-        }
-        let can_more = self.state.home.as_ref().is_some_and(|page| {
-            !page.loading && !page.loading_more && page.value.as_ref().is_some_and(|v| v.has_more)
-        });
-        if !can_more {
-            return;
-        }
         let host = &self.hosts[shell::PAGE];
         let near_end = host
-            .find(shell::list_key(&Page::Home))
+            .find(shell::list_key(&self.state.page))
             .and_then(|id| host.placed()?.find(id)?.scroll)
             .is_some_and(|s| s.content > s.viewport && s.offset + s.viewport >= s.content - 320.0);
-        if near_end {
-            self.home_more_asked = true;
-            self.command(Command::Page(PageCommand::HomeMore));
+        if !near_end {
+            return;
+        }
+        match self.state.page {
+            Page::Home if !self.home_more_asked => {
+                let can_more = self.state.home.as_ref().is_some_and(|page| {
+                    !page.loading && !page.loading_more && page.value.as_ref().is_some_and(|v| v.has_more)
+                });
+                if can_more {
+                    self.home_more_asked = true;
+                    self.command(Command::Page(PageCommand::HomeMore));
+                }
+            }
+            Page::Search if !self.search_more_asked => {
+                let can_more = self.state.search.as_ref().is_some_and(|page| {
+                    !page.loading
+                        && !page.loading_more
+                        && page.value.as_ref().is_some_and(|v| v.show_results && v.has_more && !v.more_failed)
+                });
+                if can_more {
+                    self.search_more_asked = true;
+                    self.command(Command::Page(PageCommand::SearchMore));
+                }
+            }
+            _ => {}
         }
     }
 
@@ -1435,6 +1554,10 @@ impl WindowHandler for Handler {
         let moving = app.ui.step(&mut areas(&mut app.hosts), now);
         app.lay_out(&cx);
         app.ui.refresh(&mut areas(&mut app.hosts));
+        if app.focus_search_box {
+            app.focus_search_box = false;
+            app.ui.focus_box(&mut areas(&mut app.hosts), SEARCH_BOX);
+        }
         canvas.set_cursor(app.ui.cursor());
 
         // The whole window, not the part drawn now: a moving seek bar must not make the covers
@@ -1619,6 +1742,9 @@ pub fn run(args: Args) -> Result<(), String> {
         songs_sub: None,
         home_sub: None,
         home_more_asked: false,
+        search_sub: None,
+        search_more_asked: false,
+        focus_search_box: false,
         next_req: 1,
         pending_all_songs: HashMap::new(),
         changed: [false; shell::AREAS],

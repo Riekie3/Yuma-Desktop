@@ -11,6 +11,7 @@ mod tests;
 pub mod home;
 pub mod items;
 pub mod menus;
+pub mod search;
 
 use std::collections::{HashMap, HashSet};
 

@@ -474,3 +474,80 @@ fn home_first_scroll_with_real_covers() {
     let p99 = frame_ms[frame_ms.len() - 1];
     eprintln!("home scroll (20 frames, software WARP, real covers): median={median:.2} ms, max={p99:.2} ms");
 }
+
+#[test]
+fn search_page_builds_history_suggestions_tabs_results_and_errors() {
+    use crate::pages::search::build_search;
+    use yd_bridge::messages::{PageValue, SearchValue};
+
+    let mut state = State::new(Texts::of("en"), Colors::DARK);
+    state.page = Page::Search;
+
+    // 1. History view (empty input, recent entries)
+    state.search = Some(PageValue {
+        loading: false,
+        failed: false,
+        loading_more: false,
+        value: Some(SearchValue {
+            input: String::new(),
+            input_revision: 0,
+            query: String::new(),
+            tab: "songs".into(),
+            show_results: false,
+            suggestions: vec![],
+            recent: vec!["paper boats".into(), "made up".into()],
+            items: vec![],
+            more_failed: false,
+            has_more: false,
+        }),
+    });
+    let hist = build_search(&state);
+    assert!(find_action(&hist, &Act::SearchForgetAll));
+    assert!(find_action(&hist, &Act::SearchForget("paper boats".into())));
+    assert!(find_action(&hist, &Act::SearchSubmit(Some("paper boats".into()))));
+    assert!(!find_action(&hist, &Act::SearchClear));
+
+    // 2. Suggestions view (non-empty input -> Clear button + Fill + Submit, deduplicated)
+    state.search_input = "glass".into();
+    state.search.as_mut().unwrap().value.as_mut().unwrap().input = "glass".into();
+    state.search.as_mut().unwrap().value.as_mut().unwrap().suggestions =
+        vec!["glass meadow".into(), "glass meadow".into(), "glass animals".into()];
+    let sugg = build_search(&state);
+    assert!(find_action(&sugg, &Act::SearchClear));
+    assert!(find_action(&sugg, &Act::SearchFill("glass meadow".into())));
+    assert!(find_action(&sugg, &Act::SearchSubmit(Some("glass animals".into()))));
+
+    // 3. Results view with all 4 tabs and fixture items
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/search.json");
+    let bytes = std::fs::read(path).expect("search.json");
+    let search: PageValue<SearchValue> = serde_json::from_slice(&bytes).expect("parse search.json");
+    state.search_input = "made up".into();
+    state.search = Some(search);
+    let res = build_search(&state);
+    for tab in ["songs", "albums", "artists", "playlists"] {
+        assert!(find_action(&res, &Act::SearchTab(tab.into())), "missing tab {tab}");
+    }
+
+    // 4. Failed search shows Retry and Downloaded shortcut when songs are downloaded
+    state.marks.downloaded.insert("d1".into());
+    state.search = Some(PageValue {
+        loading: false,
+        failed: true,
+        loading_more: false,
+        value: Some(SearchValue {
+            input: "fail".into(),
+            input_revision: 2,
+            query: "fail".into(),
+            tab: "songs".into(),
+            show_results: true,
+            suggestions: vec![],
+            recent: vec![],
+            items: vec![],
+            more_failed: false,
+            has_more: false,
+        }),
+    });
+    let err = build_search(&state);
+    assert!(find_action(&err, &Act::SearchRetry));
+    assert!(find_action(&err, &Act::Go(Page::DownloadedSongs)));
+}

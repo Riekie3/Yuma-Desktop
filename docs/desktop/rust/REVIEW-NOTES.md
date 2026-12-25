@@ -82,7 +82,7 @@ Started at commit `38a52182`.
 - Existing tests changed: `desktop/rust/tools/names.ps1` updated `$expectedShell` from `'Like'` to `'Remove like', 'Dislike'` because `topic.player.json` has `liked: true` and `like_button` now reports the proper accessible name `Text::ActionRemoveLike` (matching `SongControls.kt`) alongside the new `DislikeButton`.
 
 
-### R4.2 Home: chips, quick picks (list, cards, carousel), shelves, similar
+### R4.2 Home: chips, quick picks (list, cards, carousel), shelves, similar (commit 259c850b)
 - Done when:
   - Pictures compared and noted: ran `compare.ps1 -Only home-fake,quick-picks-list,quick-picks-cards,quick-picks-carousel` and opened all 4 side-by-side PNGs. All four match the old Compose screenshots closely in layout, spacing, typography, 280/190 dp rounded-20 dp Quick Pick cards with dark gradient scrim, Roll tonal button / Play all text button, 2-column 4-row Quick Picks list with 3:20 durations, Keep Listening, Your YouTube Playlists, and `Similar to` circular artist header + card shelf. Noted differences: `fixtures/home.json` names differ slightly from the old Compose test fixture; vertical scrollbar thumb is visible on the right; shelf `<-` arrow does not dim to 40% at scroll offset 0 yet; idle player-bar play button and R5.1 extra buttons remain for Phase 5.
   - Action tests pass: added `home_builds_all_modes_chips_shelves_and_actions` in `yd-app/src/pages/tests.rs` verifying `Hero`/`Card`/`List` modes, `HomeChip`, `HomeRefresh`, `QuickPicksRoll`, `RollState` progression/landing, chip-filtered hiding of personal shelves, and failed state with Retry + Downloaded shortcut.
@@ -100,3 +100,22 @@ Started at commit `38a52182`.
   - Live Home infinite scroll against real YouTube Music continuations (tested with fixture + scroll-threshold logic).
   - Live visual feel of the 90 ms 14-step Roll animation on screen.
 - Existing tests changed: `yd-app/src/shot.rs::a_page_that_cannot_be_drawn_yet_writes_nothing` changed its sample unimplemented page name from `"home-fake"` (now implemented) to `"year-top"`.
+
+
+### R4.3 Search: box, suggestions, history, tabs
+- Done when:
+  - Pictures rendered and inspected: rendered `shots/new/search-songs.png`, `shots/new/search-suggestions.png`, and `shots/new/search-history.png` and opened all three. Verified search input box with placeholder and trailing Clear (`X`) button, Search history header + Clear search history button + clock rows with remove buttons, live suggestion rows with top-left fill arrows, 4 filter chips (`Songs`, `Albums`, `Artists`, `Playlists`), and `ResultRow` list with live heart/downloaded/45%-running/`[E]` marks. (Note: `tools/shots.csv` and `shots/old/` contain no `search-*` reference PNGs.)
+  - Action tests pass: added `search_page_builds_history_suggestions_tabs_results_and_errors` in `yd-app/src/pages/tests.rs` verifying history actions (`SearchForget`, `SearchForgetAll`, `SearchSubmit`), suggestions (`SearchClear`, `SearchFill`, `SearchSubmit`, deduplication), all 4 tabs (`SearchTab`), and failed state (`SearchRetry` + `DownloadedSongs` shortcut).
+  - Real program with `--steps` (hidden desktop): ran `YumaRust.exe --fixtures ... --steps "page:search;wait:1;press:Albums;press:Songs;press:Clear;state;close"` -> `wait=0`, 4 frames, clean exit.
+  - Full `check.ps1`: `ALL GREEN (Rust tests: 250, Kotlin tests: 450)`.
+- Decisions:
+  - Added `Interaction::clear_focus` in `yd-ui/src/interact.rs` so pressing Enter or clicking a suggestion releases keyboard focus back to player shortcuts (matching `SearchScreen.kt`).
+  - Kept the brain's `input_revision` rule cleanly separated from local typing (`search_brain_revision` vs `search_box_revision`) so fast typing is never overwritten while `SearchFill` and `SearchClear` update the box immediately.
+  - Placed the leading Search icon beside `Kind::Input` inside a 640 dp max-width row rather than changing `textbox.rs` geometry, preserving selection, caret and IME behaviour from R3.1.
+- Unsure:
+  - `yd-app/src/pages/search.rs` (`search_box`): uses outlined `Kind::Input` (8 dp radius) rather than Compose's filled `CircleShape` `TextField`; visually clean and consistent with `textbox.rs`, though slightly different shape from Compose's pill search box.
+  - `yd-app/src/app.rs` (`App::on_typed`): typing in Search sends `SearchInput` on every change; real IME composition (Chinese/Japanese) still needs the owner's live check noted in R3.1.
+- Not done or not tested:
+  - Side-by-side comparison against Compose `search-*` PNGs (none exist in `shots/old/` or `shots.csv`).
+  - Live Chinese/Japanese IME typing in Search on screen (remains on R3.1 owner check).
+- Existing tests changed: none.

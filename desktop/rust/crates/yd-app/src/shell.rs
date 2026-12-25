@@ -27,10 +27,9 @@ use yd_ui::theme::{Color, Colors, TextStyle, text};
 
 use crate::pages::MarksStore;
 use crate::pages::home::{QuickPicksMode, RollState, build_home};
-use crate::pages::items::{
-    RESULT_ROW_HEIGHT, TRACK_ROW_HEIGHT, TrackRowOptions, dislike_button, like_button, result_row, track_row,
-};
+use crate::pages::items::{TRACK_ROW_HEIGHT, TrackRowOptions, dislike_button, like_button, track_row};
 use crate::pages::menus::{AllSongsOp, DialogState, MenuTarget, dialog_overlay};
+use crate::pages::search::build_search;
 use crate::texts::{Text, Texts};
 
 pub const GAP: f32 = 8.0;
@@ -170,6 +169,13 @@ pub enum Act {
     HomeChip(String),
     HomeRefresh,
     QuickPicksRoll,
+    SearchClear,
+    SearchFill(String),
+    SearchSubmit(Option<String>),
+    SearchTab(String),
+    SearchRetry,
+    SearchForget(String),
+    SearchForgetAll,
     QueueSelect(i64),
     Notice(u32),
     DismissMenu(PopupId),
@@ -204,6 +210,12 @@ pub struct State {
     pub roll: RollState,
     /// Active search page state.
     pub search: Option<PageValue<SearchValue>>,
+    /// Current text shown in the search box (updated live on typing or brain revision).
+    pub search_input: String,
+    /// Last `input_revision` received from the brain.
+    pub search_brain_revision: u32,
+    /// Monotonic revision passed to `InputSpec` whenever Rust replaces the search box text.
+    pub search_box_revision: u64,
     pub player: Option<PlayerValue>,
     pub queue: Option<Rc<QueueValue>>,
     /// The last song of the run before, shown until the brain answers.
@@ -236,6 +248,9 @@ impl State {
             quick_picks_mode: QuickPicksMode::Hero,
             roll: RollState::Idle,
             search: None,
+            search_input: String::new(),
+            search_brain_revision: 0,
+            search_box_revision: 0,
             player: None,
             queue: None,
             last: None,
@@ -536,21 +551,7 @@ impl Area for PageArea<'_> {
                 .padding_xy(12.0, 0.0)
                 .fill_width()
             }
-            Page::Search => {
-                let items: Vec<Card> = state
-                    .search
-                    .as_ref()
-                    .and_then(|page| page.value.as_ref())
-                    .map(|search| search.items.clone())
-                    .unwrap_or_default();
-                let rows: Vec<N> = items.iter().map(|card| result_row(card, &items, state)).collect();
-                let _ = RESULT_ROW_HEIGHT;
-                Node::scroll(rows)
-                    .key(list_key(&state.page))
-                    .scroll_bar(bar_color(colors))
-                    .padding_xy(12.0, 0.0)
-                    .fill_width()
-            }
+            Page::Search => build_search(state),
             Page::Home => build_home(state, page_width),
             _ => Node::stack(vec![]).fill_width(),
         };

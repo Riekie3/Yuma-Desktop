@@ -506,6 +506,14 @@ impl Interaction {
         true
     }
 
+    /// Removes keyboard focus from any control (e.g. after submitting Search so player shortcuts work).
+    pub fn clear_focus(&mut self) {
+        self.focus = None;
+        self.ring = false;
+        self.show_ring();
+        self.show_boxes();
+    }
+
     /// Moves a scroll container (identified by `key`) by `fraction * viewport` (e.g. `±0.8` for
     /// shelf left/right buttons). Smoothly animates when animations are enabled.
     pub fn scroll_by<A: Clone + PartialEq>(

@@ -113,6 +113,8 @@ pub fn take(options: &Options, page: &str, file: &Path) -> Result<(), String> {
             | "shell-list"
             | "dislike"
             | "search-songs"
+            | "search-suggestions"
+            | "search-history"
             | "home-fake"
             | "quick-picks-list"
             | "quick-picks-cards"
@@ -567,7 +569,51 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
             }
         }
         state.page = Page::Search;
+        state.search_input = search.value.as_ref().map_or_else(String::new, |v| v.input.clone());
         state.search = Some(search);
+    } else if page == "search-suggestions" {
+        state.page = Page::Search;
+        state.search_input = "glass".into();
+        state.search = Some(PageValue {
+            loading: false,
+            failed: false,
+            loading_more: false,
+            value: Some(SearchValue {
+                input: "glass".into(),
+                input_revision: 1,
+                query: String::new(),
+                tab: "songs".into(),
+                show_results: false,
+                suggestions: vec![
+                    "glass meadow".into(),
+                    "glass animals".into(),
+                    "glass river acoustic".into(),
+                ],
+                recent: vec!["paper boats".into()],
+                items: Vec::new(),
+                more_failed: false,
+                has_more: false,
+            }),
+        });
+    } else if page == "search-history" {
+        state.page = Page::Search;
+        state.search = Some(PageValue {
+            loading: false,
+            failed: false,
+            loading_more: false,
+            value: Some(SearchValue {
+                input: String::new(),
+                input_revision: 0,
+                query: String::new(),
+                tab: "songs".into(),
+                show_results: false,
+                suggestions: Vec::new(),
+                recent: vec!["paper boats".into(), "made up".into(), "glass meadow".into()],
+                items: Vec::new(),
+                more_failed: false,
+                has_more: false,
+            }),
+        });
     } else if page == "player-bar-900" {
         let song = |id: &str| Track {
             id: id.into(),
