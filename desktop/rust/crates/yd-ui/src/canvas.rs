@@ -8,10 +8,11 @@ use windows::Foundation::Numerics::{Matrix3x2, Vector2};
 use windows::Win32::Graphics::Direct2D::Common::*;
 use windows::Win32::Graphics::Direct2D::*;
 use windows::Win32::Graphics::DirectWrite::*;
-use windows::core::Interface;
 
 use crate::geometry::{Rect, Size};
 use crate::icons::IconId;
+use crate::node::TextSpec;
+use crate::text::utf16_range;
 use crate::theme::{Color, TextStyle};
 use crate::toolkit::Toolkit;
 
@@ -137,35 +138,58 @@ impl<'a> Canvas<'a> {
         }
     }
 
-    /// One line of text at the top of `rect`, cut off at its edges. Step R2.4 gives this "…",
-    /// several lines and kept layouts.
+    /// One line of text at the top of `rect`, ending in "…" when it does not fit.
     pub fn text(&mut self, text: &str, rect: Rect, style: &TextStyle, color: Color) {
-        let wide: Vec<u16> = text.encode_utf16().collect();
-        let Ok(format) = self.toolkit.text_format(style.size, style.weight) else { return };
-        // SAFETY: the text and the format live through the calls; drawing between BeginDraw
-        // and EndDraw.
+        let spec = TextSpec::new(text, *style, color);
+        self.text_block(&spec, rect);
+    }
+
+    /// A text in the width of `rect`, from its top.
+    pub fn text_block(&mut self, spec: &TextSpec, rect: Rect) {
+        let Ok(shaped) = self.toolkit.shape(spec, Some(rect.width), self.right_to_left) else { return };
+        // Lines past the last allowed one are not drawn.
+        let cut = spec.max_lines > 0 && shaped.lines > spec.max_lines;
+        if cut {
+            self.push_clip(Rect { height: shaped.height, ..rect });
+        }
+        // SAFETY: drawing between BeginDraw and EndDraw with a layout of the toolkit's factory.
+        // What is set on the layout for this drawing is taken off again, so that no brush of
+        // this device stays in the kept layout.
         unsafe {
-            let Ok(layout) = self.toolkit.write.CreateTextLayout(&wide, &format, rect.width, rect.height)
-            else {
-                return;
-            };
-            let _ = layout.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-            let _ = layout.SetLineSpacing(
-                DWRITE_LINE_SPACING_METHOD_UNIFORM,
-                style.line_height,
-                // Where the letters stand within the line.
-                style.line_height / 2.0 + style.size * 0.34,
-            );
-            if let Ok(layout) = layout.cast::<IDWriteTextLayout1>() {
-                let all = DWRITE_TEXT_RANGE { startPosition: 0, length: wide.len() as u32 };
-                let _ = layout.SetCharacterSpacing(0.0, style.letter_spacing, 0.0, all);
+            for span in &spec.spans {
+                if let Some(color) = span.color
+                    && let Ok(brush) = self.context.CreateSolidColorBrush(&d2d_color(color), None)
+                {
+                    let _ =
+                        shaped.layout.SetDrawingEffect(&brush, utf16_range(&spec.text, span.start, span.end));
+                }
+            }
+            if let Some(shadow) = spec.shadow {
+                // A soft edge of one letter: the same text a few times around, faintly.
+                let spread = shadow.blur / 4.0;
+                let faint = shadow.color.with_alpha(shadow.color.a / 3.0);
+                for (x, y) in [(-spread, 0.0), (spread, 0.0), (0.0, spread)] {
+                    self.context.DrawTextLayout(
+                        Vector2 { x: rect.x + shadow.dx + x, y: rect.y + shadow.dy + y },
+                        &shaped.layout,
+                        self.brush(faint),
+                        D2D1_DRAW_TEXT_OPTIONS_NONE,
+                    );
+                }
             }
             self.context.DrawTextLayout(
                 Vector2 { x: rect.x, y: rect.y },
-                &layout,
-                self.brush(color),
-                D2D1_DRAW_TEXT_OPTIONS_CLIP,
+                &shaped.layout,
+                self.brush(spec.color),
+                D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
             );
+            if spec.spans.iter().any(|span| span.color.is_some()) {
+                let all = DWRITE_TEXT_RANGE { startPosition: 0, length: shaped.utf16.len() as u32 };
+                let _ = shaped.layout.SetDrawingEffect(None, all);
+            }
+        }
+        if cut {
+            self.pop_clip();
         }
     }
 }

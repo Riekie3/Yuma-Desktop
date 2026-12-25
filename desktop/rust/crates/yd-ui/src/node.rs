@@ -1,0 +1,698 @@
+// Yuma Desktop: unofficial desktop port of YumaPlayer.
+// GPL-3.0 License | Contributors: see git history
+
+//! What a page is made of (plan 4.7): a tree of plain nodes. No callbacks and no Windows objects;
+//! a click is a value (`A`) that one function of the program handles.
+//!
+//! The builder methods read like Compose: `Node::column(vec![..]).padding(8.0).gap(4.0)`.
+
+use std::rc::Rc;
+
+use crate::icons::IconId;
+use crate::theme::{Color, TextStyle};
+
+/// What keeps a node's state (scroll place, later hover and caret) from one build to the next.
+/// In lists it is the id of the entry, never the row number.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Key {
+    Name(&'static str),
+    Text(Rc<str>),
+    Number(u64),
+}
+
+impl From<&'static str> for Key {
+    fn from(name: &'static str) -> Self {
+        Key::Name(name)
+    }
+}
+
+impl From<u64> for Key {
+    fn from(number: u64) -> Self {
+        Key::Number(number)
+    }
+}
+
+impl From<String> for Key {
+    fn from(text: String) -> Self {
+        Key::Text(text.into())
+    }
+}
+
+/// How wide or high a node is, like `wrapContent`, `weight` and `size` in Compose.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Length {
+    /// As large as the content.
+    #[default]
+    Hug,
+    /// Along the parent's direction: a share of what is left, by weight. Across it: that part
+    /// of the parent (1.0 is all of it). Where there is no end (inside a scroll) it is `Hug`.
+    Fill(f32),
+    /// Exactly this, in DIP. Never shrinks.
+    Fixed(f32),
+}
+
+/// Where something sits in the room it has. `Start` is left, or right in Arabic and Hebrew.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Align {
+    #[default]
+    Start,
+    Center,
+    End,
+}
+
+/// Where children sit along a row or column when room is left over.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Arrange {
+    #[default]
+    Start,
+    Center,
+    End,
+    SpaceBetween,
+}
+
+/// Room left free inside a node. `start` and `end` change sides in right-to-left languages.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Edges {
+    pub start: f32,
+    pub top: f32,
+    pub end: f32,
+    pub bottom: f32,
+}
+
+impl Edges {
+    pub const fn all(value: f32) -> Self {
+        Self { start: value, top: value, end: value, bottom: value }
+    }
+
+    pub const fn symmetric(horizontal: f32, vertical: f32) -> Self {
+        Self { start: horizontal, top: vertical, end: horizontal, bottom: vertical }
+    }
+
+    pub fn horizontal(self) -> f32 {
+        self.start + self.end
+    }
+
+    pub fn vertical(self) -> f32 {
+        self.top + self.bottom
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Style {
+    pub width: Length,
+    pub height: Length,
+    pub min_width: f32,
+    pub max_width: f32,
+    pub min_height: f32,
+    pub max_height: f32,
+    /// Width divided by height.
+    pub aspect: Option<f32>,
+    pub padding: Edges,
+    /// Between children; in a `Wrap` between those of a line.
+    pub gap: f32,
+    /// Between the lines of a `Wrap`.
+    pub run_gap: f32,
+    pub arrange: Arrange,
+    /// Where the children sit.
+    pub align_x: Align,
+    pub align_y: Align,
+    /// Where this node sits, instead of what the parent says.
+    pub self_x: Option<Align>,
+    pub self_y: Option<Align>,
+}
+
+impl Default for Style {
+    fn default() -> Self {
+        Self {
+            width: Length::Hug,
+            height: Length::Hug,
+            min_width: 0.0,
+            max_width: f32::INFINITY,
+            min_height: 0.0,
+            max_height: f32::INFINITY,
+            aspect: None,
+            padding: Edges::default(),
+            gap: 0.0,
+            run_gap: 0.0,
+            arrange: Arrange::Start,
+            align_x: Align::Start,
+            align_y: Align::Start,
+            self_x: None,
+            self_y: None,
+        }
+    }
+}
+
+/// What a shape is filled with.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Fill {
+    Solid(Color),
+    /// From top to bottom; the places are from 0 to 1.
+    Vertical(Rc<[(f32, Color)]>),
+    /// From start to end.
+    Horizontal(Rc<[(f32, Color)]>),
+    /// From the middle outwards, to half the shorter side.
+    Radial(Rc<[(f32, Color)]>),
+}
+
+impl From<Color> for Fill {
+    fn from(color: Color) -> Self {
+        Fill::Solid(color)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Border {
+    pub width: f32,
+    pub fill: Fill,
+}
+
+/// A soft dark shape behind a node or a text.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Shadow {
+    pub dx: f32,
+    pub dy: f32,
+    pub blur: f32,
+    pub color: Color,
+}
+
+/// Corners as round as the shorter side allows: a circle or a pill.
+pub const ROUND: f32 = f32::MAX;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Paint {
+    pub background: Option<Fill>,
+    /// Over the background, under the content.
+    pub overlay: Option<Fill>,
+    /// How round the corners are; [`ROUND`] for a circle or pill.
+    pub radius: f32,
+    /// Inside the edge, over the content.
+    pub border: Option<Border>,
+    pub shadow: Option<Shadow>,
+    /// Cut the children off at the (round) edge. A `Scroll` always does.
+    pub clip: bool,
+    pub opacity: f32,
+    /// Fades the start and end of the node over this many DIP (0: not).
+    pub fade: (f32, f32),
+}
+
+impl Default for Paint {
+    fn default() -> Self {
+        Self {
+            background: None,
+            overlay: None,
+            radius: 0.0,
+            border: None,
+            shadow: None,
+            clip: false,
+            opacity: 1.0,
+            fade: (0.0, 0.0),
+        }
+    }
+}
+
+/// A part of a text in another colour or weight, as byte places in the text.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Span {
+    pub start: usize,
+    pub end: usize,
+    pub color: Option<Color>,
+    pub weight: Option<u16>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct TextSpec {
+    pub text: Rc<str>,
+    pub style: TextStyle,
+    pub color: Color,
+    /// 1: one line that ends in "…". 0: as many lines as it needs. More: that many, then "…".
+    pub max_lines: u32,
+    pub align: Align,
+    pub spans: Vec<Span>,
+    pub shadow: Option<Shadow>,
+    /// Written in this language instead of the app's: language and region, as `("zh", "TW")`.
+    pub locale: Option<(&'static str, &'static str)>,
+}
+
+impl TextSpec {
+    pub fn new(text: impl Into<Rc<str>>, style: TextStyle, color: Color) -> Self {
+        Self {
+            text: text.into(),
+            style,
+            color,
+            max_lines: 1,
+            align: Align::Start,
+            spans: Vec::new(),
+            shadow: None,
+            locale: None,
+        }
+    }
+
+    pub fn lines(mut self, max_lines: u32) -> Self {
+        self.max_lines = max_lines;
+        self
+    }
+
+    pub fn centred(mut self) -> Self {
+        self.align = Align::Center;
+        self
+    }
+
+    pub fn weight(mut self, weight: u16) -> Self {
+        self.style.weight = weight;
+        self
+    }
+}
+
+/// A cover: its picture comes in step R2.5; until then and without a picture, the note icon.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CoverSpec {
+    pub url: Option<Rc<str>>,
+    pub background: Color,
+    pub icon: Color,
+}
+
+/// A part that moves under the mouse wheel. Its children are laid out like a column, or like a
+/// row when `horizontal`.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ScrollSpec {
+    pub horizontal: bool,
+}
+
+/// One row of a list or cell of a grid, made only when it is near the visible part.
+pub type RowFn<A> = Rc<dyn Fn(usize) -> Node<A>>;
+
+/// A long list. Step R3.2 lays it out; until then it takes its room and stays empty.
+pub struct ListSpec<A> {
+    pub count: usize,
+    pub row_height: f32,
+    pub row: RowFn<A>,
+}
+
+/// A grid of cells. Step R3.2 lays it out.
+pub struct GridSpec<A> {
+    pub count: usize,
+    pub cell_width: f32,
+    pub cell_height: f32,
+    pub cell: RowFn<A>,
+}
+
+impl<A> Clone for ListSpec<A> {
+    fn clone(&self) -> Self {
+        Self { count: self.count, row_height: self.row_height, row: self.row.clone() }
+    }
+}
+
+impl<A> PartialEq for ListSpec<A> {
+    fn eq(&self, other: &Self) -> bool {
+        self.count == other.count && self.row_height == other.row_height && Rc::ptr_eq(&self.row, &other.row)
+    }
+}
+
+impl<A> Clone for GridSpec<A> {
+    fn clone(&self) -> Self {
+        Self {
+            count: self.count,
+            cell_width: self.cell_width,
+            cell_height: self.cell_height,
+            cell: self.cell.clone(),
+        }
+    }
+}
+
+impl<A> PartialEq for GridSpec<A> {
+    fn eq(&self, other: &Self) -> bool {
+        self.count == other.count
+            && (self.cell_width, self.cell_height) == (other.cell_width, other.cell_height)
+            && Rc::ptr_eq(&self.cell, &other.cell)
+    }
+}
+
+/// A text box (step R3.1).
+#[derive(Clone, Debug, PartialEq)]
+pub struct InputSpec {
+    pub value: Rc<str>,
+    pub placeholder: Rc<str>,
+}
+
+/// A slider (step R3.3): `value` from 0 to 1.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SliderSpec {
+    pub value: f32,
+}
+
+/// Something the program draws itself; the number says what.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct CustomId(pub u32);
+
+pub enum Kind<A> {
+    Row,
+    Column,
+    Stack,
+    Wrap,
+    Text(TextSpec),
+    Icon(IconId, Color),
+    Cover(CoverSpec),
+    Scroll(ScrollSpec),
+    List(ListSpec<A>),
+    Grid(GridSpec<A>),
+    Input(InputSpec),
+    Slider(SliderSpec),
+    Custom(CustomId),
+}
+
+impl<A> Clone for Kind<A> {
+    fn clone(&self) -> Self {
+        match self {
+            Kind::Row => Kind::Row,
+            Kind::Column => Kind::Column,
+            Kind::Stack => Kind::Stack,
+            Kind::Wrap => Kind::Wrap,
+            Kind::Text(spec) => Kind::Text(spec.clone()),
+            Kind::Icon(icon, color) => Kind::Icon(*icon, *color),
+            Kind::Cover(spec) => Kind::Cover(spec.clone()),
+            Kind::Scroll(spec) => Kind::Scroll(*spec),
+            Kind::List(spec) => Kind::List(spec.clone()),
+            Kind::Grid(spec) => Kind::Grid(spec.clone()),
+            Kind::Input(spec) => Kind::Input(spec.clone()),
+            Kind::Slider(spec) => Kind::Slider(*spec),
+            Kind::Custom(id) => Kind::Custom(*id),
+        }
+    }
+}
+
+impl<A> PartialEq for Kind<A> {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Kind::Row, Kind::Row)
+            | (Kind::Column, Kind::Column)
+            | (Kind::Stack, Kind::Stack)
+            | (Kind::Wrap, Kind::Wrap) => true,
+            (Kind::Text(a), Kind::Text(b)) => a == b,
+            (Kind::Icon(a, x), Kind::Icon(b, y)) => a == b && x == y,
+            (Kind::Cover(a), Kind::Cover(b)) => a == b,
+            (Kind::Scroll(a), Kind::Scroll(b)) => a == b,
+            (Kind::List(a), Kind::List(b)) => a == b,
+            (Kind::Grid(a), Kind::Grid(b)) => a == b,
+            (Kind::Input(a), Kind::Input(b)) => a == b,
+            (Kind::Slider(a), Kind::Slider(b)) => a == b,
+            (Kind::Custom(a), Kind::Custom(b)) => a == b,
+            _ => false,
+        }
+    }
+}
+
+/// What a drag carries (step R2.6).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DragSpec {
+    pub group: &'static str,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Actions<A> {
+    pub click: Option<A>,
+    /// Right click.
+    pub menu: Option<A>,
+    pub double: Option<A>,
+    pub drag: Option<DragSpec>,
+}
+
+impl<A> Default for Actions<A> {
+    fn default() -> Self {
+        Self { click: None, menu: None, double: None, drag: None }
+    }
+}
+
+/// What a screen reader says (step R3.5).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Access {
+    pub name: Option<Rc<str>>,
+}
+
+pub struct Node<A> {
+    pub key: Option<Key>,
+    pub kind: Kind<A>,
+    pub style: Style,
+    pub paint: Paint,
+    pub on: Actions<A>,
+    pub access: Access,
+    pub children: Vec<Node<A>>,
+}
+
+impl<A: Clone> Clone for Node<A> {
+    fn clone(&self) -> Self {
+        Self {
+            key: self.key.clone(),
+            kind: self.kind.clone(),
+            style: self.style,
+            paint: self.paint.clone(),
+            on: self.on.clone(),
+            access: self.access.clone(),
+            children: self.children.clone(),
+        }
+    }
+}
+
+impl<A: PartialEq> Node<A> {
+    /// Everything but the children is the same.
+    pub fn same_as(&self, other: &Self) -> bool {
+        self.key == other.key
+            && self.kind == other.kind
+            && self.style == other.style
+            && self.paint == other.paint
+            && self.on == other.on
+            && self.access == other.access
+    }
+}
+
+impl<A> Node<A> {
+    pub fn new(kind: Kind<A>) -> Self {
+        Self {
+            key: None,
+            kind,
+            style: Style::default(),
+            paint: Paint::default(),
+            on: Actions::default(),
+            access: Access::default(),
+            children: Vec::new(),
+        }
+    }
+
+    fn with_children(kind: Kind<A>, children: Vec<Node<A>>) -> Self {
+        let mut node = Self::new(kind);
+        node.children = children;
+        node
+    }
+
+    pub fn row(children: Vec<Node<A>>) -> Self {
+        Self::with_children(Kind::Row, children)
+    }
+
+    pub fn column(children: Vec<Node<A>>) -> Self {
+        Self::with_children(Kind::Column, children)
+    }
+
+    pub fn stack(children: Vec<Node<A>>) -> Self {
+        Self::with_children(Kind::Stack, children)
+    }
+
+    pub fn wrap(children: Vec<Node<A>>) -> Self {
+        Self::with_children(Kind::Wrap, children)
+    }
+
+    pub fn scroll(children: Vec<Node<A>>) -> Self {
+        Self::with_children(Kind::Scroll(ScrollSpec::default()), children)
+    }
+
+    pub fn scroll_row(children: Vec<Node<A>>) -> Self {
+        Self::with_children(Kind::Scroll(ScrollSpec { horizontal: true }), children)
+    }
+
+    pub fn text(spec: TextSpec) -> Self {
+        Self::new(Kind::Text(spec))
+    }
+
+    /// An icon of `size` x `size`.
+    pub fn icon(icon: IconId, size: f32, color: Color) -> Self {
+        Self::new(Kind::Icon(icon, color)).size(size, size)
+    }
+
+    /// Takes the width that is left in a row.
+    pub fn hspacer() -> Self {
+        Self::new(Kind::Stack).width(Length::Fill(1.0))
+    }
+
+    /// Takes the height that is left in a column.
+    pub fn vspacer() -> Self {
+        Self::new(Kind::Stack).height(Length::Fill(1.0))
+    }
+
+    /// An empty box of a fixed size.
+    pub fn gap_box(width: f32, height: f32) -> Self {
+        Self::new(Kind::Stack).size(width, height)
+    }
+
+    pub fn key(mut self, key: impl Into<Key>) -> Self {
+        self.key = Some(key.into());
+        self
+    }
+
+    pub fn width(mut self, width: Length) -> Self {
+        self.style.width = width;
+        self
+    }
+
+    pub fn height(mut self, height: Length) -> Self {
+        self.style.height = height;
+        self
+    }
+
+    /// Fixed width and height.
+    pub fn size(self, width: f32, height: f32) -> Self {
+        self.width(Length::Fixed(width)).height(Length::Fixed(height))
+    }
+
+    pub fn fill_width(self) -> Self {
+        self.width(Length::Fill(1.0))
+    }
+
+    pub fn fill_height(self) -> Self {
+        self.height(Length::Fill(1.0))
+    }
+
+    pub fn max_width(mut self, width: f32) -> Self {
+        self.style.max_width = width;
+        self
+    }
+
+    pub fn min_width(mut self, width: f32) -> Self {
+        self.style.min_width = width;
+        self
+    }
+
+    pub fn max_height(mut self, height: f32) -> Self {
+        self.style.max_height = height;
+        self
+    }
+
+    pub fn min_height(mut self, height: f32) -> Self {
+        self.style.min_height = height;
+        self
+    }
+
+    pub fn aspect(mut self, aspect: f32) -> Self {
+        self.style.aspect = Some(aspect);
+        self
+    }
+
+    pub fn padding(mut self, padding: f32) -> Self {
+        self.style.padding = Edges::all(padding);
+        self
+    }
+
+    pub fn padding_xy(mut self, horizontal: f32, vertical: f32) -> Self {
+        self.style.padding = Edges::symmetric(horizontal, vertical);
+        self
+    }
+
+    pub fn edges(mut self, start: f32, top: f32, end: f32, bottom: f32) -> Self {
+        self.style.padding = Edges { start, top, end, bottom };
+        self
+    }
+
+    pub fn gap(mut self, gap: f32) -> Self {
+        self.style.gap = gap;
+        self
+    }
+
+    /// The same gap between the children of a `Wrap` and between its lines.
+    pub fn wrap_gap(mut self, gap: f32, run_gap: f32) -> Self {
+        self.style.gap = gap;
+        self.style.run_gap = run_gap;
+        self
+    }
+
+    pub fn arrange(mut self, arrange: Arrange) -> Self {
+        self.style.arrange = arrange;
+        self
+    }
+
+    pub fn align_x(mut self, align: Align) -> Self {
+        self.style.align_x = align;
+        self
+    }
+
+    pub fn align_y(mut self, align: Align) -> Self {
+        self.style.align_y = align;
+        self
+    }
+
+    /// Children in the middle both ways.
+    pub fn centre(mut self) -> Self {
+        self.style.align_x = Align::Center;
+        self.style.align_y = Align::Center;
+        self.style.arrange = Arrange::Center;
+        self
+    }
+
+    pub fn self_align(mut self, x: Align, y: Align) -> Self {
+        self.style.self_x = Some(x);
+        self.style.self_y = Some(y);
+        self
+    }
+
+    pub fn background(mut self, fill: impl Into<Fill>) -> Self {
+        self.paint.background = Some(fill.into());
+        self
+    }
+
+    pub fn overlay(mut self, fill: impl Into<Fill>) -> Self {
+        self.paint.overlay = Some(fill.into());
+        self
+    }
+
+    pub fn radius(mut self, radius: f32) -> Self {
+        self.paint.radius = radius;
+        self
+    }
+
+    pub fn border(mut self, width: f32, fill: impl Into<Fill>) -> Self {
+        self.paint.border = Some(Border { width, fill: fill.into() });
+        self
+    }
+
+    pub fn shadow(mut self, shadow: Shadow) -> Self {
+        self.paint.shadow = Some(shadow);
+        self
+    }
+
+    pub fn clip(mut self) -> Self {
+        self.paint.clip = true;
+        self
+    }
+
+    pub fn opacity(mut self, opacity: f32) -> Self {
+        self.paint.opacity = opacity;
+        self
+    }
+
+    pub fn fade(mut self, start: f32, end: f32) -> Self {
+        self.paint.fade = (start, end);
+        self
+    }
+
+    pub fn on_click(mut self, action: A) -> Self {
+        self.on.click = Some(action);
+        self
+    }
+
+    pub fn on_menu(mut self, action: A) -> Self {
+        self.on.menu = Some(action);
+        self
+    }
+
+    pub fn named(mut self, name: impl Into<Rc<str>>) -> Self {
+        self.access.name = Some(name.into());
+        self
+    }
+}

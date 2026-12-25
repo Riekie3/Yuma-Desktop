@@ -3,12 +3,16 @@
 
 //! Drawing, the window, nodes, layout, controls, animation, colours and screen readers.
 
+pub mod area;
 pub mod canvas;
 pub mod geometry;
 pub mod gpu;
 pub mod icons;
+pub mod layout;
+pub mod node;
 pub mod path;
 pub mod png;
+pub mod text;
 pub mod theme;
 pub mod toolkit;
 pub mod window;

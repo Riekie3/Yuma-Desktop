@@ -16,6 +16,7 @@ use windows::core::{HSTRING, Interface, Result};
 
 use crate::icons::{Cap, IconId, Join, Part};
 use crate::path::Op;
+use crate::text::Kept;
 
 /// The app's font. It has one weight (regular); Windows thickens it for bold text.
 static POPPINS: &[u8] = include_bytes!("../../../../app/src/main/composeResources/font/poppins.ttf");
@@ -46,6 +47,8 @@ pub struct Toolkit {
     writing: RefCell<Writing>,
     icons: RefCell<HashMap<IconId, Vec<ID2D1PathGeometry>>>,
     strokes: RefCell<HashMap<(Cap, Join), ID2D1StrokeStyle>>,
+    /// Texts laid out before.
+    pub(crate) kept: RefCell<Kept>,
 }
 
 impl Toolkit {
@@ -73,6 +76,7 @@ impl Toolkit {
                 writing: RefCell::new(Writing { family: None, locale: HSTRING::from("en") }),
                 icons: RefCell::default(),
                 strokes: RefCell::default(),
+                kept: RefCell::default(),
             })
         }
     }
@@ -83,13 +87,31 @@ impl Toolkit {
         let locale = if region.is_empty() { language.to_owned() } else { format!("{language}-{region}") };
         *self.writing.borrow_mut() =
             Writing { family: windows_font_for(language, region), locale: HSTRING::from(locale) };
+        self.kept.borrow_mut().clear();
     }
 
-    pub(crate) fn text_format(&self, size: f32, weight: u16) -> Result<IDWriteTextFormat> {
+    /// `other`: written in this language (and region) instead of the app's.
+    pub(crate) fn text_format(
+        &self,
+        size: f32,
+        weight: u16,
+        other: Option<(&str, &str)>,
+    ) -> Result<IDWriteTextFormat> {
         let writing = self.writing.borrow();
-        let poppins = writing.family.is_none().then(|| self.poppins.cast::<IDWriteFontCollection>());
+        let (family, locale) = match other {
+            Some((language, region)) => (
+                windows_font_for(language, region),
+                HSTRING::from(if region.is_empty() {
+                    language.to_owned()
+                } else {
+                    format!("{language}-{region}")
+                }),
+            ),
+            None => (writing.family, writing.locale.clone()),
+        };
+        let poppins = family.is_none().then(|| self.poppins.cast::<IDWriteFontCollection>());
         let poppins = poppins.transpose()?;
-        let family = HSTRING::from(writing.family.unwrap_or("Poppins"));
+        let family = HSTRING::from(family.unwrap_or("Poppins"));
         // SAFETY: the strings live through the call.
         unsafe {
             self.write.CreateTextFormat(
@@ -99,7 +121,7 @@ impl Toolkit {
                 DWRITE_FONT_STYLE_NORMAL,
                 DWRITE_FONT_STRETCH_NORMAL,
                 size,
-                &writing.locale,
+                &locale,
             )
         }
     }
@@ -107,7 +129,8 @@ impl Toolkit {
     /// The shapes of an icon, in the units of its viewport. Made once.
     pub(crate) fn icon(&self, icon: IconId) -> Result<std::cell::Ref<'_, Vec<ID2D1PathGeometry>>> {
         if !self.icons.borrow().contains_key(&icon) {
-            let shapes = icon.data().parts.iter().map(|part| self.shape(part)).collect::<Result<Vec<_>>>()?;
+            let shapes =
+                icon.data().parts.iter().map(|part| self.icon_shape(part)).collect::<Result<Vec<_>>>()?;
             self.icons.borrow_mut().insert(icon, shapes);
         }
         Ok(std::cell::Ref::map(self.icons.borrow(), |icons| &icons[&icon]))
@@ -142,7 +165,7 @@ impl Toolkit {
         Ok(style)
     }
 
-    fn shape(&self, part: &Part) -> Result<ID2D1PathGeometry> {
+    fn icon_shape(&self, part: &Part) -> Result<ID2D1PathGeometry> {
         let point = |x, y| Vector2 { x, y };
         // SAFETY: a new geometry, written once through its own sink on this thread.
         unsafe {
