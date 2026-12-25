@@ -7,12 +7,18 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+use windows::Win32::System::ProcessStatus::{
+    GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS, PROCESS_MEMORY_COUNTERS_EX,
+};
+use windows::Win32::System::Threading::GetCurrentProcess;
 use yd_ui::area::{Area, BuildCx, Host};
 use yd_ui::geometry::{Point, Rect, Size};
+use yd_ui::gpu::draw_picture;
 use yd_ui::input::{Button, Input, Mods, key};
 use yd_ui::interact::{Interaction, Moved, Response};
 use yd_ui::layout::Placed;
-use yd_ui::node::{Key, Node, TextSpec};
+use yd_ui::node::{Align, CoverSpec, Key, Kind, Length, Node, TextSpec};
+use yd_ui::paint::{Live, paint_live};
 use yd_ui::text::Measurer;
 use yd_ui::theme::{Color, Colors, text};
 use yd_ui::toolkit::Toolkit;
@@ -392,4 +398,115 @@ fn the_first_row_is_moved_to_the_end_of_the_list_and_back() {
     assert_eq!(moved.map(|moved| (moved.from, moved.to)), Some((199, 0)));
     assert_eq!(rig.offset(), 0.0);
     assert_eq!(*rig.page.rows.borrow(), (0..200).collect::<Vec<_>>());
+}
+
+/// A row as heavy as a song's: a cover, a title and the artists.
+struct Songs;
+
+impl Area for Songs {
+    type Action = Act;
+
+    fn build(&self, _: &BuildCx) -> Node<Act> {
+        let colors = Colors::DARK;
+        let row = move |at: usize| {
+            let cover = Node::new(Kind::Cover(CoverSpec {
+                url: None,
+                background: colors.surface_container_highest,
+                icon: colors.text_secondary,
+            }))
+            .size(48.0, 48.0)
+            .radius(10.0);
+            let line =
+                |words: String, style, color| Node::text(TextSpec::new(words, style, color)).fill_width();
+            let words = Node::column(vec![
+                line(format!("Song number {at} of a very long library"), text::BODY_LARGE, colors.on_surface),
+                line(format!("Artist {}", at % 700), text::BODY_SMALL, colors.text_secondary),
+            ])
+            .width(Length::Fill(1.0));
+            Node::row(vec![cover, words]).gap(12.0).align_y(Align::Center).fill_width().on_click(Act::Play(0))
+        };
+        Node::list(20_000, 56.0, |at| Key::Number(at as u64), row)
+            .key("list")
+            .scroll_bar(colors.on_surface.with_alpha(0.25))
+            .fill_width()
+            .fill_height()
+    }
+}
+
+fn private_bytes() -> usize {
+    let mut memory = PROCESS_MEMORY_COUNTERS_EX::default();
+    // SAFETY: the pseudo handle of this process; the structure says its own size.
+    unsafe {
+        GetProcessMemoryInfo(
+            GetCurrentProcess(),
+            (&raw mut memory).cast::<PROCESS_MEMORY_COUNTERS>(),
+            size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32,
+        )
+        .expect("memory");
+    }
+    memory.PrivateUsage
+}
+
+/// The done check of step R3.2, to be run by hand on a release build:
+/// `cargo test --release -p yd-ui --test list frames -- --ignored --nocapture`.
+#[test]
+#[ignore = "measures time: for a release build on a quiet computer"]
+fn frames_of_a_list_of_20000_rows() {
+    let toolkit = Toolkit::new().expect("a toolkit");
+    let cx = BuildCx {
+        window: Size { width: 640.0, height: 780.0 },
+        scale: 1.5,
+        colors: Colors::DARK,
+        right_to_left: false,
+        software: false,
+        animations: false,
+    };
+    let area = Rect::new(0.0, 0.0, cx.window.width, cx.window.height);
+    let mut host: Host<Act> = Host::new();
+    let mut ui = Interaction::new();
+    let mut measure = Measurer { toolkit: &toolkit, right_to_left: false };
+    host.update(&Songs, &cx, area, &mut measure);
+    let id = host.placed().expect("placed").id;
+    // Frames at a wheel's pace, and frames after a jump, where every row is new.
+    let (mut scrolling, mut jumping): (Vec<Duration>, Vec<Duration>) = (Vec::new(), Vec::new());
+    let mut memory = Vec::new();
+    draw_picture(&toolkit, area.width, area.height, cx.scale, false, |canvas| {
+        // Down the whole list, six times over.
+        for round in 0..6 {
+            for step in 0..3_000_u32 {
+                let steady = step < 1_500;
+                let offset = if steady { step as f32 * 17.0 } else { (step - 1_500) as f32 * 747.0 };
+                let start = Instant::now();
+                host.scroll_to(id, offset);
+                host.update(&Songs, &cx, area, &mut measure);
+                ui.refresh(&mut [&mut host]);
+                canvas.clear(cx.colors.background);
+                let (tree, placed) = (host.tree().expect("tree"), host.placed().expect("placed"));
+                let mut live = Live { marks: ui.marks(0), ..Live::still() };
+                paint_live(canvas, tree, placed, &mut live, &mut |_, _, _| {});
+                if round > 0 || step > 10 {
+                    if steady { &mut scrolling } else { &mut jumping }.push(start.elapsed());
+                }
+            }
+            memory.push((private_bytes() as f64 / 104_857.6).round() / 10.0);
+        }
+    })
+    .expect("a picture");
+    let report = |name: &str, frames: &mut Vec<Duration>| {
+        frames.sort_unstable();
+        let at = |part: f64| frames[((frames.len() - 1) as f64 * part) as usize].as_secs_f64() * 1000.0;
+        println!(
+            "{name}: {} frames, middle {:.2} ms, 99 of 100 under {:.2} ms, worst {:.2} ms",
+            frames.len(),
+            at(0.5),
+            at(0.99),
+            at(1.0)
+        );
+        at(0.99)
+    };
+    let steady = report("scrolling", &mut scrolling);
+    report("jumping", &mut jumping);
+    println!("private memory after each of 6 rounds, MB: {memory:?}");
+    assert!(steady < 3.0, "frame work while scrolling");
+    assert!(memory[5] - memory[1] < 4.0, "memory is not level");
 }

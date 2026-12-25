@@ -4,13 +4,21 @@ Branch `rust-rebuild`. Plan: [PLAN-RUST-REBUILD.md](../PLAN-RUST-REBUILD.md). St
 
 ## Handover
 
-### Session 9, in progress (part-way note)
+**Next: session 10 (R3.3, R3.4, R3.5).** Sessions 1 to 9 and the Gate A review are done, on `rust-rebuild` and pushed; the owner gave the go for phase 3. The branch names in the older notes below are history.
 
-- R3.1 is done (table). No text box is in the real program yet: the first comes with Search (R4.3). Left for R3.4: the right-click menu (`Interaction::command` and `can` are ready). The label does not glide, and three clicks do not select a line.
-- R3.2: `List`, `Grid`, sticky headers, scroll bar, keyboard and row moving are written (`rows.rs`, tests `yd-ui/tests/list.rs`, 14, green). **Left:** the 20,000-row speed and memory measure, the library list and queue panel on real lists, `check.ps1`, the table row.
+### Handover from session 9
 
+R3.1 and R3.2 are done (table). `check.ps1`: `ALL GREEN (Rust tests: 227, Kotlin tests: 450)`.
 
-**Next: the owner decides whether phase 3 goes ahead** ("Opus review" in [GATE-A.md](GATE-A.md): advice is go, with conditions). Do not start phase 3 before. After a yes: session 9 (R3.1, R3.2). Sessions 1 to 8 and the review are done, on `rust-rebuild` and pushed. The branch names in the older notes below are history.
+- **Text boxes:** `Node::new(Kind::Input(InputSpec::new(value, &colors)))` with a `key`; set `label`, `placeholder`, `error`, `secret`, `lines`; a child node is the button at its end. Rust owns the words while typing: a new `value` is taken only with a higher `revision` (`search.value.inputRevision`). What was typed comes back as `Response::typed` (`submitted` on Enter). `Interaction::focus_box`, `text_of`, `set_text`, `command`, `can`. No box is in the program yet (first: Search, R4.3), so the program does not read `typed` yet. **For R3.4:** the right-click menu. Not there: the label does not glide, three clicks do not select a line.
+- **Long lists:** `Node::list(count, row_height, key, row)`, then `.lengths(..)` (rows that differ), `.headers(..)` (stay at the top), `.sideways()`, `.movable()`, `.scroll_bar(color)`; `Node::grid(count, cell_width, cell_height, key, cell)`. Where things are: `yd-ui/src/rows.rs`, `layout.rs` (`lazy`), tests in `tests/list.rs`.
+  - **A row says how high it is before it is built.** Text that could run over must be limited by lines.
+  - `key` must be the entry's key (a song can be in a list twice). The rows' data is shared with the two closures as an `Rc`.
+  - A list inside a `Scroll` builds all its rows: give a long list a height of its own.
+  - `Host::show_item` brings a row into sight. Arrows, Home, End and the page keys move from row to row once the keyboard is on one.
+  - `Response::moved`: the program must move the row in its own data **at once** (before the next layout), then tell the brain. No list in the program is `movable` yet (queue: R5.3).
+- **Speed measure:** `cargo test --release -p yd-ui --test list frames -- --ignored --nocapture` (not part of `check.ps1`).
+- **Left open from Gate A:** #2 (5,000 songs read as JSON on the window's thread) is for R4.7.
 
 ### Handover from the Opus review (Gate A)
 
@@ -169,7 +177,7 @@ Status: `todo`, `doing`, `done`, `blocked`, `needs-owner-check` (built and teste
 | 8 | R2.9 | WebView2, first try | needs-owner-check | 2026-12-25 | Hidden window: `accounts.google.com` loaded (200), 3 anonymous cookie names read, browser ended, data folder removed. `check.ps1` green (147 Rust, 448 Kotlin). **Owner:** sign in once (command in "Handover from R2.9"). |
 | | **Gate A** | Opus review | done, waits for the owner | 2026-12-25 | Found, fixed, open and new numbers in GATE-A.md. `check.ps1` ALL GREEN (189 Rust, 450 Kotlin). Advice: go, with conditions. Streamed songs could not be measured again on the last code (YouTube refused them) |
 | 9 | R3.1 | ★ Text boxes | needs-owner-check | 2026-12-26 | ★ re-read. TaskIsland's editor tests copied plus box tests (`yd-ui/tests/textbox.rs`, 14): keys, mouse, clipboard, undo, password dots, revision rule, right-to-left. Input method off unless a box has the keyboard (hidden window). `--shot inputs=…` looked at, dark and in Arabic. `check.ps1`: `ALL GREEN (Rust tests: 209, Kotlin tests: 450)`. **Owner:** type Chinese with the input method, once a box is in the program (Search, R4.3) |
-| 9 | R3.2 | ★ Long lists | todo | | |
+| 9 | R3.2 | ★ Long lists | done | 2026-12-26 | ★ re-read. 20,000 rows (cover and two texts), release build, hardware drawing into a picture: scrolling, 99 of 100 frames under 0.77 ms (middle 0.51); after far jumps 2.90 ms; limit 3 ms. Private memory 95 to 96 MB from the second to the sixth run through the list. 14 tests (`tests/list.rs`): first row moved to the end and back, rows added above, headers, grid, keyboard, scroll bar. Library list and queue panel use it (`--shot shell-list`, one song). **Not tried:** a real mouse, and the changed library list in the running program |
 | 10 | R3.3 | Buttons and friends | todo | | |
 | 10 | R3.4 | Menus, dialogs, tips, notices | todo | | |
 | 10 | R3.5 | Screen readers | todo | | |
@@ -262,15 +270,15 @@ Left out on purpose: `theme-dark`, `theme-light`, `theme-pure-black`, `window-fr
 - **Glass** (session 7): Direct2D's Gaussian blur at half size with the spread Android uses for the same radius; the grain is our own tile. A new blur is made only when the whole strip behind the panel was drawn again, else the one before stays. The old app's main window never used `glassPanel` (only its gallery did).
 - **Mouse and keys** (session 7): hover, press and scroll movement are kept by `Interaction`, not in `layout::NodeState`. A wheel notch is 100 DIP at Windows' usual three lines and glides with a 40 ms time constant; not compared by feel with 1.5.0. A click gives no focus ring and Enter does not press what was clicked; Tab goes on from there. `on_click` nodes shrink to 0.96 by themselves (`press_scale(1.0)` for those that must not).
 - **Gallery** (session 6): its sample sentences are typed in `gallery.rs` (a developer's page, never shown to users); its pure black look is made by hand, because the brain works out the real one.
-- **Shell** (session 8): the bar shows its buttons with nothing playing; the library list shows songs only, newest first; the queue panel shows 30 songs from the current one.
+- **Shell** (session 8): the bar shows its buttons with nothing playing; the library list shows songs only, newest first; the queue panel shows the songs from the current one on.
 
 ## Blocked
 
 ## Needs the owner
 
-- Decide on phase 3 (Gate A).
 - Try the program on the screen with sound, and the other points of "What the owner must try" in GATE-A.md.
 - Sign in once (R2.9).
+- Later, when Search is built (R4.3): type Chinese with the input method into its box (R3.1).
 
 ## Tests left out of the brain
 

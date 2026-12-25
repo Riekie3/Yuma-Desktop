@@ -312,7 +312,7 @@ impl App {
                 self.dirty(&[shell::PAGE, shell::QUEUE, shell::PLAYER_BAR]);
             }
             Act::PlayRow(index) => {
-                let tracks = self.state.songs.clone();
+                let tracks = self.state.songs.to_vec();
                 let index = i32::try_from(index).unwrap_or(0);
                 self.player(PlayerCommand::Play { tracks, index });
             }
@@ -458,13 +458,13 @@ impl App {
                 self.tick(cx);
             }
             QUEUE => {
-                self.state.queue = read(value);
+                self.state.queue = read(value).map(Rc::new);
                 self.dirty(&[shell::QUEUE, shell::PLAYER_BAR]);
             }
             SONGS => {
                 if let Some(value) = read::<library::SongsValue>(value) {
                     self.note(&format!("songs {}", value.songs.len()));
-                    self.state.songs = value.songs;
+                    self.state.songs = Rc::new(value.songs);
                     self.dirty(&[shell::PAGE]);
                 }
             }
@@ -809,14 +809,6 @@ impl App {
         let Some(id) = self.hosts[shell::PAGE].find(list) else { return };
         if let Some(offset) = self.scroll_back.take() {
             self.hosts[shell::PAGE].scroll_to(id, offset);
-            self.hosts[shell::PAGE].update(&shell::PageArea(&self.state), cx, rects[shell::PAGE], &mut text);
-        }
-        let Some(scroll) = self.hosts[shell::PAGE].placed().and_then(|p| p.find(id)?.scroll) else { return };
-        let first = ((scroll.offset / shell::ROW) as usize).saturating_sub(4);
-        let rows = (first, (scroll.viewport / shell::ROW) as usize + 9);
-        if rows != self.state.rows {
-            self.state.rows = rows;
-            self.hosts[shell::PAGE].invalidate();
             self.hosts[shell::PAGE].update(&shell::PageArea(&self.state), cx, rects[shell::PAGE], &mut text);
         }
     }

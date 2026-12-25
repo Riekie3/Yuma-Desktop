@@ -15,7 +15,7 @@ use yd_ui::geometry::{Point, Rect, Size};
 use yd_ui::icons::IconId;
 use yd_ui::interact::Interaction;
 use yd_ui::layout::MeasureText;
-use yd_ui::node::{Align, CoverSpec, CustomId, Fill, Kind, Length, Node, ROUND, TextSpec};
+use yd_ui::node::{Align, CoverSpec, CustomId, Fill, Key, Kind, Length, Node, ROUND, TextSpec};
 use yd_ui::paint::{Live, paint_live};
 use yd_ui::pictures::Pictures;
 use yd_ui::theme::{Color, Colors, TextStyle, text};
@@ -103,13 +103,12 @@ pub struct State {
     pub page: Page,
     /// How many pages lie under this one.
     pub deep: usize,
-    pub songs: Vec<Track>,
-    /// The first and the number of rows of `songs` that are built.
-    pub rows: (usize, usize),
+    /// Shared with the list, which builds its rows when they come near.
+    pub songs: Rc<Vec<Track>>,
     /// Id and name of the pinned playlists.
     pub pins: Vec<(String, String)>,
     pub player: Option<PlayerValue>,
-    pub queue: Option<QueueValue>,
+    pub queue: Option<Rc<QueueValue>>,
     /// The last song of the run before, shown until the brain answers.
     pub last: Option<Track>,
     pub elapsed_ms: i64,
@@ -127,8 +126,7 @@ impl State {
             colors,
             page: Page::Home,
             deep: 0,
-            songs: Vec::new(),
-            rows: (0, 40),
+            songs: Rc::default(),
             pins: Vec::new(),
             player: None,
             queue: None,
@@ -392,19 +390,24 @@ impl Area for PageArea<'_> {
             .fill_width()
             .height(Length::Fixed(HEADER));
         let content = if state.page == Page::Library {
-            // Only the rows near the screen are built; blank room stands for the rest.
-            // (Lists of their own are step R3.2.)
-            let (first, count) = state.rows;
-            let first = first.min(state.songs.len());
-            let end = (first + count).min(state.songs.len());
-            let playing = state.track().map(|track| track.id.as_str());
-            let mut rows = vec![Node::gap_box(1.0, first as f32 * ROW)];
-            rows.extend(state.songs[first..end].iter().enumerate().map(|(at, track)| {
-                let lit = playing == Some(track.id.as_str());
-                song_row(track, colors, lit, Act::PlayRow(first + at)).key((first + at) as u64)
-            }));
-            rows.push(Node::gap_box(1.0, (state.songs.len() - end) as f32 * ROW));
-            Node::scroll(rows).key(list_key(&state.page)).padding_xy(12.0, 0.0).fill_width()
+            let songs = state.songs.clone();
+            let keys = state.songs.clone();
+            let playing = state.track().map(|track| track.id.clone());
+            let colors = *colors;
+            Node::list(
+                songs.len(),
+                ROW,
+                move |at| Key::from(keys[at].id.clone()),
+                move |at| {
+                    let track = &songs[at];
+                    let lit = playing.as_deref() == Some(track.id.as_str());
+                    song_row(track, &colors, lit, Act::PlayRow(at))
+                },
+            )
+            .key(list_key(&state.page))
+            .scroll_bar(bar_color(&colors))
+            .padding_xy(12.0, 0.0)
+            .fill_width()
         } else {
             Node::stack(vec![]).fill_width()
         };
@@ -414,6 +417,11 @@ impl Area for PageArea<'_> {
         }
         panel(colors, Node::column(all).fill_width().fill_height())
     }
+}
+
+/// The thumb of a list's scroll bar.
+fn bar_color(colors: &Colors) -> Color {
+    colors.on_surface.with_alpha(0.25)
 }
 
 /// The key of the scrolling part of a page.
@@ -470,22 +478,31 @@ impl Area for QueueArea<'_> {
             .padding_xy(16.0, 0.0)
             .fill_width()
             .height(Length::Fixed(HEADER));
-        let rows = state.queue.as_ref().map_or_else(Vec::new, |queue| {
-            // The songs from the one playing on; the full queue is step R5.3.
-            let from = usize::try_from(queue.current_index).unwrap_or(0);
-            queue
-                .entries
-                .iter()
-                .enumerate()
-                .skip(from)
-                .take(30)
-                .map(|(at, entry)| {
-                    let lit = at == from;
-                    song_row(&entry.track, colors, lit, Act::QueueSelect(entry.key)).key(at as u64)
-                })
-                .collect()
-        });
-        let list = Node::scroll(rows).key("queue-list").fill_width().height(Length::Fill(1.0));
+        // The songs from the one playing on; the full queue is step R5.3.
+        let queue = state.queue.clone();
+        let from = queue.as_ref().map_or(0, |queue| usize::try_from(queue.current_index).unwrap_or(0));
+        let count = queue.as_ref().map_or(0, |queue| queue.entries.len().saturating_sub(from));
+        let keys = queue.clone();
+        let playing = *colors;
+        let list = Node::list(
+            count,
+            ROW,
+            move |at| {
+                let key = keys.as_ref().map_or(0, |queue| queue.entries[from + at].key);
+                Key::Number(key as u64)
+            },
+            move |at| match &queue {
+                Some(queue) => {
+                    let entry = &queue.entries[from + at];
+                    song_row(&entry.track, &playing, at == 0, Act::QueueSelect(entry.key))
+                }
+                None => Node::stack(vec![]),
+            },
+        )
+        .key("queue-list")
+        .scroll_bar(bar_color(colors))
+        .fill_width()
+        .height(Length::Fill(1.0));
         panel(colors, Node::column(vec![head, list]).fill_width().fill_height())
     }
 }

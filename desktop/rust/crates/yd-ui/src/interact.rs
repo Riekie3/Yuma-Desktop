@@ -1180,9 +1180,10 @@ impl Interaction {
     pub fn refresh<A: Clone + PartialEq>(&mut self, areas: Areas<A>) -> bool {
         self.marks.resize_with(areas.len(), Marks::default);
         let mut changed = false;
+        // Everything is placed: a row the keyboard waits for is there now, or never comes.
         self.arrive(areas);
-        // A row that left the list on the keyboard's way there is let go of only when it arrived.
-        if self.awaited.is_none() && self.focus.is_some_and(|focus| find(areas, focus).is_none()) {
+        self.awaited = None;
+        if self.focus.is_some_and(|focus| find(areas, focus).is_none()) {
             self.focus = None;
             changed |= std::mem::take(&mut self.ring);
         }

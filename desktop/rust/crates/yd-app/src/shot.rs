@@ -260,9 +260,9 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
         let read = std::fs::read(path).map_err(|e| e.to_string())?;
         let songs: yd_bridge::library::SongsValue =
             serde_json::from_slice(&read).map_err(|e| e.to_string())?;
-        state.songs = songs.songs;
+        state.songs = Rc::new(songs.songs);
         state.queue_open = true;
-        state.queue = Some(QueueValue {
+        state.queue = Some(Rc::new(QueueValue {
             entries: state
                 .songs
                 .iter()
@@ -275,7 +275,7 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
             repeat: RepeatMode::All,
             has_next: true,
             has_previous: false,
-        });
+        }));
         state.last = state.songs.first().cloned();
     }
     let mut hosts: [Host<Act>; shell::AREAS] = Default::default();
