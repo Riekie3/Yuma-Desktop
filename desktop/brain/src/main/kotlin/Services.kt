@@ -9,6 +9,7 @@ package app.yumadesktop.brain
 import app.yumadesktop.account.AccountStore
 import app.yumadesktop.account.BrowserRuntime
 import app.yumadesktop.account.SignInController
+import app.yumadesktop.brain.topics.SpotifyReader
 import app.yumadesktop.brain.topics.themeValue
 import app.yumadesktop.data.db.MusicDatabase
 import app.yumadesktop.download.DownloadEngine
@@ -146,6 +147,11 @@ internal class Hooks(
     val engine: (() -> PlayerEngine)? = null,
     val systemDark: () -> Boolean = ::windowsIsDark,
     val onlineApi: OnlineApi? = null,
+    val searchSource: SearchSource? = null,
+    val newsApi: NewsApi? = null,
+    val spotifySongs: SpotifyReader? = null,
+    /** Looks for a Spotify song on YouTube Music. */
+    val spotifySearch: (suspend (String) -> List<SongItem>)? = null,
 )
 
 /**
@@ -318,7 +324,7 @@ private fun brainModules(
     listOf(
         platformModule(paths),
         youTubeModule(),
-        searchModule(),
+        searchModule(hooks),
         playerModule(options, hooks, restoring),
         streamModule(),
         sponsorBlockModule(),
@@ -373,9 +379,9 @@ private fun youTubeModule() =
         } withOptions { onClose { it?.close() } }
     }
 
-private fun searchModule() =
+private fun searchModule(hooks: Hooks) =
     module {
-        single<SearchSource> { YouTubeSearchSource(get()) }
+        single<SearchSource> { hooks.searchSource ?: YouTubeSearchSource(get()) }
         single { SearchHistory(get()) }
         single { SearchController(get(), get()) }
     }
@@ -485,6 +491,7 @@ private fun onlineModule(hooks: Hooks) =
         single {
             val youTube = get<YouTubeSession>()
             SpotifyMatcher(get()) { query ->
+                hooks.spotifySearch?.let { return@SpotifyMatcher it(query) }
                 youTube.prepare()
                 YouTube
                     .search(query, SearchFilter.FILTER_SONG)
@@ -506,7 +513,11 @@ private fun onlineModule(hooks: Hooks) =
             )
         } withOptions { onClose { it?.close() } }
         // The announcements; nothing is asked until the sidebar or the page wants them.
-        single<NewsApi> { GitHubNewsApi(get<AppNetwork>().calls) }
+        single<NewsApi> { hooks.newsApi ?: GitHubNewsApi(get<AppNetwork>().calls) }
+        single<SpotifyReader> {
+            val spotify = get<SpotifySession>()
+            hooks.spotifySongs ?: SpotifyReader { id -> spotify.playlistTracks(id).getOrThrow() }
+        }
         single { NewsController(get(), get()) } withOptions { onClose { it?.close() } }
         single {
             val youTube = get<YouTubeSession>()

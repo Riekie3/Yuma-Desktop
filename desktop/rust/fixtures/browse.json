@@ -1,0 +1,259 @@
+{
+    "loading": false,
+    "failed": false,
+    "loadingMore": false,
+    "value": {
+        "rows": [
+            {
+                "title": {
+                    "type": "text",
+                    "text": "Chill playlists"
+                },
+                "label": null,
+                "picture": null,
+                "round": false,
+                "asSongs": false,
+                "items": [
+                    {
+                        "id": "c1",
+                        "kind": "playlist",
+                        "title": "Calm evening",
+                        "line": [
+                            {
+                                "type": "text",
+                                "text": "Someone"
+                            },
+                            {
+                                "type": "text",
+                                "text": "12 songs"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "open",
+                            "page": "online_playlist",
+                            "id": "c1"
+                        }
+                    },
+                    {
+                        "id": "c2",
+                        "kind": "playlist",
+                        "title": "Rain",
+                        "line": [
+                            {
+                                "type": "text",
+                                "text": "Someone"
+                            },
+                            {
+                                "type": "text",
+                                "text": "12 songs"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "open",
+                            "page": "online_playlist",
+                            "id": "c2"
+                        }
+                    }
+                ],
+                "more": null
+            },
+            {
+                "title": {
+                    "type": "text",
+                    "text": "Chill songs"
+                },
+                "label": null,
+                "picture": null,
+                "round": false,
+                "asSongs": true,
+                "items": [
+                    {
+                        "id": "c0",
+                        "kind": "song",
+                        "title": "Calm 1",
+                        "line": [
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "play",
+                            "track": {
+                                "id": "c0",
+                                "title": "Calm 1",
+                                "artists": "Artist",
+                                "thumbnailUrl": "",
+                                "durationSeconds": 200,
+                                "explicit": false,
+                                "artistList": [
+                                    {
+                                        "id": "UCArtist",
+                                        "name": "Artist"
+                                    }
+                                ],
+                                "albumId": null,
+                                "albumName": null,
+                                "isVideo": false
+                            }
+                        }
+                    },
+                    {
+                        "id": "c1",
+                        "kind": "song",
+                        "title": "Calm 2",
+                        "line": [
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "play",
+                            "track": {
+                                "id": "c1",
+                                "title": "Calm 2",
+                                "artists": "Artist",
+                                "thumbnailUrl": "",
+                                "durationSeconds": 200,
+                                "explicit": false,
+                                "artistList": [
+                                    {
+                                        "id": "UCArtist",
+                                        "name": "Artist"
+                                    }
+                                ],
+                                "albumId": null,
+                                "albumName": null,
+                                "isVideo": false
+                            }
+                        }
+                    },
+                    {
+                        "id": "c2",
+                        "kind": "song",
+                        "title": "Calm 3",
+                        "line": [
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "play",
+                            "track": {
+                                "id": "c2",
+                                "title": "Calm 3",
+                                "artists": "Artist",
+                                "thumbnailUrl": "",
+                                "durationSeconds": 200,
+                                "explicit": false,
+                                "artistList": [
+                                    {
+                                        "id": "UCArtist",
+                                        "name": "Artist"
+                                    }
+                                ],
+                                "albumId": null,
+                                "albumName": null,
+                                "isVideo": false
+                            }
+                        }
+                    },
+                    {
+                        "id": "c3",
+                        "kind": "song",
+                        "title": "Calm 4",
+                        "line": [
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "play",
+                            "track": {
+                                "id": "c3",
+                                "title": "Calm 4",
+                                "artists": "Artist",
+                                "thumbnailUrl": "",
+                                "durationSeconds": 200,
+                                "explicit": false,
+                                "artistList": [
+                                    {
+                                        "id": "UCArtist",
+                                        "name": "Artist"
+                                    }
+                                ],
+                                "albumId": null,
+                                "albumName": null,
+                                "isVideo": false
+                            }
+                        }
+                    },
+                    {
+                        "id": "c4",
+                        "kind": "song",
+                        "title": "Calm 5",
+                        "line": [
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "play",
+                            "track": {
+                                "id": "c4",
+                                "title": "Calm 5",
+                                "artists": "Artist",
+                                "thumbnailUrl": "",
+                                "durationSeconds": 200,
+                                "explicit": false,
+                                "artistList": [
+                                    {
+                                        "id": "UCArtist",
+                                        "name": "Artist"
+                                    }
+                                ],
+                                "albumId": null,
+                                "albumName": null,
+                                "isVideo": false
+                            }
+                        }
+                    }
+                ],
+                "more": null
+            }
+        ],
+        "hasMore": false
+    }
+}

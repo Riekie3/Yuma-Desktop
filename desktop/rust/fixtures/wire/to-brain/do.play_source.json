@@ -1,0 +1,6 @@
+{
+    "do": "play_source",
+    "source": "playlist:PLmadeup",
+    "index": -1,
+    "shuffle": true
+}

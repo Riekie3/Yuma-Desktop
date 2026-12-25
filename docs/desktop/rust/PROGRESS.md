@@ -6,6 +6,17 @@ Branch `rust-rebuild`. Plan: [PLAN-RUST-REBUILD.md](../PLAN-RUST-REBUILD.md). St
 
 **Next: sessions 3 (R1.4, R1.5) and 4 (R1.6 to R1.8), side by side. After them session 6.** Sessions 1, 2 and 5 are done and merged into `rust-rebuild` (2026-12-25); after the merge `check.ps1` was green (36 Rust tests, 422 Kotlin tests, bridge scenarios passed). The branch names in the notes below are history: everything is on `rust-rebuild`.
 
+### Handover from session 3
+
+R1.4 and R1.5 are on branch `rust-s3-online` (not pushed).
+
+- **Where things are:** `WirePlayer.kt` + `topics/Player.kt` (player, position, queue); `WirePages.kt` + `topics/Pages.kt` + `topics/Cards.kt` (the 13 page topics); Rust `messages_player.rs`, `messages_pages.rs`. Examples: `WirePlayerExamples.kt`, `WirePagesExamples.kt`.
+- **For the merge with session 4:** shared files got only added lines, except `Services.kt` (`Hooks` has more test doubles; the lyrics preloader starts only when online, so tests stay offline) and `Harness.kt` (same doubles). `Track` and `Card` are unchanged. The scenarios are Kotlin tests (`PlayerScenarioTest`, `PageScenarioTest`), not `scenarios.rs`.
+- **Not added here (session 4's):** like, dislike, download, library and speed dial commands. **Already here:** `page_save` (the save/subscribe button of album, artist and online playlist pages) and the ask `all_songs` (every song of a page, to queue or download).
+- **For the window:** the window's seek bar clock is `PositionValue::at`. Pages are named "album:ID", "artist:ID", "playlist:ID" and so on in `page_retry`, `page_more`, `page_save` and `all_songs`; buttons that play use `play_source`. `search.value.inputRevision` going up means the box takes `input` over. An `unwatch` keeps the page's data (the last 30 pages).
+- **Left to the window:** the search box of the News page; the "Edit" button of one's own playlist (R4.5).
+- `standin/Pages.kt` is copied from the old page files; `StandinPagesTest` says when to copy again.
+
 ### Handover from session 2
 
 R1.1 to R1.3 are on branch `rust-s2-bridge` (not pushed). **Sessions 3 and 4 can start from it**; merge or branch from it, because they need its `Wire.kt` and `messages.rs`. Session 1's notes below about `Brain.kt` are out of date.
@@ -62,7 +73,7 @@ Status: `todo`, `doing`, `done`, `blocked`, `needs-owner-check` (built and teste
 | 2 | R1.2 | ★ The bridge | done | 2026-12-25 | ★ re-read. Scenarios all ok: 8 threads × 125 in order, 2 MB, bad messages logged, `send` 99 of 100 under 6 µs while Java cleans up (99th percentile is what the check judges; single sends seen up to 1.1 ms, once), `Ünï 日本` install and data folder, stop ~50–160 ms. Wire test reads every example |
 | 2 | R1.3 | Settings, theme, notices | done | 2026-12-25 | `ThemeColorsTest`: 972 colour values (6 cover colours × dark, light, black × 54) equal the old app's, written once by a temporary test in `desktop/app` (then deleted). `SettingsDefaultsTest` holds the defaults table against the app's source. Scenarios: 10 settings and a password changed and read back after a restart; the password never sent. `check.ps1`: `ALL GREEN (Rust tests: 4, Kotlin tests: 422)`. Also `Track` and `Card` (for R1.4 and R1.5) with examples |
 | 3 | R1.4 | ★ Player and queue | done | 2026-12-25 | ★ re-read. `PlayerScenarioTest` (8, pretend player, no internet): play, pause, seek, speed, volume; next at the end; repeat all and one; shuffle there and back; move; remove the playing song; sleep at song end; never-ending play; liked, disliked, problem. The scenarios are a Kotlin test, not in `scenarios.rs`, because the pretend player is test code. Live, silent (`--example live_s3 -- player`): one real song after 2.6 s; window's clock at most 1 ms off in 12 s, 6 ms after a seek (limit 150); paused place did not move |
-| 3 | R1.5 | Home, search, online pages | todo | | |
+| 3 | R1.5 | Home, search, online pages | done | 2026-12-25 | `PageScenarioTest` (8, made-up answers, no internet): failing and retry, load more, blocking an artist while Home is watched, going back keeps the page, search, play and save from a page; it writes the 13 page fixtures in `rust/fixtures/`, which Rust reads in full. `StandinPagesTest` seen to fail on a changed word. Live (`--example live_s3 -- pages`): Home 2 rows after 2.2 s, one search (20 songs), one album (13 songs). `check.ps1`: `ALL GREEN (Rust tests: 37, Kotlin tests: 439)`. **Not tried live:** signed-in parts, Spotify playlist, artist, explore, charts, new releases, news |
 | 4 | R1.6 | Library, history, stats, downloads | todo | | |
 | 4 | R1.7 | Lyrics, accounts, services | todo | | |
 | 4 | R1.8 | Pictures | todo | | |

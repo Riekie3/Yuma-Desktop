@@ -4,11 +4,15 @@
  */
 package app.yumadesktop.brain
 
+import app.yumadesktop.brain.topics.SpotifyReader
+import app.yumadesktop.news.NewsApi
 import app.yumadesktop.online.OnlineApi
 import app.yumadesktop.player.FakeEngine
 import app.yumadesktop.player.FakeStreams
+import app.yumadesktop.search.SearchSource
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
+import re.muwmix.yuma.innertube.models.SongItem
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.LinkedBlockingQueue
@@ -19,6 +23,10 @@ internal class Harness(
     private val data: File,
     appData: String? = System.getenv("APPDATA"),
     onlineApi: OnlineApi? = null,
+    searchSource: SearchSource? = null,
+    newsApi: NewsApi? = null,
+    spotifySongs: SpotifyReader? = null,
+    spotifySearch: (suspend (String) -> List<SongItem>)? = null,
 ) : AutoCloseable {
     private val events = LinkedBlockingQueue<JsonObject>()
     val engines = CopyOnWriteArrayList<FakeEngine>()
@@ -38,6 +46,10 @@ internal class Harness(
                     engine = { FakeEngine().also { engines.add(it) } },
                     systemDark = { systemDark },
                     onlineApi = onlineApi,
+                    searchSource = searchSource,
+                    newsApi = newsApi,
+                    spotifySongs = spotifySongs,
+                    spotifySearch = spotifySearch,
                 ),
         )
 

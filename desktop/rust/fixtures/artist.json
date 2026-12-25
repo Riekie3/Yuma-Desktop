@@ -1,0 +1,291 @@
+{
+    "loading": false,
+    "failed": false,
+    "loadingMore": false,
+    "value": {
+        "title": "The Examples",
+        "picture": "",
+        "numbers": [
+            "1.2M subscribers"
+        ],
+        "description": "A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. A made-up band. ",
+        "subscribed": false,
+        "link": "https://music.youtube.com/channel/UCx",
+        "canPlay": true,
+        "canShuffle": true,
+        "hasRadio": true,
+        "busy": false,
+        "library": [],
+        "sections": [
+            {
+                "title": {
+                    "type": "text",
+                    "text": "Top songs"
+                },
+                "label": null,
+                "picture": null,
+                "round": false,
+                "asSongs": true,
+                "items": [
+                    {
+                        "id": "top0",
+                        "kind": "song",
+                        "title": "Hit 1",
+                        "line": [
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "play",
+                            "track": {
+                                "id": "top0",
+                                "title": "Hit 1",
+                                "artists": "Artist",
+                                "thumbnailUrl": "",
+                                "durationSeconds": 200,
+                                "explicit": false,
+                                "artistList": [
+                                    {
+                                        "id": "UCArtist",
+                                        "name": "Artist"
+                                    }
+                                ],
+                                "albumId": null,
+                                "albumName": null,
+                                "isVideo": false
+                            }
+                        }
+                    },
+                    {
+                        "id": "top1",
+                        "kind": "song",
+                        "title": "Hit 2",
+                        "line": [
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "play",
+                            "track": {
+                                "id": "top1",
+                                "title": "Hit 2",
+                                "artists": "Artist",
+                                "thumbnailUrl": "",
+                                "durationSeconds": 200,
+                                "explicit": false,
+                                "artistList": [
+                                    {
+                                        "id": "UCArtist",
+                                        "name": "Artist"
+                                    }
+                                ],
+                                "albumId": null,
+                                "albumName": null,
+                                "isVideo": false
+                            }
+                        }
+                    },
+                    {
+                        "id": "top2",
+                        "kind": "song",
+                        "title": "Hit 3",
+                        "line": [
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "play",
+                            "track": {
+                                "id": "top2",
+                                "title": "Hit 3",
+                                "artists": "Artist",
+                                "thumbnailUrl": "",
+                                "durationSeconds": 200,
+                                "explicit": false,
+                                "artistList": [
+                                    {
+                                        "id": "UCArtist",
+                                        "name": "Artist"
+                                    }
+                                ],
+                                "albumId": null,
+                                "albumName": null,
+                                "isVideo": false
+                            }
+                        }
+                    },
+                    {
+                        "id": "top3",
+                        "kind": "song",
+                        "title": "Hit 4",
+                        "line": [
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "play",
+                            "track": {
+                                "id": "top3",
+                                "title": "Hit 4",
+                                "artists": "Artist",
+                                "thumbnailUrl": "",
+                                "durationSeconds": 200,
+                                "explicit": false,
+                                "artistList": [
+                                    {
+                                        "id": "UCArtist",
+                                        "name": "Artist"
+                                    }
+                                ],
+                                "albumId": null,
+                                "albumName": null,
+                                "isVideo": false
+                            }
+                        }
+                    },
+                    {
+                        "id": "top4",
+                        "kind": "song",
+                        "title": "Hit 5",
+                        "line": [
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "play",
+                            "track": {
+                                "id": "top4",
+                                "title": "Hit 5",
+                                "artists": "Artist",
+                                "thumbnailUrl": "",
+                                "durationSeconds": 200,
+                                "explicit": false,
+                                "artistList": [
+                                    {
+                                        "id": "UCArtist",
+                                        "name": "Artist"
+                                    }
+                                ],
+                                "albumId": null,
+                                "albumName": null,
+                                "isVideo": false
+                            }
+                        }
+                    }
+                ],
+                "more": {
+                    "page": "artist_items",
+                    "id": "VLall-songs",
+                    "params": null,
+                    "title": "Top songs"
+                }
+            },
+            {
+                "title": {
+                    "type": "text",
+                    "text": "Albums"
+                },
+                "label": null,
+                "picture": null,
+                "round": false,
+                "asSongs": false,
+                "items": [
+                    {
+                        "id": "MPREone",
+                        "kind": "album",
+                        "title": "First Light",
+                        "line": [
+                            {
+                                "type": "word",
+                                "key": "sort_by_album",
+                                "args": []
+                            },
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            },
+                            {
+                                "type": "text",
+                                "text": "2024"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "open",
+                            "page": "album",
+                            "id": "MPREone"
+                        }
+                    },
+                    {
+                        "id": "MPREtwo",
+                        "kind": "album",
+                        "title": "Second Wind",
+                        "line": [
+                            {
+                                "type": "word",
+                                "key": "sort_by_album",
+                                "args": []
+                            },
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            },
+                            {
+                                "type": "text",
+                                "text": "2024"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "open",
+                            "page": "album",
+                            "id": "MPREtwo"
+                        }
+                    }
+                ],
+                "more": {
+                    "page": "artist_items",
+                    "id": "MPADall-albums",
+                    "params": "p",
+                    "title": "Albums"
+                }
+            }
+        ]
+    }
+}

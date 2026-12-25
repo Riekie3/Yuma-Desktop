@@ -4,7 +4,7 @@
 //! The live checks of R1.4 and R1.5 with the real Java and the real YouTube: silent, no window, a
 //! new temporary data folder, and as few requests as will do. Not part of `check.ps1`.
 //!
-//! After `gradlew :brain:stage`: `cargo run -p yd-bridge --example live_s3 -- player`
+//! After `gradlew :brain:stage`: `cargo run -p yd-bridge --example live_s3 -- player` (or `-- pages`)
 
 use std::collections::VecDeque;
 use std::path::Path;
@@ -95,7 +95,8 @@ fn main() {
 
     match part.as_str() {
         "player" => player(&mut session),
-        _ => println!("say which part: player"),
+        "pages" => pages(&mut session),
+        _ => println!("say which part: player or pages"),
     }
 
     check(session.bridge.stop(Duration::from_secs(3)), "stopped");
@@ -185,4 +186,43 @@ fn player(session: &mut Session) {
             last.position_ms - held
         ),
     );
+}
+
+/// Home, one search, one album.
+fn pages(session: &mut Session) {
+    let began = Instant::now();
+    session.bridge.send(&ToBrain::Watch(Watch::Page(PageWatch::Home { sub: 3 })));
+    let home = session.topic(3, |p: &PageValue<HomeValue>| !p.loading);
+    let rows = home.as_ref().and_then(|p| p.value.as_ref()).map_or(0, |v| v.sections.len());
+    check(
+        rows > 0 && home.as_ref().is_some_and(|p| !p.failed),
+        &format!("Home: {rows} rows after {} ms", began.elapsed().as_millis()),
+    );
+    session.bridge.send(&ToBrain::Unwatch(Unwatch { unwatch: 3 }));
+
+    session.bridge.send(&ToBrain::Watch(Watch::Page(PageWatch::Search { sub: 4 })));
+    session.send(Command::Page(PageCommand::SearchSubmit { text: Some("daft punk get lucky".to_string()) }));
+    let found = session.topic(4, |p: &PageValue<SearchValue>| {
+        !p.loading && p.value.as_ref().is_some_and(|v| v.show_results && !v.items.is_empty())
+    });
+    let items = found.and_then(|p| p.value).map_or_else(Vec::new, |v| v.items);
+    check(!items.is_empty(), &format!("one search: {} songs", items.len()));
+    let album = items.iter().find_map(|card| match &card.click {
+        Click::Play { track } => track.album_id.clone(),
+        _ => None,
+    });
+    let Some(id) = album else {
+        check(false, "a result names its album");
+        return;
+    };
+
+    session.bridge.send(&ToBrain::Watch(Watch::Page(PageWatch::Album { sub: 5, id })));
+    let opened = session.topic(5, |p: &PageValue<AlbumValue>| !p.loading);
+    match opened.and_then(|p| p.value) {
+        Some(album) => check(
+            !album.songs.is_empty(),
+            &format!("one album: {} songs, {} s", album.songs.len(), album.seconds),
+        ),
+        None => check(false, "the album opens"),
+    }
 }

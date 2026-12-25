@@ -1,0 +1,361 @@
+{
+    "loading": false,
+    "failed": false,
+    "loadingMore": false,
+    "value": {
+        "items": [
+            {
+                "id": "all0",
+                "kind": "song",
+                "title": "All 1",
+                "line": [
+                    {
+                        "type": "text",
+                        "text": "Artist"
+                    }
+                ],
+                "picture": "",
+                "explicit": false,
+                "liked": false,
+                "downloaded": false,
+                "click": {
+                    "type": "play",
+                    "track": {
+                        "id": "all0",
+                        "title": "All 1",
+                        "artists": "Artist",
+                        "thumbnailUrl": "",
+                        "durationSeconds": 200,
+                        "explicit": false,
+                        "artistList": [
+                            {
+                                "id": "UCArtist",
+                                "name": "Artist"
+                            }
+                        ],
+                        "albumId": null,
+                        "albumName": null,
+                        "isVideo": false
+                    }
+                }
+            },
+            {
+                "id": "all1",
+                "kind": "song",
+                "title": "All 2",
+                "line": [
+                    {
+                        "type": "text",
+                        "text": "Artist"
+                    }
+                ],
+                "picture": "",
+                "explicit": false,
+                "liked": false,
+                "downloaded": false,
+                "click": {
+                    "type": "play",
+                    "track": {
+                        "id": "all1",
+                        "title": "All 2",
+                        "artists": "Artist",
+                        "thumbnailUrl": "",
+                        "durationSeconds": 200,
+                        "explicit": false,
+                        "artistList": [
+                            {
+                                "id": "UCArtist",
+                                "name": "Artist"
+                            }
+                        ],
+                        "albumId": null,
+                        "albumName": null,
+                        "isVideo": false
+                    }
+                }
+            },
+            {
+                "id": "all2",
+                "kind": "song",
+                "title": "All 3",
+                "line": [
+                    {
+                        "type": "text",
+                        "text": "Artist"
+                    }
+                ],
+                "picture": "",
+                "explicit": false,
+                "liked": false,
+                "downloaded": false,
+                "click": {
+                    "type": "play",
+                    "track": {
+                        "id": "all2",
+                        "title": "All 3",
+                        "artists": "Artist",
+                        "thumbnailUrl": "",
+                        "durationSeconds": 200,
+                        "explicit": false,
+                        "artistList": [
+                            {
+                                "id": "UCArtist",
+                                "name": "Artist"
+                            }
+                        ],
+                        "albumId": null,
+                        "albumName": null,
+                        "isVideo": false
+                    }
+                }
+            },
+            {
+                "id": "all3",
+                "kind": "song",
+                "title": "All 4",
+                "line": [
+                    {
+                        "type": "text",
+                        "text": "Artist"
+                    }
+                ],
+                "picture": "",
+                "explicit": false,
+                "liked": false,
+                "downloaded": false,
+                "click": {
+                    "type": "play",
+                    "track": {
+                        "id": "all3",
+                        "title": "All 4",
+                        "artists": "Artist",
+                        "thumbnailUrl": "",
+                        "durationSeconds": 200,
+                        "explicit": false,
+                        "artistList": [
+                            {
+                                "id": "UCArtist",
+                                "name": "Artist"
+                            }
+                        ],
+                        "albumId": null,
+                        "albumName": null,
+                        "isVideo": false
+                    }
+                }
+            },
+            {
+                "id": "all4",
+                "kind": "song",
+                "title": "All 5",
+                "line": [
+                    {
+                        "type": "text",
+                        "text": "Artist"
+                    }
+                ],
+                "picture": "",
+                "explicit": false,
+                "liked": false,
+                "downloaded": false,
+                "click": {
+                    "type": "play",
+                    "track": {
+                        "id": "all4",
+                        "title": "All 5",
+                        "artists": "Artist",
+                        "thumbnailUrl": "",
+                        "durationSeconds": 200,
+                        "explicit": false,
+                        "artistList": [
+                            {
+                                "id": "UCArtist",
+                                "name": "Artist"
+                            }
+                        ],
+                        "albumId": null,
+                        "albumName": null,
+                        "isVideo": false
+                    }
+                }
+            },
+            {
+                "id": "all5",
+                "kind": "song",
+                "title": "All 6",
+                "line": [
+                    {
+                        "type": "text",
+                        "text": "Artist"
+                    }
+                ],
+                "picture": "",
+                "explicit": false,
+                "liked": false,
+                "downloaded": false,
+                "click": {
+                    "type": "play",
+                    "track": {
+                        "id": "all5",
+                        "title": "All 6",
+                        "artists": "Artist",
+                        "thumbnailUrl": "",
+                        "durationSeconds": 200,
+                        "explicit": false,
+                        "artistList": [
+                            {
+                                "id": "UCArtist",
+                                "name": "Artist"
+                            }
+                        ],
+                        "albumId": null,
+                        "albumName": null,
+                        "isVideo": false
+                    }
+                }
+            },
+            {
+                "id": "all6",
+                "kind": "song",
+                "title": "All 7",
+                "line": [
+                    {
+                        "type": "text",
+                        "text": "Artist"
+                    }
+                ],
+                "picture": "",
+                "explicit": false,
+                "liked": false,
+                "downloaded": false,
+                "click": {
+                    "type": "play",
+                    "track": {
+                        "id": "all6",
+                        "title": "All 7",
+                        "artists": "Artist",
+                        "thumbnailUrl": "",
+                        "durationSeconds": 200,
+                        "explicit": false,
+                        "artistList": [
+                            {
+                                "id": "UCArtist",
+                                "name": "Artist"
+                            }
+                        ],
+                        "albumId": null,
+                        "albumName": null,
+                        "isVideo": false
+                    }
+                }
+            },
+            {
+                "id": "all7",
+                "kind": "song",
+                "title": "All 8",
+                "line": [
+                    {
+                        "type": "text",
+                        "text": "Artist"
+                    }
+                ],
+                "picture": "",
+                "explicit": false,
+                "liked": false,
+                "downloaded": false,
+                "click": {
+                    "type": "play",
+                    "track": {
+                        "id": "all7",
+                        "title": "All 8",
+                        "artists": "Artist",
+                        "thumbnailUrl": "",
+                        "durationSeconds": 200,
+                        "explicit": false,
+                        "artistList": [
+                            {
+                                "id": "UCArtist",
+                                "name": "Artist"
+                            }
+                        ],
+                        "albumId": null,
+                        "albumName": null,
+                        "isVideo": false
+                    }
+                }
+            },
+            {
+                "id": "all8",
+                "kind": "song",
+                "title": "All 9",
+                "line": [
+                    {
+                        "type": "text",
+                        "text": "Artist"
+                    }
+                ],
+                "picture": "",
+                "explicit": false,
+                "liked": false,
+                "downloaded": false,
+                "click": {
+                    "type": "play",
+                    "track": {
+                        "id": "all8",
+                        "title": "All 9",
+                        "artists": "Artist",
+                        "thumbnailUrl": "",
+                        "durationSeconds": 200,
+                        "explicit": false,
+                        "artistList": [
+                            {
+                                "id": "UCArtist",
+                                "name": "Artist"
+                            }
+                        ],
+                        "albumId": null,
+                        "albumName": null,
+                        "isVideo": false
+                    }
+                }
+            },
+            {
+                "id": "all9",
+                "kind": "song",
+                "title": "All 10",
+                "line": [
+                    {
+                        "type": "text",
+                        "text": "Artist"
+                    }
+                ],
+                "picture": "",
+                "explicit": false,
+                "liked": false,
+                "downloaded": false,
+                "click": {
+                    "type": "play",
+                    "track": {
+                        "id": "all9",
+                        "title": "All 10",
+                        "artists": "Artist",
+                        "thumbnailUrl": "",
+                        "durationSeconds": 200,
+                        "explicit": false,
+                        "artistList": [
+                            {
+                                "id": "UCArtist",
+                                "name": "Artist"
+                            }
+                        ],
+                        "albumId": null,
+                        "albumName": null,
+                        "isVideo": false
+                    }
+                }
+            }
+        ],
+        "songs": true,
+        "hasMore": true
+    }
+}

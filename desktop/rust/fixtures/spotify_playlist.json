@@ -1,0 +1,26 @@
+{
+    "loading": false,
+    "failed": false,
+    "loadingMore": false,
+    "value": {
+        "songs": [
+            {
+                "id": "s1",
+                "title": "Invented Tune",
+                "artists": "The Examples",
+                "picture": null,
+                "explicit": false,
+                "durationMs": 200000
+            },
+            {
+                "id": "s2",
+                "title": "Second Invention",
+                "artists": "The Examples, A Friend",
+                "picture": null,
+                "explicit": true,
+                "durationMs": 180000
+            }
+        ],
+        "nothingFound": false
+    }
+}

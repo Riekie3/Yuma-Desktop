@@ -1,0 +1,197 @@
+{
+    "loading": false,
+    "failed": false,
+    "loadingMore": false,
+    "value": {
+        "title": "Long list",
+        "picture": "",
+        "about": [
+            "Someone",
+            "10 songs"
+        ],
+        "description": null,
+        "songs": [
+            {
+                "id": "p0",
+                "kind": "song",
+                "title": "Part one 0",
+                "line": [
+                    {
+                        "type": "text",
+                        "text": "Artist"
+                    }
+                ],
+                "picture": "",
+                "explicit": false,
+                "liked": false,
+                "downloaded": false,
+                "click": {
+                    "type": "play",
+                    "track": {
+                        "id": "p0",
+                        "title": "Part one 0",
+                        "artists": "Artist",
+                        "thumbnailUrl": "",
+                        "durationSeconds": 200,
+                        "explicit": false,
+                        "artistList": [
+                            {
+                                "id": "UCArtist",
+                                "name": "Artist"
+                            }
+                        ],
+                        "albumId": null,
+                        "albumName": null,
+                        "isVideo": false
+                    }
+                }
+            },
+            {
+                "id": "p1",
+                "kind": "song",
+                "title": "Part one 1",
+                "line": [
+                    {
+                        "type": "text",
+                        "text": "Artist"
+                    }
+                ],
+                "picture": "",
+                "explicit": false,
+                "liked": false,
+                "downloaded": false,
+                "click": {
+                    "type": "play",
+                    "track": {
+                        "id": "p1",
+                        "title": "Part one 1",
+                        "artists": "Artist",
+                        "thumbnailUrl": "",
+                        "durationSeconds": 200,
+                        "explicit": false,
+                        "artistList": [
+                            {
+                                "id": "UCArtist",
+                                "name": "Artist"
+                            }
+                        ],
+                        "albumId": null,
+                        "albumName": null,
+                        "isVideo": false
+                    }
+                }
+            },
+            {
+                "id": "p2",
+                "kind": "song",
+                "title": "Part one 2",
+                "line": [
+                    {
+                        "type": "text",
+                        "text": "Artist"
+                    }
+                ],
+                "picture": "",
+                "explicit": false,
+                "liked": false,
+                "downloaded": false,
+                "click": {
+                    "type": "play",
+                    "track": {
+                        "id": "p2",
+                        "title": "Part one 2",
+                        "artists": "Artist",
+                        "thumbnailUrl": "",
+                        "durationSeconds": 200,
+                        "explicit": false,
+                        "artistList": [
+                            {
+                                "id": "UCArtist",
+                                "name": "Artist"
+                            }
+                        ],
+                        "albumId": null,
+                        "albumName": null,
+                        "isVideo": false
+                    }
+                }
+            },
+            {
+                "id": "p3",
+                "kind": "song",
+                "title": "Part one 3",
+                "line": [
+                    {
+                        "type": "text",
+                        "text": "Artist"
+                    }
+                ],
+                "picture": "",
+                "explicit": false,
+                "liked": false,
+                "downloaded": false,
+                "click": {
+                    "type": "play",
+                    "track": {
+                        "id": "p3",
+                        "title": "Part one 3",
+                        "artists": "Artist",
+                        "thumbnailUrl": "",
+                        "durationSeconds": 200,
+                        "explicit": false,
+                        "artistList": [
+                            {
+                                "id": "UCArtist",
+                                "name": "Artist"
+                            }
+                        ],
+                        "albumId": null,
+                        "albumName": null,
+                        "isVideo": false
+                    }
+                }
+            },
+            {
+                "id": "p4",
+                "kind": "song",
+                "title": "Part one 4",
+                "line": [
+                    {
+                        "type": "text",
+                        "text": "Artist"
+                    }
+                ],
+                "picture": "",
+                "explicit": false,
+                "liked": false,
+                "downloaded": false,
+                "click": {
+                    "type": "play",
+                    "track": {
+                        "id": "p4",
+                        "title": "Part one 4",
+                        "artists": "Artist",
+                        "thumbnailUrl": "",
+                        "durationSeconds": 200,
+                        "explicit": false,
+                        "artistList": [
+                            {
+                                "id": "UCArtist",
+                                "name": "Artist"
+                            }
+                        ],
+                        "albumId": null,
+                        "albumName": null,
+                        "isVideo": false
+                    }
+                }
+            }
+        ],
+        "hasMore": true,
+        "editable": false,
+        "saved": false,
+        "hasRadio": false,
+        "busy": false,
+        "link": "https://music.youtube.com/playlist?list=PLother"
+    }
+}

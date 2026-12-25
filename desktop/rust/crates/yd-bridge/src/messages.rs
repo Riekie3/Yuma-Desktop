@@ -4,6 +4,7 @@
 //! The messages between the window and the brain (plan section 4.5). The other half is
 //! `desktop/brain/src/main/kotlin/Wire.kt`; `tests/wire.rs` keeps the two in step.
 
+pub use crate::messages_pages::*;
 pub use crate::messages_player::*;
 use serde::de::Error as _;
 use serde::{Deserialize, Serialize};
@@ -98,6 +99,8 @@ pub enum Command {
     },
     #[serde(untagged)]
     Player(PlayerCommand),
+    #[serde(untagged)]
+    Page(PageCommand),
 }
 
 /// `{"watch":"…","sub":7}`: tell me now and whenever this changes.
@@ -125,6 +128,8 @@ pub enum Watch {
     },
     #[serde(untagged)]
     Player(PlayerWatch),
+    #[serde(untagged)]
+    Page(PageWatch),
 }
 
 impl Watch {
@@ -136,6 +141,7 @@ impl Watch {
             | Self::Theme { sub }
             | Self::Notices { sub } => *sub,
             Self::Player(watch) => watch.sub(),
+            Self::Page(watch) => watch.sub(),
         }
     }
 }
@@ -150,14 +156,24 @@ pub struct Unwatch {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "ask", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Ask {
-    Echo { req: u32, text: String },
-    TestFail { req: u32 },
+    Echo {
+        req: u32,
+        text: String,
+    },
+    TestFail {
+        req: u32,
+    },
+    /// Every song of a page; the answer is a [`SongsValue`].
+    AllSongs {
+        req: u32,
+        page: String,
+    },
 }
 
 impl Ask {
     pub fn req(&self) -> u32 {
         match self {
-            Self::Echo { req, .. } | Self::TestFail { req } => *req,
+            Self::Echo { req, .. } | Self::TestFail { req } | Self::AllSongs { req, .. } => *req,
         }
     }
 }

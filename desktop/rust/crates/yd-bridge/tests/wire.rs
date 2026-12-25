@@ -77,6 +77,50 @@ const FILES: &[&str] = &[
     "to-brain/watch.queue.json",
     "to-brain/watch.settings.json",
     "to-brain/watch.theme.json",
+    "from-brain/answer.all_songs.json",
+    "from-brain/topic.home.json",
+    "from-brain/topic.search.json",
+    "from-brain/topic.album.json",
+    "from-brain/topic.artist.json",
+    "from-brain/topic.artist_items.json",
+    "from-brain/topic.online_playlist.json",
+    "from-brain/topic.spotify_playlist.json",
+    "from-brain/topic.explore.json",
+    "from-brain/topic.new_releases.json",
+    "from-brain/topic.charts.json",
+    "from-brain/topic.browse.json",
+    "from-brain/topic.news.json",
+    "from-brain/topic.news_article.json",
+    "to-brain/ask.all_songs.json",
+    "to-brain/do.home_refresh.json",
+    "to-brain/do.home_chip.json",
+    "to-brain/do.home_more.json",
+    "to-brain/do.search_input.json",
+    "to-brain/do.search_fill.json",
+    "to-brain/do.search_submit.json",
+    "to-brain/do.search_tab.json",
+    "to-brain/do.search_retry.json",
+    "to-brain/do.search_more.json",
+    "to-brain/do.search_forget.json",
+    "to-brain/do.search_forget_all.json",
+    "to-brain/do.page_retry.json",
+    "to-brain/do.page_more.json",
+    "to-brain/do.play_source.json",
+    "to-brain/do.page_save.json",
+    "to-brain/do.news_read.json",
+    "to-brain/watch.home.json",
+    "to-brain/watch.search.json",
+    "to-brain/watch.album.json",
+    "to-brain/watch.artist.json",
+    "to-brain/watch.artist_items.json",
+    "to-brain/watch.online_playlist.json",
+    "to-brain/watch.spotify_playlist.json",
+    "to-brain/watch.explore.json",
+    "to-brain/watch.new_releases.json",
+    "to-brain/watch.charts.json",
+    "to-brain/watch.browse.json",
+    "to-brain/watch.news.json",
+    "to-brain/watch.news_article.json",
 ];
 
 fn fixtures() -> PathBuf {
@@ -91,6 +135,26 @@ fn same<T: Serialize>(read: &T, written: &Value, name: &str) {
 fn typed<T: Serialize + DeserializeOwned>(value: &Value, name: &str) {
     let read: T = serde_json::from_value(value.clone()).unwrap_or_else(|e| panic!("{name}: {e}"));
     same(&read, value, name);
+}
+
+/// The value of the page topic watched by `watch` ("home.json" or "home").
+fn page_value(watch: &str, value: &Value, name: &str) {
+    match watch.trim_end_matches(".json") {
+        "home" => typed::<PageValue<HomeValue>>(value, name),
+        "search" => typed::<PageValue<SearchValue>>(value, name),
+        "album" => typed::<PageValue<AlbumValue>>(value, name),
+        "artist" => typed::<PageValue<ArtistValue>>(value, name),
+        "artist_items" => typed::<PageValue<ItemsValue>>(value, name),
+        "online_playlist" => typed::<PageValue<PlaylistValue>>(value, name),
+        "spotify_playlist" => typed::<PageValue<SpotifyValue>>(value, name),
+        "explore" => typed::<PageValue<ExploreValue>>(value, name),
+        "new_releases" => typed::<PageValue<ReleasesValue>>(value, name),
+        "charts" => typed::<PageValue<RowsValue>>(value, name),
+        "browse" => typed::<PageValue<RowsValue>>(value, name),
+        "news" => typed::<PageValue<NewsValue>>(value, name),
+        "news_article" => typed::<PageValue<ArticleValue>>(value, name),
+        _ => panic!("{name}: no value type for this topic"),
+    }
 }
 
 #[test]
@@ -128,8 +192,11 @@ fn every_message_has_a_type_and_every_type_a_message() {
                         "topic.player.json" => typed::<PlayerValue>(&topic.v, name),
                         "topic.position.json" => typed::<PositionValue>(&topic.v, name),
                         "topic.queue.json" => typed::<QueueValue>(&topic.v, name),
-                        _ => panic!("{name}: no value type for this topic"),
+                        _ => page_value(file.trim_start_matches("topic."), &topic.v, name),
                     },
+                    FromBrain::Answer(answer) if file == "answer.all_songs.json" => {
+                        typed::<SongsValue>(&answer.v, name)
+                    }
                     FromBrain::Answer(answer) => typed::<EchoValue>(&answer.v, name),
                     FromBrain::Need(need) => typed::<EchoValue>(&need.v, name),
                     _ => {}
@@ -139,6 +206,30 @@ fn every_message_has_a_type_and_every_type_a_message() {
             ("shared", _) => typed::<Card>(&value, name),
             _ => panic!("{name}: no type for this file"),
         }
+    }
+}
+
+/// The pages the Kotlin test made from made-up answers: what pages are built from without Java.
+#[test]
+fn the_page_fixtures_are_read_in_full() {
+    for watch in [
+        "home",
+        "search",
+        "album",
+        "artist",
+        "artist_items",
+        "online_playlist",
+        "spotify_playlist",
+        "explore",
+        "new_releases",
+        "charts",
+        "browse",
+        "news",
+        "news_article",
+    ] {
+        let name = format!("{watch}.json");
+        let bytes = std::fs::read(fixtures().join(&name)).expect("run the Kotlin tests first");
+        page_value(watch, &serde_json::from_slice(&bytes).unwrap(), &name);
     }
 }
 

@@ -1,0 +1,298 @@
+{
+    "loading": false,
+    "failed": false,
+    "loadingMore": false,
+    "value": {
+        "title": "Blue Hours",
+        "picture": "",
+        "artists": [
+            {
+                "id": "UCArtist",
+                "name": "Artist"
+            }
+        ],
+        "kind": "sort_by_album",
+        "year": 2024,
+        "songs": [
+            {
+                "id": "al0",
+                "kind": "song",
+                "title": "Track 1",
+                "line": [
+                    {
+                        "type": "text",
+                        "text": "Artist"
+                    }
+                ],
+                "picture": "",
+                "explicit": false,
+                "liked": false,
+                "downloaded": false,
+                "click": {
+                    "type": "play",
+                    "track": {
+                        "id": "al0",
+                        "title": "Track 1",
+                        "artists": "Artist",
+                        "thumbnailUrl": "",
+                        "durationSeconds": 200,
+                        "explicit": false,
+                        "artistList": [
+                            {
+                                "id": "UCArtist",
+                                "name": "Artist"
+                            }
+                        ],
+                        "albumId": "MPREx",
+                        "albumName": "Blue Hours",
+                        "isVideo": false
+                    }
+                }
+            },
+            {
+                "id": "al1",
+                "kind": "song",
+                "title": "Track 2",
+                "line": [
+                    {
+                        "type": "text",
+                        "text": "Artist"
+                    }
+                ],
+                "picture": "",
+                "explicit": false,
+                "liked": false,
+                "downloaded": false,
+                "click": {
+                    "type": "play",
+                    "track": {
+                        "id": "al1",
+                        "title": "Track 2",
+                        "artists": "Artist",
+                        "thumbnailUrl": "",
+                        "durationSeconds": 200,
+                        "explicit": false,
+                        "artistList": [
+                            {
+                                "id": "UCArtist",
+                                "name": "Artist"
+                            }
+                        ],
+                        "albumId": "MPREx",
+                        "albumName": "Blue Hours",
+                        "isVideo": false
+                    }
+                }
+            },
+            {
+                "id": "al2",
+                "kind": "song",
+                "title": "Track 3",
+                "line": [
+                    {
+                        "type": "text",
+                        "text": "Artist"
+                    }
+                ],
+                "picture": "",
+                "explicit": false,
+                "liked": false,
+                "downloaded": false,
+                "click": {
+                    "type": "play",
+                    "track": {
+                        "id": "al2",
+                        "title": "Track 3",
+                        "artists": "Artist",
+                        "thumbnailUrl": "",
+                        "durationSeconds": 200,
+                        "explicit": false,
+                        "artistList": [
+                            {
+                                "id": "UCArtist",
+                                "name": "Artist"
+                            }
+                        ],
+                        "albumId": "MPREx",
+                        "albumName": "Blue Hours",
+                        "isVideo": false
+                    }
+                }
+            },
+            {
+                "id": "al3",
+                "kind": "song",
+                "title": "Track 4",
+                "line": [
+                    {
+                        "type": "text",
+                        "text": "Artist"
+                    }
+                ],
+                "picture": "",
+                "explicit": false,
+                "liked": false,
+                "downloaded": false,
+                "click": {
+                    "type": "play",
+                    "track": {
+                        "id": "al3",
+                        "title": "Track 4",
+                        "artists": "Artist",
+                        "thumbnailUrl": "",
+                        "durationSeconds": 200,
+                        "explicit": false,
+                        "artistList": [
+                            {
+                                "id": "UCArtist",
+                                "name": "Artist"
+                            }
+                        ],
+                        "albumId": "MPREx",
+                        "albumName": "Blue Hours",
+                        "isVideo": false
+                    }
+                }
+            },
+            {
+                "id": "al4",
+                "kind": "song",
+                "title": "Track 5",
+                "line": [
+                    {
+                        "type": "text",
+                        "text": "Artist"
+                    }
+                ],
+                "picture": "",
+                "explicit": false,
+                "liked": false,
+                "downloaded": false,
+                "click": {
+                    "type": "play",
+                    "track": {
+                        "id": "al4",
+                        "title": "Track 5",
+                        "artists": "Artist",
+                        "thumbnailUrl": "",
+                        "durationSeconds": 200,
+                        "explicit": false,
+                        "artistList": [
+                            {
+                                "id": "UCArtist",
+                                "name": "Artist"
+                            }
+                        ],
+                        "albumId": "MPREx",
+                        "albumName": "Blue Hours",
+                        "isVideo": false
+                    }
+                }
+            },
+            {
+                "id": "al5",
+                "kind": "song",
+                "title": "Track 6",
+                "line": [
+                    {
+                        "type": "text",
+                        "text": "Artist"
+                    }
+                ],
+                "picture": "",
+                "explicit": false,
+                "liked": false,
+                "downloaded": false,
+                "click": {
+                    "type": "play",
+                    "track": {
+                        "id": "al5",
+                        "title": "Track 6",
+                        "artists": "Artist",
+                        "thumbnailUrl": "",
+                        "durationSeconds": 200,
+                        "explicit": false,
+                        "artistList": [
+                            {
+                                "id": "UCArtist",
+                                "name": "Artist"
+                            }
+                        ],
+                        "albumId": "MPREx",
+                        "albumName": "Blue Hours",
+                        "isVideo": false
+                    }
+                }
+            },
+            {
+                "id": "rude",
+                "kind": "song",
+                "title": "Rude track",
+                "line": [
+                    {
+                        "type": "text",
+                        "text": "Artist"
+                    }
+                ],
+                "picture": "",
+                "explicit": true,
+                "liked": false,
+                "downloaded": false,
+                "click": {
+                    "type": "play",
+                    "track": {
+                        "id": "rude",
+                        "title": "Rude track",
+                        "artists": "Artist",
+                        "thumbnailUrl": "",
+                        "durationSeconds": 200,
+                        "explicit": true,
+                        "artistList": [
+                            {
+                                "id": "UCArtist",
+                                "name": "Artist"
+                            }
+                        ],
+                        "albumId": "MPREx",
+                        "albumName": "Blue Hours",
+                        "isVideo": false
+                    }
+                }
+            }
+        ],
+        "seconds": 1400,
+        "otherVersions": [
+            {
+                "id": "MPREv2",
+                "kind": "album",
+                "title": "Blue Hours (Deluxe)",
+                "line": [
+                    {
+                        "type": "word",
+                        "key": "sort_by_album",
+                        "args": []
+                    },
+                    {
+                        "type": "text",
+                        "text": "Artist"
+                    },
+                    {
+                        "type": "text",
+                        "text": "2024"
+                    }
+                ],
+                "picture": "",
+                "explicit": false,
+                "liked": false,
+                "downloaded": false,
+                "click": {
+                    "type": "open",
+                    "page": "album",
+                    "id": "MPREv2"
+                }
+            }
+        ],
+        "saved": false,
+        "link": "https://music.youtube.com/playlist?list=OLx"
+    }
+}

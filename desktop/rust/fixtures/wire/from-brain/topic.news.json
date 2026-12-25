@@ -1,0 +1,22 @@
+{
+    "sub": 31,
+    "v": {
+        "loading": false,
+        "failed": false,
+        "loadingMore": true,
+        "value": {
+            "items": [
+                {
+                    "id": "one",
+                    "title": "News",
+                    "description": "Made up.",
+                    "pictures": [],
+                    "important": true,
+                    "author": "Someone",
+                    "timestamp": 1790000000
+                }
+            ],
+            "unread": true
+        }
+    }
+}
