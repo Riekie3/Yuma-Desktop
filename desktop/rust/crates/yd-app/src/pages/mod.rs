@@ -8,13 +8,14 @@
 #[cfg(test)]
 mod tests;
 
+pub mod home;
 pub mod items;
 pub mod menus;
 
 use std::collections::{HashMap, HashSet};
 
 use yd_bridge::library::{MarkState, SongMarksValue};
-use yd_bridge::messages::{Card, CardPage, Click, LinePart, Track, TrackArtist};
+use yd_bridge::messages::{Card, CardPage, Click, LinePart, Target, Track, TrackArtist};
 
 use crate::shell::Page;
 use crate::texts::{Text, Texts};
@@ -181,6 +182,22 @@ pub fn card_open_page(card: &Card) -> Option<Page> {
         CardPage::LibraryArtist => Page::LibraryArtist { id: id.clone(), title },
         CardPage::Playlist => Page::Playlist { id: id.clone(), title },
     })
+}
+
+/// Page opened by a [`Target`] from a shelf "See all" or mood tile.
+pub fn target_page(target: &Target) -> Page {
+    let id = target.id.clone();
+    let title = target.title.clone();
+    match target.page.as_str() {
+        "album" => Page::Album { id, title },
+        "artist" => Page::Artist { id, title },
+        "artist_items" => Page::ArtistItems { id, params: target.params.clone(), title },
+        "online_playlist" => Page::OnlinePlaylist { id, title },
+        "spotify_playlist" => Page::SpotifyPlaylist { id, title },
+        "new_releases" => Page::NewReleases,
+        "charts" => Page::Charts,
+        _ => Page::Browse { id, params: target.params.clone(), title },
+    }
 }
 
 /// Collects all playable tracks from a slice of cards and returns `(tracks, index_of_card_id)`.

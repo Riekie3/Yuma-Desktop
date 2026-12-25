@@ -10,7 +10,7 @@ use std::rc::Rc;
 use std::time::Instant;
 
 use yd_bridge::messages::{
-    Card, NoticeValue, PageValue, PlayerValue, QueueValue, RepeatMode, SearchValue, Track,
+    Card, HomeValue, NoticeValue, PageValue, PlayerValue, QueueValue, RepeatMode, SearchValue, Track,
 };
 use yd_ui::area::{Area, BuildCx, Host};
 use yd_ui::canvas::Canvas;
@@ -26,9 +26,9 @@ use yd_ui::textbox::EditCommand;
 use yd_ui::theme::{Color, Colors, TextStyle, text};
 
 use crate::pages::MarksStore;
+use crate::pages::home::{QuickPicksMode, RollState, build_home};
 use crate::pages::items::{
-    RESULT_ROW_HEIGHT, TRACK_ROW_HEIGHT, TrackRowOptions, dislike_button, empty_list, like_button,
-    result_row, track_row,
+    RESULT_ROW_HEIGHT, TRACK_ROW_HEIGHT, TrackRowOptions, dislike_button, like_button, result_row, track_row,
 };
 use crate::pages::menus::{AllSongsOp, DialogState, MenuTarget, dialog_overlay};
 use crate::texts::{Text, Texts};
@@ -70,7 +70,12 @@ pub enum Page {
     Settings,
     Album { id: String, title: String },
     Artist { id: String, title: String },
+    ArtistItems { id: String, params: Option<String>, title: String },
     OnlinePlaylist { id: String, title: String },
+    SpotifyPlaylist { id: String, title: String },
+    NewReleases,
+    Charts,
+    Browse { id: String, params: Option<String>, title: String },
     Playlist { id: String, title: String },
     LibraryAlbum { id: String, title: String },
     LibraryArtist { id: String, title: String },
@@ -87,10 +92,15 @@ impl Page {
             Self::History => Text::History,
             Self::Stats => Text::Stats,
             Self::Settings => Text::Settings,
+            Self::NewReleases => Text::NewReleases,
+            Self::Charts => Text::Charts,
             Self::DownloadedSongs => Text::DownloadedSongs,
             Self::Album { title, .. }
             | Self::Artist { title, .. }
+            | Self::ArtistItems { title, .. }
             | Self::OnlinePlaylist { title, .. }
+            | Self::SpotifyPlaylist { title, .. }
+            | Self::Browse { title, .. }
             | Self::Playlist { title, .. }
             | Self::LibraryAlbum { title, .. }
             | Self::LibraryArtist { title, .. } => return title.clone(),
@@ -157,6 +167,9 @@ pub enum Act {
         fraction: f32,
     },
     PageRetry(String),
+    HomeChip(String),
+    HomeRefresh,
+    QuickPicksRoll,
     QueueSelect(i64),
     Notice(u32),
     DismissMenu(PopupId),
@@ -181,6 +194,14 @@ pub struct State {
     pub marks: MarksStore,
     /// Editable playlists for the "Add to playlist" dialog.
     pub editable_playlists: Vec<Card>,
+    /// Pinned speed dial items shown on Home.
+    pub speed_dial: Vec<Card>,
+    /// Home feed state (`PageWatch::Home`).
+    pub home: Option<PageValue<HomeValue>>,
+    /// How Quick Picks is shown on Home (`HERO`, `CARD`, `LIST`).
+    pub quick_picks_mode: QuickPicksMode,
+    /// State of the Carousel "Roll" animation.
+    pub roll: RollState,
     /// Active search page state.
     pub search: Option<PageValue<SearchValue>>,
     pub player: Option<PlayerValue>,
@@ -210,6 +231,10 @@ impl State {
             pinned: HashSet::new(),
             marks: MarksStore::default(),
             editable_playlists: Vec::new(),
+            speed_dial: Vec::new(),
+            home: None,
+            quick_picks_mode: QuickPicksMode::Hero,
+            roll: RollState::Idle,
             search: None,
             player: None,
             queue: None,
@@ -455,9 +480,10 @@ pub struct PageArea<'a>(pub &'a State);
 impl Area for PageArea<'_> {
     type Action = Act;
 
-    fn build(&self, _cx: &BuildCx) -> N {
+    fn build(&self, cx: &BuildCx) -> N {
         let state = self.0;
         let colors = &state.colors;
+        let page_width = rects(cx.window, state.queue_open, cx.right_to_left)[PAGE].width;
         let mut header = Vec::new();
         if state.deep > 0 {
             let name = state.texts.get(Text::BackButtonDesc);
@@ -525,7 +551,7 @@ impl Area for PageArea<'_> {
                     .padding_xy(12.0, 0.0)
                     .fill_width()
             }
-            Page::Home => empty_list(IconId::MusicNote, state.texts.get(Text::DesktopHomeEmpty), colors),
+            Page::Home => build_home(state, page_width),
             _ => Node::stack(vec![]).fill_width(),
         };
         let all = vec![header, content.height(Length::Fill(1.0))];

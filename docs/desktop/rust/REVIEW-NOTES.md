@@ -60,7 +60,7 @@ Started at commit `38a52182`.
 - Existing tests changed: none.
 
 
-### R4.1 Song row, cards, shelves, menus, headers and action buttons
+### R4.1 Song row, cards, shelves, menus, headers and action buttons (commit 5cb10ae7)
 - Done when:
   - Pictures compared and noted: ran `compare.ps1 -Only dislike` and opened `shots/dislike.png`, plus rendered and opened `shots/new/search-songs.png` and `shots/new/items-showcase.png`. In `dislike.png`: sidebar, Home header, centered empty-state note + `desktop_home_empty` text, bottom "Track disliked / Undo" pill notice, and player bar with Paper Boats + Like + Dislike buttons match closely; remaining diffs are Queue panel (R5.3: only shows from `current_index`, no drag handles/close X/durations yet) and PlayerBar right extras (R5.1). In `search-songs.png` and `items-showcase.png`: verified liked heart, downloaded icon, 45% running download ring, `[E]` explicit badge, reserved hover-like spacing, album/artist/song placeholder icons, circular artist cover, 2-column song shelf, Filled/Outlined header buttons, CopyLink button, and Yuma Stress `PageFailed`.
   - Action tests pass: added 7 tests in `yd-app/src/pages/tests.rs` covering `MarksStore` reset + incremental diffs, `format_duration` & `format_line`, `MPRE`/`LA` link routing, song right-click menu labels & marks, collection menu `AllSongs` actions & `download_all_buttons`, `TrackRow`/`ResultRow`/`ItemCard`/hover-like/`AddToPlaylist` dialog, and `Interaction::scroll_by` moving a horizontal shelf.
@@ -80,3 +80,23 @@ Started at commit `38a52182`.
   - `search-songs` is not in `tools/shots.csv` or `shots/old/`, so it was inspected directly as `shots/new/search-songs.png` rather than side-by-side against a Compose PNG.
   - Real mouse right-click and clipboard paste on the owner's screen.
 - Existing tests changed: `desktop/rust/tools/names.ps1` updated `$expectedShell` from `'Like'` to `'Remove like', 'Dislike'` because `topic.player.json` has `liked: true` and `like_button` now reports the proper accessible name `Text::ActionRemoveLike` (matching `SongControls.kt`) alongside the new `DislikeButton`.
+
+
+### R4.2 Home: chips, quick picks (list, cards, carousel), shelves, similar
+- Done when:
+  - Pictures compared and noted: ran `compare.ps1 -Only home-fake,quick-picks-list,quick-picks-cards,quick-picks-carousel` and opened all 4 side-by-side PNGs. All four match the old Compose screenshots closely in layout, spacing, typography, 280/190 dp rounded-20 dp Quick Pick cards with dark gradient scrim, Roll tonal button / Play all text button, 2-column 4-row Quick Picks list with 3:20 durations, Keep Listening, Your YouTube Playlists, and `Similar to` circular artist header + card shelf. Noted differences: `fixtures/home.json` names differ slightly from the old Compose test fixture; vertical scrollbar thumb is visible on the right; shelf `<-` arrow does not dim to 40% at scroll offset 0 yet; idle player-bar play button and R5.1 extra buttons remain for Phase 5.
+  - Action tests pass: added `home_builds_all_modes_chips_shelves_and_actions` in `yd-app/src/pages/tests.rs` verifying `Hero`/`Card`/`List` modes, `HomeChip`, `HomeRefresh`, `QuickPicksRoll`, `RollState` progression/landing, chip-filtered hiding of personal shelves, and failed state with Retry + Downloaded shortcut.
+  - Scrolling measured with real covers: added `home_first_scroll_with_real_covers` mapping `fixtures/covers/c01.png`..`c20.png` onto Home's cards and scrolling 20 frames across Home in Direct2D WARP: verified `covers_ahead` prefetches next-screen covers before scrolling, median frame time 2.66 ms, max 73.72 ms (frame 0 initial bitmap upload).
+  - Real program with `--steps` (hidden desktop): ran `YumaRust.exe --fixtures ... --steps "wait:1;press:Relax;press:Roll;state;close"` -> `wait=0`, 3 frames, clean exit.
+  - Full `check.ps1`: `ALL GREEN (Rust tests: 249, Kotlin tests: 450)`.
+- Decisions:
+  - Added `yd_ui::paint::covers_ahead` so next-screen cover prefetching looks past the bottom of vertical scroll views without lifting horizontal scroll clipping (caught by our own scroll test: `covers_on_screen` clipped strictly to `placed.rect` and saw 0 next-screen covers!). In `App::draw`, when `!moving`, up to 4 next-screen covers are appended after visible wants.
+  - Switched `SongShelf` rows to wrap `track_row` in a 60 dp centered box (`HomeScreen.kt::ShelfSong`) so `quick-picks-list` displays durations and live marks identically to Compose.
+  - Computed shelf `show_scroll` from item count * card width vs viewport width so short shelves (e.g. 1-item Keep Listening) omit unused `<- ->` buttons.
+- Unsure:
+  - `yd-app/src/pages/items.rs` (`shelf_header_row`): both `<-` and `->` scroll buttons stay enabled because scroll state lives in `Host` while `Area::build` runs from `State`; dimming the `<-` button at offset 0 would require reading `Host` scroll state or passing a small map of shelf offsets.
+  - `yd-app/src/app.rs` (`App::scroll_quick_picks_to`): uses a fixed 292 dp card stride (`HERO_COVER + 12`); verify centering on narrow windows when Roll lands on a middle card.
+- Not done or not tested:
+  - Live Home infinite scroll against real YouTube Music continuations (tested with fixture + scroll-threshold logic).
+  - Live visual feel of the 90 ms 14-step Roll animation on screen.
+- Existing tests changed: `yd-app/src/shot.rs::a_page_that_cannot_be_drawn_yet_writes_nothing` changed its sample unimplemented page name from `"home-fake"` (now implemented) to `"year-top"`.

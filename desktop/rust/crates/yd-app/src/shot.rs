@@ -9,7 +9,8 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use yd_bridge::messages::{
-    NoticeValue, PageValue, PlayerValue, QueueEntry, QueueValue, RepeatMode, SearchValue, SleepValue, Track,
+    HomeValue, NoticeValue, PageValue, PlayerValue, QueueEntry, QueueValue, RepeatMode, SearchValue,
+    SleepValue, Track,
 };
 use yd_ui::area::{BuildCx, Host};
 use yd_ui::geometry::{Rect, Size};
@@ -106,7 +107,16 @@ pub fn take(options: &Options, page: &str, file: &Path) -> Result<(), String> {
     }
     if matches!(
         page,
-        "shell-900" | "shell-1400" | "player-bar-900" | "shell-list" | "dislike" | "search-songs"
+        "shell-900"
+            | "shell-1400"
+            | "player-bar-900"
+            | "shell-list"
+            | "dislike"
+            | "search-songs"
+            | "home-fake"
+            | "quick-picks-list"
+            | "quick-picks-cards"
+            | "quick-picks-carousel"
     ) {
         return take_shell(options, page, file);
     }
@@ -478,7 +488,18 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
         animations: false,
     };
     let mut state = State::new(texts, cx.colors);
-    if page == "dislike" {
+    if matches!(page, "home-fake" | "quick-picks-list" | "quick-picks-cards" | "quick-picks-carousel") {
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+        let bytes = std::fs::read(fixtures.join("home.json")).map_err(|e| e.to_string())?;
+        let home: PageValue<HomeValue> = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+        state.page = Page::Home;
+        state.home = Some(home);
+        state.quick_picks_mode = match page {
+            "quick-picks-list" => crate::pages::home::QuickPicksMode::List,
+            "quick-picks-cards" => crate::pages::home::QuickPicksMode::Card,
+            _ => crate::pages::home::QuickPicksMode::Hero,
+        };
+    } else if page == "dislike" {
         let track = |id: &str, title: &str, artist: &str| Track {
             id: id.into(),
             title: title.into(),
@@ -668,7 +689,7 @@ mod tests {
     fn a_page_that_cannot_be_drawn_yet_writes_nothing() {
         let file = std::env::temp_dir().join("yd-no-such-page.png");
         let _ = std::fs::remove_file(&file);
-        take(&read("").expect("options"), "home-fake", &file).expect("no error");
+        take(&read("").expect("options"), "year-top", &file).expect("no error");
         assert!(!file.exists());
     }
 }

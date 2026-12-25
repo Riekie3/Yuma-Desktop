@@ -473,19 +473,55 @@ pub fn glass_on_screen<A>(node: &Node<A>, placed: &Placed, into: &mut HashSet<la
 
 /// The pictures of the covers that can be seen in `clip`, for [`Pictures::on_screen`].
 pub fn covers_on_screen<A>(node: &Node<A>, placed: &Placed, clip: Rect, scale: f32, into: &mut Vec<Want>) {
-    if node.paint.opacity <= 0.0 || !meets(placed.bounds, clip) {
+    covers_in(node, placed, clip, 0.0, scale, into);
+}
+
+/// Like [`covers_on_screen`], but looks `margin_y` DIP past the bottom of vertical scroll views
+/// so the next screen's covers can be prefetched while idle (step R4.2).
+pub fn covers_ahead<A>(
+    node: &Node<A>,
+    placed: &Placed,
+    clip: Rect,
+    margin_y: f32,
+    scale: f32,
+    into: &mut Vec<Want>,
+) {
+    covers_in(node, placed, clip, margin_y.max(0.0), scale, into);
+}
+
+fn covers_in<A>(
+    node: &Node<A>,
+    placed: &Placed,
+    clip: Rect,
+    margin_y: f32,
+    scale: f32,
+    into: &mut Vec<Want>,
+) {
+    let check_clip =
+        if margin_y > 0.0 { Rect::new(clip.x, clip.y, clip.width, clip.height + margin_y) } else { clip };
+    if node.paint.opacity <= 0.0 || !meets(placed.bounds, check_clip) {
         return;
     }
     if let Kind::Cover(spec) = &node.kind
-        && meets(placed.rect, clip)
+        && meets(placed.rect, check_clip)
         && let Some(want) = want(spec, inside(placed.rect, node.style.padding, false), scale)
         && !into.contains(&want)
     {
         into.push(want);
     }
-    let clip = if node.paint.clip || placed.scroll.is_some() { shared(clip, placed.rect) } else { clip };
+    let vertical_scroll = placed.scroll.is_some_and(|s| !s.horizontal);
+    let child_clip = if vertical_scroll && margin_y > 0.0 {
+        let extended =
+            Rect::new(placed.rect.x, placed.rect.y, placed.rect.width, placed.rect.height + margin_y);
+        shared(check_clip, extended)
+    } else if node.paint.clip || placed.scroll.is_some() {
+        shared(check_clip, placed.rect)
+    } else {
+        clip
+    };
+    let next_margin = if vertical_scroll { 0.0 } else { margin_y };
     for (child, placed) in node.children.iter().zip(&placed.children) {
-        covers_on_screen(child, placed, clip, scale, into);
+        covers_in(child, placed, child_clip, next_margin, scale, into);
     }
 }
 

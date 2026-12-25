@@ -297,3 +297,180 @@ fn shelf_scroll_button_moves_horizontal_scroll_offset() {
     let id = host.find(Key::from("shelf:test".to_owned())).expect("shelf id");
     assert!(host.state(id).scroll > 0.0);
 }
+
+fn find_action(node: &Node<Act>, wanted: &Act) -> bool {
+    if node.on.click.as_ref() == Some(wanted) {
+        return true;
+    }
+    node.children.iter().any(|child| find_action(child, wanted))
+}
+
+#[test]
+fn home_builds_all_modes_chips_shelves_and_actions() {
+    use crate::pages::home::{QuickPicksMode, RollState, build_home};
+    use yd_bridge::messages::{HomeValue, PageValue};
+
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/home.json");
+    let bytes = std::fs::read(path).expect("home.json");
+    let home: PageValue<HomeValue> = serde_json::from_slice(&bytes).expect("parse home.json");
+
+    let mut state = State::new(Texts::of("en"), Colors::DARK);
+    state.home = Some(home.clone());
+
+    for mode in [QuickPicksMode::Hero, QuickPicksMode::Card, QuickPicksMode::List] {
+        state.quick_picks_mode = mode;
+        let tree = build_home(&state, 950.0);
+        assert!(find_action(&tree, &Act::HomeRefresh));
+        assert!(find_action(&tree, &Act::HomeChip("Relax".into())));
+        if mode == QuickPicksMode::Hero {
+            assert!(find_action(&tree, &Act::QuickPicksRoll));
+        }
+    }
+
+    // Roll state highlights and lands properly.
+    assert_eq!(RollState::Idle.lit_index(6), None);
+    assert_eq!(RollState::Rolling { step: 3, start: 4, winner: 2 }.lit_index(6), Some(1));
+    assert_eq!(RollState::Landed { winner: 2 }.lit_index(6), Some(2));
+
+    // When a chip is selected, personal shelves are hidden and only sections remain.
+    let mut filtered = home.clone();
+    filtered.value.as_mut().unwrap().chips[0].selected = true;
+    state.home = Some(filtered);
+    state.quick_picks_mode = QuickPicksMode::Hero;
+    let filtered_tree = build_home(&state, 950.0);
+    assert!(!find_action(&filtered_tree, &Act::QuickPicksRoll));
+
+    // Failed state offers Retry and, when songs are downloaded, Downloaded shortcut.
+    state.marks.downloaded.insert("h1".into());
+    state.home = Some(PageValue { loading: false, failed: true, loading_more: false, value: None });
+    let failed_tree = build_home(&state, 950.0);
+    assert!(find_action(&failed_tree, &Act::HomeRefresh));
+    assert!(find_action(&failed_tree, &Act::Go(Page::DownloadedSongs)));
+}
+
+#[test]
+fn home_first_scroll_with_real_covers() {
+    use std::path::Path;
+    use std::time::Duration;
+    use yd_bridge::messages::{HomeValue, PageValue};
+    use yd_ui::gpu::draw_picture;
+    use yd_ui::paint::{Live, covers_ahead, covers_on_screen, paint_live};
+    use yd_ui::pictures::{Out, Pictures};
+    use yd_ui::text::Measurer;
+    use yd_ui::toolkit::Toolkit;
+
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+    let bytes = std::fs::read(fixtures.join("home.json")).expect("home.json");
+    let mut home: PageValue<HomeValue> = serde_json::from_slice(&bytes).expect("parse home.json");
+    // Assign real local fixture cover URLs (c01..c20) to every card on Home.
+    let mut idx = 0usize;
+    let mut next_url = || {
+        idx = (idx % 20) + 1;
+        format!("cover:c{idx:02}")
+    };
+    if let Some(val) = &mut home.value {
+        for card in val
+            .quick_picks
+            .iter_mut()
+            .chain(val.keep_listening.iter_mut())
+            .chain(val.account_playlists.iter_mut())
+        {
+            let url = next_url();
+            card.picture = Some(url.clone());
+            if let Click::Play { track } = &mut card.click {
+                track.thumbnail_url = Some(url);
+            }
+        }
+        for row in val.similar.iter_mut().chain(val.sections.iter_mut()) {
+            row.picture = Some(next_url());
+            for card in &mut row.items {
+                let url = next_url();
+                card.picture = Some(url.clone());
+                if let Click::Play { track } = &mut card.click {
+                    track.thumbnail_url = Some(url);
+                }
+            }
+        }
+    }
+
+    let toolkit = Toolkit::new().expect("toolkit");
+    let cx = BuildCx {
+        window: Size { width: 1200.0, height: 900.0 },
+        scale: 1.0,
+        colors: Colors::DARK,
+        right_to_left: false,
+        software: true,
+        animations: false,
+    };
+    let mut state = State::new(Texts::of("en"), cx.colors);
+    state.page = Page::Home;
+    state.home = Some(home);
+
+    let mut hosts: [Host<Act>; crate::shell::AREAS] = Default::default();
+    let mut text = Measurer { toolkit: &toolkit, right_to_left: false };
+    crate::shell::update(&mut hosts, &state, &cx, &mut text);
+    let list_id = hosts[crate::shell::PAGE].find(crate::shell::list_key(&Page::Home)).expect("home scroll");
+
+    let mut pictures = Pictures::new(|| {});
+    let answer = |pictures: &mut Pictures| {
+        for out in pictures.take_out() {
+            if let Out::Ask { req, url, .. } = out {
+                let path = url
+                    .strip_prefix("cover:")
+                    .map(|name| fixtures.join("covers").join(format!("{name}.png")));
+                pictures.answered(req, path.as_deref().and_then(Path::to_str));
+            }
+        }
+        pictures.wait(Duration::from_secs(5));
+        pictures.collect();
+    };
+
+    // Prefetch visible + next screen before scrolling (R4.2 trap).
+    let page_rect = crate::shell::rects(cx.window, false, false)[crate::shell::PAGE];
+    let mut visible_wants = Vec::new();
+    let mut wants = Vec::new();
+    if let (Some(tree), Some(placed)) = (hosts[crate::shell::PAGE].tree(), hosts[crate::shell::PAGE].placed())
+    {
+        covers_on_screen(tree, placed, page_rect, 1.0, &mut visible_wants);
+        covers_ahead(tree, placed, page_rect, page_rect.height, 1.0, &mut wants);
+    }
+    assert!(
+        wants.len() > visible_wants.len(),
+        "expected next-screen covers to be prefetched (visible={}, ahead={})",
+        visible_wants.len(),
+        wants.len()
+    );
+    pictures.on_screen(&wants);
+    answer(&mut pictures);
+
+    let mut frame_ms = Vec::new();
+    let _ = draw_picture(&toolkit, cx.window.width, cx.window.height, 1.0, true, |canvas| {
+        for step in 0..20 {
+            let offset = step as f32 * 60.0;
+            hosts[crate::shell::PAGE].scroll_to(list_id, offset);
+            crate::shell::update(&mut hosts, &state, &cx, &mut text);
+            let mut now_wants = Vec::new();
+            if let (Some(tree), Some(placed)) =
+                (hosts[crate::shell::PAGE].tree(), hosts[crate::shell::PAGE].placed())
+            {
+                covers_on_screen(tree, placed, page_rect, 1.0, &mut now_wants);
+            }
+            pictures.on_screen(&now_wants);
+            answer(&mut pictures);
+            let t0 = Instant::now();
+            canvas.clear(cx.colors.surface);
+            if let (Some(tree), Some(placed)) =
+                (hosts[crate::shell::PAGE].tree(), hosts[crate::shell::PAGE].placed())
+            {
+                let mut live = Live { animations: false, pictures: Some(&mut pictures), ..Live::still() };
+                paint_live(canvas, tree, placed, &mut live, &mut |_, _, _| {});
+            }
+            frame_ms.push(t0.elapsed().as_secs_f64() * 1000.0);
+        }
+    })
+    .expect("draw home scroll");
+    frame_ms.sort_by(|a, b| a.total_cmp(b));
+    let median = frame_ms[frame_ms.len() / 2];
+    let p99 = frame_ms[frame_ms.len() - 1];
+    eprintln!("home scroll (20 frames, software WARP, real covers): median={median:.2} ms, max={p99:.2} ms");
+}

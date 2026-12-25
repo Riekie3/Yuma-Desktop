@@ -28,7 +28,7 @@ use yd_ui::input::{Button, Input, key};
 use yd_ui::interact::{Interaction, TOOLTIP_DELAY};
 use yd_ui::layout::Placed;
 use yd_ui::node::{Key, Node};
-use yd_ui::paint::covers_on_screen;
+use yd_ui::paint::{covers_ahead, covers_on_screen};
 use yd_ui::pictures::{Out, Pictures, TRIM_AFTER, Want};
 use yd_ui::popup::{MenuKey, NOTICE_ACTION_DURATION, NOTICE_DURATION, Side, TextboxMenuLabels, textbox_menu};
 use yd_ui::text::Measurer;
@@ -36,6 +36,7 @@ use yd_ui::theme::{Color, Colors};
 use yd_ui::toolkit::Toolkit;
 use yd_ui::window::{Waker, Window, WindowCx, WindowEvent, WindowHandler, WindowOptions};
 
+use crate::pages::home::{QuickPicksMode, RollState, quick_picks_shelf_key};
 use crate::pages::menus::{self, AllSongsOp, DIALOG_NAME_INPUT, DialogState};
 use crate::seed::Seed;
 use crate::shell::{self, Act, Page, State};
@@ -62,6 +63,7 @@ const TRIM: u32 = 3;
 const STEP: u32 = 4;
 const CARET: u32 = 5;
 const TIP: u32 = 6;
+const ROLL: u32 = 7;
 /// Questions about covers are numbered from here on.
 const COVER_REQS: u32 = 1_000_000;
 
@@ -142,6 +144,8 @@ struct App {
     scroll_back: Option<f32>,
     next_sub: u32,
     songs_sub: Option<u32>,
+    home_sub: Option<u32>,
+    home_more_asked: bool,
     next_req: u32,
     pending_all_songs: HashMap<u32, AllSongsOp>,
     /// The areas that look different since the last event: only these are drawn again.
@@ -318,24 +322,33 @@ impl App {
         }
     }
 
-    /// The library's songs are watched only while their page can be seen: every song played
-    /// changes the library, and each change sends the whole list again.
-    fn watch_songs(&mut self) {
-        let wanted = self.state.page == Page::Library && self.visible;
-        if wanted == self.songs_sub.is_some() {
-            return;
+    /// Pages are watched only while visible; every new open gets a fresh `sub` (Gate A #1).
+    fn watch_page(&mut self) {
+        let want_songs = self.state.page == Page::Library && self.visible;
+        if want_songs != self.songs_sub.is_some() {
+            if want_songs {
+                let sub = self.fresh_sub();
+                self.songs_sub = Some(sub);
+                self.watch(messages::Watch::Library(library::Watch::LibrarySongs {
+                    sub,
+                    filter: "LIBRARY".into(),
+                    sort: "CREATE_DATE".into(),
+                    descending: true,
+                }));
+            } else if let Some(sub) = self.songs_sub.take() {
+                self.send(ToBrain::Unwatch(messages::Unwatch { unwatch: sub }));
+            }
         }
-        if wanted {
-            let sub = self.fresh_sub();
-            self.songs_sub = Some(sub);
-            self.watch(messages::Watch::Library(library::Watch::LibrarySongs {
-                sub,
-                filter: "LIBRARY".into(),
-                sort: "CREATE_DATE".into(),
-                descending: true,
-            }));
-        } else if let Some(sub) = self.songs_sub.take() {
-            self.send(ToBrain::Unwatch(messages::Unwatch { unwatch: sub }));
+        let want_home = self.state.page == Page::Home && self.visible;
+        if want_home != self.home_sub.is_some() {
+            if want_home {
+                let sub = self.fresh_sub();
+                self.home_sub = Some(sub);
+                self.home_more_asked = false;
+                self.watch(messages::Watch::Page(messages::PageWatch::Home { sub }));
+            } else if let Some(sub) = self.home_sub.take() {
+                self.send(ToBrain::Unwatch(messages::Unwatch { unwatch: sub }));
+            }
         }
     }
 
@@ -378,7 +391,7 @@ impl App {
 
     fn page_changed(&mut self) {
         self.state.deep = self.back.len();
-        self.watch_songs();
+        self.watch_page();
         self.dirty(&[shell::SIDEBAR, shell::PAGE]);
     }
 
@@ -533,6 +546,13 @@ impl App {
             Act::PageRetry(page) => {
                 self.command(Command::Page(PageCommand::PageRetry { page }));
             }
+            Act::HomeChip(title) => {
+                self.command(Command::Page(PageCommand::HomeChip { title }));
+            }
+            Act::HomeRefresh => {
+                self.command(Command::Page(PageCommand::HomeRefresh));
+            }
+            Act::QuickPicksRoll => self.start_roll(cx),
             Act::QueueSelect(key) => self.player(PlayerCommand::QueueSelect { key }),
             Act::Notice(n) => {
                 self.command(Command::NoticeAction { n });
@@ -603,6 +623,8 @@ impl App {
         self.animations = !off("disableAnimations");
         self.ui.set_animations(self.animations && yd_win::settings::animations());
         self.blur = !off("disableBlur");
+        let mode = settings.values.get("quickPicksDisplayMode").and_then(Value::as_str).unwrap_or("HERO");
+        self.state.quick_picks_mode = QuickPicksMode::from_setting(mode);
         let texts = Texts::of(&settings.language.tag);
         self.toolkit.set_language(texts.language(), texts.region());
         self.ui.right_to_left = texts.right_to_left();
@@ -726,6 +748,13 @@ impl App {
                     self.dirty(&[shell::PAGE]);
                 }
             }
+            sub if Some(sub) == self.home_sub => {
+                if let Some(value) = read::<messages::PageValue<messages::HomeValue>>(value) {
+                    self.home_more_asked = false;
+                    self.state.home = Some(value);
+                    self.dirty(&[shell::PAGE]);
+                }
+            }
             PINS => {
                 if let Some(value) = read::<library::PinsValue>(value) {
                     self.state.pinned = value
@@ -741,6 +770,7 @@ impl App {
                             (kind.to_owned(), pin.card.id.clone())
                         })
                         .collect();
+                    self.state.speed_dial = value.cards.iter().map(|pin| pin.card.clone()).collect();
                     self.state.pins = value
                         .cards
                         .into_iter()
@@ -748,6 +778,9 @@ impl App {
                         .map(|pin| (pin.card.id, pin.card.title))
                         .collect();
                     self.dirty(&[shell::SIDEBAR]);
+                    if self.state.page == Page::Home {
+                        self.dirty(&[shell::PAGE]);
+                    }
                 }
             }
             SONG_MARKS => {
@@ -1050,7 +1083,107 @@ impl App {
         if answer.redraw {
             cx.invalidate();
         }
+        self.maybe_load_more();
         cx.set_cursor(self.ui.cursor());
+    }
+
+    fn quick_picks_tracks(&self) -> Vec<Track> {
+        self.state
+            .home
+            .as_ref()
+            .and_then(|page| page.value.as_ref())
+            .map(|home| {
+                home.quick_picks
+                    .iter()
+                    .filter_map(|card| match &card.click {
+                        messages::Click::Play { track } => Some((**track).clone()),
+                        messages::Click::Open { .. } => None,
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    fn start_roll(&mut self, cx: &WindowCx) {
+        if self.state.roll.is_rolling() {
+            return;
+        }
+        let tracks = self.quick_picks_tracks();
+        if tracks.is_empty() {
+            return;
+        }
+        let seed = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.subsec_nanos() as usize);
+        let winner = seed % tracks.len();
+        if !self.animations {
+            self.state.roll = RollState::Landed { winner };
+            self.scroll_quick_picks_to(winner);
+            self.player(PlayerCommand::Play { tracks, index: winner as i32 });
+            self.dirty(&[shell::PAGE]);
+            return;
+        }
+        let start = (seed / 7) % tracks.len();
+        self.state.roll = RollState::Rolling { step: 0, start, winner };
+        self.scroll_quick_picks_to(start);
+        self.dirty(&[shell::PAGE]);
+        cx.set_timer(ROLL, Duration::from_millis(RollState::STEP_MS));
+    }
+
+    fn tick_roll(&mut self, cx: &WindowCx) {
+        let RollState::Rolling { step, start, winner } = self.state.roll else {
+            cx.kill_timer(ROLL);
+            return;
+        };
+        let tracks = self.quick_picks_tracks();
+        if tracks.is_empty() {
+            cx.kill_timer(ROLL);
+            self.state.roll = RollState::Idle;
+            self.dirty(&[shell::PAGE]);
+            return;
+        }
+        let next = step + 1;
+        if next >= RollState::STEPS {
+            cx.kill_timer(ROLL);
+            let winner = winner.min(tracks.len() - 1);
+            self.state.roll = RollState::Landed { winner };
+            self.scroll_quick_picks_to(winner);
+            self.player(PlayerCommand::Play { tracks, index: winner as i32 });
+        } else {
+            self.state.roll = RollState::Rolling { step: next, start, winner };
+            self.scroll_quick_picks_to((start + next) % tracks.len());
+            cx.set_timer(ROLL, Duration::from_millis(RollState::STEP_MS));
+        }
+        self.dirty(&[shell::PAGE]);
+        cx.invalidate();
+    }
+
+    fn scroll_quick_picks_to(&mut self, index: usize) {
+        let host = &mut self.hosts[shell::PAGE];
+        if let Some(id) = host.find(quick_picks_shelf_key()) {
+            let step = 292.0;
+            let target = (index as f32 * step - 120.0).max(0.0);
+            host.scroll_to(id, target);
+        }
+    }
+
+    fn maybe_load_more(&mut self) {
+        if self.state.page != Page::Home || self.home_more_asked {
+            return;
+        }
+        let can_more = self.state.home.as_ref().is_some_and(|page| {
+            !page.loading && !page.loading_more && page.value.as_ref().is_some_and(|v| v.has_more)
+        });
+        if !can_more {
+            return;
+        }
+        let host = &self.hosts[shell::PAGE];
+        let near_end = host
+            .find(shell::list_key(&Page::Home))
+            .and_then(|id| host.placed()?.find(id)?.scroll)
+            .is_some_and(|s| s.content > s.viewport && s.offset + s.viewport >= s.content - 320.0);
+        if near_end {
+            self.home_more_asked = true;
+            self.command(Command::Page(PageCommand::HomeMore));
+        }
     }
 
     /// The input method and the blinking follow the caret of the text box with the keyboard.
@@ -1248,6 +1381,7 @@ impl WindowHandler for Handler {
                     cx.invalidate_rect(caret);
                 }
             }
+            WindowEvent::Timer(ROLL) => app.tick_roll(cx),
             WindowEvent::Timer(_) => {}
             WindowEvent::Visible(visible) => {
                 app.visible = visible;
@@ -1255,12 +1389,12 @@ impl WindowHandler for Handler {
                 if visible {
                     cx.kill_timer(TRIM);
                     app.watch_position();
-                    app.watch_songs();
+                    app.watch_page();
                     cx.invalidate();
                 } else {
                     cx.kill_timer(TICK);
                     app.send(ToBrain::Unwatch(messages::Unwatch { unwatch: POSITION }));
-                    app.watch_songs();
+                    app.watch_page();
                     cx.set_timer(TRIM, TRIM_AFTER);
                 }
             }
@@ -1310,6 +1444,26 @@ impl WindowHandler for Handler {
         for host in &app.hosts {
             if let (Some(tree), Some(placed)) = (host.tree(), host.placed()) {
                 covers_on_screen(tree, placed, everywhere, canvas.scale(), &mut wants);
+            }
+        }
+        // R4.2: when idle, prefetch up to 4 covers from the next screen of the page so the first
+        // scroll starts with decoded pictures already on the device.
+        if !moving
+            && let (Some(tree), Some(placed)) =
+                (app.hosts[shell::PAGE].tree(), app.hosts[shell::PAGE].placed())
+        {
+            let page_rect = shell::rects(app.window, app.state.queue_open, app.ui.right_to_left)[shell::PAGE];
+            let mut ahead = Vec::new();
+            covers_ahead(tree, placed, page_rect, page_rect.height, canvas.scale(), &mut ahead);
+            let mut added = 0;
+            for want in ahead {
+                if !wants.contains(&want) {
+                    wants.push(want);
+                    added += 1;
+                    if added >= 4 {
+                        break;
+                    }
+                }
             }
         }
         app.pictures.on_screen(&wants);
@@ -1463,6 +1617,8 @@ pub fn run(args: Args) -> Result<(), String> {
         scroll_back: None,
         next_sub: FIRST_PAGE_SUB,
         songs_sub: None,
+        home_sub: None,
+        home_more_asked: false,
         next_req: 1,
         pending_all_songs: HashMap::new(),
         changed: [false; shell::AREAS],
@@ -1485,6 +1641,7 @@ pub fn run(args: Args) -> Result<(), String> {
         started,
     };
     app.start_watching();
+    app.watch_page();
     let fixtures = args.fixtures.clone();
     if let Some(fixtures) = &fixtures {
         app.link = Link::Fake(FakeBridge::new(fixtures, Box::new(wake.clone())));

@@ -449,64 +449,25 @@ pub fn song_shelf(
     Node::column(vec![head, strip]).fill_width()
 }
 
-/// Compact 60dp song row used inside `SongShelf`.
+/// Compact 60dp song row used inside `SongShelf` (`HomeScreen.kt::ShelfSong`).
 fn song_shelf_row(card: &Card, siblings: &[Card], state: &State) -> Node<Act> {
-    let colors = &state.colors;
-    let texts = &state.texts;
-    let secondary = colors.text_secondary;
-    let track = match &card.click {
-        Click::Play { track } => Some(track.as_ref()),
-        Click::Open { .. } => None,
-    };
-    let playing = track.is_some_and(|t| state.track().is_some_and(|now| now.id == t.id));
-    let title_color = if playing { colors.primary } else { colors.on_surface };
-
-    let mut sub_parts = Vec::with_capacity(2);
-    if card.explicit {
-        sub_parts.push(explicit_badge(colors));
+    if let Click::Play { track } = &card.click {
+        let playing = state.track().is_some_and(|now| now.id == track.id);
+        let row = track_row(
+            track,
+            TrackRowOptions {
+                playing,
+                on_click: card_click_action(card, siblings),
+                ..TrackRowOptions::default()
+            },
+            state,
+        );
+        return Node::stack(vec![row])
+            .align_y(Align::Center)
+            .fill_width()
+            .height(Length::Fixed(SONG_SHELF_ROW_HEIGHT));
     }
-    let subtitle = format_line(&card.line, texts);
-    sub_parts.push(Node::text(TextSpec::new(subtitle, text::BODY_SMALL, secondary)).width(Length::Fill(1.0)));
-
-    let mut parts = vec![
-        card_cover(card.kind, card.picture.as_deref(), 44.0, 8.0, colors),
-        Node::gap_box(12.0, 0.0),
-        Node::column(vec![
-            Node::text(TextSpec::new(card.title.as_str(), text::BODY_MEDIUM, title_color).weight(600))
-                .fill_width(),
-            Node::row(sub_parts).gap(4.0).align_y(Align::Center).fill_width(),
-        ])
-        .width(Length::Fill(1.0)),
-    ];
-    if let Some(track) = track {
-        let liked = state.marks.is_liked(&track.id) || card.liked;
-        if let Some(badge) = download_badge(&track.id, &state.marks, texts, colors) {
-            parts.push(badge);
-        } else if card.downloaded {
-            parts.push(
-                Node::stack(vec![mark_icon(DownloadMark::Done, 16.0, texts, colors)])
-                    .centre()
-                    .size(24.0, 24.0),
-            );
-        }
-        parts.push(like_button(track, liked, false, texts, colors));
-    }
-    let mut row = Node::row(parts)
-        .align_y(Align::Center)
-        .fill_width()
-        .height(Length::Fixed(SONG_SHELF_ROW_HEIGHT))
-        .padding_xy(8.0, 0.0)
-        .radius(10.0)
-        .clip()
-        .hover(colors.on_surface.with_alpha(0.07))
-        .named(card.title.as_str())
-        .role(Role::ListItem)
-        .selected(playing)
-        .on_menu(Act::OpenMenu(card_menu_target(card)));
-    if let Some(act) = card_click_action(card, siblings) {
-        row = row.on_click(act).press_scale(0.99);
-    }
-    row
+    result_row(card, siblings, state)
 }
 
 /// Shimmer placeholder while an online page is loading (`PageParts.kt::PageLoading`).
