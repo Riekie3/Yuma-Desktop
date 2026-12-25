@@ -482,6 +482,20 @@ impl Interaction {
         answer
     }
 
+    /// Gives keyboard focus to a specific node (e.g. from a screen reader's `Action::Focus`).
+    pub fn focus_target<A: Clone + PartialEq>(&mut self, areas: Areas<A>, target: Target) -> bool {
+        if find(areas, target).is_none() {
+            return false;
+        }
+        self.focus = Some(target);
+        self.ring = true;
+        self.boxes.caret_on = true;
+        self.show_ring();
+        self.show_boxes();
+        self.scroll_into_view(areas, target);
+        true
+    }
+
     /// Gives the keyboard to the box with this key. False: there is none.
     pub fn focus_box<A: Clone + PartialEq>(&mut self, areas: Areas<A>, key: impl Into<Key>) -> bool {
         let Some(target) = self.box_of(areas, &key.into()) else { return false };

@@ -15,7 +15,7 @@ use yd_ui::geometry::{Point, Rect, Size};
 use yd_ui::icons::IconId;
 use yd_ui::interact::Interaction;
 use yd_ui::layout::MeasureText;
-use yd_ui::node::{Align, CoverSpec, CustomId, Fill, Key, Kind, Length, Node, ROUND, TextSpec};
+use yd_ui::node::{Align, CoverSpec, CustomId, Fill, Key, Kind, Length, Node, ROUND, Role, TextSpec};
 use yd_ui::paint::{Live, paint_live};
 use yd_ui::pictures::Pictures;
 use yd_ui::popup::{Overlays, PopupId, notice_node, tooltip_node};
@@ -369,6 +369,7 @@ fn song_row(track: &Track, colors: &Colors, lit: bool, act: Act) -> N {
     .radius(10.0)
     .hover(colors.on_surface.with_alpha(0.07))
     .named(track.title.as_str())
+    .role(Role::ListItem)
     .on_click(act)
     .press_scale(1.0)
 }
@@ -416,6 +417,7 @@ impl Area for PageArea<'_> {
                 },
             )
             .key(list_key(&state.page))
+            .named(state.texts.get(Text::Songs))
             .scroll_bar(bar_color(&colors))
             .padding_xy(12.0, 0.0)
             .fill_width()
@@ -534,6 +536,7 @@ impl Area for QueueArea<'_> {
             },
         )
         .key("queue-list")
+        .named(state.texts.get(Text::Queue))
         .scroll_bar(bar_color(colors))
         .fill_width()
         .height(Length::Fill(1.0));
@@ -601,6 +604,11 @@ impl Area for PlayerBar<'_> {
         .named(texts.get(if pause { Text::WidgetPause } else { Text::Play }))
         .on_click(Act::PlayPause);
         let repeat_icon = if repeat == RepeatMode::One { IconId::RepeatOne } else { IconId::Repeat };
+        let repeat_name = match repeat {
+            RepeatMode::Off => Text::RepeatModeOff,
+            RepeatMode::All => Text::RepeatModeAll,
+            RepeatMode::One => Text::RepeatModeOne,
+        };
         let transport = Node::row(vec![
             icon_button(IconId::Shuffle, 36.0, lit(shuffled), colors, texts.get(Text::Shuffle), Act::Shuffle),
             icon_button(
@@ -618,7 +626,7 @@ impl Area for PlayerBar<'_> {
                 36.0,
                 lit(repeat != RepeatMode::Off),
                 colors,
-                texts.get(Text::Shuffle),
+                texts.get(repeat_name),
                 Act::Repeat,
             ),
         ])
@@ -629,7 +637,12 @@ impl Area for PlayerBar<'_> {
             state.scrub.map_or(state.elapsed_ms, |part| (part as f64 * state.duration_ms as f64) as i64);
         let seek = Node::row(vec![
             time(shown),
-            Node::new(Kind::Custom(SEEK)).key("seek").width(Length::Fill(1.0)).height(Length::Fixed(16.0)),
+            Node::new(Kind::Custom(SEEK))
+                .key("seek")
+                .named(texts.get(Text::DesktopSeek))
+                .role(Role::Slider)
+                .width(Length::Fill(1.0))
+                .height(Length::Fixed(16.0)),
             time(state.duration_ms),
         ])
         .gap(8.0)
@@ -661,7 +674,13 @@ impl Area for PlayerBar<'_> {
             ),
         ];
         let wide = if collapsed(cx.window) { 56.0 } else { 90.0 };
-        right.push(Node::new(Kind::Custom(VOLUME)).key("volume").size(wide, 16.0));
+        right.push(
+            Node::new(Kind::Custom(VOLUME))
+                .key("volume")
+                .named(texts.get(Text::Volume))
+                .role(Role::Slider)
+                .size(wide, 16.0),
+        );
         let right = Node::row(right)
             .gap(4.0)
             .align_y(Align::Center)

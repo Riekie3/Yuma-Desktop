@@ -37,6 +37,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{Error, HSTRING, Interface, PCWSTR, Result};
 
+use crate::access::{self, Access, AccessAction, Tree};
 use crate::canvas::Canvas;
 use crate::geometry::{Point, Rect, Size};
 use crate::gpu::{Gpu, Picture, properties};
@@ -135,6 +136,12 @@ pub trait WindowHandler {
     fn event(&mut self, cx: &mut WindowCx, event: WindowEvent);
     /// Draws the window's content. Call [`Canvas::keep_moving`] to be asked again.
     fn draw(&mut self, canvas: &mut Canvas, now: Instant);
+    /// What screen readers see; called only while a screen reader is active.
+    fn accessibility(&mut self) -> Option<Tree> {
+        None
+    }
+    /// Runs an action requested by a screen reader on the UI thread.
+    fn access_action(&mut self, _cx: &mut WindowCx, _action: AccessAction) {}
 }
 
 /// Wakes the window's thread from any thread. One message is on its way at a time.
@@ -244,6 +251,11 @@ impl WindowCx<'_> {
 
     pub fn waker(&self) -> Waker {
         self.shared.waker()
+    }
+
+    /// True once a screen reader has requested the window's accessibility tree.
+    pub fn access_listening(&self) -> bool {
+        self.shared.access_listening()
     }
 
     /// The window's handle, for the clipboard.
@@ -385,8 +397,12 @@ impl Screen {
 struct Shared {
     toolkit: Rc<Toolkit>,
     handler: RefCell<Box<dyn WindowHandler>>,
+    /// Separate from `handler` so UI Automation queries never conflict with handler borrows.
+    access: RefCell<Option<Access>>,
     /// Events that wait for the handler.
     queue: RefCell<VecDeque<WindowEvent>>,
+    /// Screen-reader actions waiting for the handler.
+    access_queue: RefCell<VecDeque<AccessAction>>,
     screen: RefCell<Option<Screen>>,
     window: Cell<HWND>,
     /// Pixels per DIP.
@@ -439,14 +455,51 @@ impl Shared {
         self.deliver();
     }
 
+    fn access_listening(&self) -> bool {
+        self.access.try_borrow().ok().is_some_and(|slot| slot.as_ref().is_some_and(|access| access.listening))
+    }
+
+    /// Updates AccessKit with the latest tree if a screen reader is listening. All borrows end
+    /// before raising UI Automation events (plan 7.4 no. 2).
+    fn sync_access(&self) {
+        if !self.access_listening() {
+            return;
+        }
+        let tree = match self.handler.try_borrow_mut() {
+            Ok(mut handler) => handler.accessibility(),
+            Err(_) => return,
+        };
+        let Some(tree) = tree else { return };
+        let events = self
+            .access
+            .try_borrow_mut()
+            .ok()
+            .and_then(|mut slot| slot.as_mut().and_then(|access| access.changed(tree)));
+        if let Some(events) = events {
+            events.raise();
+        }
+    }
+
     /// Hands the waiting events to the handler, unless it is busy: then whoever keeps it busy
     /// calls this afterwards.
     fn deliver(&self) {
+        let mut ran = false;
         loop {
             let Ok(mut handler) = self.handler.try_borrow_mut() else { return };
-            let next = self.queue.borrow_mut().pop_front();
-            let Some(event) = next else { return };
-            handler.event(&mut WindowCx { shared: self }, event);
+            if let Some(event) = self.queue.borrow_mut().pop_front() {
+                handler.event(&mut WindowCx { shared: self }, event);
+                ran = true;
+                continue;
+            }
+            if let Some(action) = self.access_queue.borrow_mut().pop_front() {
+                handler.access_action(&mut WindowCx { shared: self }, action);
+                ran = true;
+                continue;
+            }
+            break;
+        }
+        if ran {
+            self.sync_access();
         }
     }
 
@@ -496,6 +549,7 @@ impl Shared {
             }
         };
         self.deliver();
+        self.sync_access();
         picture
     }
 
@@ -702,6 +756,14 @@ impl Shared {
                 }
             }
             WM_SETFOCUS => {
+                let events = self
+                    .access
+                    .try_borrow_mut()
+                    .ok()
+                    .and_then(|mut slot| slot.as_mut().and_then(|access| access.focus(true)));
+                if let Some(events) = events {
+                    events.raise();
+                }
                 self.emit(WindowEvent::Input(Input::Active(true)));
                 return None;
             }
@@ -713,6 +775,14 @@ impl Shared {
                         let _ = unsafe { ReleaseCapture() };
                     }
                     self.half.set(0);
+                    let events = self
+                        .access
+                        .try_borrow_mut()
+                        .ok()
+                        .and_then(|mut slot| slot.as_mut().and_then(|access| access.focus(false)));
+                    if let Some(events) = events {
+                        events.raise();
+                    }
                     self.emit(WindowEvent::Input(Input::Cancel));
                     self.emit(WindowEvent::Input(Input::Active(false)));
                     return None;
@@ -788,6 +858,30 @@ impl Shared {
     fn message(&self, window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
         // SAFETY: passes on what Windows gave.
         let pass_on = || unsafe { DefWindowProcW(window, message, wparam, lparam) };
+        if message == WM_GETOBJECT {
+            let answer = self.access.try_borrow_mut().ok().and_then(|mut slot| {
+                slot.as_mut()?.get_object(wparam, lparam, || {
+                    self.handler.try_borrow_mut().ok().and_then(|mut h| h.accessibility())
+                })
+            });
+            if let Some(answer) = answer {
+                // Outside every borrow: converting the answer can send another WM_GETOBJECT.
+                return access::result(answer);
+            }
+        }
+        if message == access::WM_ACCESS_ACTION {
+            let asked = self
+                .access
+                .try_borrow()
+                .ok()
+                .and_then(|slot| slot.as_ref().map(Access::take_actions))
+                .unwrap_or_default();
+            if !asked.is_empty() {
+                self.access_queue.borrow_mut().extend(asked);
+                self.deliver();
+            }
+            return LRESULT(0);
+        }
         if let Some(answer) = self.input(window, message, wparam, lparam) {
             return answer;
         }
@@ -1058,7 +1152,9 @@ impl Window {
         let shared = Rc::new(Shared {
             toolkit,
             handler: RefCell::new(Box::new(handler)),
+            access: RefCell::new(None),
             queue: RefCell::default(),
+            access_queue: RefCell::default(),
             screen: RefCell::default(),
             window: Cell::default(),
             scale: Cell::new(1.0),
@@ -1127,6 +1223,8 @@ impl Window {
             )?
         };
         let this = Self { shared };
+        // Initialize AccessKit while the window is still hidden.
+        *this.shared.access.borrow_mut() = Some(Access::new(window));
         // SAFETY: our own new window. Placed where Windows chose, at the size for its screen;
         // FRAMECHANGED takes the title bar away.
         unsafe {
@@ -1148,6 +1246,11 @@ impl Window {
         this.shared.emit(WindowEvent::ScaleChanged(this.shared.scale.get()));
         this.shared.emit(WindowEvent::Resized(this.shared.size()));
         Ok(this)
+    }
+
+    /// True once a screen reader has requested the window's accessibility tree.
+    pub fn access_listening(&self) -> bool {
+        self.shared.access_listening()
     }
 
     /// The window handle, as a number (for the media keys).

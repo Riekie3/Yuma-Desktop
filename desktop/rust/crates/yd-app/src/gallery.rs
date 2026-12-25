@@ -89,6 +89,7 @@ impl Area for Inputs {
             Node::stack(vec![Node::icon(IconId::Close, 20.0, cx.colors.on_surface_variant)])
                 .centre()
                 .size(32.0, 32.0)
+                .named("Clear")
                 .on_click(()),
         );
         Node::column(vec![

@@ -20,7 +20,7 @@ Started at commit `38a52182`.
   - Live mouse/keyboard feel on screen; live UI Automation read-out (done in R3.5).
 - Existing tests changed: none.
 
-### R3.4 Menus, dialogs, tips, notices
+### R3.4 Menus, dialogs, tips, notices (commit dfe63e81)
 - Done when:
   - Tests for every trap: added 6 tests in `yd-ui/tests/popup.rs` covering edge flipping for menus/submenus/tooltips in LTR and RTL, stale `PopupId` late closes ignored across menus/dialogs/notices/tooltips (plan 7.4 no. 3), Escape closing only the top layer one by one (submenu -> menu -> dialog -> tooltip), dialog scrim blocking clicks underneath + Tab strictly trapped inside the dialog + focus restored and keys working after closing (plan 7.4 no. 5 + session 7 handover), menu keyboard navigation + submenus + type-ahead letter jump, and text-box right-click `Response::box_menu` + `textbox_menu` + tooltip 500 ms delay. Added `glass_drops_strips_of_panels_that_are_gone` in `yd-ui/tests/pictures.rs` (GATE-A #3).
   - Pictures checked: rendered `--shot overlays` in dark, light and Arabic RTL (`shots/overlays-{dark,light,ar}.png`) and opened all three; compared notice pill proportions and spacing against `shots/old/dislike.png` (caught and fixed a `.padding_xy` / `.edges` overwrite on the Undo button, re-rendered and confirmed).
@@ -35,4 +35,26 @@ Started at commit `38a52182`.
   - `yd-ui/src/interact.rs` (`Interaction::pop_focus_trap`): if a dialog closes and the previously focused node was removed while the dialog was open, focus clears to `None` cleanly; verify with real keyboard usage once dialogs are added in Phase 4.
 - Not done or not tested:
   - Opening menus/dialogs with a real mouse and keyboard on screen (no page in `yd-app` opens a dialog or song menu yet; Phase 4 wires them).
+- Existing tests changed: none.
+
+### R3.5 Screen readers
+- Done when:
+  - `accesskit` tree from nodes: `yd-ui/src/access.rs` maps name, role, state (toggled, selected, disabled), value (text, masked secrets, slider/progress numeric range), focus, actions (`Focus`, `Click`, `SetValue`), and list/grid `position_in_set` (1-based) + `size_of_set`. Verified by `yd-ui/tests/access.rs` (2 tests), including lazy activation (tree never built before `WM_GETOBJECT(OBJID_CLIENT)` and not built for non-client `WM_GETOBJECT`).
+  - `tools/names.ps1`: ran on a hidden desktop through real Windows UI Automation (`AutomationElement`):
+    - gallery: 0 unnamed clickable controls (41 UIA nodes), all 25 expected control names found;
+    - shell: 0 unnamed clickable controls (30 UIA nodes), all 19 expected control names found;
+    - shell-library: UIA `InvokePattern.Invoke()` on `Library` crossed threads via `WM_ACCESS_ACTION` and switched to the Library page, exposing `Back` and the `Songs` list (35 UIA nodes).
+  - Full `check.ps1`: `ALL GREEN (Rust tests: 240, Kotlin tests: 450)`.
+- Decisions:
+  - Added `accesskit = "0.25"` and `accesskit_windows = "0.35"` to `yd-ui/Cargo.toml` (plan 4.3), passing `HWND`/`WPARAM`/`LPARAM`/`LRESULT` across as raw values.
+  - Kept `Access` in a separate `RefCell<Option<Access>>` on `Shared` in `yd-ui/src/window.rs`, releasing every borrow before `access::result(...)` and `QueuedEvents::raise()` (plan 7.4 no. 2). Added `access_queue` so actions arriving while the handler is busy are never dropped.
+  - Added `--gallery` (debug / `dev-tools` only) in `yd-app/src/app.rs` so `tools/names.ps1` can inspect the live controls gallery through Windows UI Automation without touching user data.
+  - Fixed a pre-existing bug in `yd-app/src/shell.rs` where the Repeat button was named `Text::Shuffle` instead of `RepeatModeOff`/`RepeatModeAll`/`RepeatModeOne`, and named `seek` (`DesktopSeek`) and `volume` (`Volume`) sliders plus `Songs` and `Queue` lists.
+- Unsure:
+  - `yd-app/src/app.rs` (`Handler::access_action`): handles `Action::Focus` and `Action::Click`, not `Action::SetValue` yet (no text box or `Kind::Slider` is in the shell yet; Search in R4.3 and Settings in Phase 6 will wire `SetValue`).
+  - `yd-ui/src/access.rs` (`Builder::walk`): atomic leaf controls (`Button`, `Switch`, `CheckBox`, `RadioButton`, `Tab`, `MenuItem`) suppress inner text children so screen readers do not double-read labels; verify with Narrator on screen once pages are populated in Phase 4.
+  - `yd-ui/src/window.rs` (`Shared::sync_access`): called after every `deliver()` and `render()`; deduplicated by `PartialEq` against `sent`, which is cheap for the current tree sizes, though worth profiling with a huge list if a screen reader is active.
+- Not done or not tested:
+  - Live testing with Windows Narrator on the real screen.
+  - `Action::SetValue` on text boxes and sliders via UI Automation (wired when Search/Settings pages exist).
 - Existing tests changed: none.

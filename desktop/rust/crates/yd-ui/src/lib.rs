@@ -3,6 +3,7 @@
 
 //! Drawing, the window, nodes, layout, controls, animation, colours and screen readers.
 
+pub mod access;
 pub mod anim;
 pub mod area;
 pub mod canvas;

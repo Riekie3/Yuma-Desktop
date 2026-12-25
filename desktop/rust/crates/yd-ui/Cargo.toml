@@ -6,6 +6,8 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+accesskit = "0.25"
+accesskit_windows = "0.35"
 image-webp = "0.2"
 windows = { version = "0.101", features = [
     "Foundation_Numerics",

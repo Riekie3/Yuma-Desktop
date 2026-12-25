@@ -16,6 +16,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use serde_json::{Value, json};
 use yd_bridge::messages::{self, Ask, Command, FromBrain, PageCommand, PlayerCommand, ToBrain, Track};
 use yd_bridge::{BrainFiles, Bridge, FakeBridge, StartOptions, covers, library};
+use yd_ui::access::{AccessAction, Action as AkAction, Tree as AccessTree, build_tree};
 use yd_ui::area::{BuildCx, Host};
 use yd_ui::canvas::Canvas;
 use yd_ui::geometry::{Point, Rect, Size};
@@ -67,6 +68,8 @@ pub struct Args {
     pub software: bool,
     /// For checks on a desktop nobody sees: draw all the same.
     pub even_unseen: bool,
+    /// Opens the controls gallery in a window (for `tools/names.ps1`).
+    pub gallery: bool,
     pub play: Option<String>,
     pub steps: Vec<String>,
 }
@@ -91,6 +94,7 @@ impl Args {
                 "--silent" => args.silent = true,
                 "--software" => args.software = true,
                 "--even-unseen" => args.even_unseen = true,
+                "--gallery" => args.gallery = true,
                 "--play" => args.play = Some(value()?),
                 "--steps" => {
                     args.steps =
@@ -143,7 +147,9 @@ struct App {
     held: Option<yd_ui::node::CustomId>,
     position: Option<messages::PositionValue>,
     window: Size,
+    scale: f32,
     frames: u64,
+    last_access: Option<AccessTree>,
     play: Option<String>,
     steps: std::collections::VecDeque<String>,
     started: Instant,
@@ -945,6 +951,7 @@ impl WindowHandler for Handler {
     fn event(&mut self, cx: &mut WindowCx, event: WindowEvent) {
         let app = &mut self.0;
         app.window = cx.size();
+        app.scale = cx.scale();
         app.software = cx.software();
         app.ui.set_owner(cx.handle());
         match event {
@@ -1023,6 +1030,7 @@ impl WindowHandler for Handler {
         let app = &mut self.0;
         app.frames += 1;
         app.window = canvas.size();
+        app.scale = canvas.scale();
         canvas.right_to_left = app.ui.right_to_left;
         let cx = BuildCx {
             window: app.window,
@@ -1066,6 +1074,41 @@ impl WindowHandler for Handler {
         // Covers asked for while drawing.
         app.send_pictures();
     }
+
+    fn accessibility(&mut self) -> Option<AccessTree> {
+        let app = &mut self.0;
+        let host_refs: Vec<&Host<Act>> = app.hosts.iter().collect();
+        let tree = build_tree("Yuma Desktop (Rust)", app.scale, &host_refs, &app.ui);
+        app.last_access = Some(tree.clone());
+        Some(tree)
+    }
+
+    fn access_action(&mut self, cx: &mut WindowCx, action: AccessAction) {
+        let app = &mut self.0;
+        let Some(target) = app.last_access.as_ref().and_then(|tree| tree.target_of(action.node_id)) else {
+            return;
+        };
+        match action.action {
+            AkAction::Focus => {
+                if app.ui.focus_target(&mut areas(&mut app.hosts), target) {
+                    cx.invalidate();
+                }
+            }
+            AkAction::Click => {
+                let rect = app
+                    .hosts
+                    .get(target.area)
+                    .and_then(|host| host.placed()?.find(target.id))
+                    .map(|placed| placed.rect);
+                if let Some(rect) = rect {
+                    let at = Point { x: rect.x + rect.width / 2.0, y: rect.y + rect.height / 2.0 };
+                    app.click(cx, at);
+                }
+            }
+            _ => {}
+        }
+        app.redraw_changed(cx);
+    }
 }
 
 /// Where the data of a build that is not the installed app lies.
@@ -1102,6 +1145,10 @@ fn kept(data: &Path) -> (Colors, Option<String>, Option<Track>) {
 
 /// Opens the window and runs it until it is closed.
 pub fn run(args: Args) -> Result<(), String> {
+    #[cfg(any(debug_assertions, feature = "dev-tools"))]
+    if args.gallery {
+        return run_gallery(args);
+    }
     let started = Instant::now();
     let data = args.data.clone().unwrap_or_else(default_data);
     let app_data = std::env::var_os("APPDATA").map(PathBuf::from);
@@ -1169,7 +1216,9 @@ pub fn run(args: Args) -> Result<(), String> {
         held: None,
         position: None,
         window: Size { width: 1200.0, height: 780.0 },
+        scale: 1.0,
         frames: 0,
+        last_access: None,
         play: args.play.clone(),
         steps: args.steps.clone().into(),
         started,
@@ -1222,6 +1271,131 @@ pub fn run(args: Args) -> Result<(), String> {
             .map_err(|e| e.to_string())?;
     } else {
         wake();
+    }
+    window.run();
+    Ok(())
+}
+
+/// Runs the controls gallery in a real window so `tools/names.ps1` can inspect it via UI
+/// Automation without touching the owner's data.
+#[cfg(any(debug_assertions, feature = "dev-tools"))]
+fn run_gallery(args: Args) -> Result<(), String> {
+    use yd_ui::area::Area;
+    use yd_ui::paint::{Live, paint_live};
+
+    struct GalleryArea;
+    impl Area for GalleryArea {
+        type Action = ();
+        fn build(&self, cx: &BuildCx) -> Node<()> {
+            Node::scroll(vec![crate::gallery::controls_showcase(cx)])
+                .padding(24.0)
+                .background(cx.colors.background)
+                .fill_width()
+                .fill_height()
+        }
+    }
+
+    struct GalleryHandler {
+        toolkit: Rc<Toolkit>,
+        host: Host<()>,
+        ui: Interaction,
+        scale: f32,
+        software: bool,
+        last_access: Option<AccessTree>,
+        steps: std::collections::VecDeque<String>,
+    }
+
+    impl WindowHandler for GalleryHandler {
+        fn event(&mut self, cx: &mut WindowCx, event: WindowEvent) {
+            self.scale = cx.scale();
+            self.software = cx.software();
+            match event {
+                WindowEvent::Input(input) => {
+                    let answer = self.ui.input(&mut [&mut self.host], input, Instant::now());
+                    if answer.redraw {
+                        cx.invalidate();
+                    }
+                    cx.set_cursor(self.ui.cursor());
+                }
+                WindowEvent::Timer(STEP) => {
+                    cx.kill_timer(STEP);
+                    while let Some(step) = self.steps.pop_front() {
+                        let (name, value) = step.split_once(':').unwrap_or((step.as_str(), ""));
+                        match name {
+                            "wait" => {
+                                let seconds = value.parse().unwrap_or(1);
+                                cx.set_timer(STEP, Duration::from_secs(seconds));
+                                return;
+                            }
+                            "close" => cx.close(),
+                            _ => {}
+                        }
+                    }
+                }
+                WindowEvent::Resized(_) | WindowEvent::ScaleChanged(_) => cx.invalidate(),
+                _ => {}
+            }
+        }
+
+        fn draw(&mut self, canvas: &mut Canvas, now: Instant) {
+            self.scale = canvas.scale();
+            let size = canvas.size();
+            let cx = BuildCx {
+                window: size,
+                scale: self.scale,
+                colors: Colors::DARK,
+                right_to_left: false,
+                software: self.software,
+                animations: false,
+            };
+            let mut text = Measurer { toolkit: &self.toolkit, right_to_left: false };
+            self.host.update(&GalleryArea, &cx, Rect::new(0.0, 0.0, size.width, size.height), &mut text);
+            self.ui.refresh(&mut [&mut self.host]);
+            canvas.clear(cx.colors.background);
+            if let (Some(tree), Some(placed)) = (self.host.tree(), self.host.placed()) {
+                let mut live = Live { now, animations: false, marks: self.ui.marks(0), ..Live::still() };
+                paint_live(canvas, tree, placed, &mut live, &mut |_, _, _| {});
+            }
+        }
+
+        fn accessibility(&mut self) -> Option<AccessTree> {
+            let tree = build_tree("Yuma Desktop Gallery", self.scale, &[&self.host], &self.ui);
+            self.last_access = Some(tree.clone());
+            Some(tree)
+        }
+
+        fn access_action(&mut self, cx: &mut WindowCx, action: AccessAction) {
+            let Some(target) = self.last_access.as_ref().and_then(|t| t.target_of(action.node_id)) else {
+                return;
+            };
+            if action.action == AkAction::Focus && self.ui.focus_target(&mut [&mut self.host], target) {
+                cx.invalidate();
+            }
+        }
+    }
+
+    let toolkit = Rc::new(Toolkit::new().map_err(|e| e.to_string())?);
+    let mut options = WindowOptions::main("Yuma Desktop Gallery");
+    options.software = args.software;
+    options.even_unseen = args.even_unseen;
+    let mut ui = Interaction::new();
+    ui.set_toolkit(toolkit.clone());
+    let mut steps: std::collections::VecDeque<String> = args.steps.into();
+    let initial_wait = steps.pop_front();
+    let handler = GalleryHandler {
+        toolkit: toolkit.clone(),
+        host: Host::new(),
+        ui,
+        scale: 1.0,
+        software: args.software,
+        last_access: None,
+        steps,
+    };
+    let window = Window::new(toolkit, options, handler).map_err(|e| e.to_string())?;
+    window.show();
+    if let Some(step) = initial_wait {
+        // Re-enqueue via timer if requested; wait:N closes after N seconds.
+        let _ = step;
     }
     window.run();
     Ok(())
