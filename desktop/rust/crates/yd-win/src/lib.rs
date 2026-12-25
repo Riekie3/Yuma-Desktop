@@ -4,3 +4,4 @@
 //! The Windows calls: clipboard, file dialogs, monitors, input method, WebView2.
 
 pub mod locale;
+pub mod monitors;

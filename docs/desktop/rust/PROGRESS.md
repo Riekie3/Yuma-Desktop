@@ -13,6 +13,21 @@ Branch `rust-rebuild`. Plan: [PLAN-RUST-REBUILD.md](../PLAN-RUST-REBUILD.md). St
 - The proof program also runs against the staged brain (class path = the jars in `rust/target/brain/lib`). Its `play` got "confirm you're not a bot" from YouTube once; check live play in R1.4.
 - `compare.ps1` calls `YumaRust.exe --data --fixtures --size --scale 1 --theme --language --shot <picture name>=<file>`. A name the program cannot draw: write nothing and end with 0 ("not yet"). `rust/fixtures/` does not exist yet; R1.2 and R1.5 make it.
 
+### Handover from session 5
+
+R2.1 and R2.2 are on branch `rust-s5-window`. `YumaRust.exe` still opens no window; R2.7 connects it.
+
+- Window (`yd_ui::window`): `Window::new(Rc<Toolkit>, WindowOptions::main(title), handler)`, `show()`, `run()`. The handler gets `WindowEvent`s and draws on a `Canvas` (all in DIP).
+- Bridge: take `window.waker()` and give the bridge `move || waker.wake()` as its wake function. On `WindowEvent::Wake`, take the queue.
+- Nothing is drawn unless asked: `cx.invalidate()` or `invalidate_rect()`; inside `draw`, `canvas.keep_moving()` for the next frame. Move by the clock (`now`).
+- Title bar: `cx.set_drag_areas(drag, holes)`, with holes where buttons are; `minimise`, `toggle_maximise`, `close`. The three round buttons themselves are R2.7's.
+- On `WindowEvent::DeviceLost` drop everything made with the device (pictures, effects: R2.5).
+- Mouse, wheel and key messages reach no handler yet: R2.6 adds them in `Shared::message`. Blur (7.2 no. 4) and kept text layouts (7.2 no. 9) are for R2.4 and R2.5.
+- Texts: `Texts::chosen(setting, &yd_win::locale::ui_language())` in `yd-app`, then `toolkit.set_language(..)` and `canvas.right_to_left`. Colours: `theme::Colors::DARK`/`LIGHT`, `set(name, colour)` with the Kotlin property names.
+- Window tests: `crates/yd-ui/tests/window.rs`. They need `even_unseen`, because Windows calls every frame on a desktop that is never shown "covered".
+- **Differs from the plan:** place and size of the window are not remembered, because 1.5.0 does not remember them either (1200 x 780, where Windows puts it).
+- **For the owner, once R2.7 opens a window:** move it, snap it to a side, maximise, restore, minimise; if the taskbar hides itself, check that it still comes up over the maximised window.
+
 ## Steps
 
 Status: `todo`, `doing`, `done`, `blocked`, `needs-owner-check` (built and tested as far as possible; a person must look).
@@ -31,7 +46,7 @@ Status: `todo`, `doing`, `done`, `blocked`, `needs-owner-check` (built and teste
 | 4 | R1.7 | Lyrics, accounts, services | todo | | |
 | 4 | R1.8 | Pictures | todo | | |
 | 5 | R2.1 | Colours, fonts, texts | done | 2026-12-25 | Every `Res.string.*`, `Res.plurals.*` and `Res.drawable.*` of the old window code is in the tables (test). All 5,679 texts of the 30 languages equal those 1.5.0 compiled (compared once with its build output: 0 differences). Plural rules equal the old library's for 32 language tags and 216 numbers (test). All 64 icons drawn to `shots/icons.png` and looked at |
-| 5 | R2.2 | ★ The window | todo | | |
+| 5 | R2.2 | ★ The window | needs-owner-check | 2026-12-25 | 8 tests on a hidden desktop, three runs: 300 changes of size (graphics chip and WARP) leave GDI and user handles as they were and memory no higher; after a lost device the same pixels; sharp at 100, 150, 200 %; 0 frames in 10 quiet seconds, none while minimised or covered; maximised, the inside is exactly the work area. **Not checked:** moving, snapping, maximising on the real screen, and the frame pace at 300 Hz. ★ re-read |
 | 6 | R2.3 | ★ Nodes and layout | todo | | |
 | 6 | R2.4 | Painting | todo | | |
 | 7 | R2.5 | Pictures, colour from the cover, glass | todo | | |

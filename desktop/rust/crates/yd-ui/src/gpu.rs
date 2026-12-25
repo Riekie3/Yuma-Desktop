@@ -18,6 +18,8 @@ use crate::theme::Color;
 use crate::toolkit::Toolkit;
 
 pub(crate) struct Gpu {
+    /// The swap chain of a window belongs to this.
+    pub device: ID3D11Device,
     pub context: ID2D1DeviceContext,
     brush: ID2D1SolidColorBrush,
     /// Drawn by the processor (WARP): no graphics chip, or it was asked for.
@@ -75,7 +77,7 @@ impl Gpu {
             // Grey letter smoothing: coloured fringes would show on text over moving pictures.
             context.SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
             let brush = context.CreateSolidColorBrush(&D2D1_COLOR_F::default(), None)?;
-            Ok(Self { context, brush, software: kind == D3D_DRIVER_TYPE_WARP })
+            Ok(Self { device, context, brush, software: kind == D3D_DRIVER_TYPE_WARP })
         }
     }
 
@@ -131,8 +133,13 @@ impl Gpu {
 
     /// The pixels of a bitmap of this device.
     pub fn read(&self, bitmap: &ID2D1Bitmap1, width: u32, height: u32) -> Result<Picture> {
-        let copy =
-            self.bitmap(width, height, D2D1_BITMAP_OPTIONS_CPU_READ | D2D1_BITMAP_OPTIONS_CANNOT_DRAW)?;
+        // A copy needs the same pixel format: a window's buffers ignore the fourth byte.
+        // SAFETY: asks a live bitmap.
+        let format = unsafe { bitmap.GetPixelFormat() };
+        let mut look = properties(D2D1_BITMAP_OPTIONS_CPU_READ | D2D1_BITMAP_OPTIONS_CANNOT_DRAW);
+        look.pixelFormat = format;
+        // SAFETY: an empty bitmap of the given size.
+        let copy = unsafe { self.context.CreateBitmap(D2D_SIZE_U { width, height }, None, 0, &look) }?;
         let mut pixels = vec![0u8; width as usize * height as usize * 4];
         // SAFETY: the map stays valid until Unmap, and each row read is inside it (pitch is at
         // least four bytes per pixel).
@@ -145,6 +152,9 @@ impl Gpu {
                 out.copy_from_slice(std::slice::from_raw_parts(from, row));
             }
             copy.Unmap()?;
+        }
+        if format.alphaMode == D2D1_ALPHA_MODE_IGNORE {
+            pixels.as_chunks_mut::<4>().0.iter_mut().for_each(|pixel| pixel[3] = 255);
         }
         Ok(Picture { width, height, pixels })
     }

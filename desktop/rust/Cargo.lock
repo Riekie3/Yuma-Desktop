@@ -416,6 +416,7 @@ version = "2.0.0"
 dependencies = [
  "roxmltree",
  "windows",
+ "yd-win",
 ]
 
 [[package]]

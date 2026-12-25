@@ -23,6 +23,7 @@ pub struct Canvas<'a> {
     scale: f32,
     /// Icons that point somewhere are mirrored in right-to-left languages.
     pub right_to_left: bool,
+    again: bool,
 }
 
 fn d2d_color(color: Color) -> D2D1_COLOR_F {
@@ -42,7 +43,15 @@ impl<'a> Canvas<'a> {
         height: f32,
         scale: f32,
     ) -> Self {
-        Self { toolkit, context, brush, size: Size { width, height }, scale, right_to_left: false }
+        Self {
+            toolkit,
+            context,
+            brush,
+            size: Size { width, height },
+            scale,
+            right_to_left: false,
+            again: false,
+        }
     }
 
     pub fn size(&self) -> Size {
@@ -58,6 +67,26 @@ impl<'a> Canvas<'a> {
         // SAFETY: a brush of this context.
         unsafe { self.brush.SetColor(&d2d_color(color)) };
         self.brush
+    }
+
+    /// Something is moving: the window draws another frame after this one.
+    pub fn keep_moving(&mut self) {
+        self.again = true;
+    }
+
+    pub(crate) fn wants_another_frame(&self) -> bool {
+        self.again
+    }
+
+    /// Nothing outside `rect` changes until [`Self::pop_clip`].
+    pub fn push_clip(&mut self, rect: Rect) {
+        // SAFETY: drawing between BeginDraw and EndDraw.
+        unsafe { self.context.PushAxisAlignedClip(&d2d_rect(rect), D2D1_ANTIALIAS_MODE_ALIASED) };
+    }
+
+    pub fn pop_clip(&mut self) {
+        // SAFETY: pairs with `push_clip`; an extra one makes EndDraw report an error.
+        unsafe { self.context.PopAxisAlignedClip() };
     }
 
     pub fn clear(&mut self, color: Color) {

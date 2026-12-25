@@ -11,3 +11,4 @@ pub mod path;
 pub mod png;
 pub mod theme;
 pub mod toolkit;
+pub mod window;
