@@ -9,9 +9,10 @@ use std::collections::HashSet;
 use std::rc::Rc;
 use std::time::Instant;
 
+use yd_bridge::library::PlaylistValue as LocalPlaylistValue;
 use yd_bridge::messages::{
-    AlbumValue, ArtistValue, Card, HomeValue, ItemsValue, NoticeValue, PageValue, PlayerValue, QueueValue,
-    RepeatMode, SearchValue, Track,
+    AlbumValue, ArtistValue, Card, HomeValue, ItemsValue, NoticeValue, PageValue, PlayerValue,
+    PlaylistValue as OnlinePlaylistValue, QueueValue, RepeatMode, SearchValue, SpotifyValue, Track,
 };
 use yd_ui::area::{Area, BuildCx, Host};
 use yd_ui::canvas::Canvas;
@@ -31,6 +32,9 @@ use crate::pages::home::{QuickPicksMode, RollState, build_home};
 use crate::pages::items::{TRACK_ROW_HEIGHT, TrackRowOptions, dislike_button, like_button, track_row};
 use crate::pages::menus::{AllSongsOp, DialogState, MenuTarget, dialog_overlay};
 use crate::pages::online::{build_album, build_artist, build_artist_items};
+use crate::pages::playlists::{
+    PLAYLIST_LIST_KEY, build_local_playlist, build_online_playlist, build_spotify_playlist,
+};
 use crate::pages::search::build_search;
 use crate::texts::{Text, Texts};
 
@@ -131,6 +135,7 @@ pub enum Act {
         tracks: Vec<Track>,
         index: usize,
     },
+    ShufflePlayTracks(Vec<Track>),
     PlayNext(Vec<Track>),
     AddToQueue(Vec<Track>),
     ToggleLike(Box<Track>),
@@ -156,6 +161,23 @@ pub enum Act {
     AddToPlaylist {
         playlist_id: String,
         tracks: Vec<Track>,
+    },
+    PlaylistRemove {
+        id: String,
+        key: i64,
+    },
+    OpenRenamePlaylist {
+        id: String,
+        name: String,
+    },
+    ConfirmDeletePlaylist {
+        id: String,
+        name: String,
+        editable: bool,
+    },
+    PlaylistDeleteOrUnsave {
+        id: String,
+        editable: bool,
     },
     ConfirmNameDialog,
     DismissDialog,
@@ -227,6 +249,12 @@ pub struct State {
     pub artist_desc_expanded: bool,
     /// Active artist items page state (`PageWatch::ArtistItems`).
     pub artist_items: Option<PageValue<ItemsValue>>,
+    /// Active online YouTube playlist state (`PageWatch::OnlinePlaylist`).
+    pub online_playlist: Option<PageValue<OnlinePlaylistValue>>,
+    /// Active Spotify playlist state (`PageWatch::SpotifyPlaylist`).
+    pub spotify_playlist: Option<PageValue<SpotifyValue>>,
+    /// Active own/library playlist state (`library::Watch::Playlist`).
+    pub local_playlist: Option<LocalPlaylistValue>,
     /// Current text shown in the search box (updated live on typing or brain revision).
     pub search_input: String,
     /// Last `input_revision` received from the brain.
@@ -269,6 +297,9 @@ impl State {
             artist: None,
             artist_desc_expanded: false,
             artist_items: None,
+            online_playlist: None,
+            spotify_playlist: None,
+            local_playlist: None,
             search_input: String::new(),
             search_brain_revision: 0,
             search_box_revision: 0,
@@ -577,6 +608,9 @@ impl Area for PageArea<'_> {
             Page::Album { id, .. } => build_album(id, state, page_width),
             Page::Artist { id, .. } => build_artist(id, state, page_width),
             Page::ArtistItems { id, params, .. } => build_artist_items(id, params.as_deref(), state),
+            Page::OnlinePlaylist { id, .. } => build_online_playlist(id, state),
+            Page::SpotifyPlaylist { id, .. } => build_spotify_playlist(id, state),
+            Page::Playlist { id, .. } => build_local_playlist(id, state),
             _ => Node::stack(vec![]).fill_width(),
         };
         let all = vec![header, content.height(Length::Fill(1.0))];
@@ -593,6 +627,7 @@ fn bar_color(colors: &Colors) -> Color {
 pub fn list_key(page: &Page) -> &'static str {
     match page {
         Page::Library => "library-list",
+        Page::Playlist { .. } => PLAYLIST_LIST_KEY,
         _ => "page-list",
     }
 }

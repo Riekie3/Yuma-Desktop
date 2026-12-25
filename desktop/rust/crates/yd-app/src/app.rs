@@ -39,6 +39,7 @@ use yd_ui::window::{Waker, Window, WindowCx, WindowEvent, WindowHandler, WindowO
 use crate::pages::home::{QuickPicksMode, RollState, quick_picks_shelf_key};
 use crate::pages::menus::{self, AllSongsOp, DIALOG_NAME_INPUT, DialogState};
 use crate::pages::online::artist_items_key;
+use crate::pages::playlists::{PLAYLIST_LIST_KEY, apply_playlist_move};
 use crate::pages::search::SEARCH_BOX;
 use crate::seed::Seed;
 use crate::shell::{self, Act, Page, State};
@@ -272,7 +273,10 @@ impl App {
             return;
         }
         if typed.key == Some(Key::from(DIALOG_NAME_INPUT)) {
-            if let Some((_, DialogState::CreatePlaylist { name, .. })) = &mut self.state.dialog {
+            if let Some(
+                (_, DialogState::CreatePlaylist { name, .. }) | (_, DialogState::RenamePlaylist { name, .. }),
+            ) = &mut self.state.dialog
+            {
                 *name = typed.text.to_string();
                 self.dirty(&[shell::POPUPS]);
             }
@@ -376,6 +380,18 @@ impl App {
                     params: params.clone(),
                 }))
             }
+            Page::OnlinePlaylist { id, .. } => {
+                self.state.online_playlist = None;
+                Some(messages::Watch::Page(messages::PageWatch::OnlinePlaylist { sub, id: id.clone() }))
+            }
+            Page::SpotifyPlaylist { id, .. } => {
+                self.state.spotify_playlist = None;
+                Some(messages::Watch::Page(messages::PageWatch::SpotifyPlaylist { sub, id: id.clone() }))
+            }
+            Page::Playlist { id, .. } => {
+                self.state.local_playlist = None;
+                Some(messages::Watch::Library(library::Watch::Playlist { sub, id: id.clone() }))
+            }
             _ => None,
         };
         if let Some(watch) = watch {
@@ -466,6 +482,18 @@ impl App {
                     self.player(PlayerCommand::Play { tracks, index });
                 }
             }
+            Act::ShufflePlayTracks(mut tracks) => {
+                if !tracks.is_empty() {
+                    let mut seed =
+                        SystemTime::now().duration_since(UNIX_EPOCH).map_or(1u64, |d| d.as_nanos() as u64);
+                    for i in (1..tracks.len()).rev() {
+                        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+                        let j = (seed as usize) % (i + 1);
+                        tracks.swap(i, j);
+                    }
+                    self.player(PlayerCommand::Play { tracks, index: -1 });
+                }
+            }
             Act::PlayNext(tracks) => {
                 if !tracks.is_empty() {
                     self.player(PlayerCommand::PlayNext { tracks });
@@ -553,6 +581,38 @@ impl App {
                     }));
                 }
             }
+            Act::PlaylistRemove { id, key } => {
+                self.command(Command::Library(library::Command::PlaylistRemove { id, key }));
+            }
+            Act::OpenRenamePlaylist { id, name } => {
+                self.open_dialog(DialogState::RenamePlaylist { id, name, revision: 1 });
+            }
+            Act::ConfirmDeletePlaylist { id, name, editable } => {
+                let text = self.state.texts.format(Text::DeletePlaylistConfirm, &[&name]);
+                let confirm = self.state.texts.get(Text::Delete).to_owned();
+                self.open_dialog(DialogState::Confirm {
+                    text,
+                    confirm,
+                    on_confirm: Box::new(Act::PlaylistDeleteOrUnsave { id, editable }),
+                });
+            }
+            Act::PlaylistDeleteOrUnsave { id, editable } => {
+                self.close_dialog();
+                if self.state.pinned.contains(&("playlist".into(), id.clone())) {
+                    self.command(Command::Library(library::Command::Pin {
+                        kind: "playlist".into(),
+                        id: id.clone(),
+                        song: None,
+                    }));
+                }
+                let cmd = if editable {
+                    library::Command::PlaylistDelete { id }
+                } else {
+                    library::Command::PlaylistUnsave { id }
+                };
+                self.command(Command::Library(cmd));
+                self.go_back();
+            }
             Act::ConfirmNameDialog => {
                 let confirmed = match &self.state.dialog {
                     Some((_, DialogState::CreatePlaylist { tracks, name, .. }))
@@ -561,6 +621,12 @@ impl App {
                         Some(library::Command::PlaylistCreate {
                             name: name.trim().to_owned(),
                             songs: tracks.clone(),
+                        })
+                    }
+                    Some((_, DialogState::RenamePlaylist { id, name, .. })) if !name.trim().is_empty() => {
+                        Some(library::Command::PlaylistRename {
+                            id: id.clone(),
+                            name: name.trim().to_owned(),
                         })
                     }
                     _ => None,
@@ -832,6 +898,34 @@ impl App {
             Page::ArtistItems { .. } => {
                 if let Some(page) = read::<messages::PageValue<messages::ItemsValue>>(value) {
                     self.state.artist_items = Some(page);
+                    self.dirty(&[shell::PAGE]);
+                }
+            }
+            Page::OnlinePlaylist { .. } => {
+                if let Some(page) = read::<messages::PageValue<messages::PlaylistValue>>(value) {
+                    if let (Some(val), Page::OnlinePlaylist { title, .. }) =
+                        (&page.value, &mut self.state.page)
+                    {
+                        *title = val.title.clone();
+                    }
+                    self.state.online_playlist = Some(page);
+                    self.dirty(&[shell::PAGE]);
+                }
+            }
+            Page::SpotifyPlaylist { .. } => {
+                if let Some(page) = read::<messages::PageValue<messages::SpotifyValue>>(value) {
+                    self.state.spotify_playlist = Some(page);
+                    self.dirty(&[shell::PAGE]);
+                }
+            }
+            Page::Playlist { .. } => {
+                if let Some(playlist) = read::<library::PlaylistValue>(value) {
+                    if playlist.found
+                        && let Page::Playlist { title, .. } = &mut self.state.page
+                    {
+                        *title = playlist.name.clone();
+                    }
+                    self.state.local_playlist = Some(playlist);
                     self.dirty(&[shell::PAGE]);
                 }
             }
@@ -1213,6 +1307,16 @@ impl App {
         if let Some(typed) = answer.typed {
             self.on_typed(cx, typed);
         }
+        if let Some(moved) = answer.moved
+            && moved.key == Some(Key::from(PLAYLIST_LIST_KEY))
+            && let Page::Playlist { id, .. } = self.state.page.clone()
+            && let Some(playlist) = &mut self.state.local_playlist
+            && let Some((from, before)) = apply_playlist_move(&mut playlist.entries, moved.from, moved.to)
+        {
+            self.dirty(&[shell::PAGE]);
+            self.command(Command::Library(library::Command::PlaylistMove { id, from, before }));
+            cx.invalidate();
+        }
         for act in answer.actions {
             if let Some(root_id) = self.state.overlays.menu.root_id()
                 && !matches!(act, Act::OpenSubmenu(_, _) | Act::DismissMenu(_) | Act::OpenMenu(_))
@@ -1360,6 +1464,16 @@ impl App {
                 });
                 if can_more {
                     let key = artist_items_key(id, params.as_deref());
+                    self.page_more_asked = true;
+                    self.command(Command::Page(PageCommand::PageMore { page: key }));
+                }
+            }
+            Page::OnlinePlaylist { id, .. } => {
+                let can_more = self.state.online_playlist.as_ref().is_some_and(|page| {
+                    !page.loading && !page.loading_more && page.value.as_ref().is_some_and(|v| v.has_more)
+                });
+                if can_more {
+                    let key = format!("playlist:{id}");
                     self.page_more_asked = true;
                     self.command(Command::Page(PageCommand::PageMore { page: key }));
                 }

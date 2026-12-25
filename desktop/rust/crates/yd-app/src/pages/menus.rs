@@ -25,11 +25,18 @@ const MUSIC_BASE: &str = "https://music.youtube.com";
 /// Input key used by modal name dialogs (`CreatePlaylist`, `RenamePlaylist`).
 pub const DIALOG_NAME_INPUT: &str = "dialog-name-input";
 
+/// Context-specific extra actions appended to a song's right-click menu.
+#[derive(Clone, Debug, PartialEq)]
+pub enum ExtraMenuAction {
+    RemoveFromPlaylist { playlist_id: String, entry_key: i64 },
+}
+
 /// What a right-click menu was opened on.
 #[derive(Clone, Debug, PartialEq)]
 pub enum MenuTarget {
-    Song { track: Box<Track> },
+    Song { track: Box<Track>, extra: Vec<ExtraMenuAction> },
     Card { page: CardPage, id: String, title: String, picture: Option<String> },
+    SpotifySong { id: String },
 }
 
 /// Pending action waiting for `Ask::AllSongs` from the brain.
@@ -47,20 +54,25 @@ pub enum AllSongsOp {
 pub enum DialogState {
     AddToPlaylist { tracks: Vec<Track> },
     CreatePlaylist { tracks: Vec<Track>, name: String, revision: u64 },
+    RenamePlaylist { id: String, name: String, revision: u64 },
     Confirm { text: String, confirm: String, on_confirm: Box<Act> },
 }
 
 /// Builds the right-click menu entries for `target`.
 pub fn build_menu(target: &MenuTarget, state: &State) -> Vec<MenuEntry<Act>> {
     match target {
-        MenuTarget::Song { track } => song_menu(track, state),
+        MenuTarget::Song { track, extra } => song_menu(track, extra, state),
         MenuTarget::Card { page, id, title, picture } => {
             card_menu(*page, id, title, picture.as_deref(), state)
         }
+        MenuTarget::SpotifySong { id } => vec![MenuEntry::item(
+            state.texts.get(Text::CopyLink),
+            Act::CopyLink(format!("https://open.spotify.com/track/{id}")),
+        )],
     }
 }
 
-fn song_menu(track: &Track, state: &State) -> Vec<MenuEntry<Act>> {
+fn song_menu(track: &Track, extra: &[ExtraMenuAction], state: &State) -> Vec<MenuEntry<Act>> {
     let texts = &state.texts;
     let mut entries = Vec::with_capacity(14);
     let single = vec![track.clone()];
@@ -109,6 +121,17 @@ fn song_menu(track: &Track, state: &State) -> Vec<MenuEntry<Act>> {
 
     // Pin / Unpin to speed dial
     add_pin_choice(&mut entries, "song", &track.id, Some(Box::new(track.clone())), state);
+
+    for item in extra {
+        match item {
+            ExtraMenuAction::RemoveFromPlaylist { playlist_id, entry_key } => {
+                entries.push(MenuEntry::item(
+                    texts.get(Text::RemoveFromPlaylist),
+                    Act::PlaylistRemove { id: playlist_id.clone(), key: *entry_key },
+                ));
+            }
+        }
+    }
 
     // Block artist(s)
     add_block_choices(&mut entries, &track.artist_list, texts);
@@ -269,6 +292,22 @@ pub fn dialog_overlay(dialog: &DialogState, state: &State) -> Node<Act> {
             field.label = Some(Rc::from(texts.get(Text::PlaylistName)));
             NameDialog {
                 title: Rc::from(texts.get(Text::CreatePlaylist)),
+                field_key: DIALOG_NAME_INPUT,
+                field,
+                confirm_label: Rc::from(texts.get(Text::Save)),
+                cancel_label: Rc::from(texts.get(Text::Cancel)),
+                confirm_enabled: !name.trim().is_empty(),
+                on_confirm: Act::ConfirmNameDialog,
+                on_dismiss: Act::DismissDialog,
+            }
+            .build(colors)
+        }
+        DialogState::RenamePlaylist { name, revision, .. } => {
+            let mut field = InputSpec::new(name.as_str(), colors);
+            field.revision = *revision;
+            field.label = Some(Rc::from(texts.get(Text::PlaylistName)));
+            NameDialog {
+                title: Rc::from(texts.get(Text::DesktopRename)),
                 field_key: DIALOG_NAME_INPUT,
                 field,
                 confirm_label: Rc::from(texts.get(Text::Save)),

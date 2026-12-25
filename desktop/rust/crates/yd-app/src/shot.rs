@@ -8,9 +8,11 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+use yd_bridge::library::PlaylistValue as LocalPlaylistValue;
 use yd_bridge::messages::{
-    AlbumValue, ArtistValue, HomeValue, ItemsValue, NoticeValue, PageValue, PlayerValue, QueueEntry,
-    QueueValue, RepeatMode, SearchValue, SleepValue, Track,
+    AlbumValue, ArtistValue, HomeValue, ItemsValue, NoticeValue, PageValue, PlayerValue,
+    PlaylistValue as OnlinePlaylistValue, QueueEntry, QueueValue, RepeatMode, SearchValue, SleepValue,
+    SpotifyValue, Track,
 };
 use yd_ui::area::{BuildCx, Host};
 use yd_ui::geometry::{Rect, Size};
@@ -122,6 +124,9 @@ pub fn take(options: &Options, page: &str, file: &Path) -> Result<(), String> {
             | "album-fake"
             | "artist-fake"
             | "artist-items-fake"
+            | "playlist-online-fake"
+            | "playlist-spotify-fake"
+            | "playlist-own-fake"
     ) {
         return take_shell(options, page, file);
     }
@@ -493,7 +498,30 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
         animations: false,
     };
     let mut state = State::new(texts, cx.colors);
-    if page == "album-fake" {
+    if page == "playlist-online-fake" {
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+        let bytes = std::fs::read(fixtures.join("online_playlist.json")).map_err(|e| e.to_string())?;
+        let playlist: PageValue<OnlinePlaylistValue> =
+            serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+        let title = playlist.value.as_ref().map_or_else(|| "Playlist".into(), |p| p.title.clone());
+        state.page = Page::OnlinePlaylist { id: "PLother".into(), title };
+        state.deep = 1;
+        state.online_playlist = Some(playlist);
+    } else if page == "playlist-spotify-fake" {
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+        let bytes = std::fs::read(fixtures.join("spotify_playlist.json")).map_err(|e| e.to_string())?;
+        let spotify: PageValue<SpotifyValue> = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+        state.page = Page::SpotifyPlaylist { id: "SP1".into(), title: "Road trip".into() };
+        state.deep = 1;
+        state.spotify_playlist = Some(spotify);
+    } else if page == "playlist-own-fake" {
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+        let bytes = std::fs::read(fixtures.join("playlist.json")).map_err(|e| e.to_string())?;
+        let local: LocalPlaylistValue = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+        state.page = Page::Playlist { id: "LPseed1".into(), title: local.name.clone() };
+        state.deep = 1;
+        state.local_playlist = Some(local);
+    } else if page == "album-fake" {
         let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
         let bytes = std::fs::read(fixtures.join("album.json")).map_err(|e| e.to_string())?;
         let album: PageValue<AlbumValue> = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;

@@ -176,7 +176,7 @@ fn song_menu_contains_all_expected_actions_and_respects_marks() {
     state.marks.waiting.insert("s1".into(), (MarkState::Failed, None));
     state.pinned.insert(("song".into(), "s1".into()));
 
-    let entries = build_menu(&MenuTarget::Song { track: Box::new(track.clone()) }, &state);
+    let entries = build_menu(&MenuTarget::Song { track: Box::new(track.clone()), extra: Vec::new() }, &state);
     let labels: Vec<&str> = entries
         .iter()
         .filter_map(|entry| match entry {
@@ -628,4 +628,87 @@ fn album_artist_and_artist_items_emit_expected_actions() {
     state.artist_items = Some(PageValue { loading: false, failed: true, loading_more: false, value: None });
     let fail_tree = build_artist_items("VLall-songs", None, &state);
     assert!(find_action(&fail_tree, &Act::PageRetry("items:VLall-songs|".into())));
+}
+
+#[test]
+fn playlist_move_keys_match_brain_before_semantics() {
+    use crate::pages::playlists::apply_playlist_move;
+    use yd_bridge::library::PlaylistEntry;
+
+    let entry = |key: i64| PlaylistEntry { key, song: sample_track(&format!("s{key}")) };
+    let mut entries = vec![entry(10), entry(20), entry(30), entry(40)];
+
+    // Forward: 0 -> 2 => [20, 30, 10, 40], before = Some(40)
+    assert_eq!(apply_playlist_move(&mut entries, 0, 2), Some((10, Some(40))));
+    assert_eq!(entries.iter().map(|e| e.key).collect::<Vec<_>>(), vec![20, 30, 10, 40]);
+
+    // To end: 0 -> 3 => [30, 10, 40, 20], before = None
+    assert_eq!(apply_playlist_move(&mut entries, 0, 3), Some((20, None)));
+    assert_eq!(entries.iter().map(|e| e.key).collect::<Vec<_>>(), vec![30, 10, 40, 20]);
+
+    // Backward: 3 -> 1 => [30, 20, 10, 40], before = Some(10)
+    assert_eq!(apply_playlist_move(&mut entries, 3, 1), Some((20, Some(10))));
+    assert_eq!(entries.iter().map(|e| e.key).collect::<Vec<_>>(), vec![30, 20, 10, 40]);
+
+    // No-op move returns None
+    assert_eq!(apply_playlist_move(&mut entries, 1, 1), None);
+}
+
+#[test]
+fn online_spotify_and_own_playlists_emit_expected_actions() {
+    use crate::pages::menus::ExtraMenuAction;
+    use crate::pages::playlists::{build_local_playlist, build_online_playlist, build_spotify_playlist};
+    use std::path::Path;
+    use yd_bridge::library::PlaylistValue as LocalPlaylistValue;
+    use yd_bridge::messages::{PageValue, PlaylistValue as OnlinePlaylistValue, SpotifyValue};
+
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+    let mut state = State::new(Texts::of("en"), Colors::DARK);
+
+    // Online YouTube playlist
+    let online: PageValue<OnlinePlaylistValue> =
+        serde_json::from_slice(&std::fs::read(fixtures.join("online_playlist.json")).unwrap()).unwrap();
+    state.online_playlist = Some(online);
+    let tree = build_online_playlist("PLother", &state);
+    assert!(find_action(
+        &tree,
+        &Act::PlaySource { source: "playlist:PLother".into(), index: 0, shuffle: false }
+    ));
+    assert!(find_action(
+        &tree,
+        &Act::PlaySource { source: "playlist:PLother".into(), index: -1, shuffle: true }
+    ));
+    assert!(find_action(&tree, &Act::PageSave("playlist:PLother".into())));
+
+    // Spotify playlist + right-click copy link
+    let spotify: PageValue<SpotifyValue> =
+        serde_json::from_slice(&std::fs::read(fixtures.join("spotify_playlist.json")).unwrap()).unwrap();
+    state.spotify_playlist = Some(spotify);
+    let tree = build_spotify_playlist("SP1", &state);
+    assert!(find_action(&tree, &Act::PlaySource { source: "spotify:SP1".into(), index: 0, shuffle: false }));
+    assert!(find_action(&tree, &Act::PlaySource { source: "spotify:SP1".into(), index: -1, shuffle: true }));
+    let sp_menu = build_menu(&MenuTarget::SpotifySong { id: "s1".into() }, &state);
+    assert_eq!(sp_menu.len(), 1);
+
+    // Own local playlist (rename, delete, pin, remove from playlist menu)
+    let local: LocalPlaylistValue =
+        serde_json::from_slice(&std::fs::read(fixtures.join("playlist.json")).unwrap()).unwrap();
+    let name = local.name.clone();
+    state.local_playlist = Some(local);
+    let tree = build_local_playlist("LPseed1", &state);
+    assert!(find_action(&tree, &Act::OpenRenamePlaylist { id: "LPseed1".into(), name: name.clone() }));
+    assert!(find_action(&tree, &Act::ConfirmDeletePlaylist { id: "LPseed1".into(), name, editable: true }));
+    assert!(find_action(&tree, &Act::Pin { kind: "playlist".into(), id: "LPseed1".into(), song: None }));
+
+    let song_with_remove = build_menu(
+        &MenuTarget::Song {
+            track: Box::new(sample_track("seed0000001")),
+            extra: vec![ExtraMenuAction::RemoveFromPlaylist { playlist_id: "LPseed1".into(), entry_key: 4 }],
+        },
+        &state,
+    );
+    let has_remove = song_with_remove.iter().any(|e| {
+        matches!(e, MenuEntry::Item { action: Some(Act::PlaylistRemove { id, key: 4 }), .. } if id == "LPseed1")
+    });
+    assert!(has_remove);
 }

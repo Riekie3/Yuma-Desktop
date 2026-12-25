@@ -121,7 +121,7 @@ Started at commit `38a52182`.
 - Existing tests changed: none.
 
 
-### R4.4 Album, artist, artist items
+### R4.4 Album, artist, artist items (commit 73da849b)
 - Done when:
   - Pictures compared and noted: ran `compare.ps1 -Only album-fake,artist-fake` and opened both side-by-side PNGs, plus rendered and inspected `shots/new/artist-items-fake.png`. Both `album-fake` and `artist-fake` match the old Compose screenshots closely in header layout, 220 dp album / 180 dp round artist covers, clickable pink artist link, metadata line, 3-line ellipsized description + `more` button, Play/Shuffle/Radio/Save/Subscribe/Copy link buttons, numbered tracks without artwork, `Top songs` + `See all`, `Albums` with `->` arrow, and `Other versions` shelf. Noted differences: `fixtures/album.json` contains 7 tracks (including `[E]` Rude track) and shows `Download all` (Compose's old screenshot had `LocalDownloads = null` and 6 tracks); vertical scrollbar thumb is visible; player bar idle play button / R5.1 extras remain for Phase 5.
   - Action tests pass: added `album_artist_and_artist_items_emit_expected_actions` in `yd-app/src/pages/tests.rs` verifying `PlaySource`, `PageSave`, artist/album link navigation, `ToggleArtistDescription`, `See all` -> `ArtistItems` (with and without `params`), song list vs card grid modes, and `PageRetry`.
@@ -136,4 +136,23 @@ Started at commit `38a52182`.
   - `yd-app/src/pages/online.rs` (`build_items_page` grid branch): uses `Node::wrap` inside `Node::scroll` rather than lazy `Node::grid`, which is crisp for typical artist discographies (tens of albums) but would not virtualize if an artist had thousands of items.
 - Not done or not tested:
   - Live pagination (`PageMore`) on an ArtistItems list with real YouTube Music continuations.
+- Existing tests changed: none.
+
+
+### R4.5 Playlists: YouTube, Spotify, own (edit, reorder)
+- Done when:
+  - Pictures compared and noted: ran `compare.ps1 -Only playlist-online-fake,playlist-spotify-fake` and opened both side-by-side PNGs, plus rendered and inspected `shots/new/playlist-own-fake.png`. Both `playlist-online-fake` and `playlist-spotify-fake` match the old Compose screenshots closely in cover size/icon, title/about/note typography, button bar, and row heights/durations. Noted differences: `fixtures/online_playlist.json` has page 1's 5 tracks (Compose screenshot auto-loaded all 3 pages) and Rust shows `Download all`; `fixtures/spotify_playlist.json` uses `Invented Tune` / `Second Invention [E]` vs Compose's `Morning Light` / `Unfindable`. `playlist-own-fake.png` shows Play all / Shuffle / Download all / Pin / Rename / Delete and the drag handle on `Amber River`.
+  - Action & reorder tests pass: added `playlist_move_keys_match_brain_before_semantics` (verifying forward, to-end, backward and no-op moves match `LibraryTopics.kt::move` `from`/`before` entry-key semantics) and `online_spotify_and_own_playlists_emit_expected_actions` in `yd-app/src/pages/tests.rs` (tested offline with fixtures only; never against real YouTube).
+  - Real program with `--steps` (hidden desktop): ran `page:online_playlist;wait:1;page:spotify_playlist;wait:1;page:playlist;wait:1;press:Rename;...;close` -> all 3 playlist pages loaded cleanly (`wait=0`, 5 frames).
+  - Full `check.ps1`: `ALL GREEN (Rust tests: 253, Kotlin tests: 450)`.
+- Decisions:
+  - Applied drag moves locally to `state.local_playlist.entries` inside `App::input` immediately upon `Response::moved` (before next layout, so the list never jumps by a row) and sent `library::Command::PlaylistMove { id, from, before }` using `entries.get(to + 1).map(|e| e.key)`.
+  - Left playlist tag chips/manage-tags dialog for R4.8 ("Playlists tab, tags, speed dial, pins, dialogs").
+  - Online playlist `editable` button calls `PageSave("playlist:{id}")` (the wire protocol does not return the saved local playlist id synchronously from `PageSave`; navigating to the saved copy happens from Library or after reload).
+- Unsure:
+  - `yd-app/src/pages/playlists.rs` (`build_online_playlist` editable branch): in Compose `OnlinePlaylistScreen.kt`, clicking "Edit playlist" saved the online playlist and immediately navigated to `Screen.Playlist(localId, title)`; because `PageCommand::PageSave` is fire-and-forget on the wire, Rust currently sends `PageSave` without auto-navigating to the newly created local playlist.
+  - `yd-app/src/app.rs` (`Response::moved` handler): tested `apply_playlist_move` unit-wise and `Node::list().movable()` in `yd-ui/tests/list.rs`, not yet dragged with a real mouse on screen.
+- Not done or not tested:
+  - Playlist tags chips & ManageTagsDialog (scheduled in R4.8).
+  - Live drag-to-reorder on screen with a real mouse.
 - Existing tests changed: none.

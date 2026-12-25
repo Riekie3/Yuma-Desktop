@@ -12,6 +12,7 @@ pub mod home;
 pub mod items;
 pub mod menus;
 pub mod online;
+pub mod playlists;
 pub mod search;
 
 use std::collections::{HashMap, HashSet};

@@ -18,7 +18,7 @@ use yd_ui::icons::IconId;
 use yd_ui::node::{Align, Arrange, Key, Length, Node, ROUND, Role, TextSpec};
 use yd_ui::theme::{Colors, dimens, text};
 
-use crate::pages::menus::MenuTarget;
+use crate::pages::menus::{ExtraMenuAction, MenuTarget};
 use crate::pages::{
     DownloadMark, MarksStore, card_open_page, format_duration, format_line, play_list_from_cards,
 };
@@ -147,11 +147,19 @@ pub struct TrackRowOptions {
     pub leading: Option<Node<Act>>,
     pub trailing: Option<Node<Act>>,
     pub on_click: Option<Act>,
+    pub extra_menu: Vec<ExtraMenuAction>,
 }
 
 impl Default for TrackRowOptions {
     fn default() -> Self {
-        Self { playing: false, artwork: true, leading: None, trailing: None, on_click: None }
+        Self {
+            playing: false,
+            artwork: true,
+            leading: None,
+            trailing: None,
+            on_click: None,
+            extra_menu: Vec::new(),
+        }
     }
 }
 
@@ -218,7 +226,7 @@ pub fn track_row(track: &Track, opts: TrackRowOptions, state: &State) -> Node<Ac
         .named(track.title.as_str())
         .role(Role::ListItem)
         .selected(opts.playing)
-        .on_menu(Act::OpenMenu(MenuTarget::Song { track: Box::new(track.clone()) }));
+        .on_menu(Act::OpenMenu(MenuTarget::Song { track: Box::new(track.clone()), extra: opts.extra_menu }));
     if let Some(act) = opts.on_click {
         row = row.on_click(act).press_scale(1.0);
     }
@@ -243,7 +251,7 @@ pub fn card_click_action(card: &Card, siblings: &[Card]) -> Option<Act> {
 /// Right-click menu target for a [`Card`].
 pub fn card_menu_target(card: &Card) -> MenuTarget {
     match &card.click {
-        Click::Play { track } => MenuTarget::Song { track: track.clone() },
+        Click::Play { track } => MenuTarget::Song { track: track.clone(), extra: Vec::new() },
         Click::Open { page, id } => MenuTarget::Card {
             page: *page,
             id: id.clone(),

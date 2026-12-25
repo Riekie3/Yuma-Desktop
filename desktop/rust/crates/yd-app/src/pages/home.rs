@@ -372,7 +372,10 @@ fn quick_pick_card(
         .named(track.title.as_str())
         .role(Role::Button)
         .on_click(on_click)
-        .on_menu(Act::OpenMenu(crate::pages::menus::MenuTarget::Song { track: Box::new(track.clone()) }));
+        .on_menu(Act::OpenMenu(crate::pages::menus::MenuTarget::Song {
+            track: Box::new(track.clone()),
+            extra: Vec::new(),
+        }));
     Node::stack(vec![card]).padding_xy(6.0, 4.0)
 }
 
