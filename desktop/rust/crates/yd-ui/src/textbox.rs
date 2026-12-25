@@ -328,6 +328,9 @@ pub(crate) struct Did {
 
 /// All boxes of the window. `T` says which node a box is.
 pub(crate) struct Boxes<T> {
+    /// The box with the keyboard: only its words move to keep the caret in sight. Another one
+    /// shows its start.
+    focus: Option<T>,
     fields: HashMap<T, Field>,
     pub toolkit: Option<Rc<Toolkit>>,
     pub clipboard: Box<dyn Clipboard>,
@@ -342,6 +345,7 @@ pub(crate) struct Boxes<T> {
 impl<T> Default for Boxes<T> {
     fn default() -> Self {
         Self {
+            focus: None,
             fields: HashMap::new(),
             toolkit: None,
             clipboard: Box::new(SystemClipboard),
@@ -357,6 +361,7 @@ impl<T: Copy + Eq + std::hash::Hash> Boxes<T> {
     /// Takes a box in as it is now built and placed: new ones start with their value, others
     /// take it only with a higher revision.
     pub fn see(&mut self, which: T, spec: &InputSpec, rect: Rect, trailing: f32) {
+        let has_keyboard = self.focus == Some(which);
         let words = frame(spec, rect, trailing, self.right_to_left).1;
         let field = self.fields.entry(which).or_insert_with(|| Field::new(spec.clone()));
         let replaced = spec.revision > field.spec.revision;
@@ -371,6 +376,20 @@ impl<T: Copy + Eq + std::hash::Hash> Boxes<T> {
         field.spec = InputSpec { revision, ..spec.clone() };
         field.words = words;
         if (replaced || moved)
+            && has_keyboard
+            && let Some(toolkit) = &self.toolkit
+        {
+            field.follow_caret(toolkit, self.right_to_left);
+        }
+    }
+
+    /// Says which box has the keyboard now; one that just got it brings its caret into sight.
+    pub fn set_focus(&mut self, focus: Option<T>) {
+        if self.focus == focus {
+            return;
+        }
+        self.focus = focus;
+        if let Some(field) = focus.and_then(|which| self.fields.get_mut(&which))
             && let Some(toolkit) = &self.toolkit
         {
             field.follow_caret(toolkit, self.right_to_left);

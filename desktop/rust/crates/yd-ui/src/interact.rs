@@ -432,6 +432,7 @@ impl Interaction {
 
     /// Writes what the boxes look like into the marks. True when that changed.
     fn show_boxes(&mut self) -> bool {
+        self.boxes.set_focus(self.focus);
         let mut looks: Vec<HashMap<Id, BoxLook>> = vec![HashMap::new(); self.marks.len()];
         for (target, look) in self.boxes.looks(self.focus) {
             if let Some(area) = looks.get_mut(target.area) {

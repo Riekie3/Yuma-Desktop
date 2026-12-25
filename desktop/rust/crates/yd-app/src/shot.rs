@@ -5,6 +5,7 @@
 //! is the one of the window.
 
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use yd_bridge::messages::{PlayerValue, QueueEntry, QueueValue, RepeatMode, SleepValue, Track};
@@ -12,6 +13,8 @@ use yd_ui::area::{BuildCx, Host};
 use yd_ui::geometry::{Rect, Size};
 use yd_ui::glass::Glass;
 use yd_ui::gpu::draw_picture;
+use yd_ui::input::{Input, Mods, key};
+use yd_ui::interact::Interaction;
 use yd_ui::paint::{Live, paint_live};
 use yd_ui::pictures::{Out, Pictures};
 use yd_ui::png;
@@ -19,7 +22,7 @@ use yd_ui::text::Measurer;
 use yd_ui::theme::{Color, Colors};
 use yd_ui::toolkit::Toolkit;
 
-use crate::gallery::{Gallery, PICTURE, draw_custom};
+use crate::gallery::{FOCUSED_BOX, Gallery, Inputs, PICTURE, draw_custom};
 use crate::shell::{self, Act, Page, State};
 use crate::texts::Texts;
 
@@ -99,6 +102,9 @@ pub fn take(options: &Options, page: &str, file: &Path) -> Result<(), String> {
     if matches!(page, "shell-900" | "shell-1400" | "player-bar-900" | "shell-list") {
         return take_shell(options, page, file);
     }
+    if page == "inputs" {
+        return take_inputs(options, page, file);
+    }
     if page != "gallery" {
         return Ok(());
     }
@@ -148,6 +154,54 @@ pub fn take(options: &Options, page: &str, file: &Path) -> Result<(), String> {
                 });
                 answer(&mut pictures);
             }
+        },
+    )
+    .map_err(failed)?;
+    png::save(&picture, file).map_err(failed)
+}
+
+/// The text boxes, one of them with the keyboard and part of its words selected.
+fn take_inputs(options: &Options, page: &str, file: &Path) -> Result<(), String> {
+    let failed = |error: yd_ui::Error| format!("{page}: {error}");
+    let toolkit = Rc::new(Toolkit::new().map_err(failed)?);
+    let texts = Texts::of(&options.language);
+    toolkit.set_language(texts.language(), texts.region());
+    let right_to_left = texts.right_to_left();
+    let cx = BuildCx {
+        window: options.size,
+        scale: options.scale,
+        colors: options.colors(),
+        right_to_left,
+        software: options.software,
+        animations: false,
+    };
+    let area = Rect::new(0.0, 0.0, options.size.width, options.size.height);
+    let mut host: Host<()> = Host::new();
+    host.update(&Inputs, &cx, area, &mut Measurer { toolkit: &toolkit, right_to_left });
+    let mut ui = Interaction::new();
+    ui.right_to_left = right_to_left;
+    ui.set_toolkit(toolkit.clone());
+    ui.refresh(&mut [&mut host]);
+    ui.focus_box(&mut [&mut host], FOCUSED_BOX);
+    // Five letters back from the end, with Shift: they are selected.
+    for _ in 0..5 {
+        let back = Input::Key { key: key::LEFT, down: true, repeat: false, mods: Mods::SHIFT };
+        ui.input(&mut [&mut host], back, Instant::now());
+    }
+    let (Some(tree), Some(placed)) = (host.tree(), host.placed()) else {
+        return Err(format!("{page}: nothing to draw"));
+    };
+    let picture = draw_picture(
+        &toolkit,
+        options.size.width,
+        options.size.height,
+        options.scale,
+        options.software,
+        |canvas| {
+            canvas.right_to_left = right_to_left;
+            canvas.clear(cx.colors.background);
+            let mut live = Live { animations: false, marks: ui.marks(0), ..Live::still() };
+            paint_live(canvas, tree, placed, &mut live, &mut |_, _, _| {});
         },
     )
     .map_err(failed)?;

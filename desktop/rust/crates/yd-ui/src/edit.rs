@@ -13,7 +13,7 @@ pub enum Source {
     Other,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 struct Step {
     text: String,
     caret: usize,
@@ -23,7 +23,7 @@ struct Step {
 /// More than WPF keeps would only be memory.
 const UNDO_STEPS: usize = 100;
 
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub struct Editor {
     text: String,
     caret: usize,
@@ -38,6 +38,13 @@ pub struct Editor {
     secret: bool,
     /// The caret where the running typing step ends.
     typing_at: Option<usize>,
+}
+
+impl std::fmt::Debug for Editor {
+    /// What was typed can be a cookie: it is never written out.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Editor").field("caret", &self.caret).finish_non_exhaustive()
+    }
 }
 
 impl Editor {

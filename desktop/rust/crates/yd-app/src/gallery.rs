@@ -11,7 +11,9 @@ use yd_ui::area::{Area, BuildCx};
 use yd_ui::canvas::Canvas;
 use yd_ui::geometry::{Point, Rect};
 use yd_ui::icons::IconId;
-use yd_ui::node::{Align, CoverSpec, CustomId, Fill, Kind, Length, Node, ROUND, Shadow, Span, TextSpec};
+use yd_ui::node::{
+    Align, CoverSpec, CustomId, Fill, InputSpec, Kind, Length, Node, ROUND, Shadow, Span, TextSpec,
+};
 use yd_ui::paint::{Segment, glass_card, glass_panel};
 use yd_ui::theme::dimens;
 use yd_ui::theme::{Color, TextStyle, text};
@@ -55,6 +57,53 @@ fn stops(list: &[(f32, Color)]) -> Rc<[(f32, Color)]> {
 }
 
 type N = Node<()>;
+
+/// The box of [`Inputs`] that the picture shows with the keyboard and a selection.
+pub const FOCUSED_BOX: &str = "focused";
+
+/// The text boxes in all their looks (`--shot inputs=…`).
+pub struct Inputs;
+
+impl Area for Inputs {
+    type Action = ();
+
+    fn build(&self, cx: &BuildCx) -> N {
+        let field = |key: &'static str, value: &str, change: &dyn Fn(&mut InputSpec)| {
+            let mut spec = InputSpec::new(value, &cx.colors);
+            change(&mut spec);
+            Node::new(Kind::Input(spec)).key(key).width(Length::Fixed(360.0))
+        };
+        let mut with_button = field("button", "A tag name", &|spec| spec.label = Some("Tag name".into()));
+        with_button.children.push(
+            Node::stack(vec![Node::icon(IconId::Close, 20.0, cx.colors.on_surface_variant)])
+                .centre()
+                .size(32.0, 32.0)
+                .on_click(()),
+        );
+        Node::column(vec![
+            field("empty", "", &|spec| spec.placeholder = "Search news…".into()),
+            field("labelled", "", &|spec| spec.label = Some("Playlist name".into())),
+            field("filled", "Road trip 2026", &|spec| spec.label = Some("Playlist name".into())),
+            field(FOCUSED_BOX, "Songs for a rainy day", &|spec| spec.label = Some("Playlist name".into())),
+            field("secret", "not a real cookie", &|spec| {
+                spec.label = Some("Cookie".into());
+                spec.secret = true;
+            }),
+            field("error", "abc", &|spec| {
+                spec.label = Some("Key".into());
+                spec.error = Some("That key was refused".into());
+            }),
+            field("lines", "One line\nAnother line, the second\nAnd a third one that is too long for the box and goes on", &|spec| {
+                spec.lines = 3;
+            }),
+            with_button,
+            field("mixed", "أغاني مفضلة 2026", &|spec| spec.label = Some("قائمة".into())),
+        ])
+        .padding(24.0)
+        .gap(16.0)
+        .background(cx.colors.background)
+    }
+}
 
 impl Area for Gallery {
     type Action = ();

@@ -432,3 +432,22 @@ fn a_box_that_is_gone_is_forgotten() {
     rig.ui.refresh(&mut [&mut rig.host]);
     assert_eq!(rig.text(), "");
 }
+
+#[test]
+fn a_box_without_the_keyboard_shows_its_start() {
+    let long = "first\nsecond\nthird\nfourth\nfifth";
+    let mut rig = Rig::new(long, |spec| spec.lines = 2);
+    let down = rig.look().scroll.y;
+    assert!(down > 0.0, "with the keyboard the caret, at the end, is in sight");
+    // Another revision of the words while the box does not have the keyboard.
+    rig.send(Input::Down { button: Button::Left, at: Point { x: 390.0, y: 190.0 }, double: false });
+    {
+        let mut spec = rig.page.spec.borrow_mut();
+        spec.revision = 1;
+        spec.value = long.into();
+    }
+    rig.update();
+    assert_eq!(rig.look().scroll.y, 0.0);
+    assert!(rig.ui.focus_box(&mut [&mut rig.host], "box"));
+    assert_eq!(rig.look().scroll.y, down);
+}

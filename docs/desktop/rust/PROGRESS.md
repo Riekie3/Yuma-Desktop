@@ -6,7 +6,8 @@ Branch `rust-rebuild`. Plan: [PLAN-RUST-REBUILD.md](../PLAN-RUST-REBUILD.md). St
 
 ### Session 9, in progress (part-way note)
 
-- R3.1: text boxes written (`yd-ui` `edit.rs`, `textbox.rs`, IME and clipboard in `yd-win`), its tests pass, clippy is clean. **Left:** gallery pictures, `check.ps1`, the table row. Then R3.2.
+- R3.1 is done (table). No text box is in the real program yet: the first comes with Search (R4.3). Left for R3.4: the right-click menu (`Interaction::command` and `can` are ready). The label does not glide, and three clicks do not select a line.
+- Next: R3.2.
 
 
 **Next: the owner decides whether phase 3 goes ahead** ("Opus review" in [GATE-A.md](GATE-A.md): advice is go, with conditions). Do not start phase 3 before. After a yes: session 9 (R3.1, R3.2). Sessions 1 to 8 and the review are done, on `rust-rebuild` and pushed. The branch names in the older notes below are history.
@@ -167,7 +168,7 @@ Status: `todo`, `doing`, `done`, `blocked`, `needs-owner-check` (built and teste
 | 8 | R2.8 | ★ The first real run | needs-owner-check | 2026-12-25 | ★ re-read. Real program, real search, silent, **hidden desktop**: play, pause, resume, seek, next 15 times, like, close (`stopped`, no process left). Numbers below and in GATE-A.md; memory playing and after skips and processor miss the targets. **Owner:** try it on the screen, with sound |
 | 8 | R2.9 | WebView2, first try | needs-owner-check | 2026-12-25 | Hidden window: `accounts.google.com` loaded (200), 3 anonymous cookie names read, browser ended, data folder removed. `check.ps1` green (147 Rust, 448 Kotlin). **Owner:** sign in once (command in "Handover from R2.9"). |
 | | **Gate A** | Opus review | done, waits for the owner | 2026-12-25 | Found, fixed, open and new numbers in GATE-A.md. `check.ps1` ALL GREEN (189 Rust, 450 Kotlin). Advice: go, with conditions. Streamed songs could not be measured again on the last code (YouTube refused them) |
-| 9 | R3.1 | ★ Text boxes | todo | | |
+| 9 | R3.1 | ★ Text boxes | needs-owner-check | 2026-12-26 | ★ re-read. TaskIsland's editor tests copied plus box tests (`yd-ui/tests/textbox.rs`, 14): keys, mouse, clipboard, undo, password dots, revision rule, right-to-left. Input method off unless a box has the keyboard (hidden window). `--shot inputs=…` looked at, dark and in Arabic. `check.ps1`: `ALL GREEN (Rust tests: 209, Kotlin tests: 450)`. **Owner:** type Chinese with the input method, once a box is in the program (Search, R4.3) |
 | 9 | R3.2 | ★ Long lists | todo | | |
 | 10 | R3.3 | Buttons and friends | todo | | |
 | 10 | R3.4 | Menus, dialogs, tips, notices | todo | | |
