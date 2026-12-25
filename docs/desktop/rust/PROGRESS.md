@@ -30,7 +30,7 @@ Status: `todo`, `doing`, `done`, `blocked`, `needs-owner-check` (built and teste
 | 4 | R1.6 | Library, history, stats, downloads | todo | | |
 | 4 | R1.7 | Lyrics, accounts, services | todo | | |
 | 4 | R1.8 | Pictures | todo | | |
-| 5 | R2.1 | Colours, fonts, texts | todo | | |
+| 5 | R2.1 | Colours, fonts, texts | done | 2026-12-25 | Every `Res.string.*`, `Res.plurals.*` and `Res.drawable.*` of the old window code is in the tables (test). All 5,679 texts of the 30 languages equal those 1.5.0 compiled (compared once with its build output: 0 differences). Plural rules equal the old library's for 32 language tags and 216 numbers (test). All 64 icons drawn to `shots/icons.png` and looked at |
 | 5 | R2.2 | ★ The window | todo | | |
 | 6 | R2.3 | ★ Nodes and layout | todo | | |
 | 6 | R2.4 | Painting | todo | | |
