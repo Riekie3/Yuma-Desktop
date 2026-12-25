@@ -15,8 +15,8 @@ use crate::geometry::{Point, Rect};
 use crate::glass::{Glass, Panel};
 use crate::icons::IconId;
 use crate::interact::Marks;
-use crate::layout::Placed;
-use crate::node::{Border, CoverSpec, CustomId, Edges, Fill, Kind, Node, Paint};
+use crate::layout::{self, Placed};
+use crate::node::{Border, CoverSpec, CustomId, Edges, Fill, Kind, Node, Paint, ROUND};
 use crate::pictures::{Pictures, Want};
 use crate::textbox;
 use crate::theme::{Color, Colors, dimens};
@@ -146,8 +146,24 @@ pub fn paint_live<A>(
         textbox::paint(canvas, spec, rect, trailing, look);
     }
     content(canvas, node, inside(rect, node.style.padding, canvas.right_to_left), live, custom);
-    for (child, placed) in node.children.iter().zip(&placed.children) {
+    // A row that is being carried is drawn last, over its neighbours.
+    let carried = live.marks.and_then(|marks| marks.carried);
+    let (mut over, rest): (Vec<_>, Vec<_>) =
+        node.children.iter().zip(&placed.children).partition(|(_, placed)| Some(placed.id) == carried);
+    for (child, placed) in rest.into_iter().chain(over.drain(..)) {
+        let shift = live.marks.and_then(|marks| marks.shifts.get(&placed.id).copied());
+        if let Some(down) = shift {
+            canvas.push_shift(down);
+        }
         drawn += paint_live(canvas, child, placed, live, custom);
+        if shift.is_some() {
+            canvas.pop_shift();
+        }
+    }
+    if let (Some(color), Some(scroll)) = (paint.bar, &placed.scroll)
+        && let Some((_, thumb)) = layout::scroll_bar(rect, scroll, canvas.right_to_left)
+    {
+        canvas.fill(thumb, ROUND, &Fill::Solid(color));
     }
 
     if round {
@@ -176,7 +192,7 @@ fn content<A>(canvas: &mut Canvas, node: &Node<A>, rect: Rect, live: &mut Live, 
         Kind::Icon(icon, color) => canvas.icon(*icon, rect, *color),
         Kind::Cover(spec) => cover(canvas, rect, &node.paint, spec, live),
         Kind::Custom(id) => custom(canvas, *id, rect),
-        // Text boxes are drawn above; lists and sliders come with their steps (R3.2, R3.3).
+        // Text boxes are drawn above, list rows are children; sliders come with R3.3.
         _ => {}
     }
 }

@@ -18,6 +18,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 
 use crate::geometry::{Rect, Size};
 use crate::node::{Align, Arrange, InputSpec, Kind, Length, Node, TextSpec};
+use crate::rows::{self, Lines, OVER};
 use crate::textbox::TRAILING_GAP;
 
 /// Which node this is, from one build to the next: from its key, or else from where it stands.
@@ -33,8 +34,23 @@ pub trait MeasureText {
 /// What a node keeps between builds.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct NodeState {
-    /// How far a `Scroll` is moved, in DIP.
+    /// How far a `Scroll`, list or grid is moved, in DIP.
     pub scroll: f32,
+    /// The first row seen in a list, so that rows added above it do not move it.
+    pub anchor: Option<Anchor>,
+    /// A list is asked to show this item at the next layout.
+    pub want: Option<u32>,
+    /// A list builds this item wherever it is: it is being carried with the mouse.
+    pub pin: Option<u32>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Anchor {
+    /// The key of the row, as a number ([`rows::mark`]).
+    mark: u64,
+    item: u32,
+    /// Where its line started.
+    top: f32,
 }
 
 pub type States = HashMap<Id, NodeState>;
@@ -46,6 +62,9 @@ pub struct Scrolled {
     pub content: f32,
     pub viewport: f32,
     pub horizontal: bool,
+    /// In a list or grid: how many items there are and how many stand in a line. Else 0.
+    pub items: u32,
+    pub per_line: u32,
 }
 
 /// Where a node ended up. The children are in the order of the node's children.
@@ -57,6 +76,8 @@ pub struct Placed {
     /// The rect and everything inside that sticks out of it: outside this nothing is drawn.
     pub bounds: Rect,
     pub scroll: Option<Scrolled>,
+    /// Which item of its list or grid this row is.
+    pub item: Option<u32>,
     pub children: Vec<Placed>,
 }
 
@@ -78,9 +99,30 @@ pub struct Options {
     pub right_to_left: bool,
 }
 
-/// Places `root` into `area`. `root` takes the whole area, whatever its own size says.
+/// The width of the thumb of a scroll bar, and the room on each side of it.
+pub const BAR_WIDTH: f32 = 6.0;
+pub const BAR_MARGIN: f32 = 2.0;
+const BAR_LEAST: f32 = 32.0;
+
+/// The strip a scroll bar runs in, at the end side of `rect`, and its thumb. None: there is
+/// nothing to scroll, or it goes sideways.
+pub fn scroll_bar(rect: Rect, scroll: &Scrolled, right_to_left: bool) -> Option<(Rect, Rect)> {
+    let most = scroll.content - scroll.viewport;
+    if scroll.horizontal || most <= 0.5 || rect.height <= 0.0 {
+        return None;
+    }
+    let width = BAR_WIDTH + 2.0 * BAR_MARGIN;
+    let x = if right_to_left { rect.x } else { rect.right() - width };
+    let track = Rect::new(x, rect.y, width, rect.height);
+    let length = (rect.height * scroll.viewport / scroll.content).max(BAR_LEAST).min(rect.height);
+    let y = rect.y + (rect.height - length) * (scroll.offset / most).clamp(0.0, 1.0);
+    Some((track, Rect::new(x + BAR_MARGIN, y, BAR_WIDTH, length)))
+}
+
+/// Places `root` into `area`. `root` takes the whole area, whatever its own size says. The rows of
+/// lists and grids are built here, into the tree.
 pub fn place<A>(
-    root: &Node<A>,
+    root: &mut Node<A>,
     area: Rect,
     options: Options,
     text: &mut dyn MeasureText,
@@ -201,7 +243,10 @@ impl Layouter<'_> {
     }
 
     fn intrinsic<A>(&mut self, node: &Node<A>) -> Info {
-        let children: Vec<Info> = node.children.iter().map(|child| self.intrinsic(child)).collect();
+        // The rows of a list are measured when they are built.
+        let rows = matches!(node.kind, Kind::List(_) | Kind::Grid(_));
+        let children: Vec<Info> =
+            if rows { Vec::new() } else { node.children.iter().map(|child| self.intrinsic(child)).collect() };
         let style = &node.style;
         let padding = style.padding.horizontal();
         let gaps = style.gap * children.len().saturating_sub(1) as f32;
@@ -260,7 +305,7 @@ impl Layouter<'_> {
     /// size; its children's rects count from its top left.
     fn lay<A>(
         &mut self,
-        node: &Node<A>,
+        node: &mut Node<A>,
         info: &Info,
         id: Id,
         mut width: f32,
@@ -297,52 +342,73 @@ impl Layouter<'_> {
         let room = Room { inner, exact: inner_exact, most: inner_most, least };
 
         let mut duplicates = Vec::new();
-        let ids = child_ids(id, &node.children, &mut duplicates);
+        let rows = matches!(node.kind, Kind::List(_) | Kind::Grid(_));
+        let ids = if rows { Vec::new() } else { child_ids(id, &node.children, &mut duplicates) };
         let mut scroll = None;
-        let (mut children, content) = match &node.kind {
-            Kind::Row => self.row(node, info, &ids, room),
-            Kind::Column => self.column(node, info, &ids, room),
-            Kind::Stack => self.stack(node, info, &ids, room),
-            Kind::Wrap => self.wrap(node, info, &ids, inner, inner_most),
-            Kind::Scroll(spec) => {
-                let wanted = self.states.get(&id).map_or(0.0, |state| state.scroll);
-                let (mut children, viewport, along, height) = if spec.horizontal {
-                    let (children, along, height) =
-                        self.sideways(node, info, &ids, inner, inner_exact, inner_most);
-                    (children, inner, along, height)
-                } else {
-                    // No end downwards: fill is hug there.
-                    let (children, along) =
-                        self.column(node, info, &ids, Room { exact: None, most: f32::INFINITY, ..room });
-                    let viewport = inner_exact.unwrap_or_else(|| along.min(inner_most));
-                    (children, viewport, along, viewport)
-                };
-                let offset = clamp(wanted, 0.0, (along - viewport).max(0.0));
-                self.states.entry(id).or_default().scroll = offset;
-                for child in &mut children {
-                    if spec.horizontal {
-                        child.rect.x -= offset;
+        // Scrolls first: they borrow the node in their own way.
+        let lazy = rows.then(|| self.lazy(node, id, inner, inner_exact, inner_most));
+        let (mut children, content) = if let Some((children, height, scrolled)) = lazy {
+            scroll = Some(scrolled);
+            (children, height)
+        } else {
+            match &node.kind {
+                Kind::Row => self.row(node, info, &ids, room),
+                Kind::Column => self.column(node, info, &ids, room),
+                Kind::Stack => self.stack(node, info, &ids, room),
+                Kind::Wrap => self.wrap(node, info, &ids, inner, inner_most),
+                Kind::Scroll(spec) => {
+                    let spec = *spec;
+                    let wanted = self.states.get(&id).map_or(0.0, |state| state.scroll);
+                    let (mut children, viewport, along, height) = if spec.horizontal {
+                        let (children, along, height) =
+                            self.sideways(node, info, &ids, inner, inner_exact, inner_most);
+                        (children, inner, along, height)
                     } else {
-                        child.rect.y -= offset;
+                        // No end downwards: fill is hug there.
+                        let (children, along) =
+                            self.column(node, info, &ids, Room { exact: None, most: f32::INFINITY, ..room });
+                        let viewport = inner_exact.unwrap_or_else(|| along.min(inner_most));
+                        (children, viewport, along, viewport)
+                    };
+                    let offset = clamp(wanted, 0.0, (along - viewport).max(0.0));
+                    self.states.entry(id).or_default().scroll = offset;
+                    for child in &mut children {
+                        if spec.horizontal {
+                            child.rect.x -= offset;
+                        } else {
+                            child.rect.y -= offset;
+                        }
                     }
+                    let horizontal = spec.horizontal;
+                    scroll = Some(Scrolled {
+                        offset,
+                        content: along,
+                        viewport,
+                        horizontal,
+                        items: 0,
+                        per_line: 0,
+                    });
+                    (children, height)
                 }
-                scroll = Some(Scrolled { offset, content: along, viewport, horizontal: spec.horizontal });
-                (children, height)
+                Kind::Text(spec) => {
+                    let height = if spec.max_lines == 1 {
+                        spec.style.line_height
+                    } else {
+                        // Whole pixels, downwards: the drawn box may be that much narrower.
+                        let whole = (inner * self.scale + 0.001).floor() / self.scale;
+                        self.text.measure(spec, Some(whole)).height
+                    };
+                    (Vec::new(), self.up(height))
+                }
+                Kind::Icon(icon, _) => (Vec::new(), icon.data().height),
+                Kind::Cover(_) => (Vec::new(), inner),
+                Kind::Input(spec) => {
+                    let spec = spec.clone();
+                    (self.trailing(node, info, &ids, inner, &spec), spec.height())
+                }
+                // Lists and grids were done above.
+                Kind::List(_) | Kind::Grid(_) | Kind::Slider(_) | Kind::Custom(_) => (Vec::new(), 0.0),
             }
-            Kind::Text(spec) => {
-                let height = if spec.max_lines == 1 {
-                    spec.style.line_height
-                } else {
-                    // Whole pixels, downwards: the drawn box may be that much narrower.
-                    let whole = (inner * self.scale + 0.001).floor() / self.scale;
-                    self.text.measure(spec, Some(whole)).height
-                };
-                (Vec::new(), self.up(height))
-            }
-            Kind::Icon(icon, _) => (Vec::new(), icon.data().height),
-            Kind::Cover(_) => (Vec::new(), inner),
-            Kind::Input(spec) => (self.trailing(node, info, &ids, inner, spec), spec.height()),
-            Kind::List(_) | Kind::Grid(_) | Kind::Slider(_) | Kind::Custom(_) => (Vec::new(), 0.0),
         };
 
         // Content that does not fit sticks out; only the node's own limits hold it.
@@ -353,20 +419,155 @@ impl Layouter<'_> {
             child.rect.y += padding.top;
         }
         let rect = Rect::new(0.0, 0.0, width, height);
-        Placed { id, rect, bounds: rect, scroll, children }
+        Placed { id, rect, bounds: rect, scroll, item: None, children }
+    }
+
+    /// The rows of a list or grid that are near the part that is seen: built into the node and
+    /// placed. Returns their places, the height of the whole node inside, and the scroll.
+    fn lazy<A>(
+        &mut self,
+        node: &mut Node<A>,
+        id: Id,
+        inner: f32,
+        exact: Option<f32>,
+        most: f32,
+    ) -> (Vec<Placed>, f32, Scrolled) {
+        node.children.clear();
+        let (count, row, key, header, horizontal, extent) = match &node.kind {
+            Kind::List(spec) => (
+                spec.count,
+                spec.row.clone(),
+                spec.key.clone(),
+                spec.header.clone().filter(|_| !spec.horizontal),
+                spec.horizontal,
+                spec.extent,
+            ),
+            Kind::Grid(spec) => (spec.count, spec.cell.clone(), spec.key.clone(), None, false, 0.0),
+            _ => unreachable!("only lists and grids come here"),
+        };
+        let gap = node.style.gap;
+        let Some(lines) = Lines::of(node, inner) else { unreachable!("only lists and grids come here") };
+        let total = lines.total();
+        // The length of the part that is seen. Inside a scroll there is no end to it, and every
+        // row is built: a long list must not be put into one.
+        let viewport = match exact {
+            _ if horizontal => inner,
+            Some(height) => height,
+            None => total.min(most),
+        };
+        let state = self.states.get(&id).copied().unwrap_or_default();
+        let mut offset = state.scroll;
+        // Rows were added or removed above: the one that was first stays where it was.
+        if let Some(anchor) = state.anchor
+            && let Some(at) = rows::find(&key, count, anchor.item as usize, anchor.mark)
+        {
+            offset += lines.top(lines.line_of(at)) - anchor.top;
+        }
+        if let Some(want) = state.want {
+            offset = lines.show(want as usize, offset, viewport);
+        }
+        let offset = clamp(offset, 0.0, (total - viewport).max(0.0));
+
+        let (first, last) = (lines.line_at(offset), lines.line_at(offset + viewport - 0.01));
+        let columns = lines.per_line;
+        let seen = first.saturating_sub(OVER) * columns..((last + OVER + 1) * columns).min(count);
+        let mut items: Vec<usize> = seen.collect();
+        if let Some(pin) = state.pin.map(|pin| pin as usize)
+            && pin < count
+            && !items.contains(&pin)
+        {
+            items.push(pin);
+            items.sort_unstable();
+        }
+        // The header of the rows at the top stands at the top, until the next one pushes it away.
+        // It is built last, so that it lies over them.
+        let mut stuck = None;
+        if let Some(header) = &header
+            && count > 0
+            && let Some(at) = (0..=first.min(count - 1)).rev().find(|&at| header(at))
+        {
+            let length = lines.length(at);
+            let mut y = (lines.top(at) - offset).max(0.0);
+            let next = (at + 1..=(last + 1).min(count - 1)).find(|&next| header(next));
+            if let Some(next) = next {
+                y = y.min(lines.top(next) - offset - length);
+            }
+            items.retain(|&item| item != at);
+            items.push(at);
+            stuck = Some((at, y));
+        }
+
+        let width = if horizontal {
+            extent
+        } else {
+            ((inner - gap * (columns - 1) as f32) / columns as f32).max(0.0)
+        };
+        node.children = items
+            .iter()
+            .map(|&item| {
+                let mut built = row(item);
+                built.key = Some(key(item));
+                built
+            })
+            .collect();
+        let ids = child_ids(id, &node.children, &mut Vec::new());
+        let mut placed: Vec<Placed> = Vec::with_capacity(items.len());
+        for ((child, &item), child_id) in node.children.iter_mut().zip(&items).zip(ids) {
+            let line = lines.line_of(item);
+            let info = self.intrinsic(child);
+            let mut row = if horizontal {
+                self.lay(child, &info, child_id, extent, exact, exact.unwrap_or(most))
+            } else {
+                let length = lines.length(line);
+                self.lay(child, &info, child_id, width, Some(length), length)
+            };
+            row.item = Some(item as u32);
+            let along = match stuck {
+                Some((at, y)) if at == item => y,
+                _ => lines.top(line) - offset,
+            };
+            if horizontal {
+                row.rect.x = along;
+            } else {
+                row.rect.x = (item % columns) as f32 * (width + gap);
+                row.rect.y = along;
+            }
+            placed.push(row);
+        }
+
+        let height = match exact {
+            _ if !horizontal => viewport,
+            Some(height) => height,
+            None => placed.iter().map(|row| row.rect.height).fold(0.0, f32::max),
+        };
+        let anchor = (count > 0).then(|| {
+            let item = (first * columns).min(count - 1);
+            Anchor { mark: rows::mark(&key(item)), item: item as u32, top: lines.top(first) }
+        });
+        let state = self.states.entry(id).or_default();
+        (state.scroll, state.anchor, state.want) = (offset, anchor, None);
+        let scrolled = Scrolled {
+            offset,
+            content: total,
+            viewport,
+            horizontal,
+            items: count as u32,
+            per_line: columns as u32,
+        };
+        (placed, height, scrolled)
     }
 
     /// What stands at the end of a text box, in the middle of its height.
     fn trailing<A>(
         &mut self,
-        node: &Node<A>,
+        node: &mut Node<A>,
         info: &Info,
         ids: &[Id],
         inner: f32,
         spec: &InputSpec,
     ) -> Vec<Placed> {
         let mut placed: Vec<Placed> = Vec::with_capacity(node.children.len());
-        for (index, child) in node.children.iter().enumerate() {
+        for (index, child) in node.children.iter_mut().enumerate() {
             let info = &info.children[index];
             let width = self.across(child, info, inner);
             placed.push(self.lay(child, info, ids[index], width, None, spec.box_height()));
@@ -456,14 +657,14 @@ impl Layouter<'_> {
         widths
     }
 
-    fn row<A>(&mut self, node: &Node<A>, info: &Info, ids: &[Id], room: Room) -> (Vec<Placed>, f32) {
+    fn row<A>(&mut self, node: &mut Node<A>, info: &Info, ids: &[Id], room: Room) -> (Vec<Placed>, f32) {
         let Room { inner, exact, most, least } = room;
         let style = &node.style;
         let gaps = style.gap * node.children.len().saturating_sub(1) as f32;
         let widths = self.share(&node.children, &info.children, inner - gaps);
         let mut placed: Vec<Placed> = node
             .children
-            .iter()
+            .iter_mut()
             .enumerate()
             .map(|(index, child)| {
                 self.lay(child, &info.children[index], ids[index], widths[index], None, most)
@@ -484,7 +685,7 @@ impl Layouter<'_> {
     /// length of them all and the height.
     fn sideways<A>(
         &mut self,
-        node: &Node<A>,
+        node: &mut Node<A>,
         info: &Info,
         ids: &[Id],
         inner: f32,
@@ -493,7 +694,7 @@ impl Layouter<'_> {
     ) -> (Vec<Placed>, f32, f32) {
         let style = &node.style;
         let mut placed: Vec<Placed> = Vec::with_capacity(node.children.len());
-        for (index, child) in node.children.iter().enumerate() {
+        for (index, child) in node.children.iter_mut().enumerate() {
             let info = &info.children[index];
             // No end to the right: fill is as wide as it likes, or the viewport if it has no wish.
             let width = match child.style.width {
@@ -517,7 +718,7 @@ impl Layouter<'_> {
         (placed, x, height)
     }
 
-    fn column<A>(&mut self, node: &Node<A>, info: &Info, ids: &[Id], room: Room) -> (Vec<Placed>, f32) {
+    fn column<A>(&mut self, node: &mut Node<A>, info: &Info, ids: &[Id], room: Room) -> (Vec<Placed>, f32) {
         let Room { inner, exact, most, least } = room;
         let style = &node.style;
         let gaps = style.gap * node.children.len().saturating_sub(1) as f32;
@@ -531,7 +732,7 @@ impl Layouter<'_> {
 
         let mut placed: Vec<Option<Placed>> = node.children.iter().map(|_| None).collect();
         let mut used = gaps;
-        for (index, child) in node.children.iter().enumerate() {
+        for (index, child) in node.children.iter_mut().enumerate() {
             if shared.is_some() && weight(child).is_some() {
                 continue;
             }
@@ -544,7 +745,7 @@ impl Layouter<'_> {
         }
         if let Some(shared) = shared {
             let left = (shared - used).max(0.0);
-            for (index, child) in node.children.iter().enumerate() {
+            for (index, child) in node.children.iter_mut().enumerate() {
                 let Some(part) = weight(child) else { continue };
                 let height = if weights > 0.0 { left * part / weights } else { 0.0 };
                 let info = &info.children[index];
@@ -565,11 +766,11 @@ impl Layouter<'_> {
         (placed, height)
     }
 
-    fn stack<A>(&mut self, node: &Node<A>, info: &Info, ids: &[Id], room: Room) -> (Vec<Placed>, f32) {
+    fn stack<A>(&mut self, node: &mut Node<A>, info: &Info, ids: &[Id], room: Room) -> (Vec<Placed>, f32) {
         let Room { inner, exact, most, least } = room;
         let style = &node.style;
         let mut placed: Vec<Placed> = Vec::with_capacity(node.children.len());
-        for (index, child) in node.children.iter().enumerate() {
+        for (index, child) in node.children.iter_mut().enumerate() {
             let info = &info.children[index];
             let width = self.across(child, info, inner);
             placed.push(self.lay(child, info, ids[index], width, None, most));
@@ -584,7 +785,7 @@ impl Layouter<'_> {
 
     fn wrap<A>(
         &mut self,
-        node: &Node<A>,
+        node: &mut Node<A>,
         info: &Info,
         ids: &[Id],
         inner: f32,
@@ -592,7 +793,7 @@ impl Layouter<'_> {
     ) -> (Vec<Placed>, f32) {
         let style = &node.style;
         let mut placed: Vec<Placed> = Vec::with_capacity(node.children.len());
-        for (index, child) in node.children.iter().enumerate() {
+        for (index, child) in node.children.iter_mut().enumerate() {
             let info = &info.children[index];
             let width = self.across(child, info, inner);
             placed.push(self.lay(child, info, ids[index], width, None, most));

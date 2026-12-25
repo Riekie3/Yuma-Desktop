@@ -9,6 +9,7 @@
 use std::rc::Rc;
 
 use crate::icons::IconId;
+pub use crate::rows::{GridSpec, ListSpec};
 use crate::theme::{Color, Colors, TextStyle, motion};
 
 /// What keeps a node's state (scroll place, later hover and caret) from one build to the next.
@@ -201,6 +202,8 @@ pub struct Paint {
     pub hover: Option<Color>,
     /// The size it shrinks to while pressed (1: not).
     pub press: f32,
+    /// The colour of the scroll bar's thumb; none: no bar.
+    pub bar: Option<Color>,
 }
 
 impl Default for Paint {
@@ -217,6 +220,7 @@ impl Default for Paint {
             fade: (0.0, 0.0),
             hover: None,
             press: 1.0,
+            bar: None,
         }
     }
 }
@@ -291,52 +295,6 @@ pub struct ScrollSpec {
 
 /// One row of a list or cell of a grid, made only when it is near the visible part.
 pub type RowFn<A> = Rc<dyn Fn(usize) -> Node<A>>;
-
-/// A long list. Step R3.2 lays it out; until then it takes its room and stays empty.
-pub struct ListSpec<A> {
-    pub count: usize,
-    pub row_height: f32,
-    pub row: RowFn<A>,
-}
-
-/// A grid of cells. Step R3.2 lays it out.
-pub struct GridSpec<A> {
-    pub count: usize,
-    pub cell_width: f32,
-    pub cell_height: f32,
-    pub cell: RowFn<A>,
-}
-
-impl<A> Clone for ListSpec<A> {
-    fn clone(&self) -> Self {
-        Self { count: self.count, row_height: self.row_height, row: self.row.clone() }
-    }
-}
-
-impl<A> PartialEq for ListSpec<A> {
-    fn eq(&self, other: &Self) -> bool {
-        self.count == other.count && self.row_height == other.row_height && Rc::ptr_eq(&self.row, &other.row)
-    }
-}
-
-impl<A> Clone for GridSpec<A> {
-    fn clone(&self) -> Self {
-        Self {
-            count: self.count,
-            cell_width: self.cell_width,
-            cell_height: self.cell_height,
-            cell: self.cell.clone(),
-        }
-    }
-}
-
-impl<A> PartialEq for GridSpec<A> {
-    fn eq(&self, other: &Self) -> bool {
-        self.count == other.count
-            && (self.cell_width, self.cell_height) == (other.cell_width, other.cell_height)
-            && Rc::ptr_eq(&self.cell, &other.cell)
-    }
-}
 
 /// The colours of a text box.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -599,6 +557,75 @@ impl<A> Node<A> {
 
     pub fn scroll_row(children: Vec<Node<A>>) -> Self {
         Self::with_children(Kind::Scroll(ScrollSpec { horizontal: true }), children)
+    }
+
+    /// A long list: `count` rows, each `extent` high, built by `row` when they come near.
+    pub fn list(
+        count: usize,
+        extent: f32,
+        key: impl Fn(usize) -> Key + 'static,
+        row: impl Fn(usize) -> Node<A> + 'static,
+    ) -> Self {
+        Self::new(Kind::List(ListSpec {
+            count,
+            extent,
+            row: Rc::new(row),
+            key: Rc::new(key),
+            lengths: None,
+            header: None,
+            horizontal: false,
+            movable: false,
+        }))
+    }
+
+    /// A grid: cells at least `cell_width` wide, as many in a line as fit.
+    pub fn grid(
+        count: usize,
+        cell_width: f32,
+        cell_height: f32,
+        key: impl Fn(usize) -> Key + 'static,
+        cell: impl Fn(usize) -> Node<A> + 'static,
+    ) -> Self {
+        Self::new(Kind::Grid(GridSpec {
+            count,
+            cell_width,
+            cell_height,
+            cell: Rc::new(cell),
+            key: Rc::new(key),
+        }))
+    }
+
+    fn list_spec(mut self, change: impl FnOnce(&mut ListSpec<A>)) -> Self {
+        if let Kind::List(spec) = &mut self.kind {
+            change(spec);
+        }
+        self
+    }
+
+    /// A list whose rows differ in length.
+    pub fn lengths(self, length: impl Fn(usize) -> f32 + 'static) -> Self {
+        self.list_spec(|spec| spec.lengths = Some(Rc::new(length)))
+    }
+
+    /// Some rows of the list are headers that stay at the top.
+    pub fn headers(self, header: impl Fn(usize) -> bool + 'static) -> Self {
+        self.list_spec(|spec| spec.header = Some(Rc::new(header)))
+    }
+
+    /// The list goes sideways.
+    pub fn sideways(self) -> Self {
+        self.list_spec(|spec| spec.horizontal = true)
+    }
+
+    /// The list's rows can be moved with the mouse.
+    pub fn movable(self) -> Self {
+        self.list_spec(|spec| spec.movable = true)
+    }
+
+    /// A thumb at the end side of a scroll, list or grid, to drag.
+    pub fn scroll_bar(mut self, color: Color) -> Self {
+        self.paint.bar = Some(color);
+        self
     }
 
     pub fn text(spec: TextSpec) -> Self {

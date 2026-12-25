@@ -7,7 +7,7 @@ Branch `rust-rebuild`. Plan: [PLAN-RUST-REBUILD.md](../PLAN-RUST-REBUILD.md). St
 ### Session 9, in progress (part-way note)
 
 - R3.1 is done (table). No text box is in the real program yet: the first comes with Search (R4.3). Left for R3.4: the right-click menu (`Interaction::command` and `can` are ready). The label does not glide, and three clicks do not select a line.
-- Next: R3.2.
+- R3.2: `List`, `Grid`, sticky headers, scroll bar, keyboard and row moving are written (`rows.rs`, tests `yd-ui/tests/list.rs`, 14, green). **Left:** the 20,000-row speed and memory measure, the library list and queue panel on real lists, `check.ps1`, the table row.
 
 
 **Next: the owner decides whether phase 3 goes ahead** ("Opus review" in [GATE-A.md](GATE-A.md): advice is go, with conditions). Do not start phase 3 before. After a yes: session 9 (R3.1, R3.2). Sessions 1 to 8 and the review are done, on `rust-rebuild` and pushed. The branch names in the older notes below are history.

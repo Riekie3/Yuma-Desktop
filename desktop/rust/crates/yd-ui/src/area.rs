@@ -8,7 +8,7 @@ use std::collections::HashMap;
 
 use crate::geometry::{Rect, Size};
 use crate::layout::{self, Id, MeasureText, NodeState, Options, Placed, States, child_id, child_ids};
-use crate::node::{Key, Node};
+use crate::node::{Key, Kind, Node};
 use crate::theme::Colors;
 
 /// What a build may depend on besides the area's own state. Compose's `CompositionLocal`.
@@ -127,7 +127,7 @@ impl<A: PartialEq> Host<A> {
         // Every build places again: it is quick, and a new direction or font moves things even
         // when the tree is the same.
         if (changes.built || self.moved || self.rect != rect)
-            && let Some(tree) = &self.tree
+            && let Some(tree) = &mut self.tree
         {
             let options = Options { scale: cx.scale, right_to_left: cx.right_to_left };
             let placed = layout::place(tree, rect, options, text, &mut self.states);
@@ -149,6 +149,29 @@ impl<A: PartialEq> Host<A> {
 
     pub fn state(&self, id: Id) -> NodeState {
         self.states.get(&id).copied().unwrap_or_default()
+    }
+
+    /// Asks a list or grid to show an item: the next [`Self::update`] moves it as little as
+    /// needed.
+    pub fn show_item(&mut self, id: Id, item: usize) {
+        self.states.entry(id).or_default().want = Some(item as u32);
+        self.moved = true;
+    }
+
+    /// Lets a list forget which row holds its place: the user moved rows themselves.
+    pub fn release_anchor(&mut self, id: Id) {
+        if let Some(state) = self.states.get_mut(&id) {
+            state.anchor = None;
+        }
+    }
+
+    /// Keeps an item of a list built wherever it is, while it is being carried.
+    pub fn pin(&mut self, id: Id, item: Option<u32>) {
+        let state = self.states.entry(id).or_default();
+        if state.pin != item {
+            state.pin = item;
+            self.moved = true;
+        }
     }
 
     /// Moves a scroll. The next [`Self::update`] places again, without building.
@@ -186,6 +209,10 @@ fn collect<A>(node: &Node<A>, id: Id, into: &mut Vec<Id>) {
 fn compare<A: PartialEq>(old: &Node<A>, new: &Node<A>, id: Id, changes: &mut Changes) {
     if !old.same_as(new) {
         changes.changed.push(id);
+    }
+    // A list's rows are built when it is placed: there are none to compare with yet.
+    if matches!(new.kind, Kind::List(_) | Kind::Grid(_)) {
+        return;
     }
     let old_ids = child_ids(id, &old.children, &mut Vec::new());
     let new_ids = child_ids(id, &new.children, &mut changes.duplicates);

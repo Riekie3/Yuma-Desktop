@@ -59,7 +59,7 @@ const PLAIN: Options = Options { scale: 1.0, right_to_left: false };
 const MIRRORED: Options = Options { scale: 1.0, right_to_left: true };
 
 fn run_with(root: &N, width: f32, height: f32, options: Options, states: &mut States) -> Placed {
-    place(root, Rect::new(0.0, 0.0, width, height), options, &mut Letters::default(), states)
+    place(&mut root.clone(), Rect::new(0.0, 0.0, width, height), options, &mut Letters::default(), states)
 }
 
 fn run(root: &N, width: f32, height: f32) -> Placed {
@@ -302,7 +302,7 @@ fn every_node_of_a_tree_is_mirrored_exactly() {
 #[test]
 fn the_root_takes_the_whole_area_wherever_it_is() {
     let placed = place(
-        &N::row(vec![fixed(10.0, 5.0)]),
+        &mut N::row(vec![fixed(10.0, 5.0)]),
         Rect::new(200.0, 48.0, 300.0, 100.0),
         PLAIN,
         &mut Letters::default(),

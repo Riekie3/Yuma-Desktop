@@ -493,6 +493,25 @@ impl<'a> Canvas<'a> {
         self.cursor
     }
 
+    /// Everything drawn until [`Self::pop_shift`] stands this much lower: a row being moved.
+    pub fn push_shift(&mut self, down: f32) {
+        let mut before = Matrix3x2::default();
+        // SAFETY: a plain question and setting; `pop_shift` puts it back.
+        unsafe { self.context.GetTransform(&mut before) };
+        let about = Matrix3x2 { m11: 1.0, m12: 0.0, m21: 0.0, m22: 1.0, m31: 0.0, m32: down };
+        // SAFETY: as above.
+        unsafe { self.context.SetTransform(&(about * before)) };
+        self.transforms.push(before);
+        // What can be seen, counted as the shifted things count.
+        let now = self.visible();
+        self.clips.push(Rect::new(now.x, now.y - down, now.width, now.height));
+    }
+
+    pub fn pop_shift(&mut self) {
+        self.clips.pop();
+        self.pop_scale();
+    }
+
     /// Everything drawn until [`Self::pop_scale`] is this much smaller or larger about `centre`.
     pub fn push_scale(&mut self, centre: Point, scale: f32) {
         let mut before = Matrix3x2::default();

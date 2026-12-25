@@ -24,8 +24,9 @@ use crate::anim::{Animator, Motion};
 use crate::area::Host;
 use crate::geometry::{Point, Rect};
 use crate::input::{Button, Input, Mods, key};
-use crate::layout::{Id, Placed, Scrolled, child_id, child_ids};
+use crate::layout::{Id, Placed, Scrolled, child_id, child_ids, scroll_bar};
 use crate::node::{Actions, Key, Kind, Node};
+use crate::rows::Lines;
 use crate::textbox::{BoxLook, Boxes, Clipboard, EditCommand};
 use crate::theme::motion;
 use crate::toolkit::Toolkit;
@@ -37,6 +38,12 @@ const DRAG_STARTS: f32 = 4.0;
 const NOTCH: f32 = 100.0;
 const USUAL_LINES: u32 = 3;
 /// The time constant of smooth scrolling.
+/// How near to an end of a list a carried row starts it scrolling, and the fastest it goes, in
+/// DIP per second.
+const EDGE: f32 = 48.0;
+const EDGE_SPEED: f32 = 900.0;
+/// How long a neighbour of a carried row takes to make room.
+const ROOM: Motion = Motion::Approach { tau: Duration::from_millis(50) };
 const SCROLL_TAU: Duration = Duration::from_millis(40);
 const PRESS: Motion = Motion::Curve { time: Duration::from_millis(60), bezier: [0.25, 0.1, 0.25, 1.0] };
 const RELEASE: Motion = Motion::Spring { damping: motion::PRESS_DAMPING, stiffness: motion::STIFFNESS };
@@ -76,6 +83,17 @@ impl std::fmt::Debug for Typed {
     }
 }
 
+/// A row of a movable list was put somewhere else. The program moves it in its own rows at once,
+/// before anything is placed again (and tells the brain): else the list jumps by a row.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Moved {
+    pub list: Target,
+    /// The key of the list's node.
+    pub key: Option<Key>,
+    pub from: usize,
+    pub to: usize,
+}
+
 /// What one input did.
 #[derive(Debug, PartialEq)]
 pub struct Response<A> {
@@ -87,11 +105,12 @@ pub struct Response<A> {
     pub used: bool,
     pub drag: Option<Drag>,
     pub typed: Option<Typed>,
+    pub moved: Option<Moved>,
 }
 
 impl<A> Default for Response<A> {
     fn default() -> Self {
-        Self { actions: Vec::new(), redraw: false, used: false, drag: None, typed: None }
+        Self { actions: Vec::new(), redraw: false, used: false, drag: None, typed: None, moved: None }
     }
 }
 
@@ -106,6 +125,10 @@ pub struct Marks {
     pub scales: HashMap<Id, f32>,
     /// What the text boxes show.
     pub boxes: HashMap<Id, BoxLook>,
+    /// Rows that stand elsewhere than placed, by how far down: one is carried, others make room.
+    pub shifts: HashMap<Id, f32>,
+    /// The row that is carried; it is drawn over the others.
+    pub carried: Option<Id>,
 }
 
 /// One node on the way from the one under the mouse up to the area.
@@ -118,6 +141,11 @@ struct Rung<A> {
     hover: bool,
     press: f32,
     scroll: Option<Scrolled>,
+    /// Which item of its list this is.
+    item: Option<u32>,
+    /// A scroll bar.
+    bar: bool,
+    movable: bool,
 }
 
 impl<A: Clone> Rung<A> {
@@ -131,6 +159,9 @@ impl<A: Clone> Rung<A> {
             hover: node.paint.hover.is_some(),
             press: node.paint.press,
             scroll: placed.scroll,
+            item: placed.item,
+            bar: node.paint.bar.is_some(),
+            movable: matches!(&node.kind, Kind::List(spec) if spec.movable && !spec.horizontal),
         }
     }
 
@@ -229,6 +260,20 @@ struct Press {
     shrinks_to: f32,
     /// In a text box: moving the mouse selects.
     text: bool,
+    /// On a scroll bar: how far under the thumb's top it was taken.
+    bar: Option<f32>,
+    /// On a row of a movable list.
+    carry: Option<Carry>,
+}
+
+/// A row of a list that may be, or is being, moved.
+#[derive(Clone, Copy, Debug)]
+struct Carry {
+    list: Target,
+    from: usize,
+    to: usize,
+    /// How far the list was scrolled when it was picked up.
+    scrolled: f32,
 }
 
 pub struct Interaction {
@@ -247,6 +292,12 @@ pub struct Interaction {
     pub right_to_left: bool,
     boxes: Boxes<Target>,
     shift: bool,
+    /// Where the neighbours of a carried row are on their way to.
+    room: Animator<Target>,
+    /// While a list scrolls because a row is held at its end: when it last did.
+    edge: Option<Instant>,
+    /// The keyboard goes to this item of a list as soon as it is built.
+    awaited: Option<(Target, u32)>,
 }
 
 impl Default for Interaction {
@@ -265,6 +316,9 @@ impl Default for Interaction {
             right_to_left: false,
             boxes: Boxes::default(),
             shift: false,
+            room: Animator::default(),
+            edge: None,
+            awaited: None,
         }
     }
 }
@@ -297,7 +351,7 @@ impl Interaction {
     }
 
     pub fn is_moving(&self) -> bool {
-        self.scales.is_active() || self.scrolls.is_active()
+        self.scales.is_active() || self.scrolls.is_active() || self.room.is_active() || self.edge.is_some()
     }
 
     /// Text boxes need it to know where their letters stand.
@@ -523,7 +577,7 @@ impl Interaction {
                 (self.boxes.active, self.boxes.caret_on) = (active, true);
                 self.shift = false;
             }
-            Input::Cancel => self.cancel(now, &mut answer),
+            Input::Cancel => self.cancel(areas, now, &mut answer),
         }
         self.show_boxes();
         answer
@@ -546,6 +600,10 @@ impl Interaction {
         if self.press.is_some() || button == Button::Middle {
             return;
         }
+        self.awaited = None;
+        if button == Button::Left && self.take_bar(areas, at, answer) {
+            return;
+        }
         let found = hit(areas, at).and_then(|(area, way)| {
             let rung = way.into_iter().find(|rung| match button {
                 Button::Left => rung.pressable(),
@@ -553,6 +611,16 @@ impl Interaction {
             })?;
             Some((Target { area, id: rung.id }, rung))
         });
+        // A row of a movable list can be picked up, whether or not it can be clicked.
+        let picked = if button == Button::Left { carried_row(areas, at) } else { None };
+        let mut carry = None;
+        let found = match picked {
+            Some((row, rung, start)) => {
+                carry = Some(start);
+                found.or_else(|| Some((row, Rung { on: Actions::default(), ..rung })))
+            }
+            None => found,
+        };
         if button == Button::Left {
             // A click on empty space leaves the text box.
             self.focus = found.as_ref().filter(|(_, rung)| rung.focusable()).map(|(target, _)| *target);
@@ -575,6 +643,8 @@ impl Interaction {
             dragging: false,
             shrinks_to,
             text,
+            bar: None,
+            carry,
         });
         answer.redraw |= self.shrink(target, shrinks_to, PRESS, now);
     }
@@ -618,6 +688,25 @@ impl Interaction {
             (answer.redraw, answer.used) = (true, true);
             return;
         }
+        if let Some(grab) = press.bar {
+            drag_bar(areas, from, at.y - grab, self.right_to_left);
+            (answer.redraw, answer.used) = (true, true);
+            return;
+        }
+        if let Some(carry) = press.carry {
+            if !press.dragging && (at.x - press.at.x).hypot(at.y - press.at.y) <= DRAG_STARTS {
+                return;
+            }
+            if !std::mem::replace(&mut press.dragging, true) {
+                if let Some(host) = areas.get_mut(carry.list.area) {
+                    host.pin(carry.list.id, Some(carry.from as u32));
+                }
+                self.shrink(from, 1.0, RELEASE, now);
+            }
+            self.carry(areas, at, now);
+            (answer.redraw, answer.used) = (true, true);
+            return;
+        }
         if let Some(group) = press.group {
             let far = (at.x - press.at.x).hypot(at.y - press.at.y) > DRAG_STARTS;
             if press.dragging {
@@ -652,6 +741,25 @@ impl Interaction {
         let Some(press) = self.press.take() else { return };
         answer.used = true;
         answer.redraw |= self.shrink(press.target, 1.0, RELEASE, now);
+        if press.bar.is_some() {
+            return;
+        }
+        if let Some(carry) = press.carry.filter(|_| press.dragging) {
+            self.put_down(areas, carry.list);
+            answer.redraw = true;
+            if carry.to != carry.from {
+                // The rows are moved by the program now: none of them holds the list's place.
+                if let Some(host) = areas.get_mut(carry.list.area) {
+                    host.release_anchor(carry.list.id);
+                }
+                let key = areas
+                    .get(carry.list.area)
+                    .and_then(|host| node_at(host.tree()?, host.placed()?, carry.list.id))
+                    .and_then(|(node, _)| node.key.clone());
+                answer.moved = Some(Moved { list: carry.list, key, from: carry.from, to: carry.to });
+            }
+            return;
+        }
         if press.dragging {
             let over = press.group.and_then(|group| drop_target(areas, at, group));
             answer.drag = Some(Drag::Drop { from: press.target, over, at });
@@ -672,9 +780,14 @@ impl Interaction {
         answer.actions.extend(action);
     }
 
-    fn cancel<A>(&mut self, now: Instant, answer: &mut Response<A>) {
+    fn cancel<A: Clone + PartialEq>(&mut self, areas: Areas<A>, now: Instant, answer: &mut Response<A>) {
         let Some(press) = self.press.take() else { return };
         answer.redraw |= self.shrink(press.target, 1.0, RELEASE, now);
+        if let Some(carry) = press.carry.filter(|_| press.dragging) {
+            self.put_down(areas, carry.list);
+            (answer.redraw, answer.used) = (true, true);
+            return;
+        }
         if press.dragging {
             answer.drag = Some(Drag::Cancel { from: press.target });
             (answer.redraw, answer.used) = (true, true);
@@ -753,6 +866,10 @@ impl Interaction {
                 return;
             }
         }
+        if mods.plain() && self.move_in_list(areas, pressed) {
+            (answer.redraw, answer.used) = (true, true);
+            return;
+        }
         match pressed {
             key::TAB if !mods.ctrl && !mods.alt => {
                 self.tab(areas, mods.shift);
@@ -765,7 +882,7 @@ impl Interaction {
             key::APPS if mods.plain() => self.act(areas, |on| on.menu, answer),
             key::F10 if mods == Mods::SHIFT => self.act(areas, |on| on.menu, answer),
             key::ESCAPE if self.press.as_ref().is_some_and(|press| press.dragging) => {
-                self.cancel(now, answer);
+                self.cancel(areas, now, answer);
             }
             _ => {}
         }
@@ -782,6 +899,184 @@ impl Interaction {
         let action = find(areas, focus).and_then(|way| way.into_iter().next()).and_then(|r| which(r.on));
         answer.used |= action.is_some();
         answer.actions.extend(action);
+    }
+
+    /// Takes a scroll bar under the mouse. A press beside its thumb brings the thumb there.
+    fn take_bar<A: Clone + PartialEq>(
+        &mut self,
+        areas: Areas<A>,
+        at: Point,
+        answer: &mut Response<A>,
+    ) -> bool {
+        let right_to_left = self.right_to_left;
+        let Some((target, grab, rect_y)) = hit(areas, at).and_then(|(area, way)| {
+            way.iter().filter(|rung| rung.bar).find_map(|rung| {
+                let (track, thumb) = scroll_bar(rung.rect, rung.scroll.as_ref()?, right_to_left)?;
+                track.contains(at).then(|| {
+                    let on_it = at.y >= thumb.y && at.y < thumb.bottom();
+                    let grab = if on_it { at.y - thumb.y } else { thumb.height / 2.0 };
+                    (Target { area, id: rung.id }, grab, at.y - grab)
+                })
+            })
+        }) else {
+            return false;
+        };
+        self.scrolls.stop(target);
+        drag_bar(areas, target, rect_y, right_to_left);
+        self.press = Some(Press {
+            button: Button::Left,
+            target,
+            at,
+            double: false,
+            over: true,
+            group: None,
+            dragging: false,
+            shrinks_to: 1.0,
+            text: false,
+            bar: Some(grab),
+            carry: None,
+        });
+        (answer.redraw, answer.used) = (true, true);
+        true
+    }
+
+    /// Puts the carried row where the mouse is now, and lets its neighbours make room.
+    fn carry<A: Clone + PartialEq>(&mut self, areas: Areas<A>, at: Point, now: Instant) {
+        let Some(press) = self.press.as_mut().filter(|press| press.dragging) else { return };
+        let Some(carry) = press.carry.as_mut() else { return };
+        let Some(host) = areas.get(carry.list.area) else { return };
+        let scrolled = host.state(carry.list.id).scroll;
+        let Some((tree, placed)) = host.tree().zip(host.placed()) else { return };
+        let Some((node, placed)) = node_at(tree, placed, carry.list.id) else { return };
+        let Some(lines) = Lines::of(node, placed.rect.width - node.style.padding.horizontal()) else {
+            return;
+        };
+        let down = at.y - press.at.y + scrolled - carry.scrolled;
+        let length = lines.length(carry.from);
+        carry.to = lines.line_at(lines.top(carry.from) + length / 2.0 + down);
+        let (from, to, room) = (carry.from, carry.to, length + lines.gap);
+        let area = carry.list.area;
+        let Some(marks) = self.marks.get_mut(area) else { return };
+        for row in &placed.children {
+            let Some(item) = row.item.map(|item| item as usize) else { continue };
+            if item == from {
+                marks.carried = Some(row.id);
+                marks.shifts.insert(row.id, down);
+                continue;
+            }
+            let goal = if from < item && item <= to {
+                -room
+            } else if to <= item && item < from {
+                room
+            } else {
+                0.0
+            };
+            let target = Target { area, id: row.id };
+            let stands = marks.shifts.get(&row.id).copied().unwrap_or(0.0);
+            if self.room.goal(target).unwrap_or(stands) == goal {
+                continue;
+            }
+            if self.animations {
+                self.room.to(target, stands, goal, ROOM, 0.5, now);
+            } else {
+                marks.shifts.insert(row.id, goal);
+            }
+        }
+    }
+
+    fn put_down<A: Clone + PartialEq>(&mut self, areas: Areas<A>, list: Target) {
+        if let Some(host) = areas.get_mut(list.area) {
+            host.pin(list.id, None);
+        }
+        self.room = Animator::default();
+        self.edge = None;
+        for marks in &mut self.marks {
+            marks.shifts.clear();
+            marks.carried = None;
+        }
+    }
+
+    /// A list scrolls while a row is carried near one of its ends: faster the nearer.
+    fn scroll_at_edge<A: Clone + PartialEq>(&mut self, areas: Areas<A>, now: Instant) {
+        let carry = self.press.as_ref().filter(|press| press.dragging).and_then(|press| press.carry);
+        let (Some(carry), Some(at)) = (carry, self.pointer) else {
+            self.edge = None;
+            return;
+        };
+        let Some(host) = areas.get_mut(carry.list.area) else { return };
+        let offset = host.state(carry.list.id).scroll;
+        let found = host.placed().and_then(|placed| placed.find(carry.list.id));
+        let Some((rect, scroll)) = found.and_then(|list| Some((list.rect, list.scroll?))) else { return };
+        let near = |distance: f32| ((EDGE - distance) / EDGE).clamp(0.0, 1.0);
+        let speed = (near(rect.bottom() - at.y) - near(at.y - rect.y)) * EDGE_SPEED;
+        let most = (scroll.content - scroll.viewport).max(0.0);
+        let can = (speed > 0.0 && offset < most) || (speed < 0.0 && offset > 0.0);
+        if !can {
+            self.edge = None;
+            return;
+        }
+        // The first frame only starts the clock; a long pause does not make a long jump.
+        let passed = self.edge.replace(now).map_or(0.0, |last| (now - last).as_secs_f32().min(0.05));
+        if passed > 0.0 {
+            host.scroll_to(carry.list.id, (offset + speed * passed).clamp(0.0, most));
+            self.carry(areas, at, now);
+        }
+    }
+
+    /// Arrows, Home, End and the page keys move the keyboard from row to row of its list.
+    fn move_in_list<A: Clone + PartialEq>(&mut self, areas: Areas<A>, pressed: u16) -> bool {
+        let Some(focus) = self.focus else { return false };
+        let Some(way) = find(areas, focus) else { return false };
+        // The nearest list around the node, and the row of it the node is in.
+        let found = way.windows(2).find_map(|pair| {
+            let scroll = pair[1].scroll.filter(|scroll| scroll.items > 0)?;
+            Some((pair[1].id, scroll, pair[0].item?, pair[0].rect))
+        });
+        let Some((list, scroll, item, row)) = found else { return false };
+        let (count, line) = (scroll.items as i64, i64::from(scroll.per_line.max(1)));
+        let across = if self.right_to_left { -1 } else { 1 };
+        let length = if scroll.horizontal { row.width } else { row.height };
+        let page = ((scroll.viewport / length.max(1.0)) as i64).max(1) * line;
+        let by = match pressed {
+            key::UP if !scroll.horizontal => -line,
+            key::DOWN if !scroll.horizontal => line,
+            key::LEFT if scroll.horizontal || line > 1 => -across,
+            key::RIGHT if scroll.horizontal || line > 1 => across,
+            key::PAGE_UP => -page,
+            key::PAGE_DOWN => page,
+            key::HOME => -count,
+            key::END => count,
+            _ => return false,
+        };
+        let next = (i64::from(item) + by).clamp(0, (count - 1).max(0)) as u32;
+        let list = Target { area: focus.area, id: list };
+        self.scrolls.stop(list);
+        areas[focus.area].show_item(list.id, next as usize);
+        self.ring = true;
+        self.awaited = Some((list, next));
+        self.arrive(areas);
+        self.show_ring();
+        true
+    }
+
+    /// Gives the keyboard to the awaited row, once it is built.
+    fn arrive<A: Clone + PartialEq>(&mut self, areas: Areas<A>) {
+        let Some((list, item)) = self.awaited else { return };
+        let Some(host) = areas.get(list.area) else { return };
+        let row = host
+            .tree()
+            .zip(host.placed())
+            .and_then(|(tree, placed)| node_at(tree, placed, list.id))
+            .and_then(|(node, placed)| {
+                node.children.iter().zip(&placed.children).find(|(_, row)| row.item == Some(item))
+            });
+        let Some((node, placed)) = row else { return };
+        let mut all = Vec::new();
+        focusables(node, placed.id, list.area, &mut all);
+        if let Some(&first) = all.first() {
+            self.focus = Some(first);
+        }
+        self.awaited = None;
     }
 
     fn tab<A: Clone + PartialEq>(&mut self, areas: Areas<A>, back: bool) {
@@ -885,7 +1180,9 @@ impl Interaction {
     pub fn refresh<A: Clone + PartialEq>(&mut self, areas: Areas<A>) -> bool {
         self.marks.resize_with(areas.len(), Marks::default);
         let mut changed = false;
-        if self.focus.is_some_and(|focus| find(areas, focus).is_none()) {
+        self.arrive(areas);
+        // A row that left the list on the keyboard's way there is let go of only when it arrived.
+        if self.awaited.is_none() && self.focus.is_some_and(|focus| find(areas, focus).is_none()) {
             self.focus = None;
             changed |= std::mem::take(&mut self.ring);
         }
@@ -902,6 +1199,9 @@ impl Interaction {
         }
         self.see_all(areas);
         changed |= self.show_boxes();
+        if let Some(at) = self.pointer {
+            self.carry(areas, at, Instant::now());
+        }
         self.hover(areas) || changed
     }
 
@@ -914,6 +1214,13 @@ impl Interaction {
                 host.scroll_to(target.id, offset);
             }
         }
+        self.scroll_at_edge(areas, now);
+        let room = if self.animations { self.room.step(now) } else { self.room.finish() };
+        for (target, down) in room {
+            if let Some(marks) = self.marks.get_mut(target.area) {
+                marks.shifts.insert(target.id, down);
+            }
+        }
         for (target, scale) in self.scales.step(now) {
             let Some(marks) = self.marks.get_mut(target.area) else { continue };
             if (scale - 1.0).abs() < 1e-4 {
@@ -924,6 +1231,29 @@ impl Interaction {
         }
         self.is_moving()
     }
+}
+
+/// The row of a movable list under the mouse: where it is, its node, and the carry it would start.
+fn carried_row<A: Clone + PartialEq>(areas: Areas<A>, at: Point) -> Option<(Target, Rung<A>, Carry)> {
+    let (area, way) = hit(areas, at)?;
+    let index = way.windows(2).position(|pair| pair[1].movable && pair[0].item.is_some())?;
+    let list = Target { area, id: way[index + 1].id };
+    let from = way[index].item? as usize;
+    let scrolled = way[index + 1].scroll?.offset;
+    let row = way.into_iter().nth(index)?;
+    Some((Target { area, id: row.id }, row, Carry { list, from, to: from, scrolled }))
+}
+
+/// Moves a scroll so that its bar's thumb starts at `top`.
+fn drag_bar<A: Clone + PartialEq>(areas: Areas<A>, target: Target, top: f32, right_to_left: bool) {
+    let Some(host) = areas.get_mut(target.area) else { return };
+    let offset = host.state(target.id).scroll;
+    let Some(node) = host.placed().and_then(|placed| placed.find(target.id)) else { return };
+    let Some(scroll) = node.scroll else { return };
+    let now = Scrolled { offset, ..scroll };
+    let Some((track, thumb)) = scroll_bar(node.rect, &now, right_to_left) else { return };
+    let part = (top - track.y) / (track.height - thumb.height).max(1.0);
+    host.scroll_to(target.id, part.clamp(0.0, 1.0) * (scroll.content - scroll.viewport));
 }
 
 /// The node with this id and where it is.
