@@ -4,7 +4,20 @@ Branch `rust-rebuild`. Plan: [PLAN-RUST-REBUILD.md](../PLAN-RUST-REBUILD.md). St
 
 ## Handover
 
-**Next: the Opus review of Gate A** ([GATE-A.md](GATE-A.md)), then the owner's decision. Do not start phase 3 before. Sessions 1 to 8 are done, on `rust-rebuild` and pushed. The branch names in the older notes below are history.
+**Next: the owner decides whether phase 3 goes ahead** ("Opus review" in [GATE-A.md](GATE-A.md): advice is go, with conditions). Do not start phase 3 before. After a yes: session 9 (R3.1, R3.2). Sessions 1 to 8 and the review are done, on `rust-rebuild` and pushed. The branch names in the older notes below are history.
+
+### Handover from the Opus review (Gate A)
+
+Rules for the coming sessions:
+
+- **A new `sub` number for every page opened.** Never use one again for another topic or other arguments.
+- **Watch a topic only while it is seen.** A big list is unwatched when its page closes or the window is minimised (`watch_songs()` in `app.rs`); the Kotlin side then cleans up after 3 s.
+- **Redraw only what changed:** set `changed[area]`, then `redraw_changed(cx)`. Never the whole window for one message.
+- **The window's own clock moves the seek bar.** The position arrives only when it is over 40 ms off (`Player.kt`); `CalmEngine` passes libmpv's position on at most every 100 ms.
+- **Saving comes first when closing** (`Services.close()`): the window ends the program after 3 s.
+- **Never log the text of a message or of a parse error.** It can hold a cookie.
+- **Before trusting a "playing" number, read `window.log`** for `status playing`. YouTube can refuse songs (`problem bot_check`), and the run then looks wonderfully cheap. It did on 2026-12-25.
+- Open findings and the step each belongs to: list in GATE-A.md, "Open, and where to fix it".
 
 ### Handover from session 8
 
@@ -148,7 +161,7 @@ Status: `todo`, `doing`, `done`, `blocked`, `needs-owner-check` (built and teste
 | 8 | R2.7 | The shell | done | 2026-12-25 | `shell-900`, `shell-1400`, `player-bar-900` compared and looked at: same layout and colours; differences in GATE-A.md. Window shown after 0.30 s (middle of 5, hidden desktop). Back button, Alt+Left, mouse button 4, scroll place kept on the stack: built, **mouse not tried by a person** |
 | 8 | R2.8 | ★ The first real run | needs-owner-check | 2026-12-25 | ★ re-read. Real program, real search, silent, **hidden desktop**: play, pause, resume, seek, next 15 times, like, close (`stopped`, no process left). Numbers below and in GATE-A.md; memory playing and after skips and processor miss the targets. **Owner:** try it on the screen, with sound |
 | 8 | R2.9 | WebView2, first try | needs-owner-check | 2026-12-25 | Hidden window: `accounts.google.com` loaded (200), 3 anonymous cookie names read, browser ended, data folder removed. `check.ps1` green (147 Rust, 448 Kotlin). **Owner:** sign in once (command in "Handover from R2.9"). |
-| | **Gate A** | Opus review | todo | | |
+| | **Gate A** | Opus review | done, waits for the owner | 2026-12-25 | Found, fixed, open and new numbers in GATE-A.md. `check.ps1` ALL GREEN (189 Rust, 450 Kotlin). Advice: go, with conditions. Streamed songs could not be measured again on the last code (YouTube refused them) |
 | 9 | R3.1 | ★ Text boxes | todo | | |
 | 9 | R3.2 | ★ Long lists | todo | | |
 | 10 | R3.3 | Buttons and friends | todo | | |
@@ -230,6 +243,8 @@ Left out on purpose: `theme-dark`, `theme-light`, `theme-pure-black`, `window-fr
 | 2026-12-25 | example (test page) | 73 MB | 98 MB | | | | one real song, silent |
 | 2026-12-25 | example with all real services, Home read | 101 MB | 127 MB | | | | one real song, silent |
 | 2026-12-25 | Rust, R2.8, hidden desktop | 90 MB | 184 MB | 239 MB | 5.2 % / 2.6 % of a core / 0.03 % of the PC | 0.30 s | library list 105 MB, paused 182 MB; private bytes 151 / 258 / 313 MB; 3.5 frames/s playing, else 0 |
+| 2026-12-25 | Rust after the Opus review, hidden desktop, **songs from files** (no streaming, covers or lyrics look-ups) | 91 MB | 159 MB | 160 MB | 3.2 % / 3.1 % of a core / 0.03 % of the PC | 0.30 s | not like for like with the row above; same steps and holds. Details in GATE-A.md |
+| 2026-12-25 | Rust during the review, streamed, **short run**, 8 skips | | 157 MB | 173 MB | 3.45 % / 2.33 % of a core (thread counters) | | same steps before the fixes: 179 / 201 MB, 4.1 to 4.4 % |
 
 ## Deviations
 
@@ -246,6 +261,10 @@ Left out on purpose: `theme-dark`, `theme-light`, `theme-pure-black`, `window-fr
 ## Blocked
 
 ## Needs the owner
+
+- Decide on phase 3 (Gate A).
+- Try the program on the screen with sound, and the other points of "What the owner must try" in GATE-A.md.
+- Sign in once (R2.9).
 
 ## Tests left out of the brain
 
@@ -265,3 +284,5 @@ The old app has 425 offline tests outside `ui/**`; 403 are linked and run, 22 ar
 For these linked tests to compile, plain functions were copied word for word into `brain/src/main/kotlin/standin/`: `pageSetting`, `cookieNames` (`Browser.kt`), `loadPageScript`, `pageScripts`, `bridgeMessage`, `BRIDGE_URL` (`BotGuard.kt`), `hourName` (`HourName.kt`).
 
 ## Ideas for later
+
+- A `-Files` switch for `tools/measure.ps1`: made-up downloads (Opus file, `dateDownload`, a `format` row, a `lyrics` row) play without YouTube, so numbers can be taken at any time. The review did this by hand.
