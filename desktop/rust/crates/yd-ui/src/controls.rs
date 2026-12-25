@@ -766,11 +766,23 @@ pub fn button_placeholder<A>(width: f32, colors: &Colors) -> Node<A> {
 
 /// A cover box (`Cover.kt`): placeholder with note icon, optional picture URL, round corners.
 pub fn cover_box<A>(url: Option<Rc<str>>, size: f32, radius: f32, colors: &Colors) -> Node<A> {
+    cover_box_with_icon(url, size, radius, IconId::MusicNote, colors)
+}
+
+/// A cover box with a specific placeholder icon (`MusicNote`, `Album`, `Artist`, `QueueMusic`).
+pub fn cover_box_with_icon<A>(
+    url: Option<Rc<str>>,
+    size: f32,
+    radius: f32,
+    placeholder: IconId,
+    colors: &Colors,
+) -> Node<A> {
     Node::new(Kind::Cover(CoverSpec {
         url,
         background: colors.surface_container_highest,
         icon: colors.text_secondary,
     }))
+    .cover_icon(placeholder)
     .size(size, size)
     .radius(radius)
 }
@@ -916,6 +928,121 @@ impl<A> ListItem<A> {
     }
 }
 
+/// `YdsGridItem` builder with optional subtitle, badges, hover play button, and right-click menu.
+pub struct GridItem<A> {
+    pub title: Rc<str>,
+    pub subtitle: Option<Rc<str>>,
+    pub badges: Vec<Node<A>>,
+    pub thumbnail_width: f32,
+    pub thumbnail: Node<A>,
+    pub on_click: Option<A>,
+    pub on_play: Option<A>,
+    pub on_menu: Option<A>,
+    pub play_label: Rc<str>,
+}
+
+impl<A> GridItem<A> {
+    pub fn new(title: impl Into<Rc<str>>, thumbnail: Node<A>) -> Self {
+        Self {
+            title: title.into(),
+            subtitle: None,
+            badges: Vec::new(),
+            thumbnail_width: dimens::GRID_THUMBNAIL_HEIGHT,
+            thumbnail,
+            on_click: None,
+            on_play: None,
+            on_menu: None,
+            play_label: "Play".into(),
+        }
+    }
+
+    pub fn subtitle(mut self, subtitle: impl Into<Rc<str>>) -> Self {
+        let s: Rc<str> = subtitle.into();
+        if !s.is_empty() {
+            self.subtitle = Some(s);
+        }
+        self
+    }
+
+    pub fn badges(mut self, badges: Vec<Node<A>>) -> Self {
+        self.badges = badges;
+        self
+    }
+
+    pub fn width(mut self, thumbnail_width: f32) -> Self {
+        self.thumbnail_width = thumbnail_width;
+        self
+    }
+
+    pub fn on_click(mut self, action: A) -> Self {
+        self.on_click = Some(action);
+        self
+    }
+
+    pub fn on_play(mut self, action: A, label: impl Into<Rc<str>>) -> Self {
+        self.on_play = Some(action);
+        self.play_label = label.into();
+        self
+    }
+
+    pub fn on_menu(mut self, action: A) -> Self {
+        self.on_menu = Some(action);
+        self
+    }
+
+    pub fn build(self, colors: &Colors) -> Node<A> {
+        let mut thumb_layers = vec![self.thumbnail];
+        if let Some(play_act) = self.on_play {
+            let play_btn = Node::stack(vec![Node::icon(IconId::Play, 20.0, colors.on_primary)])
+                .centre()
+                .size(40.0, 40.0)
+                .radius(ROUND)
+                .background(colors.primary)
+                .named(self.play_label)
+                .role(Role::Button)
+                .on_click(play_act)
+                .show_on_hover();
+            thumb_layers.push(Node::stack(vec![play_btn]).self_align(Align::End, Align::End).padding(8.0));
+        }
+        let mut col = vec![
+            Node::stack(thumb_layers).centre(),
+            Node::gap_box(0.0, 8.0),
+            marquee_text(
+                self.title.clone(),
+                text::BODY_MEDIUM.with_weight(700),
+                colors.text_primary,
+                Marquee::OnHover,
+            )
+            .fill_width(),
+        ];
+        if self.subtitle.is_some() || !self.badges.is_empty() {
+            let mut sub_row = self.badges;
+            if let Some(subtitle) = self.subtitle {
+                sub_row.push(
+                    marquee_text(subtitle, text::BODY_SMALL, colors.text_secondary, Marquee::OnHover)
+                        .width(Length::Fill(1.0)),
+                );
+            }
+            col.push(Node::row(sub_row).gap(4.0).align_y(Align::Center).fill_width());
+        }
+        let mut card = Node::column(col)
+            .width(Length::Fixed(self.thumbnail_width + 16.0))
+            .padding(8.0)
+            .radius(ITEM_CORNER)
+            .clip()
+            .hover(colors.ripple_color.with_alpha(colors.ripple_color.a / 2.0))
+            .named(self.title)
+            .role(Role::Button);
+        if let Some(act) = self.on_click {
+            card = card.on_click(act).press_scale(0.98);
+        }
+        if let Some(menu) = self.on_menu {
+            card = card.on_menu(menu);
+        }
+        card
+    }
+}
+
 /// `YdsGridItem` of `Items.kt`: picture card with title and subtitle underneath.
 pub fn yds_grid_item<A>(
     title: impl Into<Rc<str>>,
@@ -925,37 +1052,14 @@ pub fn yds_grid_item<A>(
     on_click: Option<A>,
     colors: &Colors,
 ) -> Node<A> {
-    let title: Rc<str> = title.into();
-    let mut col = vec![
-        Node::stack(vec![thumbnail]).centre(),
-        Node::gap_box(0.0, 8.0),
-        marquee_text(
-            title.clone(),
-            text::BODY_MEDIUM.with_weight(700),
-            colors.text_primary,
-            Marquee::OnHover,
-        )
-        .fill_width(),
-    ];
-    if let Some(subtitle) = subtitle
-        && !subtitle.is_empty()
-    {
-        col.push(
-            marquee_text(subtitle, text::BODY_SMALL, colors.text_secondary, Marquee::OnHover).fill_width(),
-        );
+    let mut item = GridItem::new(title, thumbnail).width(thumbnail_width);
+    if let Some(subtitle) = subtitle {
+        item = item.subtitle(subtitle);
     }
-    let mut card = Node::column(col)
-        .width(Length::Fixed(thumbnail_width + 16.0))
-        .padding(8.0)
-        .radius(ITEM_CORNER)
-        .clip()
-        .hover(colors.ripple_color.with_alpha(colors.ripple_color.a / 2.0))
-        .named(title)
-        .role(Role::Button);
     if let Some(act) = on_click {
-        card = card.on_click(act).press_scale(0.98);
+        item = item.on_click(act);
     }
-    card
+    item.build(colors)
 }
 
 /// A round shadow behind an icon drawn on top of artwork (`transparentIconShadow`).

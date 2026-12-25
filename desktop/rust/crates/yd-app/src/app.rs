@@ -5,6 +5,7 @@
 //! The program's window: keeps what the brain says, draws the frame and turns clicks and keys
 //! into messages.
 
+use std::collections::HashMap;
 use std::fs;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -14,7 +15,10 @@ use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value, json};
-use yd_bridge::messages::{self, Ask, Command, FromBrain, PageCommand, PlayerCommand, ToBrain, Track};
+use yd_bridge::messages::{
+    self, Ask, CardKind, Command, FromBrain, NoticeValue, PageCommand, PlayerCommand, SongsValue, ToBrain,
+    Track,
+};
 use yd_bridge::{BrainFiles, Bridge, FakeBridge, StartOptions, covers, library};
 use yd_ui::access::{AccessAction, Action as AkAction, Tree as AccessTree, build_tree};
 use yd_ui::area::{BuildCx, Host};
@@ -23,7 +27,7 @@ use yd_ui::geometry::{Point, Rect, Size};
 use yd_ui::input::{Button, Input, key};
 use yd_ui::interact::{Interaction, TOOLTIP_DELAY};
 use yd_ui::layout::Placed;
-use yd_ui::node::Node;
+use yd_ui::node::{Key, Node};
 use yd_ui::paint::covers_on_screen;
 use yd_ui::pictures::{Out, Pictures, TRIM_AFTER, Want};
 use yd_ui::popup::{MenuKey, NOTICE_ACTION_DURATION, NOTICE_DURATION, Side, TextboxMenuLabels, textbox_menu};
@@ -32,21 +36,25 @@ use yd_ui::theme::{Color, Colors};
 use yd_ui::toolkit::Toolkit;
 use yd_ui::window::{Waker, Window, WindowCx, WindowEvent, WindowHandler, WindowOptions};
 
+use crate::pages::menus::{self, AllSongsOp, DIALOG_NAME_INPUT, DialogState};
 use crate::seed::Seed;
 use crate::shell::{self, Act, Page, State};
 use crate::shortcuts::{self, Shortcuts};
-use crate::texts::Texts;
+use crate::texts::{Text, Texts};
 
-/// The topics watched, by their number.
+/// The topics watched, by their number (long-lived global topics).
 const SETTINGS: u32 = 1;
 const THEME: u32 = 2;
 const NOTICES: u32 = 3;
 const PLAYER: u32 = 4;
 const POSITION: u32 = 5;
 const QUEUE: u32 = 6;
-const SONGS: u32 = 7;
 const PINS: u32 = 8;
 const SEARCH: u32 = 9;
+const SONG_MARKS: u32 = 10;
+const EDITABLE_PLAYLISTS: u32 = 11;
+/// Dynamic per-page subscriptions start here and never reuse a number (Gate A #1).
+const FIRST_PAGE_SUB: u32 = 100;
 
 const TICK: u32 = 1;
 const NOTICE_END: u32 = 2;
@@ -132,7 +140,10 @@ struct App {
     /// The pages under this one, with where each was scrolled to.
     back: Vec<(Page, f32)>,
     scroll_back: Option<f32>,
-    watched_songs: bool,
+    next_sub: u32,
+    songs_sub: Option<u32>,
+    next_req: u32,
+    pending_all_songs: HashMap<u32, AllSongsOp>,
     /// The areas that look different since the last event: only these are drawn again.
     changed: [bool; shell::AREAS],
     ready: bool,
@@ -187,6 +198,69 @@ impl App {
         self.watch(messages::Watch::Player(messages::PlayerWatch::Position { sub: POSITION }));
     }
 
+    fn fresh_sub(&mut self) -> u32 {
+        let sub = self.next_sub;
+        self.next_sub = self.next_sub.wrapping_add(1).max(FIRST_PAGE_SUB);
+        sub
+    }
+
+    fn fresh_req(&mut self) -> u32 {
+        let req = self.next_req;
+        self.next_req = self.next_req.wrapping_add(1).max(1);
+        req
+    }
+
+    fn show_local_notice(&mut self, cx: &WindowCx, code: &str) {
+        self.state.notice = Some(NoticeValue { n: 0, code: code.into(), args: Vec::new(), action: None });
+        self.state.notice_id = Some(self.state.overlays.show_notice());
+        self.dirty(&[shell::POPUPS]);
+        cx.set_timer(NOTICE_END, NOTICE_DURATION);
+    }
+
+    fn open_dialog(&mut self, dialog: DialogState) {
+        let id = self.state.overlays.open_dialog(());
+        self.state.dialog = Some((id, dialog));
+        self.ui.push_focus_trap(&mut areas(&mut self.hosts), shell::POPUPS);
+        self.dirty(&[shell::POPUPS]);
+    }
+
+    fn close_dialog(&mut self) {
+        if let Some((id, _)) = self.state.dialog.take() {
+            self.state.overlays.close_dialog(id);
+            self.ui.pop_focus_trap(&mut areas(&mut self.hosts));
+            self.dirty(&[shell::POPUPS]);
+        }
+    }
+
+    fn finish_all_songs(&mut self, cx: &mut WindowCx, op: AllSongsOp, tracks: Vec<Track>) {
+        match op {
+            AllSongsOp::PlayNext => self.run(cx, Act::PlayNext(tracks)),
+            AllSongsOp::AddToQueue => self.run(cx, Act::AddToQueue(tracks)),
+            AllSongsOp::AddToPlaylist => self.run(cx, Act::OpenAddToPlaylist(tracks)),
+            AllSongsOp::Download => self.run(cx, Act::DownloadTracks(tracks)),
+            AllSongsOp::RemoveDownloadsConfirm => {
+                let ids: Vec<String> = tracks
+                    .into_iter()
+                    .filter(|t| self.state.marks.download_mark(&t.id).is_some())
+                    .map(|t| t.id)
+                    .collect();
+                self.run(cx, Act::ConfirmRemoveDownloads(ids));
+            }
+        }
+    }
+
+    fn on_typed(&mut self, cx: &mut WindowCx, typed: yd_ui::interact::Typed) {
+        if typed.key == Some(Key::from(DIALOG_NAME_INPUT)) {
+            if let Some((_, DialogState::CreatePlaylist { name, .. })) = &mut self.state.dialog {
+                *name = typed.text.to_string();
+                self.dirty(&[shell::POPUPS]);
+            }
+            if typed.submitted {
+                self.run(cx, Act::ConfirmNameDialog);
+            }
+        }
+    }
+
     fn start_watching(&mut self) {
         use messages::{PlayerWatch, Watch};
         self.watch(Watch::Settings { sub: SETTINGS });
@@ -196,6 +270,8 @@ impl App {
         self.watch_position();
         self.watch(Watch::Player(PlayerWatch::Queue { sub: QUEUE }));
         self.watch(Watch::Library(library::Watch::SpeedDial { sub: PINS }));
+        self.watch(Watch::Library(library::Watch::SongMarks { sub: SONG_MARKS }));
+        self.watch(Watch::Library(library::Watch::EditablePlaylists { sub: EDITABLE_PLAYLISTS }));
     }
 
     /// For checks: searches, and plays the songs found (`SEARCH` above).
@@ -246,18 +322,20 @@ impl App {
     /// changes the library, and each change sends the whole list again.
     fn watch_songs(&mut self) {
         let wanted = self.state.page == Page::Library && self.visible;
-        if std::mem::replace(&mut self.watched_songs, wanted) == wanted {
+        if wanted == self.songs_sub.is_some() {
             return;
         }
         if wanted {
+            let sub = self.fresh_sub();
+            self.songs_sub = Some(sub);
             self.watch(messages::Watch::Library(library::Watch::LibrarySongs {
-                sub: SONGS,
+                sub,
                 filter: "LIBRARY".into(),
                 sort: "CREATE_DATE".into(),
                 descending: true,
             }));
-        } else {
-            self.send(ToBrain::Unwatch(messages::Unwatch { unwatch: SONGS }));
+        } else if let Some(sub) = self.songs_sub.take() {
+            self.send(ToBrain::Unwatch(messages::Unwatch { unwatch: sub }));
         }
     }
 
@@ -330,6 +408,130 @@ impl App {
                 let tracks = self.state.songs.to_vec();
                 let index = i32::try_from(index).unwrap_or(0);
                 self.player(PlayerCommand::Play { tracks, index });
+            }
+            Act::PlayTracks { tracks, index } => {
+                if !tracks.is_empty() {
+                    let index = i32::try_from(index).unwrap_or(0);
+                    self.player(PlayerCommand::Play { tracks, index });
+                }
+            }
+            Act::PlayNext(tracks) => {
+                if !tracks.is_empty() {
+                    self.player(PlayerCommand::PlayNext { tracks });
+                    self.show_local_notice(cx, "desktop_playing_next");
+                }
+            }
+            Act::AddToQueue(tracks) => {
+                if !tracks.is_empty() {
+                    self.player(PlayerCommand::AddToQueue { tracks });
+                    self.show_local_notice(cx, "desktop_added_to_queue");
+                }
+            }
+            Act::ToggleLike(song) => {
+                self.command(Command::Library(library::Command::Like { song }));
+            }
+            Act::ToggleDislike(song) => {
+                self.command(Command::Library(library::Command::Dislike { song }));
+            }
+            Act::DownloadTracks(songs) => {
+                if !songs.is_empty() {
+                    self.command(Command::Library(library::Command::Download { songs }));
+                }
+            }
+            Act::DownloadResume(ids) => {
+                if !ids.is_empty() {
+                    self.command(Command::Library(library::Command::DownloadResume { ids }));
+                }
+            }
+            Act::DownloadRemove(ids) => {
+                self.close_dialog();
+                if !ids.is_empty() {
+                    self.command(Command::Library(library::Command::DownloadRemove { ids }));
+                }
+            }
+            Act::ConfirmRemoveDownloads(ids) => {
+                if !ids.is_empty() {
+                    let count = ids.len();
+                    let text = self.state.texts.format(Text::DesktopRemoveDownloadsConfirm, &[&count]);
+                    let confirm = self.state.texts.get(Text::Delete).to_owned();
+                    self.open_dialog(DialogState::Confirm {
+                        text,
+                        confirm,
+                        on_confirm: Box::new(Act::DownloadRemove(ids)),
+                    });
+                }
+            }
+            Act::Pin { kind, id, song } => {
+                self.command(Command::Library(library::Command::Pin { kind, id, song }));
+            }
+            Act::BlockArtist { id, name, blocked } => {
+                self.command(Command::Library(library::Command::BlockArtist { id, name, blocked }));
+            }
+            Act::CopyLink(link) => {
+                yd_win::clipboard::set_text(cx.handle(), &link);
+                self.show_local_notice(cx, "link_copied");
+            }
+            Act::OpenMenu(target) => {
+                let entries = menus::build_menu(&target, &self.state);
+                if !entries.is_empty() {
+                    let at = self.pointer;
+                    self.state.overlays.open_menu(Rect::new(at.x, at.y, 0.0, 0.0), Side::Point, entries);
+                    self.ui.push_focus_trap(&mut areas(&mut self.hosts), shell::POPUPS);
+                    self.dirty(&[shell::POPUPS]);
+                }
+            }
+            Act::OpenAddToPlaylist(tracks) => {
+                if !tracks.is_empty() {
+                    self.open_dialog(DialogState::AddToPlaylist { tracks });
+                }
+            }
+            Act::SwitchToCreatePlaylist => {
+                let tracks = match &self.state.dialog {
+                    Some((_, DialogState::AddToPlaylist { tracks })) => tracks.clone(),
+                    _ => Vec::new(),
+                };
+                self.close_dialog();
+                self.open_dialog(DialogState::CreatePlaylist { tracks, name: String::new(), revision: 1 });
+            }
+            Act::AddToPlaylist { playlist_id, tracks } => {
+                self.close_dialog();
+                if !tracks.is_empty() {
+                    self.command(Command::Library(library::Command::PlaylistAdd {
+                        id: playlist_id,
+                        songs: tracks,
+                    }));
+                }
+            }
+            Act::ConfirmNameDialog => {
+                let confirmed = match &self.state.dialog {
+                    Some((_, DialogState::CreatePlaylist { tracks, name, .. }))
+                        if !name.trim().is_empty() =>
+                    {
+                        Some(library::Command::PlaylistCreate {
+                            name: name.trim().to_owned(),
+                            songs: tracks.clone(),
+                        })
+                    }
+                    _ => None,
+                };
+                if let Some(cmd) = confirmed {
+                    self.close_dialog();
+                    self.command(Command::Library(cmd));
+                }
+            }
+            Act::DismissDialog => self.close_dialog(),
+            Act::AllSongs { page, op } => {
+                let req = self.fresh_req();
+                self.pending_all_songs.insert(req, op);
+                self.send(ToBrain::Ask(Ask::AllSongs { req, page }));
+            }
+            Act::ScrollShelf { key, fraction } => {
+                if self.ui.scroll_by(&mut areas(&mut self.hosts), Key::from(key), fraction, Instant::now()) {
+                    self.dirty(&[shell::PAGE]);
+                }
+            }
+            Act::PageRetry(page) => {
+                self.command(Command::Page(PageCommand::PageRetry { page }));
             }
             Act::QueueSelect(key) => self.player(PlayerCommand::QueueSelect { key }),
             Act::Notice(n) => {
@@ -432,11 +634,25 @@ impl App {
             }
             FromBrain::Topic(topic) => self.topic(cx, topic.sub, topic.v),
             FromBrain::Answer(answer) => {
-                let path = answer.v.get("path").and_then(Value::as_str);
-                self.pictures.answered(answer.re, path);
+                if let Some(op) = self.pending_all_songs.remove(&answer.re) {
+                    let tracks =
+                        serde_json::from_value::<SongsValue>(answer.v).map(|s| s.songs).unwrap_or_default();
+                    if tracks.is_empty() {
+                        self.show_local_notice(cx, "desktop_songs_not_read");
+                    } else {
+                        self.finish_all_songs(cx, op, tracks);
+                    }
+                } else {
+                    let path = answer.v.get("path").and_then(Value::as_str);
+                    self.pictures.answered(answer.re, path);
+                }
             }
             FromBrain::AnswerError(answer) => {
-                self.pictures.answered(answer.re, None);
+                if self.pending_all_songs.remove(&answer.re).is_some() {
+                    self.show_local_notice(cx, "desktop_songs_not_read");
+                } else {
+                    self.pictures.answered(answer.re, None);
+                }
             }
             // Sign-in and tokens come with phase 7.
             FromBrain::Need(need) => self.command(Command::Reply { req: need.req, v: Value::Null }),
@@ -503,7 +719,7 @@ impl App {
                 self.state.queue = read(value).map(Rc::new);
                 self.dirty(&[shell::QUEUE, shell::PLAYER_BAR]);
             }
-            SONGS => {
+            sub if Some(sub) == self.songs_sub => {
                 if let Some(value) = read::<library::SongsValue>(value) {
                     self.note(&format!("songs {}", value.songs.len()));
                     self.state.songs = Rc::new(value.songs);
@@ -512,13 +728,40 @@ impl App {
             }
             PINS => {
                 if let Some(value) = read::<library::PinsValue>(value) {
+                    self.state.pinned = value
+                        .cards
+                        .iter()
+                        .map(|pin| {
+                            let kind = match pin.card.kind {
+                                CardKind::Song => "song",
+                                CardKind::Album => "album",
+                                CardKind::Artist => "artist",
+                                CardKind::Playlist => "playlist",
+                            };
+                            (kind.to_owned(), pin.card.id.clone())
+                        })
+                        .collect();
                     self.state.pins = value
                         .cards
                         .into_iter()
-                        .filter(|pin| pin.card.kind == messages::CardKind::Playlist)
+                        .filter(|pin| pin.card.kind == CardKind::Playlist)
                         .map(|pin| (pin.card.id, pin.card.title))
                         .collect();
                     self.dirty(&[shell::SIDEBAR]);
+                }
+            }
+            SONG_MARKS => {
+                if let Some(value) = read::<library::SongMarksValue>(value) {
+                    self.state.marks.apply(&value);
+                    self.dirty(&[shell::PAGE, shell::PLAYER_BAR]);
+                }
+            }
+            EDITABLE_PLAYLISTS => {
+                if let Some(value) = read::<library::CardsValue>(value) {
+                    self.state.editable_playlists = value.cards;
+                    if matches!(self.state.dialog, Some((_, DialogState::AddToPlaylist { .. }))) {
+                        self.dirty(&[shell::POPUPS]);
+                    }
                 }
             }
             SEARCH => {
@@ -727,6 +970,11 @@ impl App {
         if let Input::Key { key: key::ESCAPE, down: true, .. } = input
             && self.state.overlays.escape()
         {
+            if let Some((id, _)) = &self.state.dialog
+                && self.state.overlays.dialog().map(|(d, _)| d) != Some(*id)
+            {
+                self.state.dialog = None;
+            }
             if !self.state.overlays.has_modal() {
                 self.ui.pop_focus_trap(&mut areas(&mut self.hosts));
             }
@@ -773,7 +1021,17 @@ impl App {
             self.dirty(&[shell::POPUPS]);
             cx.invalidate();
         }
+        if let Some(typed) = answer.typed {
+            self.on_typed(cx, typed);
+        }
         for act in answer.actions {
+            if let Some(root_id) = self.state.overlays.menu.root_id()
+                && !matches!(act, Act::OpenSubmenu(_, _) | Act::DismissMenu(_) | Act::OpenMenu(_))
+            {
+                self.state.overlays.close_menu(root_id);
+                self.ui.pop_focus_trap(&mut areas(&mut self.hosts));
+                self.dirty(&[shell::POPUPS]);
+            }
             self.run(cx, act);
             cx.invalidate();
         }
@@ -1203,7 +1461,10 @@ pub fn run(args: Args) -> Result<(), String> {
         log,
         back: Vec::new(),
         scroll_back: None,
-        watched_songs: false,
+        next_sub: FIRST_PAGE_SUB,
+        songs_sub: None,
+        next_req: 1,
+        pending_all_songs: HashMap::new(),
         changed: [false; shell::AREAS],
         ready: false,
         shown_sent: false,

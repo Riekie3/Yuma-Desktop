@@ -506,6 +506,42 @@ impl Interaction {
         true
     }
 
+    /// Moves a scroll container (identified by `key`) by `fraction * viewport` (e.g. `±0.8` for
+    /// shelf left/right buttons). Smoothly animates when animations are enabled.
+    pub fn scroll_by<A: Clone + PartialEq>(
+        &mut self,
+        areas: Areas<A>,
+        key: impl Into<Key>,
+        fraction: f32,
+        now: Instant,
+    ) -> bool {
+        let key = key.into();
+        let found = areas.iter().enumerate().find_map(|(area, host)| {
+            let id = host.find(key.clone())?;
+            let scroll = host.placed()?.find(id)?.scroll?;
+            Some((Target { area, id }, scroll))
+        });
+        let Some((target, scroll)) = found else { return false };
+        let most = (scroll.content - scroll.viewport).max(0.0);
+        if most <= 0.01 {
+            return false;
+        }
+        let offset = areas[target.area].state(target.id).scroll;
+        let goal = self.scrolls.goal(target).unwrap_or(offset);
+        let to = (goal + fraction * scroll.viewport).clamp(0.0, most);
+        if (to - offset).abs() < 0.5 && self.scrolls.goal(target).is_none() {
+            return false;
+        }
+        if self.animations {
+            let how = Motion::Approach { tau: SCROLL_TAU };
+            self.scrolls.to(target, offset, to, how, 0.5, now);
+        } else {
+            self.scrolls.stop(target);
+            areas[target.area].scroll_to(target.id, to);
+        }
+        true
+    }
+
     /// Runs an entry of a box's menu on the box with the keyboard.
     pub fn command<A: Clone + PartialEq>(&mut self, areas: Areas<A>, command: EditCommand) -> Response<A> {
         let mut answer = Response::default();

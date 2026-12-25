@@ -1,0 +1,299 @@
+// Yuma Desktop: unofficial desktop port of YumaPlayer.
+// GPL-3.0 License | Contributors: see git history
+
+//! Unit and action tests for R4.1 items, marks, menus, dialogs and shelves.
+
+use std::time::Instant;
+
+use yd_bridge::library::{MarkState, SongMarksValue, WaitingMark};
+use yd_bridge::messages::{Card, CardKind, CardPage, Click, LinePart, Track, TrackArtist};
+use yd_ui::area::{Area, BuildCx, Host};
+use yd_ui::geometry::{Rect, Size};
+use yd_ui::interact::Interaction;
+use yd_ui::layout::MeasureText;
+use yd_ui::node::{Key, Node, TextSpec};
+use yd_ui::popup::MenuEntry;
+use yd_ui::theme::Colors;
+
+use crate::pages::items::{
+    ShelfHeader, TrackRowOptions, download_all_buttons, download_badge, item_card, like_button, result_row,
+    shelf, song_shelf, track_row,
+};
+use crate::pages::menus::{AllSongsOp, DialogState, MenuTarget, build_menu, dialog_overlay};
+use crate::pages::{
+    DownloadMark, MarksStore, artist_page, card_open_page, format_duration, format_line, track_album_page,
+};
+use crate::shell::{Act, Page, State};
+use crate::texts::Texts;
+
+struct SimpleMeasure;
+impl MeasureText for SimpleMeasure {
+    fn measure(&mut self, spec: &TextSpec, max_width: Option<f32>) -> Size {
+        let raw = spec.text.chars().count() as f32 * spec.style.size * 0.55;
+        let width = max_width.map_or(raw, |limit| raw.min(limit));
+        Size { width, height: spec.style.line_height }
+    }
+}
+
+fn sample_track(id: &str) -> Track {
+    Track {
+        id: id.into(),
+        title: format!("Title {id}"),
+        artists: "Aster, Linden".into(),
+        thumbnail_url: None,
+        duration_seconds: Some(185),
+        explicit: true,
+        artist_list: vec![
+            TrackArtist { id: Some("UC1".into()), name: "Aster".into() },
+            TrackArtist { id: Some("LA2".into()), name: "Linden".into() },
+        ],
+        album_id: Some("MPRE123".into()),
+        album_name: Some("Glass Meadow".into()),
+        is_video: false,
+    }
+}
+
+fn sample_song_card(id: &str) -> Card {
+    let track = sample_track(id);
+    Card {
+        id: id.into(),
+        kind: CardKind::Song,
+        title: track.title.clone(),
+        line: vec![
+            LinePart::Text { text: track.artists.clone() },
+            LinePart::Text { text: "Glass Meadow".into() },
+        ],
+        picture: None,
+        explicit: track.explicit,
+        liked: false,
+        downloaded: false,
+        click: Click::Play { track: Box::new(track) },
+    }
+}
+
+#[test]
+fn marks_store_applies_reset_and_incremental_diffs() {
+    let mut store = MarksStore::default();
+    store.apply(&SongMarksValue {
+        reset: true,
+        liked: vec!["a".into()],
+        unliked: vec![],
+        disliked: vec!["b".into()],
+        undisliked: vec![],
+        downloaded: vec!["c".into()],
+        undownloaded: vec![],
+        waiting: vec![
+            WaitingMark { id: "d".into(), mark: MarkState::Running, percent: Some(40) },
+            WaitingMark { id: "e".into(), mark: MarkState::Failed, percent: None },
+        ],
+        settled: vec![],
+    });
+    assert!(store.is_liked("a"));
+    assert!(store.is_disliked("b"));
+    assert_eq!(store.download_mark("c"), Some(DownloadMark::Done));
+    assert_eq!(store.download_mark("d"), Some(DownloadMark::Running(Some(40))));
+    assert_eq!(store.download_mark("e"), Some(DownloadMark::Failed));
+    assert!(store.has_downloaded());
+
+    store.apply(&SongMarksValue {
+        reset: false,
+        liked: vec![],
+        unliked: vec!["a".into()],
+        disliked: vec![],
+        undisliked: vec!["b".into()],
+        downloaded: vec!["d".into()],
+        undownloaded: vec!["c".into()],
+        waiting: vec![],
+        settled: vec!["d".into(), "e".into()],
+    });
+    assert!(!store.is_liked("a"));
+    assert!(!store.is_disliked("b"));
+    assert_eq!(store.download_mark("c"), None);
+    assert_eq!(store.download_mark("d"), Some(DownloadMark::Done));
+    assert_eq!(store.download_mark("e"), None);
+}
+
+#[test]
+fn formatting_durations_and_line_parts() {
+    let texts = Texts::of("en");
+    assert_eq!(format_duration(75), "1:15");
+    assert_eq!(format_duration(3725), "1:02:05");
+    let line = format_line(
+        &[
+            LinePart::Word { key: "desktop_song_count".into(), args: vec!["12".into()] },
+            LinePart::Text { text: " ".into() },
+            LinePart::Duration { seconds: 125 },
+        ],
+        &texts,
+    );
+    assert_eq!(line, "Songs: 12 • 2:05");
+}
+
+#[test]
+fn track_and_card_links_distinguish_local_and_online_pages() {
+    let track = sample_track("s1");
+    assert_eq!(
+        track_album_page(&track),
+        Some(Page::Album { id: "MPRE123".into(), title: "Glass Meadow".into() })
+    );
+    assert_eq!(
+        artist_page(&track.artist_list[0]),
+        Some(Page::Artist { id: "UC1".into(), title: "Aster".into() })
+    );
+    assert_eq!(
+        artist_page(&track.artist_list[1]),
+        Some(Page::LibraryArtist { id: "LA2".into(), title: "Linden".into() })
+    );
+    let mut local_album_track = track.clone();
+    local_album_track.album_id = Some("LOCAL1".into());
+    assert_eq!(
+        track_album_page(&local_album_track),
+        Some(Page::LibraryAlbum { id: "LOCAL1".into(), title: "Glass Meadow".into() })
+    );
+
+    let album_card = Card {
+        id: "MPRE9".into(),
+        kind: CardKind::Album,
+        title: "Night Tides".into(),
+        line: vec![],
+        picture: None,
+        explicit: false,
+        liked: false,
+        downloaded: false,
+        click: Click::Open { page: CardPage::Album, id: "MPRE9".into() },
+    };
+    assert_eq!(
+        card_open_page(&album_card),
+        Some(Page::Album { id: "MPRE9".into(), title: "Night Tides".into() })
+    );
+}
+
+#[test]
+fn song_menu_contains_all_expected_actions_and_respects_marks() {
+    let mut state = State::new(Texts::of("en"), Colors::DARK);
+    let track = sample_track("s1");
+    state.marks.liked.insert("s1".into());
+    state.marks.waiting.insert("s1".into(), (MarkState::Failed, None));
+    state.pinned.insert(("song".into(), "s1".into()));
+
+    let entries = build_menu(&MenuTarget::Song { track: Box::new(track.clone()) }, &state);
+    let labels: Vec<&str> = entries
+        .iter()
+        .filter_map(|entry| match entry {
+            MenuEntry::Item { label, .. } => Some(label.as_ref()),
+            _ => None,
+        })
+        .collect();
+    assert!(labels.contains(&"Play next"));
+    assert!(labels.contains(&"Add to queue"));
+    assert!(labels.contains(&"Add to playlist"));
+    assert!(labels.contains(&"Remove like"));
+    assert!(labels.contains(&"Dislike"));
+    assert!(labels.contains(&"Retry"));
+    assert!(labels.contains(&"Remove download"));
+    assert!(labels.contains(&"View album"));
+    assert!(labels.contains(&"Copy link"));
+    assert!(labels.contains(&"Remove from speed dial"));
+    assert!(labels.iter().any(|l| l.contains("Aster")));
+    assert!(labels.iter().any(|l| l.contains("Linden")));
+}
+
+#[test]
+fn collection_menu_and_download_all_buttons_emit_all_songs_actions() {
+    let mut state = State::new(Texts::of("en"), Colors::DARK);
+    let entries = build_menu(
+        &MenuTarget::Card {
+            page: CardPage::Album,
+            id: "MPRE5".into(),
+            title: "Night Tides".into(),
+            picture: None,
+        },
+        &state,
+    );
+    let has_play_next = entries.iter().any(|entry| {
+        matches!(
+            entry,
+            MenuEntry::Item { action: Some(Act::AllSongs { page, op: AllSongsOp::PlayNext }), .. }
+                if page == "album:MPRE5"
+        )
+    });
+    assert!(has_play_next);
+
+    let tracks = vec![sample_track("t1"), sample_track("t2")];
+    assert_eq!(download_all_buttons(&tracks, None, true, &state).len(), 1);
+    state.marks.downloaded.insert("t1".into());
+    assert_eq!(download_all_buttons(&tracks, None, true, &state).len(), 2);
+    state.marks.downloaded.insert("t2".into());
+    assert_eq!(download_all_buttons(&tracks, None, true, &state).len(), 1);
+}
+
+#[test]
+fn rows_cards_marks_and_dialogs_build_cleanly() {
+    let mut state = State::new(Texts::of("en"), Colors::DARK);
+    let track = sample_track("s1");
+    state.marks.waiting.insert("s1".into(), (MarkState::Running, Some(50)));
+    assert!(download_badge("s1", &state.marks, &state.texts, &state.colors).is_some());
+    assert!(download_badge("s2", &state.marks, &state.texts, &state.colors).is_none());
+
+    let unliked_btn = like_button(&track, false, false, &state.texts, &state.colors);
+    assert!(unliked_btn.paint.show_on_hover);
+    let liked_btn = like_button(&track, true, false, &state.texts, &state.colors);
+    assert!(!liked_btn.paint.show_on_hover);
+
+    let row = track_row(
+        &track,
+        TrackRowOptions { playing: true, on_click: Some(Act::PlayRow(0)), ..TrackRowOptions::default() },
+        &state,
+    );
+    assert_eq!(row.on.click, Some(Act::PlayRow(0)));
+    assert!(row.on.menu.is_some());
+
+    let cards = vec![sample_song_card("s1"), sample_song_card("s2")];
+    let res = result_row(&cards[1], &cards, &state);
+    assert_eq!(
+        res.on.click,
+        Some(Act::PlayTracks { tracks: vec![sample_track("s1"), sample_track("s2")], index: 1 })
+    );
+    let card_node = item_card(&cards[0], &cards, 160.0, &state);
+    assert!(card_node.on.click.is_some());
+    assert!(card_node.on.menu.is_some());
+
+    let add_dialog = dialog_overlay(&DialogState::AddToPlaylist { tracks: vec![track] }, &state);
+    assert!(!add_dialog.children.is_empty());
+}
+
+#[test]
+fn shelf_scroll_button_moves_horizontal_scroll_offset() {
+    struct TestShelf(State);
+    impl Area for TestShelf {
+        type Action = Act;
+        fn build(&self, cx: &BuildCx) -> Node<Act> {
+            let cards: Vec<Card> = (1..=8).map(|i| sample_song_card(&format!("s{i}"))).collect();
+            let nodes: Vec<Node<Act>> = cards.iter().map(|c| item_card(c, &cards, 160.0, &self.0)).collect();
+            Node::column(vec![
+                shelf("test", ShelfHeader::new("Test"), nodes, &self.0),
+                song_shelf("songs", ShelfHeader::new("Songs"), &cards, 2, cx.window.width, &self.0),
+            ])
+            .fill_width()
+        }
+    }
+
+    let state = State::new(Texts::of("en"), Colors::DARK);
+    let cx = BuildCx {
+        window: Size { width: 600.0, height: 600.0 },
+        scale: 1.0,
+        colors: state.colors,
+        right_to_left: false,
+        software: true,
+        animations: false,
+    };
+    let mut host = Host::new();
+    let area = Rect::new(0.0, 0.0, 600.0, 600.0);
+    host.update(&TestShelf(state), &cx, area, &mut SimpleMeasure);
+    let mut ui = Interaction::new();
+    ui.set_animations(false);
+    let moved = ui.scroll_by(&mut [&mut host], Key::from("shelf:test".to_owned()), 0.8, Instant::now());
+    assert!(moved);
+    let id = host.find(Key::from("shelf:test".to_owned())).expect("shelf id");
+    assert!(host.state(id).scroll > 0.0);
+}

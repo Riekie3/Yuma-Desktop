@@ -211,6 +211,10 @@ pub struct Paint {
     pub bar: Option<Color>,
     /// Shimmer loading effect: vertical fade-out and sweeping light band.
     pub shimmer: bool,
+    /// Only painted while this node or an ancestor is hovered (or keyboard-focused); still keeps its space.
+    pub show_on_hover: bool,
+    /// Placeholder icon drawn inside a `Cover` while its picture is absent or loading.
+    pub cover_icon: Option<IconId>,
 }
 
 impl Default for Paint {
@@ -229,6 +233,8 @@ impl Default for Paint {
             press: 1.0,
             bar: None,
             shimmer: false,
+            show_on_hover: false,
+            cover_icon: None,
         }
     }
 }
@@ -991,6 +997,18 @@ impl<A> Node<A> {
 
     pub fn shimmer(mut self) -> Self {
         self.paint.shimmer = true;
+        self
+    }
+
+    /// Only painted while this node, an ancestor, or the keyboard ring is on it (reserves space).
+    pub fn show_on_hover(mut self) -> Self {
+        self.paint.show_on_hover = true;
+        self
+    }
+
+    /// Sets the placeholder icon of a `Cover` node (defaults to `IconId::MusicNote`).
+    pub fn cover_icon(mut self, icon: IconId) -> Self {
+        self.paint.cover_icon = Some(icon);
         self
     }
 

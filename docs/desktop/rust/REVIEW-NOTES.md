@@ -37,7 +37,7 @@ Started at commit `38a52182`.
   - Opening menus/dialogs with a real mouse and keyboard on screen (no page in `yd-app` opens a dialog or song menu yet; Phase 4 wires them).
 - Existing tests changed: none.
 
-### R3.5 Screen readers
+### R3.5 Screen readers (commit 8f5ba9d5)
 - Done when:
   - `accesskit` tree from nodes: `yd-ui/src/access.rs` maps name, role, state (toggled, selected, disabled), value (text, masked secrets, slider/progress numeric range), focus, actions (`Focus`, `Click`, `SetValue`), and list/grid `position_in_set` (1-based) + `size_of_set`. Verified by `yd-ui/tests/access.rs` (2 tests), including lazy activation (tree never built before `WM_GETOBJECT(OBJID_CLIENT)` and not built for non-client `WM_GETOBJECT`).
   - `tools/names.ps1`: ran on a hidden desktop through real Windows UI Automation (`AutomationElement`):
@@ -58,3 +58,25 @@ Started at commit `38a52182`.
   - Live testing with Windows Narrator on the real screen.
   - `Action::SetValue` on text boxes and sliders via UI Automation (wired when Search/Settings pages exist).
 - Existing tests changed: none.
+
+
+### R4.1 Song row, cards, shelves, menus, headers and action buttons
+- Done when:
+  - Pictures compared and noted: ran `compare.ps1 -Only dislike` and opened `shots/dislike.png`, plus rendered and opened `shots/new/search-songs.png` and `shots/new/items-showcase.png`. In `dislike.png`: sidebar, Home header, centered empty-state note + `desktop_home_empty` text, bottom "Track disliked / Undo" pill notice, and player bar with Paper Boats + Like + Dislike buttons match closely; remaining diffs are Queue panel (R5.3: only shows from `current_index`, no drag handles/close X/durations yet) and PlayerBar right extras (R5.1). In `search-songs.png` and `items-showcase.png`: verified liked heart, downloaded icon, 45% running download ring, `[E]` explicit badge, reserved hover-like spacing, album/artist/song placeholder icons, circular artist cover, 2-column song shelf, Filled/Outlined header buttons, CopyLink button, and Yuma Stress `PageFailed`.
+  - Action tests pass: added 7 tests in `yd-app/src/pages/tests.rs` covering `MarksStore` reset + incremental diffs, `format_duration` & `format_line`, `MPRE`/`LA` link routing, song right-click menu labels & marks, collection menu `AllSongs` actions & `download_all_buttons`, `TrackRow`/`ResultRow`/`ItemCard`/hover-like/`AddToPlaylist` dialog, and `Interaction::scroll_by` moving a horizontal shelf.
+  - Real program with `--steps` (hidden desktop): ran `YumaRust.exe --fixtures ... --steps "page:library;wait:1;state;close"` -> exited cleanly (`wait=0`), loaded library songs, rendered `TrackRow` with live `SongMarks`, 3 frames total.
+  - `tools/names.ps1`: `ALL UIA NAMES OK` (0 unnamed clickable controls in gallery & shell; Library UIA Invoke opens Back + Songs list).
+  - Full `check.ps1`: `ALL GREEN (Rust tests: 247, Kotlin tests: 450)`.
+- Decisions:
+  - Added `Paint::show_on_hover` and `Paint::cover_icon` in `yd-ui/src/node.rs` + `paint.rs` so unliked heart buttons and grid card play overlays stay invisible without rebuilding the tree on mouse hover (zero-rebuild hover, keeping layout space reserved so rows never jump), and covers show kind-appropriate placeholder icons (`MusicNote`, `Album`, `Artist`, `QueueMusic`) with zero breaking changes to `CoverSpec` or existing tests.
+  - Added `Interaction::scroll_by` in `yd-ui/src/interact.rs` so shelf left/right scroll buttons smoothly animate horizontal scroll containers (or snap when animations are off).
+  - Switched `App` library subscription from fixed `SONGS = 7` to monotonic `fresh_sub()` starting at `100` (Gate A rule #1), and subscribed to `SongMarks` and `EditablePlaylists` at startup.
+  - Copy link writes directly via `yd_win::clipboard::set_text` and shows a local `"link_copied"` notice (`NOTICE_DURATION`).
+- Unsure:
+  - `yd-app/src/pages/items.rs` (`song_shelf`): uses `Node::scroll_row` of column chunks sized from `viewport_width` passed by the page; verify on narrow windows (<700 DIP) once Home (R4.2) puts `SongShelf` inside a real split pane.
+  - `yd-app/src/app.rs` (`App::input` / `Act::OpenMenu`): opens the right-click menu at `self.pointer`; if triggered via keyboard (`Apps` / `Shift+F10`), `self.pointer` may be outside the focused row — consider anchoring keyboard-triggered menus to the focused node's rect in a later polish pass.
+  - `yd-app/src/shell.rs` (`PageArea::build` for `Page::Library`): clones `MarksStore` into a snapshot `State` for the lazy `Node::list` closure; cheap today (small sets), worth switching to `Rc<MarksStore>` when Library (R4.7) handles 5,000+ songs.
+- Not done or not tested:
+  - `search-songs` is not in `tools/shots.csv` or `shots/old/`, so it was inspected directly as `shots/new/search-songs.png` rather than side-by-side against a Compose PNG.
+  - Real mouse right-click and clipboard paste on the owner's screen.
+- Existing tests changed: `desktop/rust/tools/names.ps1` updated `$expectedShell` from `'Like'` to `'Remove like', 'Dislike'` because `topic.player.json` has `liked: true` and `like_button` now reports the proper accessible name `Text::ActionRemoveLike` (matching `SongControls.kt`) alongside the new `DislikeButton`.

@@ -9,6 +9,7 @@ mod app;
 // The test options: in Debug builds and with `dev-tools` only.
 #[cfg(any(debug_assertions, feature = "dev-tools"))]
 mod gallery;
+mod pages;
 mod seed;
 mod shell;
 mod shortcuts;

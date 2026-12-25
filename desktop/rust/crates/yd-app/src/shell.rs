@@ -5,10 +5,13 @@
 //! The frame of the window: sidebar, page, side panel, now-playing bar and the three round
 //! buttons. Plain functions from [`State`] to nodes, and where each part lies.
 
+use std::collections::HashSet;
 use std::rc::Rc;
 use std::time::Instant;
 
-use yd_bridge::messages::{NoticeValue, PlayerValue, QueueValue, RepeatMode, Track};
+use yd_bridge::messages::{
+    Card, NoticeValue, PageValue, PlayerValue, QueueValue, RepeatMode, SearchValue, Track,
+};
 use yd_ui::area::{Area, BuildCx, Host};
 use yd_ui::canvas::Canvas;
 use yd_ui::geometry::{Point, Rect, Size};
@@ -22,6 +25,12 @@ use yd_ui::popup::{Overlays, PopupId, notice_node, tooltip_node};
 use yd_ui::textbox::EditCommand;
 use yd_ui::theme::{Color, Colors, TextStyle, text};
 
+use crate::pages::MarksStore;
+use crate::pages::items::{
+    RESULT_ROW_HEIGHT, TRACK_ROW_HEIGHT, TrackRowOptions, dislike_button, empty_list, like_button,
+    result_row, track_row,
+};
+use crate::pages::menus::{AllSongsOp, DialogState, MenuTarget, dialog_overlay};
 use crate::texts::{Text, Texts};
 
 pub const GAP: f32 = 8.0;
@@ -59,7 +68,13 @@ pub enum Page {
     History,
     Stats,
     Settings,
+    Album { id: String, title: String },
+    Artist { id: String, title: String },
+    OnlinePlaylist { id: String, title: String },
     Playlist { id: String, title: String },
+    LibraryAlbum { id: String, title: String },
+    LibraryArtist { id: String, title: String },
+    DownloadedSongs,
 }
 
 impl Page {
@@ -72,7 +87,13 @@ impl Page {
             Self::History => Text::History,
             Self::Stats => Text::Stats,
             Self::Settings => Text::Settings,
-            Self::Playlist { title, .. } => return title.clone(),
+            Self::DownloadedSongs => Text::DownloadedSongs,
+            Self::Album { title, .. }
+            | Self::Artist { title, .. }
+            | Self::OnlinePlaylist { title, .. }
+            | Self::Playlist { title, .. }
+            | Self::LibraryAlbum { title, .. }
+            | Self::LibraryArtist { title, .. } => return title.clone(),
         };
         texts.get(text).to_owned()
     }
@@ -95,6 +116,47 @@ pub enum Act {
     Queue,
     /// A row of the library's songs.
     PlayRow(usize),
+    PlayTracks {
+        tracks: Vec<Track>,
+        index: usize,
+    },
+    PlayNext(Vec<Track>),
+    AddToQueue(Vec<Track>),
+    ToggleLike(Box<Track>),
+    ToggleDislike(Box<Track>),
+    DownloadTracks(Vec<Track>),
+    DownloadResume(Vec<String>),
+    DownloadRemove(Vec<String>),
+    ConfirmRemoveDownloads(Vec<String>),
+    Pin {
+        kind: String,
+        id: String,
+        song: Option<Box<Track>>,
+    },
+    BlockArtist {
+        id: String,
+        name: String,
+        blocked: bool,
+    },
+    CopyLink(String),
+    OpenMenu(MenuTarget),
+    OpenAddToPlaylist(Vec<Track>),
+    SwitchToCreatePlaylist,
+    AddToPlaylist {
+        playlist_id: String,
+        tracks: Vec<Track>,
+    },
+    ConfirmNameDialog,
+    DismissDialog,
+    AllSongs {
+        page: String,
+        op: AllSongsOp,
+    },
+    ScrollShelf {
+        key: String,
+        fraction: f32,
+    },
+    PageRetry(String),
     QueueSelect(i64),
     Notice(u32),
     DismissMenu(PopupId),
@@ -113,6 +175,14 @@ pub struct State {
     pub songs: Rc<Vec<Track>>,
     /// Id and name of the pinned playlists.
     pub pins: Vec<(String, String)>,
+    /// All speed dial pins as `(kind, id)`, e.g. `("SONG", "abc")`.
+    pub pinned: HashSet<(String, String)>,
+    /// Live liked, disliked and download marks from `SongMarks`.
+    pub marks: MarksStore,
+    /// Editable playlists for the "Add to playlist" dialog.
+    pub editable_playlists: Vec<Card>,
+    /// Active search page state.
+    pub search: Option<PageValue<SearchValue>>,
     pub player: Option<PlayerValue>,
     pub queue: Option<Rc<QueueValue>>,
     /// The last song of the run before, shown until the brain answers.
@@ -124,6 +194,7 @@ pub struct State {
     pub queue_open: bool,
     pub notice: Option<NoticeValue>,
     pub notice_id: Option<PopupId>,
+    pub dialog: Option<(PopupId, DialogState)>,
     pub overlays: Overlays<Act, ()>,
 }
 
@@ -136,6 +207,10 @@ impl State {
             deep: 0,
             songs: Rc::default(),
             pins: Vec::new(),
+            pinned: HashSet::new(),
+            marks: MarksStore::default(),
+            editable_playlists: Vec::new(),
+            search: None,
             player: None,
             queue: None,
             last: None,
@@ -145,6 +220,7 @@ impl State {
             queue_open: false,
             notice: None,
             notice_id: None,
+            dialog: None,
             overlays: Overlays::default(),
         }
     }
@@ -401,28 +477,56 @@ impl Area for PageArea<'_> {
             .padding_xy(16.0, 0.0)
             .fill_width()
             .height(Length::Fixed(HEADER));
-        let content = if state.page == Page::Library {
-            let songs = state.songs.clone();
-            let keys = state.songs.clone();
-            let playing = state.track().map(|track| track.id.clone());
-            let colors = *colors;
-            Node::list(
-                songs.len(),
-                ROW,
-                move |at| Key::from(keys[at].id.clone()),
-                move |at| {
-                    let track = &songs[at];
-                    let lit = playing.as_deref() == Some(track.id.as_str());
-                    song_row(track, &colors, lit, Act::PlayRow(at))
-                },
-            )
-            .key(list_key(&state.page))
-            .named(state.texts.get(Text::Songs))
-            .scroll_bar(bar_color(&colors))
-            .padding_xy(12.0, 0.0)
-            .fill_width()
-        } else {
-            Node::stack(vec![]).fill_width()
+        let content = match &state.page {
+            Page::Library => {
+                let songs = state.songs.clone();
+                let keys = state.songs.clone();
+                let playing = state.track().map(|track| track.id.clone());
+                let marks = state.marks.clone();
+                let texts = state.texts.clone();
+                let colors = *colors;
+                let snapshot = State { marks, texts, colors, ..State::new(state.texts.clone(), colors) };
+                Node::list(
+                    songs.len(),
+                    TRACK_ROW_HEIGHT,
+                    move |at| Key::from(keys[at].id.clone()),
+                    move |at| {
+                        let track = &songs[at];
+                        let lit = playing.as_deref() == Some(track.id.as_str());
+                        track_row(
+                            track,
+                            TrackRowOptions {
+                                playing: lit,
+                                on_click: Some(Act::PlayRow(at)),
+                                ..TrackRowOptions::default()
+                            },
+                            &snapshot,
+                        )
+                    },
+                )
+                .key(list_key(&state.page))
+                .named(state.texts.get(Text::Songs))
+                .scroll_bar(bar_color(&colors))
+                .padding_xy(12.0, 0.0)
+                .fill_width()
+            }
+            Page::Search => {
+                let items: Vec<Card> = state
+                    .search
+                    .as_ref()
+                    .and_then(|page| page.value.as_ref())
+                    .map(|search| search.items.clone())
+                    .unwrap_or_default();
+                let rows: Vec<N> = items.iter().map(|card| result_row(card, &items, state)).collect();
+                let _ = RESULT_ROW_HEIGHT;
+                Node::scroll(rows)
+                    .key(list_key(&state.page))
+                    .scroll_bar(bar_color(colors))
+                    .padding_xy(12.0, 0.0)
+                    .fill_width()
+            }
+            Page::Home => empty_list(IconId::MusicNote, state.texts.get(Text::DesktopHomeEmpty), colors),
+            _ => Node::stack(vec![]).fill_width(),
         };
         let all = vec![header, content.height(Length::Fill(1.0))];
         panel(colors, Node::column(all).fill_width().fill_height())
@@ -484,6 +588,9 @@ impl Area for PopupArea<'_> {
             && let Some((_, tip, anchor)) = state.overlays.tooltip()
         {
             layers.push(tooltip_node(tip, anchor, bounds, cx.right_to_left, &state.colors));
+        }
+        if let Some((_, dialog)) = &state.dialog {
+            layers.push(dialog_overlay(dialog, state));
         }
         if let Some(root_id) = state.overlays.menu.root_id() {
             layers.extend(state.overlays.menu.build_nodes(
@@ -576,13 +683,11 @@ impl Area for PlayerBar<'_> {
                     label(track.title.as_str(), text::BODY_LARGE, colors.on_surface),
                     Node::text(under),
                 ]));
-                let liked = state.player.as_ref().is_some_and(|p| p.liked);
-                let (icon, color) = if liked {
-                    (IconId::Favorite, colors.primary)
-                } else {
-                    (IconId::FavoriteBorder, secondary)
-                };
-                info.push(icon_button(icon, 32.0, color, colors, texts.get(Text::ActionLike), Act::Like));
+                let liked = state.marks.is_liked(&track.id) || state.player.as_ref().is_some_and(|p| p.liked);
+                let disliked =
+                    state.marks.is_disliked(&track.id) || state.player.as_ref().is_some_and(|p| p.disliked);
+                info.push(like_button(track, liked, true, texts, colors));
+                info.push(dislike_button(track, disliked, texts, colors));
             }
         }
         let info = Node::row(info).gap(12.0).align_y(Align::Center).width(Length::Fill(1.0));

@@ -161,6 +161,11 @@ fn paint_node<A>(
         }
     }
 
+    let is_hovered = live.marks.is_some_and(|marks| marks.hover.contains(&placed.id));
+    let has_ring = live.marks.is_some_and(|marks| marks.ring == Some(placed.id));
+    if paint.show_on_hover && hovered_since.is_none() && !is_hovered && !has_ring {
+        return 0;
+    }
     if let Some(shadow) = &paint.shadow {
         canvas.shadow(rect, paint.radius, shadow);
     }
@@ -178,7 +183,6 @@ fn paint_node<A>(
     if let Some(fill) = &paint.overlay {
         canvas.fill(rect, paint.radius, fill);
     }
-    let is_hovered = live.marks.is_some_and(|marks| marks.hover.contains(&placed.id));
     let own_hover = is_hovered.then(|| {
         live.marks.and_then(|marks| marks.hover_since.get(&placed.id).copied()).unwrap_or(live.since)
     });
@@ -431,7 +435,7 @@ fn cover(canvas: &mut Canvas, rect: Rect, paint: &Paint, spec: &CoverSpec, live:
     let size = if rect.width < 96.0 { 22.0 } else { rect.width / 3.0 };
     let middle =
         Rect::new(rect.x + (rect.width - size) / 2.0, rect.y + (rect.height - size) / 2.0, size, size);
-    canvas.icon(IconId::MusicNote, middle, spec.icon);
+    canvas.icon(paint.cover_icon.unwrap_or(IconId::MusicNote), middle, spec.icon);
     let edge = Color::argb(0xFFFF_FFFF).with_alpha(dimens::COVER_BORDER_ALPHA);
     let edge = Fill::Solid(edge);
     canvas.stroke(rect, paint.radius, dimens::COVER_BORDER_THICKNESS, &edge);

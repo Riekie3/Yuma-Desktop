@@ -8,7 +8,9 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use yd_bridge::messages::{PlayerValue, QueueEntry, QueueValue, RepeatMode, SleepValue, Track};
+use yd_bridge::messages::{
+    NoticeValue, PageValue, PlayerValue, QueueEntry, QueueValue, RepeatMode, SearchValue, SleepValue, Track,
+};
 use yd_ui::area::{BuildCx, Host};
 use yd_ui::geometry::{Rect, Size};
 use yd_ui::glass::Glass;
@@ -99,7 +101,13 @@ impl Options {
 
 /// Draws one page into `file`. A page this program cannot draw yet: nothing is written.
 pub fn take(options: &Options, page: &str, file: &Path) -> Result<(), String> {
-    if matches!(page, "shell-900" | "shell-1400" | "player-bar-900" | "shell-list") {
+    if page == "items-showcase" {
+        return take_items_showcase(options, page, file);
+    }
+    if matches!(
+        page,
+        "shell-900" | "shell-1400" | "player-bar-900" | "shell-list" | "dislike" | "search-songs"
+    ) {
         return take_shell(options, page, file);
     }
     if page == "inputs" {
@@ -303,6 +311,157 @@ fn take_inputs(options: &Options, page: &str, file: &Path) -> Result<(), String>
     png::save(&picture, file).map_err(failed)
 }
 
+/// Exercises R4.1 building blocks (`item_card`, `shelf`, `song_shelf`, `page_buttons`,
+/// `download_all_buttons`, `copy_link_button`, `page_loading`, `page_failed`, `load_more_row`).
+fn take_items_showcase(options: &Options, page: &str, file: &Path) -> Result<(), String> {
+    use yd_bridge::messages::{Card, CardKind, CardPage, Click, LinePart};
+    use yd_ui::area::Area;
+    use yd_ui::icons::IconId;
+    use yd_ui::node::Node;
+    use yd_ui::theme::dimens;
+
+    use crate::pages::items::{
+        ShelfHeader, copy_link_button, download_all_buttons, item_card, load_more_row, page_button,
+        page_buttons, page_failed, page_loading, shelf, song_shelf,
+    };
+
+    struct Showcase(State);
+    impl Area for Showcase {
+        type Action = Act;
+        fn build(&self, cx: &BuildCx) -> Node<Act> {
+            let state = &self.0;
+            let colors = &state.colors;
+            let sample_track = |id: &str, title: &str| Track {
+                id: id.into(),
+                title: title.into(),
+                artists: "Test Artist".into(),
+                thumbnail_url: None,
+                duration_seconds: Some(195),
+                explicit: id == "s2",
+                artist_list: Vec::new(),
+                album_id: None,
+                album_name: None,
+                is_video: false,
+            };
+            let songs: Vec<Card> = (1..=6)
+                .map(|i| {
+                    let id = format!("s{i}");
+                    let t = sample_track(&id, &format!("Song {i}"));
+                    Card {
+                        id,
+                        kind: CardKind::Song,
+                        title: t.title.clone(),
+                        line: vec![LinePart::Text { text: t.artists.clone() }],
+                        picture: None,
+                        explicit: t.explicit,
+                        liked: i == 1,
+                        downloaded: i == 2,
+                        click: Click::Play { track: Box::new(t) },
+                    }
+                })
+                .collect();
+            let cards = vec![
+                songs[0].clone(),
+                Card {
+                    id: "MPRE1".into(),
+                    kind: CardKind::Album,
+                    title: "Night Tides".into(),
+                    line: vec![
+                        LinePart::Word { key: "sort_by_album".into(), args: Vec::new() },
+                        LinePart::Text { text: "2026".into() },
+                    ],
+                    picture: None,
+                    explicit: false,
+                    liked: false,
+                    downloaded: false,
+                    click: Click::Open { page: CardPage::Album, id: "MPRE1".into() },
+                },
+                Card {
+                    id: "UC1".into(),
+                    kind: CardKind::Artist,
+                    title: "Linden".into(),
+                    line: vec![LinePart::Text { text: "120K subscribers".into() }],
+                    picture: None,
+                    explicit: false,
+                    liked: false,
+                    downloaded: false,
+                    click: Click::Open { page: CardPage::Artist, id: "UC1".into() },
+                },
+            ];
+            let tracks: Vec<Track> =
+                (1..=2).map(|i| sample_track(&format!("s{i}"), &format!("Song {i}"))).collect();
+            let mut btns = vec![page_button(
+                "Play",
+                IconId::Play,
+                Act::PlayTracks { tracks: tracks.clone(), index: 0 },
+                true,
+                true,
+                colors,
+            )];
+            btns.extend(download_all_buttons(&tracks, Some("album:MPRE1".into()), true, state));
+            btns.push(copy_link_button(
+                "https://music.youtube.com/browse/MPRE1".into(),
+                &state.texts,
+                colors,
+            ));
+
+            let card_nodes: Vec<Node<Act>> =
+                cards.iter().map(|c| item_card(c, &cards, dimens::GRID_THUMBNAIL_HEIGHT, state)).collect();
+            let mut body = vec![
+                page_buttons(btns),
+                shelf("cards", ShelfHeader::new("Shelves"), card_nodes, state),
+                song_shelf("songs", ShelfHeader::new("Song shelf"), &songs, 3, cx.window.width, state),
+                page_failed(Act::PageRetry("home".into()), state),
+                page_loading(colors),
+            ];
+            if let Some(more) =
+                load_more_row(false, true, false, Act::PageRetry("more".into()), &state.texts, colors)
+            {
+                body.push(more);
+            }
+            Node::scroll(body).gap(12.0).padding(16.0).fill_width().fill_height()
+        }
+    }
+
+    let failed = |error: yd_ui::Error| format!("{page}: {error}");
+    let toolkit = Toolkit::new().map_err(failed)?;
+    let texts = Texts::of(&options.language);
+    toolkit.set_language(texts.language(), texts.region());
+    let right_to_left = texts.right_to_left();
+    let cx = BuildCx {
+        window: options.size,
+        scale: options.scale,
+        colors: options.colors(),
+        right_to_left,
+        software: options.software,
+        animations: false,
+    };
+    let mut state = State::new(texts, cx.colors);
+    state.marks.downloaded.insert("s2".into());
+    let mut host = Host::new();
+    let area = Rect::new(0.0, 0.0, options.size.width, options.size.height);
+    host.update(&Showcase(state), &cx, area, &mut Measurer { toolkit: &toolkit, right_to_left });
+    let (Some(tree), Some(placed)) = (host.tree(), host.placed()) else {
+        return Err(format!("{page}: nothing to draw"));
+    };
+    let mut pictures = Pictures::new(|| {});
+    let picture = draw_picture(
+        &toolkit,
+        options.size.width,
+        options.size.height,
+        options.scale,
+        options.software,
+        |canvas| {
+            canvas.right_to_left = right_to_left;
+            canvas.clear(cx.colors.surface);
+            let mut live = Live { animations: false, pictures: Some(&mut pictures), ..Live::still() };
+            paint_live(canvas, tree, placed, &mut live, &mut |_, _, _| {});
+        },
+    )
+    .map_err(failed)?;
+    png::save(&picture, file).map_err(failed)
+}
+
 /// The frame of the window with the made-up content of the old window's test pictures.
 fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> {
     let failed = |error: yd_ui::Error| format!("{page}: {error}");
@@ -319,7 +478,76 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
         animations: false,
     };
     let mut state = State::new(texts, cx.colors);
-    if page == "player-bar-900" {
+    if page == "dislike" {
+        let track = |id: &str, title: &str, artist: &str| Track {
+            id: id.into(),
+            title: title.into(),
+            artists: artist.into(),
+            thumbnail_url: None,
+            duration_seconds: Some(200),
+            explicit: false,
+            artist_list: Vec::new(),
+            album_id: None,
+            album_name: None,
+            is_video: false,
+        };
+        let tracks = [
+            track("m", "Morning Light", "Aster"),
+            track("p", "Paper Boats", "Linden"),
+            track("s", "Slow River", "Maren"),
+        ];
+        state.page = Page::Home;
+        state.queue_open = true;
+        state.queue = Some(Rc::new(QueueValue {
+            entries: tracks.iter().cloned().zip(0..).map(|(track, key)| QueueEntry { key, track }).collect(),
+            current_index: 1,
+            shuffled: false,
+            repeat: RepeatMode::Off,
+            has_next: true,
+            has_previous: true,
+        }));
+        state.player = Some(PlayerValue {
+            status: "playing".into(),
+            shows_pause: true,
+            track: Some(tracks[1].clone()),
+            problem: None,
+            volume: 1.0,
+            speed: 1.0,
+            liked: false,
+            disliked: false,
+            downloaded: false,
+            sleep: SleepValue { mode: "off".into(), remaining_ms: None },
+        });
+        state.duration_ms = 200_000;
+        state.notice = Some(NoticeValue {
+            n: 1,
+            code: "disliked_track".into(),
+            args: Vec::new(),
+            action: Some("undo".into()),
+        });
+    } else if page == "search-songs" {
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+        let search_bytes = std::fs::read(fixtures.join("search.json")).map_err(|e| e.to_string())?;
+        let mut search: PageValue<SearchValue> =
+            serde_json::from_slice(&search_bytes).map_err(|e| e.to_string())?;
+        if let Some(val) = &mut search.value {
+            if let Some(first) = val.items.first_mut() {
+                first.liked = true;
+            }
+            if let Some(second) = val.items.get_mut(1) {
+                second.downloaded = true;
+            }
+            if let Some(third) = val.items.get_mut(2) {
+                third.explicit = true;
+                state
+                    .marks
+                    .waiting
+                    .insert(third.id.clone(), (yd_bridge::library::MarkState::Running, Some(45)));
+            }
+        }
+        state.page = Page::Search;
+        state.search = Some(search);
+    } else if page == "player-bar-900" {
         let song = |id: &str| Track {
             id: id.into(),
             title: format!("Song {id}"),

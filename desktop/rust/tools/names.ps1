@@ -179,7 +179,7 @@ try {
 
     $expectedShell = @(
         'Home', 'Search', 'Explore', 'Library', 'History', 'Stats', 'Settings',
-        'Like', 'Shuffle', 'Previous', 'Pause', 'Next', 'Repeat mode off', 'Queue', 'Volume', 'Seek',
+        'Remove like', 'Dislike', 'Shuffle', 'Previous', 'Pause', 'Next', 'Repeat mode off', 'Queue', 'Volume', 'Seek',
         'Minimise', 'Maximise or restore', 'Close'
     )
     $shellNames = @($shell | ForEach-Object { ($_ -split '\|', 3)[2] })

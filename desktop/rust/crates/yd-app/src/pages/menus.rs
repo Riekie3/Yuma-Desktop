@@ -1,0 +1,341 @@
+// Yuma Desktop: unofficial desktop port of YumaPlayer.
+// GPL-3.0 License | Contributors: see git history
+// Rebuilt from ui/items/Menus.kt, ui/library/{SongControls,Dialogs,PlaylistDialogs,PinMenu}.kt.
+
+//! Right-click menus for songs and collections, plus modal dialogs (`AddToPlaylist`,
+//! `CreatePlaylist`, `RenamePlaylist`, `Confirm`).
+
+use std::rc::Rc;
+
+use yd_bridge::messages::{CardPage, Track, TrackArtist};
+use yd_ui::controls::{ButtonKind, button};
+use yd_ui::icons::IconId;
+use yd_ui::node::{Align, InputSpec, Length, Node, Role, TextSpec};
+use yd_ui::popup::{MenuEntry, NameDialog, confirm_dialog, dialog_node};
+use yd_ui::theme::{Colors, text};
+
+use crate::pages::{DownloadMark, artist_page, format_line, track_album_page};
+use crate::shell::{Act, Page, State};
+use crate::texts::{Text, Texts};
+
+/// A long list of artists does not fill a menu (`Menus.kt`).
+const MAX_NAMED_ARTISTS: usize = 3;
+const MUSIC_BASE: &str = "https://music.youtube.com";
+
+/// Input key used by modal name dialogs (`CreatePlaylist`, `RenamePlaylist`).
+pub const DIALOG_NAME_INPUT: &str = "dialog-name-input";
+
+/// What a right-click menu was opened on.
+#[derive(Clone, Debug, PartialEq)]
+pub enum MenuTarget {
+    Song { track: Box<Track> },
+    Card { page: CardPage, id: String, title: String, picture: Option<String> },
+}
+
+/// Pending action waiting for `Ask::AllSongs` from the brain.
+#[derive(Clone, Debug, PartialEq)]
+pub enum AllSongsOp {
+    PlayNext,
+    AddToQueue,
+    AddToPlaylist,
+    Download,
+    RemoveDownloadsConfirm,
+}
+
+/// Active modal dialog shown in the `POPUPS` area.
+#[derive(Clone, Debug, PartialEq)]
+pub enum DialogState {
+    AddToPlaylist { tracks: Vec<Track> },
+    CreatePlaylist { tracks: Vec<Track>, name: String, revision: u64 },
+    Confirm { text: String, confirm: String, on_confirm: Box<Act> },
+}
+
+/// Builds the right-click menu entries for `target`.
+pub fn build_menu(target: &MenuTarget, state: &State) -> Vec<MenuEntry<Act>> {
+    match target {
+        MenuTarget::Song { track } => song_menu(track, state),
+        MenuTarget::Card { page, id, title, picture } => {
+            card_menu(*page, id, title, picture.as_deref(), state)
+        }
+    }
+}
+
+fn song_menu(track: &Track, state: &State) -> Vec<MenuEntry<Act>> {
+    let texts = &state.texts;
+    let mut entries = Vec::with_capacity(14);
+    let single = vec![track.clone()];
+
+    // Queue actions
+    entries.push(MenuEntry::item(texts.get(Text::PlayNext), Act::PlayNext(single.clone())));
+    entries.push(MenuEntry::item(texts.get(Text::AddToQueue), Act::AddToQueue(single.clone())));
+
+    // Add to playlist
+    entries.push(MenuEntry::item(texts.get(Text::AddToPlaylist), Act::OpenAddToPlaylist(single)));
+
+    // Like / Remove like
+    let like_label = if state.marks.is_liked(&track.id) { Text::ActionRemoveLike } else { Text::ActionLike };
+    entries.push(MenuEntry::item(texts.get(like_label), Act::ToggleLike(Box::new(track.clone()))));
+
+    // Dislike / Remove dislike
+    let dislike_label = if state.marks.is_disliked(&track.id) { Text::RemoveDislike } else { Text::Dislike };
+    entries.push(MenuEntry::item(texts.get(dislike_label), Act::ToggleDislike(Box::new(track.clone()))));
+
+    // Download choices (`DownloadControls.kt::downloadChoices`)
+    match state.marks.download_mark(&track.id) {
+        None => entries
+            .push(MenuEntry::item(texts.get(Text::ActionDownload), Act::DownloadTracks(vec![track.clone()]))),
+        Some(DownloadMark::Failed) => {
+            entries
+                .push(MenuEntry::item(texts.get(Text::Retry), Act::DownloadResume(vec![track.id.clone()])));
+            entries.push(MenuEntry::item(
+                texts.get(Text::RemoveDownload),
+                Act::DownloadRemove(vec![track.id.clone()]),
+            ));
+        }
+        Some(_) => entries.push(MenuEntry::item(
+            texts.get(Text::RemoveDownload),
+            Act::DownloadRemove(vec![track.id.clone()]),
+        )),
+    }
+
+    // View artist(s) & View album (`Menus.kt::pageChoices`)
+    add_page_choices(&mut entries, &track.artist_list, track_album_page(track), texts);
+
+    // Copy link
+    entries.push(MenuEntry::item(
+        texts.get(Text::CopyLink),
+        Act::CopyLink(format!("{MUSIC_BASE}/watch?v={}", track.id)),
+    ));
+
+    // Pin / Unpin to speed dial
+    add_pin_choice(&mut entries, "song", &track.id, Some(Box::new(track.clone())), state);
+
+    // Block artist(s)
+    add_block_choices(&mut entries, &track.artist_list, texts);
+    entries
+}
+
+fn card_menu(
+    page: CardPage,
+    id: &str,
+    title: &str,
+    _picture: Option<&str>,
+    state: &State,
+) -> Vec<MenuEntry<Act>> {
+    let texts = &state.texts;
+    let mut entries = Vec::new();
+    match page {
+        CardPage::Album => {
+            let key = format!("album:{id}");
+            add_all_songs_choices(&mut entries, &key, true, texts);
+            entries.push(MenuEntry::item(
+                texts.get(Text::CopyLink),
+                Act::CopyLink(format!("{MUSIC_BASE}/browse/{id}")),
+            ));
+        }
+        CardPage::Artist => {
+            entries.push(MenuEntry::item(
+                texts.get(Text::CopyLink),
+                Act::CopyLink(format!("{MUSIC_BASE}/channel/{id}")),
+            ));
+            let self_artist = vec![TrackArtist { id: Some(id.to_owned()), name: title.to_owned() }];
+            add_block_choices(&mut entries, &self_artist, texts);
+        }
+        CardPage::OnlinePlaylist => {
+            let key = format!("playlist:{id}");
+            add_all_songs_choices(&mut entries, &key, true, texts);
+            entries.push(MenuEntry::item(
+                texts.get(Text::CopyLink),
+                Act::CopyLink(format!("{MUSIC_BASE}/playlist?list={id}")),
+            ));
+        }
+        CardPage::LibraryAlbum => {
+            if id.starts_with("MPRE") {
+                entries.push(MenuEntry::item(
+                    texts.get(Text::CopyLink),
+                    Act::CopyLink(format!("{MUSIC_BASE}/browse/{id}")),
+                ));
+            }
+            add_pin_choice(&mut entries, "album", id, None, state);
+        }
+        CardPage::LibraryArtist => {
+            if !id.starts_with("LA") {
+                entries.push(MenuEntry::item(
+                    texts.get(Text::CopyLink),
+                    Act::CopyLink(format!("{MUSIC_BASE}/channel/{id}")),
+                ));
+            }
+            add_pin_choice(&mut entries, "artist", id, None, state);
+            let self_artist = vec![TrackArtist { id: Some(id.to_owned()), name: title.to_owned() }];
+            add_block_choices(&mut entries, &self_artist, texts);
+        }
+        CardPage::Playlist => {
+            add_pin_choice(&mut entries, "playlist", id, None, state);
+        }
+    }
+    entries
+}
+
+fn add_all_songs_choices(entries: &mut Vec<MenuEntry<Act>>, page_key: &str, keep: bool, texts: &Texts) {
+    entries.push(MenuEntry::item(
+        texts.get(Text::PlayNext),
+        Act::AllSongs { page: page_key.to_owned(), op: AllSongsOp::PlayNext },
+    ));
+    entries.push(MenuEntry::item(
+        texts.get(Text::AddToQueue),
+        Act::AllSongs { page: page_key.to_owned(), op: AllSongsOp::AddToQueue },
+    ));
+    entries.push(MenuEntry::item(
+        texts.get(Text::AddToPlaylist),
+        Act::AllSongs { page: page_key.to_owned(), op: AllSongsOp::AddToPlaylist },
+    ));
+    if keep {
+        entries.push(MenuEntry::item(
+            texts.get(Text::DesktopDownloadAll),
+            Act::AllSongs { page: page_key.to_owned(), op: AllSongsOp::Download },
+        ));
+    }
+}
+
+fn add_page_choices(
+    entries: &mut Vec<MenuEntry<Act>>,
+    artists: &[TrackArtist],
+    album: Option<Page>,
+    texts: &Texts,
+) {
+    let pages: Vec<(&str, Page)> = artists
+        .iter()
+        .filter_map(|artist| Some((artist.name.as_str(), artist_page(artist)?)))
+        .take(MAX_NAMED_ARTISTS)
+        .collect();
+    for (name, page) in &pages {
+        let label = if pages.len() == 1 {
+            texts.get(Text::ViewArtist).to_owned()
+        } else {
+            texts.format(Text::DesktopViewNamed, &[name])
+        };
+        entries.push(MenuEntry::item(label, Act::Go(page.clone())));
+    }
+    if let Some(album_page) = album {
+        entries.push(MenuEntry::item(texts.get(Text::ViewAlbum), Act::Go(album_page)));
+    }
+}
+
+fn add_pin_choice(
+    entries: &mut Vec<MenuEntry<Act>>,
+    kind: &str,
+    id: &str,
+    song: Option<Box<Track>>,
+    state: &State,
+) {
+    let pinned = state.pinned.contains(&(kind.to_owned(), id.to_owned()));
+    let label = if pinned {
+        state.texts.get(Text::RemoveFromSpeedDial)
+    } else {
+        state.texts.get(Text::PinToSpeedDial)
+    };
+    entries.push(MenuEntry::item(label, Act::Pin { kind: kind.to_owned(), id: id.to_owned(), song }));
+}
+
+fn add_block_choices(entries: &mut Vec<MenuEntry<Act>>, artists: &[TrackArtist], texts: &Texts) {
+    for artist in artists
+        .iter()
+        .filter(|a| a.id.as_deref().is_some_and(|id| !id.trim().is_empty()) && !a.name.trim().is_empty())
+        .take(MAX_NAMED_ARTISTS)
+    {
+        let Some(id) = artist.id.clone() else { continue };
+        let label = texts.format(Text::DesktopBlockNamed, &[&artist.name]);
+        entries
+            .push(MenuEntry::item(label, Act::BlockArtist { id, name: artist.name.clone(), blocked: true }));
+    }
+}
+
+/// Renders the active modal dialog in `POPUPS`.
+pub fn dialog_overlay(dialog: &DialogState, state: &State) -> Node<Act> {
+    let colors = &state.colors;
+    let texts = &state.texts;
+    match dialog {
+        DialogState::Confirm { text: body, confirm, on_confirm } => confirm_dialog(
+            body.as_str(),
+            confirm.as_str(),
+            texts.get(Text::Cancel),
+            (**on_confirm).clone(),
+            Act::DismissDialog,
+            colors,
+        ),
+        DialogState::CreatePlaylist { name, revision, .. } => {
+            let mut field = InputSpec::new(name.as_str(), colors);
+            field.revision = *revision;
+            field.label = Some(Rc::from(texts.get(Text::PlaylistName)));
+            NameDialog {
+                title: Rc::from(texts.get(Text::CreatePlaylist)),
+                field_key: DIALOG_NAME_INPUT,
+                field,
+                confirm_label: Rc::from(texts.get(Text::Save)),
+                cancel_label: Rc::from(texts.get(Text::Cancel)),
+                confirm_enabled: !name.trim().is_empty(),
+                on_confirm: Act::ConfirmNameDialog,
+                on_dismiss: Act::DismissDialog,
+            }
+            .build(colors)
+        }
+        DialogState::AddToPlaylist { tracks } => add_to_playlist_dialog(tracks, state, colors),
+    }
+}
+
+fn add_to_playlist_dialog(tracks: &[Track], state: &State, colors: &Colors) -> Node<Act> {
+    let texts = &state.texts;
+    let mut rows = Vec::with_capacity(state.editable_playlists.len() + 1);
+    rows.push(choice_line(
+        IconId::Add,
+        texts.get(Text::CreatePlaylist),
+        None,
+        Act::SwitchToCreatePlaylist,
+        colors,
+    ));
+    // Newest first (`PlaylistDialogs.kt`).
+    let mut list_rows = Vec::with_capacity(state.editable_playlists.len());
+    for card in state.editable_playlists.iter().rev() {
+        let detail = format_line(&card.line, texts);
+        list_rows.push(choice_line(
+            IconId::QueueMusic,
+            &card.title,
+            (!detail.is_empty()).then_some(detail.as_str()),
+            Act::AddToPlaylist { playlist_id: card.id.clone(), tracks: tracks.to_vec() },
+            colors,
+        ));
+    }
+    rows.push(Node::scroll(list_rows).key("add-to-playlist-list").fill_width().max_height(320.0));
+    let body = Node::column(rows).width(Length::Fixed(360.0));
+    let cancel =
+        button(ButtonKind::Text, texts.get(Text::Cancel), None, true, Some(Act::DismissDialog), colors);
+    dialog_node(
+        Some(Rc::from(texts.get(Text::AddToPlaylist))),
+        body,
+        vec![cancel],
+        Act::DismissDialog,
+        colors,
+    )
+}
+
+fn choice_line(icon: IconId, title: &str, detail: Option<&str>, on_click: Act, colors: &Colors) -> Node<Act> {
+    let mut parts = vec![
+        Node::icon(icon, 20.0, colors.on_surface),
+        Node::gap_box(12.0, 0.0),
+        Node::text(TextSpec::new(title, text::BODY_LARGE, colors.on_surface)).width(Length::Fill(1.0)),
+    ];
+    if let Some(detail) = detail {
+        parts.push(Node::text(TextSpec::new(detail, text::BODY_SMALL, colors.text_secondary)));
+    }
+    Node::row(parts)
+        .align_y(Align::Center)
+        .fill_width()
+        .height(Length::Fixed(48.0))
+        .padding_xy(8.0, 0.0)
+        .radius(8.0)
+        .hover(colors.on_surface.with_alpha(0.08))
+        .named(title)
+        .role(Role::Button)
+        .on_click(on_click)
+        .press_scale(1.0)
+}
