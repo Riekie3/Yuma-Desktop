@@ -100,6 +100,8 @@ pub enum Command {
     Library(crate::library::Command),
     #[serde(untagged)]
     Services(crate::services::Command),
+    #[serde(untagged)]
+    Covers(crate::covers::Command),
 }
 
 /// `{"watch":"…","sub":7}`: tell me now and whenever this changes.
@@ -164,6 +166,8 @@ pub enum Ask {
     },
     #[serde(untagged)]
     Services(crate::services::Ask),
+    #[serde(untagged)]
+    Covers(crate::covers::Ask),
 }
 
 impl Ask {
@@ -171,6 +175,7 @@ impl Ask {
         match self {
             Self::Echo { req, .. } | Self::TestFail { req } => *req,
             Self::Services(ask) => ask.req(),
+            Self::Covers(ask) => ask.req(),
         }
     }
 }

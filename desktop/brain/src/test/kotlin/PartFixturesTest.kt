@@ -94,7 +94,7 @@ internal object PartExamples {
     val asks: List<Ask> =
         listOf(
             AskSpotifyPlaylists(20), AskLastFmStart(21), AskLastFmFinish(22), AskListenBrainz(23, "made-up-token"),
-            AskUpdateCheck(24), AskTranslatorLanguages(25),
+            AskUpdateCheck(24), AskTranslatorLanguages(25), AskCover(26, "https://example.invalid/cover", 120),
         )
 
     val commands: List<Command> =
@@ -103,7 +103,7 @@ internal object PartExamples {
             SwitchAccount("made-up"), SignOut, RemoveAccount("made-up"), SpotifySignOut, SyncNow, SyncStop,
             SyncEnabled("made-up", true), SyncPlaylists("made-up", listOf("PLmade")), LastFmKeys("made-up-key", "made-up-secret"),
             LastFmSignOut, ListenBrainzSignOut, CopyStart("p1", "Road Trip", null, "local", "Road Trip"), CopyRetry,
-            CopyDismiss, UpdateDismiss,
+            CopyDismiss, UpdateDismiss, CoverCancel(26), ClearPictures,
             Like(song), Dislike(song), SaveAlbum("MPREseed1"), SaveArtist("UCseed1"),
             BlockArtist("UCseed1", "Paper Lantern", true), PlaylistCreate("Glass Meadow Mix", listOf(song)),
             PlaylistRename("LPseed1", "Northern Orchard"), PlaylistDelete("LPseed1"), PlaylistUnsave("LPseed1"),

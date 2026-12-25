@@ -13,6 +13,8 @@ import app.yumadesktop.brain.ServiceAsk
 import app.yumadesktop.brain.ServiceCommand
 import app.yumadesktop.brain.ServiceWatch
 import app.yumadesktop.brain.ClockValue
+import app.yumadesktop.brain.CoverAsk
+import app.yumadesktop.brain.CoverCommand
 import app.yumadesktop.brain.Command
 import app.yumadesktop.brain.EchoValue
 import app.yumadesktop.brain.LibraryCommand
@@ -76,6 +78,7 @@ internal class Topics(
     private val notices = NoticeBook()
     private val library = LibraryTopics(app, out, collectors)
     private val services = ServiceTopics(app, out, collectors)
+    private val covers = CoverTopics(app, out, services::storageChanged)
     private val echo = MutableStateFlow("")
     private val needs = ConcurrentHashMap<Int, CompletableDeferred<JsonElement>>()
     private val nextNeed = AtomicInteger()
@@ -138,6 +141,7 @@ internal class Topics(
     }
 
     fun ask(ask: Ask) {
+        if (ask is CoverAsk) return covers.ask(ask)
         app.scope.launch {
             try {
                 val answer =
@@ -145,6 +149,7 @@ internal class Topics(
                         is Ask.Echo -> json(EchoValue.serializer(), EchoValue(ask.text))
                         is Ask.TestFail -> error("Asked to fail")
                         is ServiceAsk -> services.ask(ask)
+                        is CoverAsk -> return@launch // answered above
                     }
                 out.send(AnswerEvent.serializer(), AnswerEvent(ask.req, answer))
             } catch (error: CancellationException) {
@@ -190,6 +195,7 @@ internal class Topics(
             is Command.Set -> set(command.key, command.value)
             is LibraryCommand -> library.command(command)
             is ServiceCommand -> services.command(command)
+            is CoverCommand -> covers.command(command)
             is Command.Seed -> {
                 val color = command.color?.let { parseColor(it) }
                 if (command.color != null && color == null) Log.w(TAG, "\"seed\" was not a colour")

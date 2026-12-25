@@ -10,6 +10,7 @@ import app.yumadesktop.youtube.AccountState
 import app.yumadesktop.account.SignInController
 import app.yumadesktop.brain.*
 import app.yumadesktop.download.DownloadStore
+import app.yumadesktop.brain.Covers
 import app.yumadesktop.lyrics.LyricsController
 import app.yumadesktop.lyrics.LyricsTranslation
 import app.yumadesktop.lyrics.SongLyrics
@@ -352,11 +353,12 @@ internal class ServiceTopics(
 
     private fun storage(): Flow<StorageValue> {
         val downloads = app.koin.get<DownloadStore>()
+        val covers = app.koin.get<Covers>()
         return combine(storageChanged, downloads.downloadedIds) { _, _ ->
             StorageValue(
                 dataFolder = app.paths.root.path,
-                pictureBytes = 0,
-                pictureLimit = 0,
+                pictureBytes = covers.used(),
+                pictureLimit = covers.allowed(),
                 downloadBytes = downloads.usedBytes(),
                 freeBytes = downloads.freeBytes(),
             )

@@ -6,6 +6,18 @@ Branch `rust-rebuild`. Plan: [PLAN-RUST-REBUILD.md](../PLAN-RUST-REBUILD.md). St
 
 **Next: sessions 3 (R1.4, R1.5) and 4 (R1.6 to R1.8), side by side. After them session 6.** Sessions 1, 2 and 5 are done and merged into `rust-rebuild` (2026-12-25); after the merge `check.ps1` was green (36 Rust tests, 422 Kotlin tests, bridge scenarios passed). The branch names in the notes below are history: everything is on `rust-rebuild`.
 
+### Handover from session 4
+
+R1.6 to R1.8 are done on branch `rust-s4-library` (not pushed, not merged).
+
+- **Files of this session** (brain): `LibraryWire.kt`, `topics/LibraryTopics.kt`, `ServiceWire.kt`, `topics/ServiceTopics.kt`, `Covers.kt`, `CoverWire.kt`, `topics/CoverTopics.kt`, tests `LibraryTopicsTest`, `ServiceTopicsTest`, `CoversTest`, `PartFixturesTest`. Bridge: `library.rs`, `services.rs`, `covers.rs`, `tests/wire_parts.rs`, `examples/parts.rs`, `fixtures/wire4/`; `tools/seed.py`.
+- **Merging with session 3:** shared files got short lines only (`Topics.kt`, `Services.kt`, `messages.rs`, `lib.rs`, `check.ps1`, `Harness.kt`, `WireFixturesTest.kt`). In `messages.rs` the `#[serde(untagged)]` variants must stay **last** in each enum. `Track` and `Card` are unchanged.
+- **Waiting for session 3:** playing anything from the library (the window can send the tracks it got back in session 3's play command); saving an online playlist, album page or artist page (`library.playlists.saveOnline`, `bookmarks.toggleAlbum`/`toggleArtist`) needs the online pages.
+- **Left for later:** sign-in with the browser (R7.1; only the pasted cookie works). Licences and contributors are not a message: Rust can include them (R6.6). "Open data folder" is the window's, with `dataFolder` of `storage`.
+- **Differences from the old app:** saved Last.fm key and secret are not sent back to the window, only "saved". Song cards always carry liked/downloaded = false: the window takes the marks from `song_marks`. 5,000 songs take about 153 ms, just over the guide's 150 ms.
+- **For R2/R4:** ask `cover {url, px}` once per picture on screen and send `cover_cancel {req}` when it scrolls away. The current lyrics line is worked out in Rust (300 ms ahead).
+- **Tests left out:** the 4 download tests of `DownloadExtrasTest` were run once against the brain's `SavedCovers` from a temporary copy (4 passed), then removed; they are still not part of `check.ps1`.
+
 ### Handover from session 2
 
 R1.1 to R1.3 are on branch `rust-s2-bridge` (not pushed). **Sessions 3 and 4 can start from it**; merge or branch from it, because they need its `Wire.kt` and `messages.rs`. Session 1's notes below about `Brain.kt` are out of date.
@@ -65,7 +77,7 @@ Status: `todo`, `doing`, `done`, `blocked`, `needs-owner-check` (built and teste
 | 3 | R1.5 | Home, search, online pages | todo | | |
 | 4 | R1.6 | Library, history, stats, downloads | done | 2026-12-25 | `LibraryTopicsTest` and `--example parts` (on `tools/seed.py`'s 5,000 songs, 40 playlists, 2 years of plays): every command once, one like sends one mark and not the list. 5,000 songs arrive in 151–155 ms (median of 5), 220–250 ms the first time: **the guide's 150 ms is just missed**, the time is the database's own query. Memory (debug build of the scenario): 72 MB before, 93–97 MB with the list watched, 145 MB after every topic. Downloads were only queued, paused and removed, never fetched |
 | 4 | R1.7 | Lyrics, accounts, services | done | 2026-12-25 | `ServiceTopicsTest` (pretend lyrics, translator, update, Spotify, account, sync, scrobble and playlist-copy services, invented lines), fixtures for every new message and value, `--example parts` services part (every topic answers offline, a useless cookie is refused, keys and cookie neither sent back nor logged). `check.ps1`: `ALL GREEN (Rust tests: 39, Kotlin tests: 425)`. No live sign-in. Browser sign-in is left for R7.1; lyrics have no "source" field (the app's lyrics state does not give one) |
-| 4 | R1.8 | Pictures | todo | | |
+| 4 | R1.8 | Pictures | done | 2026-12-25 | `CoversTest` (pretend server on this computer): two requests at once make one download; the cache limit holds and the longest unused goes first; offline gives the saved cover; a cancelled question frees its place (command `cover_cancel`); newest request first, six at a time. `--example parts` asks, cancels and clears. `check.ps1`: `ALL GREEN (Rust tests: 39, Kotlin tests: 431)`. The old picture folder of the Compose app is not reused or removed |
 | 5 | R2.1 | Colours, fonts, texts | done | 2026-12-25 | Every `Res.string.*`, `Res.plurals.*` and `Res.drawable.*` of the old window code is in the tables (test). All 5,679 texts of the 30 languages equal those 1.5.0 compiled (compared once with its build output: 0 differences). Plural rules equal the old library's for 32 language tags and 216 numbers (test). All 64 icons drawn to `shots/icons.png` and looked at |
 | 5 | R2.2 | ★ The window | needs-owner-check | 2026-12-25 | 8 tests on a hidden desktop, three runs: 300 changes of size (graphics chip and WARP) leave GDI and user handles as they were and memory no higher; after a lost device the same pixels; sharp at 100, 150, 200 %; 0 frames in 10 quiet seconds, none while minimised or covered; maximised, the inside is exactly the work area. **Not checked:** moving, snapping, maximising on the real screen, and the frame pace at 300 Hz. ★ re-read |
 | 6 | R2.3 | ★ Nodes and layout | todo | | |

@@ -401,6 +401,17 @@ fn services_phase(session: &mut Session) {
         });
         check(got.is_some_and(|g| g.as_deref() == error), &format!("question {req} is answered"));
     }
+    // A picture that cannot be fetched is answered, and a cancel command is taken.
+    let ask = yd_bridge::covers::Ask::Cover { req: 23, url: "http://127.0.0.1:9/made-up".into(), px: 60 };
+    session.bridge.send(&ToBrain::Ask(yd_bridge::messages::Ask::Covers(ask)));
+    let got = session.until(|m| match m {
+        FromBrain::AnswerError(a) if a.re == 23 => Some(a.error.clone()),
+        _ => None,
+    });
+    check(got.as_deref() == Some("NO_PICTURE"), "a picture that cannot be had is answered");
+    session.send(Command::Covers(yd_bridge::covers::Command::CoverCancel { req: 23 }));
+    session.send(Command::Covers(yd_bridge::covers::Command::ClearPictures));
+    check(session.value(8, |v| v["pictureBytes"] == 0).is_some(), "the pictures are cleared");
     let log = std::fs::read_to_string(session.data.join(r"logs\yuma.log")).unwrap_or_default();
     check(!log.is_empty() && !log.contains(secret), "no secret in the log");
 }

@@ -37,7 +37,7 @@ fn every_request_is_read_in_full() {
         assert_eq!(serde_json::to_value(&message).unwrap(), read(&path), "{path:?}");
         count += 1;
     }
-    assert!(count >= 75, "only {count} requests");
+    assert!(count >= 78, "only {count} requests");
 }
 
 #[test]

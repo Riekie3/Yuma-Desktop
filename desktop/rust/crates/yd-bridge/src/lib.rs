@@ -8,6 +8,7 @@
 //! [`Bridge::take`] empties. `wake` is called, from any thread, when that queue stops being
 //! empty; the window posts one message to itself there.
 
+pub mod covers;
 mod fake;
 mod inbox;
 mod jvm;

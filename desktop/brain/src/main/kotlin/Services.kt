@@ -41,6 +41,7 @@ import app.yumadesktop.online.OnlineApi
 import app.yumadesktop.online.OnlinePages
 import app.yumadesktop.online.YouTubeOnlineApi
 import app.yumadesktop.platform.AppPaths
+import app.yumadesktop.settings.MaxImageCacheSizeKey
 import app.yumadesktop.platform.Log
 import app.yumadesktop.player.BlockedArtistEvictor
 import app.yumadesktop.player.DislikeSkipper
@@ -445,6 +446,10 @@ private fun libraryModule() =
         single { Library(get(), get(), get(), writeBack = get()) } withOptions { onClose { it?.close() } }
         single { DownloadStore(get<AppPaths>().downloads, get()) }
         single { SavedCovers(File(get<AppPaths>().downloads, "covers"), get<AppNetwork>().calls) }
+        single {
+            val settings = get<SettingsStore>()
+            Covers(File(get<AppPaths>().cache, "covers2"), get(), get<AppNetwork>().calls) { pictureLimit(settings.get(MaxImageCacheSizeKey)) }
+        } withOptions { onClose { it?.close() } }
         single {
             val lyrics = get<LyricsController>()
             DownloadExtras(get(), get(), lyrics::preload)
