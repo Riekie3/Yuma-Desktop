@@ -111,7 +111,6 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.combine
@@ -277,11 +276,15 @@ internal class App private constructor(
 
     /** As the end of `main()`: the queue and the history first, while player and database still work. */
     suspend fun close() {
-        withTimeoutOrNull(3_000) { scope.coroutineContext.job.cancelAndJoin() }
+        val work = scope.coroutineContext.job
+        work.cancel()
         runCatching { savedQueue?.close() } // saves the place in the song while the player still knows it
             .onFailure { Log.e(TAG, "Could not save the queue", it) }
         runCatching { history?.close() } // saves the play that is going on
             .onFailure { Log.e(TAG, "Could not save the history", it) }
+        // Only now, and not for long: the window ends the program 3 s after "stop", and a task
+        // that will not end must not cost the queue or the history.
+        withTimeoutOrNull(1_000) { work.join() }
         runCatching { media?.close() }
         runCatching { koinApp.close() }.onFailure { Log.e(TAG, "Could not close everything", it) }
         runCatching { settings.edit { } } // waits for the saves the window asked for just before
@@ -401,7 +404,7 @@ private fun playerModule(
     module {
         single<PlayerEngine> {
             // "null": libmpv plays without sound (checks).
-            hooks.engine?.invoke() ?: MpvPlayerEngine.create(if (options.silent) "null" else "wasapi")
+            hooks.engine?.invoke() ?: CalmEngine(MpvPlayerEngine.create(if (options.silent) "null" else "wasapi"))
         } withOptions { onClose { it?.close() } }
         single {
             val koin = this

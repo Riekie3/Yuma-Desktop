@@ -35,6 +35,7 @@ import kotlin.math.abs
 /** The window's own clock is left alone while it is no further off than this. */
 internal const val POSITION_SLACK_MS = 100L
 private const val POSITION_EVERY_MS = 1_000L
+private const val POSITION_DRIFT_MS = 40L
 
 internal class PlayerTopics(
     private val app: App,
@@ -167,9 +168,10 @@ internal class PlayerTopics(
                     } else {
                         val value = last.second
                         val expected = expectedPosition(value, at)
-                        // A jump (skipped part, buffering) at once; the small drift once a second.
-                        abs(now.position - expected) > POSITION_SLACK_MS ||
-                            (at - value.atMs >= POSITION_EVERY_MS && now.position != value.positionMs)
+                        // A jump (skipped part, buffering) at once; the small drift at most once a
+                        // second, and nothing at all while the window's clock is right.
+                        val off = abs(now.position - expected)
+                        off > POSITION_SLACK_MS || (off > POSITION_DRIFT_MS && at - value.atMs >= POSITION_EVERY_MS)
                     }
                 if (due) {
                     val value = PositionValue(now.position, now.course.duration, at, now.course.speed, now.course.playing)

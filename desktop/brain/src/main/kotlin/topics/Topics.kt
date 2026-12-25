@@ -67,6 +67,9 @@ private const val TAG = "brain"
 /** A topic sends at most one value in this time; the last one always arrives. */
 private const val JOIN_MS = 50L
 
+/** How long after a list or page has closed Java gives its memory back. */
+private const val TIDY_AFTER_MS = 3_000L
+
 /**
  * What the window watches and asks. Lives from start to stop. [watch] and [unwatch] are only
  * called from the one loop that reads the window's messages.
@@ -77,6 +80,10 @@ internal class Topics(
     private val dev: Boolean,
 ) {
     private val watching = HashMap<Int, Job>()
+
+    /** Of these, the ones that can be big: a list of the library, a page. */
+    private val big = HashSet<Int>()
+    private var tidying: Job? = null
 
     /** Topics being collected right now (checked by tests). */
     val collectors = AtomicInteger()
@@ -92,7 +99,9 @@ internal class Topics(
     private val nextNeed = AtomicInteger()
 
     fun watch(watch: Watch) {
-        unwatch(watch.sub) // a number used again starts afresh
+        stop(watch.sub) // a number used again starts afresh
+        tidying?.cancel() // not in the middle of showing the next page
+        if (watch is LibraryWatch || watch is PageWatch) big += watch.sub
         if (watch is Watch.Notices) return watchNotices(watch.sub)
         if (watch is LibraryWatch) {
             watching[watch.sub] = library.watch(watch)
@@ -147,7 +156,28 @@ internal class Topics(
     }
 
     fun unwatch(sub: Int) {
-        watching.remove(sub)?.cancel()
+        if (stop(sub)) tidySoon()
+    }
+
+    /** True when it was watched and can have been big. */
+    private fun stop(sub: Int): Boolean {
+        val was = watching.remove(sub)
+        was?.cancel()
+        return big.remove(sub) && was != null
+    }
+
+    /**
+     * Java keeps the memory of a closed list until it runs out of room, and gives it back to
+     * Windows only after a full clean-up. That stops Java for some hundredths of a second, never
+     * the window or the sound.
+     */
+    private fun tidySoon() {
+        tidying?.cancel()
+        tidying =
+            app.scope.launch {
+                delay(TIDY_AFTER_MS)
+                System.gc()
+            }
     }
 
     fun ask(ask: Ask) {

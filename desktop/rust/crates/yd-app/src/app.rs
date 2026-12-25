@@ -124,6 +124,8 @@ struct App {
     back: Vec<(Page, f32)>,
     scroll_back: Option<f32>,
     watched_songs: bool,
+    /// The areas that look different since the last event: only these are drawn again.
+    changed: [bool; shell::AREAS],
     ready: bool,
     shown_sent: bool,
     animations: bool,
@@ -212,6 +214,39 @@ impl App {
     fn dirty(&mut self, areas: &[usize]) {
         for &area in areas {
             self.hosts[area].invalidate();
+            self.changed[area] = true;
+        }
+    }
+
+    /// Asks for the changed areas to be drawn again.
+    fn redraw_changed(&mut self, cx: &WindowCx) {
+        let changed = std::mem::take(&mut self.changed);
+        if changed == [true; shell::AREAS] {
+            return cx.invalidate(); // new colours: the ground behind the areas is new too
+        }
+        let rects = shell::rects(self.window, self.state.queue_open, self.ui.right_to_left);
+        for (rect, _) in rects.into_iter().zip(changed).filter(|(rect, changed)| *changed && rect.width > 0.0)
+        {
+            cx.invalidate_rect(rect);
+        }
+    }
+
+    /// The library's songs are watched only while their page can be seen: every song played
+    /// changes the library, and each change sends the whole list again.
+    fn watch_songs(&mut self) {
+        let wanted = self.state.page == Page::Library && self.visible;
+        if std::mem::replace(&mut self.watched_songs, wanted) == wanted {
+            return;
+        }
+        if wanted {
+            self.watch(messages::Watch::Library(library::Watch::LibrarySongs {
+                sub: SONGS,
+                filter: "LIBRARY".into(),
+                sort: "CREATE_DATE".into(),
+                descending: true,
+            }));
+        } else {
+            self.send(ToBrain::Unwatch(messages::Unwatch { unwatch: SONGS }));
         }
     }
 
@@ -247,14 +282,7 @@ impl App {
 
     fn page_changed(&mut self) {
         self.state.deep = self.back.len();
-        if self.state.page == Page::Library && !std::mem::replace(&mut self.watched_songs, true) {
-            self.watch(messages::Watch::Library(library::Watch::LibrarySongs {
-                sub: SONGS,
-                filter: "LIBRARY".into(),
-                sort: "CREATE_DATE".into(),
-                descending: true,
-            }));
-        }
+        self.watch_songs();
         self.dirty(&[shell::SIDEBAR, shell::PAGE]);
     }
 
@@ -401,7 +429,11 @@ impl App {
                 cx.set_timer(NOTICE_END, Duration::from_secs(5));
             }
             PLAYER => {
-                let Some(player) = read::<messages::PlayerValue>(value) else { return };
+                let Some(mut player) = read::<messages::PlayerValue>(value) else { return };
+                // While the volume bar is held, the hand decides; the brain's answers are older.
+                if let (Some(shell::VOLUME), Some(now)) = (self.held, &self.state.player) {
+                    player.volume = now.volume;
+                }
                 let before = self.state.track().map(|track| track.id.clone());
                 if self.state.player.as_ref().map(|p| &p.status) != Some(&player.status) {
                     self.note(&format!("status {}", player.status));
@@ -421,7 +453,6 @@ impl App {
             POSITION => {
                 self.position = read(value);
                 self.tick(cx);
-                self.dirty(&[shell::PLAYER_BAR]);
             }
             QUEUE => {
                 self.state.queue = read(value);
@@ -491,7 +522,6 @@ impl App {
             Link::Fake(fake) => fake.take(),
             Link::None => Vec::new(),
         };
-        let any = !messages.is_empty();
         for message in messages {
             self.message(cx, message);
         }
@@ -500,7 +530,8 @@ impl App {
                 self.command(Command::Seed { color });
             }
         }
-        if self.pictures.collect() || any {
+        // A cover can be anywhere.
+        if self.pictures.collect() {
             cx.invalidate();
         }
     }
@@ -527,15 +558,17 @@ impl App {
         let bar = self.bar_rect("seek");
         let pixels = |ms: i64, of: i64| bar.map_or(0, |bar| (bar.width as i64 * ms) / of.max(1));
         let second = elapsed / 1000 != self.state.elapsed_ms / 1000 || duration != self.state.duration_ms;
-        let moved = pixels(elapsed, duration) != pixels(self.state.elapsed_ms, self.state.duration_ms);
+        // With the new second is often enough, unless the bar would jump (a short song).
+        let moved =
+            (pixels(elapsed, duration) - pixels(self.state.elapsed_ms, self.state.duration_ms)).abs() >= 4;
         if second || moved {
             self.state.elapsed_ms = elapsed;
             self.state.duration_ms = duration;
             if second {
                 self.dirty(&[shell::PLAYER_BAR]);
+            } else if let Some(bar) = bar {
+                cx.invalidate_rect(bar);
             }
-            let [.., bar, _] = shell::rects(self.window, self.state.queue_open, self.ui.right_to_left);
-            cx.invalidate_rect(bar);
         }
         if position.playing && self.visible {
             cx.set_timer(TICK, Duration::from_millis(250));
@@ -822,10 +855,12 @@ impl WindowHandler for Handler {
                 if visible {
                     cx.kill_timer(TRIM);
                     app.watch_position();
+                    app.watch_songs();
                     cx.invalidate();
                 } else {
                     cx.kill_timer(TICK);
                     app.send(ToBrain::Unwatch(messages::Unwatch { unwatch: POSITION }));
+                    app.watch_songs();
                     cx.set_timer(TRIM, TRIM_AFTER);
                 }
             }
@@ -838,6 +873,7 @@ impl WindowHandler for Handler {
             WindowEvent::Closing => app.close(),
             WindowEvent::Resized(_) | WindowEvent::ScaleChanged(_) => cx.invalidate(),
         }
+        app.redraw_changed(cx);
         app.send_pictures();
         app.drag_areas(cx);
         // The first frame is up: the brain may start the rest.
@@ -865,10 +901,13 @@ impl WindowHandler for Handler {
         app.ui.refresh(&mut areas(&mut app.hosts));
         canvas.set_cursor(app.ui.cursor());
 
+        // The whole window, not the part drawn now: a moving seek bar must not make the covers
+        // elsewhere count as gone, which gives up the questions for them.
+        let everywhere = Rect::new(0.0, 0.0, app.window.width, app.window.height);
         let mut wants: Vec<Want> = Vec::new();
         for host in &app.hosts {
             if let (Some(tree), Some(placed)) = (host.tree(), host.placed()) {
-                covers_on_screen(tree, placed, canvas.visible(), canvas.scale(), &mut wants);
+                covers_on_screen(tree, placed, everywhere, canvas.scale(), &mut wants);
             }
         }
         app.pictures.on_screen(&wants);
@@ -899,6 +938,15 @@ fn default_data() -> PathBuf {
     base.join("YumaDesktop-RustDev")
 }
 
+/// True for the data folder of the installed app and anything in it. The brain refuses it too, but
+/// by then the window would have written there.
+fn is_real_data(data: &Path, app_data: Option<&Path>) -> bool {
+    let Some(app_data) = app_data else { return false };
+    let small =
+        |path: &Path| std::path::absolute(path).unwrap_or(path.to_owned()).to_string_lossy().to_lowercase();
+    Path::new(&small(data)).starts_with(small(&app_data.join("YumaDesktop")))
+}
+
 /// What the run before left in `rust-start.json`.
 fn kept(data: &Path) -> (Colors, Option<String>, Option<Track>) {
     let mut colors = Colors::DARK;
@@ -920,6 +968,10 @@ fn kept(data: &Path) -> (Colors, Option<String>, Option<Track>) {
 pub fn run(args: Args) -> Result<(), String> {
     let started = Instant::now();
     let data = args.data.clone().unwrap_or_else(default_data);
+    let app_data = std::env::var_os("APPDATA").map(PathBuf::from);
+    if cfg!(not(feature = "final-identity")) && is_real_data(&data, app_data.as_deref()) {
+        return Err("A development build may not use the data folder of the installed app.".into());
+    }
     fs::create_dir_all(data.join("logs")).map_err(|e| format!("{}: {e}", data.display()))?;
     // Emptied, then only added to: two places write into it.
     let log_file = data.join("logs").join("window.log");
@@ -967,6 +1019,7 @@ pub fn run(args: Args) -> Result<(), String> {
         back: Vec::new(),
         scroll_back: None,
         watched_songs: false,
+        changed: [false; shell::AREAS],
         ready: false,
         shown_sent: false,
         animations: true,
@@ -1034,4 +1087,19 @@ pub fn run(args: Args) -> Result<(), String> {
     }
     window.run();
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_installed_apps_data_is_refused() {
+        let app_data = Path::new(r"C:\Users\me\AppData\Roaming");
+        let real = |data: &str| is_real_data(Path::new(data), Some(app_data));
+        assert!(real(r"C:\Users\me\AppData\Roaming\YumaDesktop"));
+        assert!(real(r"c:\users\ME\appdata\roaming\x\..\yumadesktop\logs"));
+        assert!(!real(r"C:\Users\me\AppData\Roaming\YumaDesktop-RustDev"));
+        assert!(!real(r"D:\YumaDesktop"));
+    }
 }
