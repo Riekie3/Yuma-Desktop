@@ -1,0 +1,14 @@
+{
+    "tags": [
+        {
+            "id": "TAGseed",
+            "name": "Evening",
+            "color": "#FF6B6B"
+        }
+    ],
+    "of": {
+        "LPseed1": [
+            "TAGseed"
+        ]
+    }
+}

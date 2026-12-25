@@ -1,0 +1,5 @@
+{
+    "do": "signin_cookie",
+    "service": "youtube",
+    "cookie": "SAPISID=made-up"
+}

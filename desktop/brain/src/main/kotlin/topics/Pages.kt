@@ -24,14 +24,14 @@ import app.yumadesktop.brain.NewsValue
 import app.yumadesktop.brain.PageCommand
 import app.yumadesktop.brain.PageValue
 import app.yumadesktop.brain.PageWatch
-import app.yumadesktop.brain.PlaylistValue
+import app.yumadesktop.brain.OnlinePlaylistValue
 import app.yumadesktop.brain.ReleaseValue
 import app.yumadesktop.brain.ReleasesValue
 import app.yumadesktop.brain.RowValue
 import app.yumadesktop.brain.RowsValue
 import app.yumadesktop.brain.SearchValue
 import app.yumadesktop.brain.SpotifyRow
-import app.yumadesktop.brain.SpotifyValue
+import app.yumadesktop.brain.SpotifyPlaylistValue
 import app.yumadesktop.brain.Target
 import app.yumadesktop.brain.wireJson
 import app.yumadesktop.download.DownloadStore
@@ -548,9 +548,9 @@ internal class PageTopics(
 
     private fun playlist(id: String): Flow<JsonElement> {
         val own = combine(library.playlists.savedCopy(id), busy, ::Pair)
-        return loaded("playlist:$id", playlistPage(id), PlaylistValue.serializer(), own) { data, (copy, waiting) ->
+        return loaded("playlist:$id", playlistPage(id), OnlinePlaylistValue.serializer(), own) { data, (copy, waiting) ->
             val playlist = data.playlist
-            PlaylistValue(
+            OnlinePlaylistValue(
                 title = playlist.title,
                 picture = playlist.thumbnail,
                 about = listOfNotNull(playlist.author?.name, playlist.songCountText).filter { it.isNotBlank() },
@@ -567,8 +567,8 @@ internal class PageTopics(
     }
 
     private fun spotify(id: String): Flow<JsonElement> =
-        loaded("spotify:$id", spotifyPage(id), SpotifyValue.serializer(), notFound) { songs, none ->
-            SpotifyValue(
+        loaded("spotify:$id", spotifyPage(id), SpotifyPlaylistValue.serializer(), notFound) { songs, none ->
+            SpotifyPlaylistValue(
                 songs.map { SpotifyRow(it.id, it.title, it.artists.joinToString(), it.imageUrl, it.explicit, it.durationMs) },
                 id in none,
             )

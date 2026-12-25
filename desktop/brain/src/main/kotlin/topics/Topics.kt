@@ -9,14 +9,22 @@ import app.yumadesktop.brain.AnswerEvent
 import app.yumadesktop.brain.App
 import app.yumadesktop.brain.AllSongs
 import app.yumadesktop.brain.Ask
+import app.yumadesktop.brain.AskFailed
+import app.yumadesktop.brain.ServiceAsk
+import app.yumadesktop.brain.ServiceCommand
+import app.yumadesktop.brain.ServiceWatch
 import app.yumadesktop.brain.ClockValue
+import app.yumadesktop.brain.CoverAsk
+import app.yumadesktop.brain.CoverCommand
 import app.yumadesktop.brain.Command
 import app.yumadesktop.brain.EchoValue
+import app.yumadesktop.brain.LibraryCommand
+import app.yumadesktop.brain.LibraryWatch
 import app.yumadesktop.brain.NeedEvent
 import app.yumadesktop.brain.NoticeValue
 import app.yumadesktop.brain.PageCommand
 import app.yumadesktop.brain.PageWatch
-import app.yumadesktop.brain.SongsValue
+import app.yumadesktop.brain.PageSongsValue
 import app.yumadesktop.brain.PlayerCommand
 import app.yumadesktop.brain.PlayerWatch
 import app.yumadesktop.brain.SettingsValue
@@ -76,6 +84,9 @@ internal class Topics(
     private val notices = NoticeBook()
     private val playerTopics = PlayerTopics(app)
     private val pageTopics = PageTopics(app)
+    private val library = LibraryTopics(app, out, collectors)
+    private val services = ServiceTopics(app, out, collectors)
+    private val covers = CoverTopics(app, out, services::storageChanged)
     private val echo = MutableStateFlow("")
     private val needs = ConcurrentHashMap<Int, CompletableDeferred<JsonElement>>()
     private val nextNeed = AtomicInteger()
@@ -83,6 +94,14 @@ internal class Topics(
     fun watch(watch: Watch) {
         unwatch(watch.sub) // a number used again starts afresh
         if (watch is Watch.Notices) return watchNotices(watch.sub)
+        if (watch is LibraryWatch) {
+            watching[watch.sub] = library.watch(watch)
+            return
+        }
+        if (watch is ServiceWatch) {
+            watching[watch.sub] = services.watch(watch)
+            return
+        }
         val values: Flow<JsonElement> =
             when (watch) {
                 is Watch.Echo -> echo.map { json(EchoValue.serializer(), EchoValue(it)) }
@@ -95,7 +114,7 @@ internal class Topics(
                     }
                 is Watch.Settings -> app.settings.data.map { json(SettingsValue.serializer(), settingsValue(it)) }
                 is Watch.Theme -> app.theme.map { json(ThemeValue.serializer(), it) }
-                is Watch.Notices -> return
+                is Watch.Notices, is LibraryWatch, is ServiceWatch -> return
                 is PlayerWatch -> playerTopics.values(watch)
                 is PageWatch -> pageTopics.values(watch)
             }
@@ -132,17 +151,22 @@ internal class Topics(
     }
 
     fun ask(ask: Ask) {
+        if (ask is CoverAsk) return covers.ask(ask)
         app.scope.launch {
             try {
                 val answer =
                     when (ask) {
                         is Ask.Echo -> json(EchoValue.serializer(), EchoValue(ask.text))
                         is Ask.TestFail -> error("Asked to fail")
-                        is AllSongs -> json(SongsValue.serializer(), SongsValue(pageTopics.allSongs(ask.page)))
+                        is AllSongs -> json(PageSongsValue.serializer(), PageSongsValue(pageTopics.allSongs(ask.page)))
+                        is ServiceAsk -> services.ask(ask)
+                        is CoverAsk -> return@launch // answered above
                     }
                 out.send(AnswerEvent.serializer(), AnswerEvent(ask.req, answer))
             } catch (error: CancellationException) {
                 throw error
+            } catch (error: AskFailed) {
+                out.send(AnswerErrorEvent.serializer(), AnswerErrorEvent(ask.req, error.code))
             } catch (error: Exception) {
                 Log.w(TAG, "A question failed: ${error.javaClass.simpleName}")
                 out.send(AnswerErrorEvent.serializer(), AnswerErrorEvent(ask.req, "UNKNOWN"))
@@ -182,6 +206,9 @@ internal class Topics(
             is Command.Reply -> needs[command.req]?.complete(command.v) // a late reply is dropped
             is Command.Echo -> echo.value = command.text
             is Command.Set -> set(command.key, command.value)
+            is LibraryCommand -> library.command(command)
+            is ServiceCommand -> services.command(command)
+            is CoverCommand -> covers.command(command)
             is Command.Seed -> {
                 val color = command.color?.let { parseColor(it) }
                 if (command.color != null && color == null) Log.w(TAG, "\"seed\" was not a colour")

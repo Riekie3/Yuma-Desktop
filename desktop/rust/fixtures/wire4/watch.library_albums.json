@@ -1,0 +1,7 @@
+{
+    "watch": "library_albums",
+    "sub": 2,
+    "filter": "LIBRARY",
+    "sort": "NAME",
+    "descending": false
+}

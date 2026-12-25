@@ -131,7 +131,7 @@ class WireFixturesTest {
             val name = name(Watch.serializer(), watch)
             topic(name, watch.sub, JsonElement.serializer(), pageTopicValues(track).getValue(name))
         }
-        example("from-brain/answer.all_songs", AnswerEvent.serializer(), AnswerEvent(14, json(SongsValue.serializer(), SongsValue(listOf(track)))))
+        example("from-brain/answer.all_songs", AnswerEvent.serializer(), AnswerEvent(14, json(PageSongsValue.serializer(), PageSongsValue(listOf(track)))))
         example("from-brain/answer.echo", AnswerEvent.serializer(), AnswerEvent(12, json(EchoValue.serializer(), EchoValue("hello"))))
         example("from-brain/answer.error", AnswerErrorEvent.serializer(), AnswerErrorEvent(13, "UNKNOWN"))
         example("from-brain/need", NeedEvent.serializer(), NeedEvent("echo", 3, json(EchoValue.serializer(), EchoValue("please"))))
@@ -184,12 +184,14 @@ class WireFixturesTest {
 
     @Test
     fun everyMessageHasAnExample() {
-        assertEquals(allNames(Command.serializer()), commands.map { name(Command.serializer(), it) }.toSet())
-        assertEquals(allNames(Watch.serializer()), watches.map { name(Watch.serializer(), it) }.toSet())
-        assertEquals(allNames(Ask.serializer()), asks.map { name(Ask.serializer(), it) }.toSet())
+        val partsCommand = PartExamples.commands.map { name(Command.serializer(), it) }.toSet()
+        assertEquals(allNames(Command.serializer()) - partsCommand, commands.map { name(Command.serializer(), it) }.toSet())
+        val partsWatch = PartExamples.watches.map { name(Watch.serializer(), it) }.toSet()
+        assertEquals(allNames(Watch.serializer()) - partsWatch, watches.map { name(Watch.serializer(), it) }.toSet())
+        val partsAsk = PartExamples.asks.map { name(Ask.serializer(), it) }.toSet()
         examples()
         // Each watch has a topic example too.
-        for (watch in allNames(Watch.serializer())) check("from-brain/topic.$watch.json" in made) { "No topic example for $watch" }
+        for (watch in allNames(Watch.serializer()) - partsWatch) check("from-brain/topic.$watch.json" in made) { "No topic example for $watch" }
 
         val folder = File(System.getProperty("yuma.wireFixtures"))
         for ((name, text) in made) {

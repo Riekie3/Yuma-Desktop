@@ -8,12 +8,15 @@
 //! [`Bridge::take`] empties. `wake` is called, from any thread, when that queue stops being
 //! empty; the window posts one message to itself there.
 
+pub mod covers;
 mod fake;
 mod inbox;
 mod jvm;
+pub mod library;
 pub mod messages;
 mod messages_pages;
 mod messages_player;
+pub mod services;
 
 use std::path::PathBuf;
 use std::sync::Arc;

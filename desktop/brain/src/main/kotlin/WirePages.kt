@@ -218,7 +218,7 @@ data class AllSongs(
 ) : Ask
 
 @Serializable
-data class SongsValue(
+data class PageSongsValue(
     val songs: List<Track>,
 )
 
@@ -340,7 +340,7 @@ data class ItemsValue(
 )
 
 @Serializable
-data class PlaylistValue(
+data class OnlinePlaylistValue(
     val title: String,
     val picture: String?,
     /** Who made it and how many songs, as YouTube writes them. */
@@ -368,7 +368,7 @@ data class SpotifyRow(
 )
 
 @Serializable
-data class SpotifyValue(
+data class SpotifyPlaylistValue(
     val songs: List<SpotifyRow>,
     /** None of them was found on YouTube Music. */
     val nothingFound: Boolean,

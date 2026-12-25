@@ -1,0 +1,7 @@
+{
+    "state": "failed",
+    "service": "youtube",
+    "problem": "NO_LOGIN_COOKIE",
+    "doneBytes": 0,
+    "totalBytes": 0
+}

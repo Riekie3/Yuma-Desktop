@@ -130,8 +130,8 @@ internal fun pageTopicValues(track: Track): Map<String, JsonElement> {
         "artist_items" to page(ItemsValue.serializer(), ItemsValue(listOf(card), songs = true, hasMore = false)),
         "online_playlist" to
             page(
-                PlaylistValue.serializer(),
-                PlaylistValue(
+                OnlinePlaylistValue.serializer(),
+                OnlinePlaylistValue(
                     "A Made-up Playlist",
                     null,
                     listOf("Someone"),
@@ -147,8 +147,8 @@ internal fun pageTopicValues(track: Track): Map<String, JsonElement> {
             ),
         "spotify_playlist" to
             page(
-                SpotifyValue.serializer(),
-                SpotifyValue(listOf(SpotifyRow("one", "A Song", "A Band", null, false, 200_000)), nothingFound = false),
+                SpotifyPlaylistValue.serializer(),
+                SpotifyPlaylistValue(listOf(SpotifyRow("one", "A Song", "A Band", null, false, 200_000)), nothingFound = false),
             ),
         "explore" to
             page(

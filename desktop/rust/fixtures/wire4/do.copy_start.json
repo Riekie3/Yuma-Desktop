@@ -1,0 +1,8 @@
+{
+    "do": "copy_start",
+    "playlistId": "p1",
+    "name": "Road Trip",
+    "picture": null,
+    "destination": "local",
+    "target": "Road Trip"
+}

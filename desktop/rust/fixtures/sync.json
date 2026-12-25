@@ -1,0 +1,17 @@
+{
+    "state": "done",
+    "part": null,
+    "counts": {
+        "LIKED_SONGS": 3
+    },
+    "failed": [
+        "ALBUMS"
+    ],
+    "skipped": 1,
+    "playlists": [
+        {
+            "browseId": "PLmade",
+            "name": "Glass Meadow Mix"
+        }
+    ]
+}

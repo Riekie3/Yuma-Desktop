@@ -27,6 +27,7 @@ internal class Harness(
     newsApi: NewsApi? = null,
     spotifySongs: SpotifyReader? = null,
     spotifySearch: (suspend (String) -> List<SongItem>)? = null,
+    overrides: org.koin.core.module.Module? = null,
 ) : AutoCloseable {
     private val events = LinkedBlockingQueue<JsonObject>()
     val engines = CopyOnWriteArrayList<FakeEngine>()
@@ -50,6 +51,7 @@ internal class Harness(
                     newsApi = newsApi,
                     spotifySongs = spotifySongs,
                     spotifySearch = spotifySearch,
+                    overrides = overrides,
                 ),
         )
 

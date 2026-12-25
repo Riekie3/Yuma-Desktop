@@ -1,0 +1,8 @@
+{
+    "watch": "auto_playlist",
+    "sub": 5,
+    "kind": "TOP",
+    "period": "MONTH",
+    "sort": "CREATE_DATE",
+    "descending": true
+}

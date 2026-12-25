@@ -42,6 +42,7 @@ import app.yumadesktop.online.OnlineApi
 import app.yumadesktop.online.OnlinePages
 import app.yumadesktop.online.YouTubeOnlineApi
 import app.yumadesktop.platform.AppPaths
+import app.yumadesktop.settings.MaxImageCacheSizeKey
 import app.yumadesktop.platform.Log
 import app.yumadesktop.player.BlockedArtistEvictor
 import app.yumadesktop.player.DislikeSkipper
@@ -152,6 +153,8 @@ internal class Hooks(
     val spotifySongs: SpotifyReader? = null,
     /** Looks for a Spotify song on YouTube Music. */
     val spotifySearch: (suspend (String) -> List<SongItem>)? = null,
+    /** Pretend services that take the place of the real ones. */
+    val overrides: Module? = null,
 )
 
 /**
@@ -160,7 +163,7 @@ internal class Hooks(
  */
 internal class App private constructor(
     private val options: StartOptions,
-    private val hooks: Hooks,
+    val hooks: Hooks,
     private val koinApp: KoinApplication,
     val scope: CoroutineScope,
     /** The saved queue as it is about to be restored (after the content filter). */
@@ -333,7 +336,7 @@ private fun brainModules(
         updateModule(options.version),
         libraryModule(),
         onlineModule(hooks),
-    )
+    ) + listOfNotNull(hooks.overrides)
 
 private fun platformModule(paths: AppPaths) =
     module {
@@ -450,6 +453,10 @@ private fun libraryModule() =
         single { Library(get(), get(), get(), writeBack = get()) } withOptions { onClose { it?.close() } }
         single { DownloadStore(get<AppPaths>().downloads, get()) }
         single { SavedCovers(File(get<AppPaths>().downloads, "covers"), get<AppNetwork>().calls) }
+        single {
+            val settings = get<SettingsStore>()
+            Covers(File(get<AppPaths>().cache, "covers2"), get(), get<AppNetwork>().calls) { pictureLimit(settings.get(MaxImageCacheSizeKey)) }
+        } withOptions { onClose { it?.close() } }
         single {
             val lyrics = get<LyricsController>()
             DownloadExtras(get(), get(), lyrics::preload)

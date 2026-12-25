@@ -101,6 +101,13 @@ pub enum Command {
     Player(PlayerCommand),
     #[serde(untagged)]
     Page(PageCommand),
+    // Messages of other parts; these have to stay last.
+    #[serde(untagged)]
+    Library(crate::library::Command),
+    #[serde(untagged)]
+    Services(crate::services::Command),
+    #[serde(untagged)]
+    Covers(crate::covers::Command),
 }
 
 /// `{"watch":"…","sub":7}`: tell me now and whenever this changes.
@@ -130,6 +137,10 @@ pub enum Watch {
     Player(PlayerWatch),
     #[serde(untagged)]
     Page(PageWatch),
+    #[serde(untagged)]
+    Library(crate::library::Watch),
+    #[serde(untagged)]
+    Services(crate::services::Watch),
 }
 
 impl Watch {
@@ -142,6 +153,8 @@ impl Watch {
             | Self::Notices { sub } => *sub,
             Self::Player(watch) => watch.sub(),
             Self::Page(watch) => watch.sub(),
+            Self::Library(watch) => watch.sub(),
+            Self::Services(watch) => watch.sub(),
         }
     }
 }
@@ -168,12 +181,18 @@ pub enum Ask {
         req: u32,
         page: String,
     },
+    #[serde(untagged)]
+    Services(crate::services::Ask),
+    #[serde(untagged)]
+    Covers(crate::covers::Ask),
 }
 
 impl Ask {
     pub fn req(&self) -> u32 {
         match self {
             Self::Echo { req, .. } | Self::TestFail { req } | Self::AllSongs { req, .. } => *req,
+            Self::Services(ask) => ask.req(),
+            Self::Covers(ask) => ask.req(),
         }
     }
 }
