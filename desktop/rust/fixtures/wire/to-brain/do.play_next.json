@@ -1,0 +1,26 @@
+{
+    "do": "play_next",
+    "tracks": [
+        {
+            "id": "abc123def45",
+            "title": "A Made-up Song 🎵",
+            "artists": "The Invented Band, 架空の歌手",
+            "thumbnailUrl": "https://example.invalid/cover.jpg",
+            "durationSeconds": 225,
+            "explicit": true,
+            "artistList": [
+                {
+                    "id": "UCmadeup",
+                    "name": "The Invented Band"
+                },
+                {
+                    "id": null,
+                    "name": "架空の歌手"
+                }
+            ],
+            "albumId": "MPREmadeup",
+            "albumName": "فرضي",
+            "isVideo": false
+        }
+    ]
+}

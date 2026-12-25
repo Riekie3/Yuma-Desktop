@@ -13,6 +13,8 @@ import app.yumadesktop.brain.Command
 import app.yumadesktop.brain.EchoValue
 import app.yumadesktop.brain.NeedEvent
 import app.yumadesktop.brain.NoticeValue
+import app.yumadesktop.brain.PlayerCommand
+import app.yumadesktop.brain.PlayerWatch
 import app.yumadesktop.brain.SettingsValue
 import app.yumadesktop.brain.Storm
 import app.yumadesktop.brain.StormEvent
@@ -68,6 +70,7 @@ internal class Topics(
     val collectors = AtomicInteger()
 
     private val notices = NoticeBook()
+    private val playerTopics = PlayerTopics(app)
     private val echo = MutableStateFlow("")
     private val needs = ConcurrentHashMap<Int, CompletableDeferred<JsonElement>>()
     private val nextNeed = AtomicInteger()
@@ -88,6 +91,7 @@ internal class Topics(
                 is Watch.Settings -> app.settings.data.map { json(SettingsValue.serializer(), settingsValue(it)) }
                 is Watch.Theme -> app.theme.map { json(ThemeValue.serializer(), it) }
                 is Watch.Notices -> return
+                is PlayerWatch -> playerTopics.values(watch)
             }
         watching[watch.sub] =
             app.scope.launch {
@@ -166,6 +170,7 @@ internal class Topics(
         }
         when (command) {
             Command.Stop, Command.Shown -> Unit // handled by the brain itself
+            is PlayerCommand -> playerTopics.command(command)
             is Command.Reply -> needs[command.req]?.complete(command.v) // a late reply is dropped
             is Command.Echo -> echo.value = command.text
             is Command.Set -> set(command.key, command.value)

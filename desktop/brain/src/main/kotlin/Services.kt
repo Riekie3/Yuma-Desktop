@@ -145,6 +145,7 @@ internal class Hooks(
     val streams: StreamSource? = null,
     val engine: (() -> PlayerEngine)? = null,
     val systemDark: () -> Boolean = ::windowsIsDark,
+    val onlineApi: OnlineApi? = null,
 )
 
 /**
@@ -219,7 +220,7 @@ internal class App private constructor(
         koin.get<BlockedArtistEvictor>() // keeps blocked artists out of the queue
         koin.get<DislikeSkipper>() // passes over disliked songs
         koin.get<EndlessQueue>() // adds similar songs when the queue is nearly over
-        koin.get<LyricsPreloader>() // fetches the next songs' lyrics once music plays
+        if (hooks.online) koin.get<LyricsPreloader>() // fetches the next songs' lyrics once music plays
         awaitSavedQueue(player)
     }
 
@@ -325,7 +326,7 @@ private fun brainModules(
         scrobbleModule(),
         updateModule(options.version),
         libraryModule(),
-        onlineModule(),
+        onlineModule(hooks),
     )
 
 private fun platformModule(paths: AppPaths) =
@@ -427,7 +428,7 @@ private fun playerModule(
             EndlessQueue(
                 player = get(),
                 similar = { songId ->
-                    youTube.prepare()
+                    if (hooks.onlineApi == null) youTube.prepare()
                     val found = api.queue(WatchEndpoint(videoId = songId))
                     library.currentFilter().apply(found).map { it.toTrack() }
                 },
@@ -469,9 +470,9 @@ private fun libraryModule() =
     }
 
 /** The pages read from YouTube Music. Nothing is fetched until a page is opened. */
-private fun onlineModule() =
+private fun onlineModule(hooks: Hooks) =
     module {
-        single<OnlineApi> { YouTubeOnlineApi(get()) }
+        single<OnlineApi> { hooks.onlineApi ?: YouTubeOnlineApi(get()) }
         single {
             val youTube = get<YouTubeSession>()
             val settings = get<SettingsStore>()

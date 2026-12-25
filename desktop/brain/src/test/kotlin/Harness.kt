@@ -4,6 +4,7 @@
  */
 package app.yumadesktop.brain
 
+import app.yumadesktop.online.OnlineApi
 import app.yumadesktop.player.FakeEngine
 import app.yumadesktop.player.FakeStreams
 import kotlinx.serialization.json.JsonObject
@@ -17,6 +18,7 @@ import java.util.concurrent.TimeUnit
 internal class Harness(
     private val data: File,
     appData: String? = System.getenv("APPDATA"),
+    onlineApi: OnlineApi? = null,
 ) : AutoCloseable {
     private val events = LinkedBlockingQueue<JsonObject>()
     val engines = CopyOnWriteArrayList<FakeEngine>()
@@ -35,6 +37,7 @@ internal class Harness(
                     streams = streams,
                     engine = { FakeEngine().also { engines.add(it) } },
                     systemDark = { systemDark },
+                    onlineApi = onlineApi,
                 ),
         )
 

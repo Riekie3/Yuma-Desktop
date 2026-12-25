@@ -12,6 +12,7 @@ mod fake;
 mod inbox;
 mod jvm;
 pub mod messages;
+mod messages_player;
 
 use std::path::PathBuf;
 use std::sync::Arc;

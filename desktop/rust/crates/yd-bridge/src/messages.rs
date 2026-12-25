@@ -4,6 +4,7 @@
 //! The messages between the window and the brain (plan section 4.5). The other half is
 //! `desktop/brain/src/main/kotlin/Wire.kt`; `tests/wire.rs` keeps the two in step.
 
+pub use crate::messages_player::*;
 use serde::de::Error as _;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -95,6 +96,8 @@ pub enum Command {
     TestNotice {
         title: String,
     },
+    #[serde(untagged)]
+    Player(PlayerCommand),
 }
 
 /// `{"watch":"…","sub":7}`: tell me now and whenever this changes.
@@ -120,6 +123,8 @@ pub enum Watch {
     Notices {
         sub: u32,
     },
+    #[serde(untagged)]
+    Player(PlayerWatch),
 }
 
 impl Watch {
@@ -130,6 +135,7 @@ impl Watch {
             | Self::Settings { sub }
             | Self::Theme { sub }
             | Self::Notices { sub } => *sub,
+            Self::Player(watch) => watch.sub(),
         }
     }
 }
