@@ -6,6 +6,23 @@ Branch `rust-rebuild`. Plan: [PLAN-RUST-REBUILD.md](../PLAN-RUST-REBUILD.md). St
 
 **Next: session 7 (R2.5, R2.6).** Sessions 1 to 6 are done, on `rust-rebuild` and pushed. The branch names in the older notes below are history. `YumaRust.exe` opens no window yet (R2.7); it draws pictures with `--shot`.
 
+### Handover from R2.9
+
+On branch `rust-s8-webview` (not pushed, not merged), only `yd-win` changed.
+
+**Owner's sign-in check** (PowerShell, one line; opens a window, 10 minutes to sign in, then prints cookie names only):
+
+```powershell
+cargo run --manifest-path D:\Rie\Claude\Yuma-s8a\desktop\rust\Cargo.toml -p yd-win --example webview
+```
+
+Good result: `SIGNED IN. Cookie names: …` with `SAPISID` among them, then `data folder removed`. If Google refuses the browser, note its words here (plan section 10). After the merge, use the same path under `Yuma Desktop`.
+
+- **Where:** `yd-win/src/webview.rs` (`Browser::open`, `cookies`, `host`, `close`, `Event`), `yd-win/examples/webview.rs` (`-- --check` is the hidden check; it needs the internet and is not part of `check.ps1`).
+- **For R7.1:** wait for `Event::Gone` after `close()` before removing the data folder. Not there yet: reading the page's HTML (`VISITOR_DATA`, `DATASYNC_ID`), running a script, the window's icon and its line of text.
+- **One addition to plan 4.3:** `windows-core` 0.62 (as `windows-core-webview`), which `webview2-com` already pulls in; without its `Interface` trait the cookie manager cannot be reached. HWND and RECT cross by `transmute`.
+- **Not tried:** the window on screen, signing in, closing it by hand, another scale than this PC's.
+
 ### Handover from session 6
 
 R2.3 and R2.4 are done. `check.ps1` was green (146 Rust tests, 448 Kotlin tests).
@@ -108,7 +125,7 @@ Status: `todo`, `doing`, `done`, `blocked`, `needs-owner-check` (built and teste
 | 7 | R2.6 | ★ Mouse, keyboard, movement | todo | | |
 | 8 | R2.7 | The shell | todo | | |
 | 8 | R2.8 | ★ The first real run | todo | | |
-| 8 | R2.9 | WebView2, first try | todo | | |
+| 8 | R2.9 | WebView2, first try | needs-owner-check | 2026-12-25 | Hidden window: `accounts.google.com` loaded (200), 3 anonymous cookie names read, browser ended, data folder removed. `check.ps1` green (147 Rust, 448 Kotlin). **Owner:** sign in once (command in "Handover from R2.9"). |
 | | **Gate A** | Opus review | todo | | |
 | 9 | R3.1 | ★ Text boxes | todo | | |
 | 9 | R3.2 | ★ Long lists | todo | | |
