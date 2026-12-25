@@ -66,6 +66,14 @@ if ($gradle -and -not $failed) {
         }
         if ($LASTEXITCODE -ne 0 -or -not $scenarios) { $failed = 'the bridge scenarios' }
     }
+    if (-not $failed) {
+        $parts = $false
+        & cargo run -q -p yd-bridge --example parts | ForEach-Object {
+            Write-Host $_
+            if ($_ -eq 'RESULT failed=0') { $parts = $true }
+        }
+        if ($LASTEXITCODE -ne 0 -or -not $parts) { $failed = 'the scenarios of the library, services and pictures' }
+    }
     Pop-Location
 }
 

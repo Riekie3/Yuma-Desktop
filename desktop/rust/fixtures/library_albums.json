@@ -1,0 +1,27 @@
+{
+    "cards": [
+        {
+            "id": "MPREseed1",
+            "kind": "album",
+            "title": "Quiet Harbour",
+            "line": [
+                {
+                    "type": "word",
+                    "key": "desktop_song_count",
+                    "args": [
+                        "12"
+                    ]
+                }
+            ],
+            "picture": null,
+            "explicit": false,
+            "liked": false,
+            "downloaded": false,
+            "click": {
+                "type": "open",
+                "page": "library_album",
+                "id": "MPREseed1"
+            }
+        }
+    ]
+}

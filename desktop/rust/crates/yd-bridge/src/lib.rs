@@ -11,6 +11,7 @@
 mod fake;
 mod inbox;
 mod jvm;
+pub mod library;
 pub mod messages;
 
 use std::path::PathBuf;

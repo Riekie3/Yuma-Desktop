@@ -1,0 +1,19 @@
+{
+    "reset": true,
+    "liked": [
+        "seed0000001"
+    ],
+    "unliked": [],
+    "disliked": [],
+    "undisliked": [],
+    "downloaded": [],
+    "undownloaded": [],
+    "waiting": [
+        {
+            "id": "seed0000002",
+            "mark": "running",
+            "percent": 40
+        }
+    ],
+    "settled": []
+}

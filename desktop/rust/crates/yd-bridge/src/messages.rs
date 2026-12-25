@@ -95,6 +95,9 @@ pub enum Command {
     TestNotice {
         title: String,
     },
+    // Messages of other parts; these have to stay last.
+    #[serde(untagged)]
+    Library(crate::library::Command),
 }
 
 /// `{"watch":"…","sub":7}`: tell me now and whenever this changes.
@@ -120,6 +123,8 @@ pub enum Watch {
     Notices {
         sub: u32,
     },
+    #[serde(untagged)]
+    Library(crate::library::Watch),
 }
 
 impl Watch {
@@ -130,6 +135,7 @@ impl Watch {
             | Self::Settings { sub }
             | Self::Theme { sub }
             | Self::Notices { sub } => *sub,
+            Self::Library(watch) => watch.sub(),
         }
     }
 }

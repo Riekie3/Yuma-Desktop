@@ -1,0 +1,30 @@
+{
+    "cards": [
+        {
+            "card": {
+                "id": "LPseed1",
+                "kind": "playlist",
+                "title": "Glass Meadow Mix",
+                "line": [
+                    {
+                        "type": "word",
+                        "key": "desktop_song_count",
+                        "args": [
+                            "12"
+                        ]
+                    }
+                ],
+                "picture": null,
+                "explicit": false,
+                "liked": false,
+                "downloaded": false,
+                "click": {
+                    "type": "open",
+                    "page": "playlist",
+                    "id": "LPseed1"
+                }
+            },
+            "pictures": []
+        }
+    ]
+}

@@ -1,0 +1,27 @@
+{
+    "cards": [
+        {
+            "id": "UCseed1",
+            "kind": "artist",
+            "title": "Paper Lantern",
+            "line": [
+                {
+                    "type": "word",
+                    "key": "desktop_song_count",
+                    "args": [
+                        "12"
+                    ]
+                }
+            ],
+            "picture": null,
+            "explicit": false,
+            "liked": false,
+            "downloaded": false,
+            "click": {
+                "type": "open",
+                "page": "library_artist",
+                "id": "UCseed1"
+            }
+        }
+    ]
+}

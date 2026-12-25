@@ -1,0 +1,160 @@
+{
+    "steps": 2,
+    "years": [
+        2026,
+        2025
+    ],
+    "plays": 3,
+    "time": "9:00",
+    "songs": [
+        {
+            "song": {
+                "id": "seed0000001",
+                "title": "Amber River",
+                "artists": "Paper Lantern",
+                "thumbnailUrl": "https://example.invalid/cover.jpg",
+                "durationSeconds": 201,
+                "explicit": false,
+                "artistList": [
+                    {
+                        "id": "UCseed1",
+                        "name": "Paper Lantern"
+                    }
+                ],
+                "albumId": "MPREseed1",
+                "albumName": "Quiet Harbour",
+                "isVideo": false
+            },
+            "plays": 3,
+            "time": "9:00"
+        }
+    ],
+    "artists": [
+        {
+            "card": {
+                "id": "UCseed1",
+                "kind": "artist",
+                "title": "Paper Lantern",
+                "line": [
+                    {
+                        "type": "word",
+                        "key": "desktop_song_count",
+                        "args": [
+                            "12"
+                        ]
+                    }
+                ],
+                "picture": null,
+                "explicit": false,
+                "liked": false,
+                "downloaded": false,
+                "click": {
+                    "type": "open",
+                    "page": "library_artist",
+                    "id": "UCseed1"
+                }
+            },
+            "plays": 3,
+            "time": "9:00"
+        }
+    ],
+    "albums": [
+        {
+            "card": {
+                "id": "MPREseed1",
+                "kind": "album",
+                "title": "Quiet Harbour",
+                "line": [
+                    {
+                        "type": "word",
+                        "key": "desktop_song_count",
+                        "args": [
+                            "12"
+                        ]
+                    }
+                ],
+                "picture": null,
+                "explicit": false,
+                "liked": false,
+                "downloaded": false,
+                "click": {
+                    "type": "open",
+                    "page": "library_album",
+                    "id": "MPREseed1"
+                }
+            },
+            "plays": 3,
+            "time": "9:00"
+        }
+    ],
+    "byHour": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        540000,
+        0,
+        0,
+        0
+    ],
+    "byDay": [
+        0,
+        0,
+        0,
+        0,
+        540000,
+        0,
+        0
+    ],
+    "byHourText": [
+        "0:00",
+        "0:00",
+        "0:00",
+        "0:00",
+        "0:00",
+        "0:00",
+        "0:00",
+        "0:00",
+        "0:00",
+        "0:00",
+        "0:00",
+        "0:00",
+        "0:00",
+        "0:00",
+        "0:00",
+        "0:00",
+        "0:00",
+        "0:00",
+        "0:00",
+        "0:00",
+        "9:00",
+        "0:00",
+        "0:00",
+        "0:00"
+    ],
+    "byDayText": [
+        "0:00",
+        "0:00",
+        "0:00",
+        "0:00",
+        "9:00",
+        "0:00",
+        "0:00"
+    ]
+}

@@ -11,6 +11,8 @@ import app.yumadesktop.brain.Ask
 import app.yumadesktop.brain.ClockValue
 import app.yumadesktop.brain.Command
 import app.yumadesktop.brain.EchoValue
+import app.yumadesktop.brain.LibraryCommand
+import app.yumadesktop.brain.LibraryWatch
 import app.yumadesktop.brain.NeedEvent
 import app.yumadesktop.brain.NoticeValue
 import app.yumadesktop.brain.SettingsValue
@@ -68,6 +70,7 @@ internal class Topics(
     val collectors = AtomicInteger()
 
     private val notices = NoticeBook()
+    private val library = LibraryTopics(app, out, collectors)
     private val echo = MutableStateFlow("")
     private val needs = ConcurrentHashMap<Int, CompletableDeferred<JsonElement>>()
     private val nextNeed = AtomicInteger()
@@ -75,6 +78,10 @@ internal class Topics(
     fun watch(watch: Watch) {
         unwatch(watch.sub) // a number used again starts afresh
         if (watch is Watch.Notices) return watchNotices(watch.sub)
+        if (watch is LibraryWatch) {
+            watching[watch.sub] = library.watch(watch)
+            return
+        }
         val values: Flow<JsonElement> =
             when (watch) {
                 is Watch.Echo -> echo.map { json(EchoValue.serializer(), EchoValue(it)) }
@@ -87,7 +94,7 @@ internal class Topics(
                     }
                 is Watch.Settings -> app.settings.data.map { json(SettingsValue.serializer(), settingsValue(it)) }
                 is Watch.Theme -> app.theme.map { json(ThemeValue.serializer(), it) }
-                is Watch.Notices -> return
+                is Watch.Notices, is LibraryWatch -> return
             }
         watching[watch.sub] =
             app.scope.launch {
@@ -169,6 +176,7 @@ internal class Topics(
             is Command.Reply -> needs[command.req]?.complete(command.v) // a late reply is dropped
             is Command.Echo -> echo.value = command.text
             is Command.Set -> set(command.key, command.value)
+            is LibraryCommand -> library.command(command)
             is Command.Seed -> {
                 val color = command.color?.let { parseColor(it) }
                 if (command.color != null && color == null) Log.w(TAG, "\"seed\" was not a colour")

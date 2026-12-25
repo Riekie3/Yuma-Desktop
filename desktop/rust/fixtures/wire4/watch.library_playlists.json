@@ -1,0 +1,9 @@
+{
+    "watch": "library_playlists",
+    "sub": 4,
+    "sort": "NAME",
+    "descending": false,
+    "tags": [
+        "TAGseed"
+    ]
+}

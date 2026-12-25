@@ -153,7 +153,7 @@ internal class Hooks(
  */
 internal class App private constructor(
     private val options: StartOptions,
-    private val hooks: Hooks,
+    val hooks: Hooks,
     private val koinApp: KoinApplication,
     val scope: CoroutineScope,
     /** The saved queue as it is about to be restored (after the content filter). */

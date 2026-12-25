@@ -1,0 +1,7 @@
+{
+    "watch": "library_artists",
+    "sub": 3,
+    "filter": "LIKED",
+    "sort": "NAME",
+    "descending": false
+}

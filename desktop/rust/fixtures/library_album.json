@@ -1,0 +1,22 @@
+{
+    "title": "Quiet Harbour",
+    "songs": [
+        {
+            "id": "seed0000001",
+            "title": "Amber River",
+            "artists": "Paper Lantern",
+            "thumbnailUrl": "https://example.invalid/cover.jpg",
+            "durationSeconds": 201,
+            "explicit": false,
+            "artistList": [
+                {
+                    "id": "UCseed1",
+                    "name": "Paper Lantern"
+                }
+            ],
+            "albumId": "MPREseed1",
+            "albumName": "Quiet Harbour",
+            "isVideo": false
+        }
+    ]
+}
