@@ -16,6 +16,8 @@ final-identity = []
 dev-tools = []
 
 [dependencies]
+yd-ui = { path = "../yd-ui" }
 
 [build-dependencies]
 embed-resource = "3"
+roxmltree = "0.21"

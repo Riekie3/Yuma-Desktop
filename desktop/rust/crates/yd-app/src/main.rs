@@ -6,6 +6,10 @@
 #![forbid(unsafe_code)]
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+// Used by the window from step R2.7 on.
+#[allow(dead_code)]
+mod texts;
+
 #[cfg(all(feature = "final-identity", feature = "dev-tools"))]
 compile_error!("final-identity and dev-tools must not be on together");
 

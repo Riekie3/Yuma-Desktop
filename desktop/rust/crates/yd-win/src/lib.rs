@@ -2,3 +2,6 @@
 // GPL-3.0 License | Contributors: see git history
 
 //! The Windows calls: clipboard, file dialogs, monitors, input method, WebView2.
+
+pub mod locale;
+pub mod monitors;
