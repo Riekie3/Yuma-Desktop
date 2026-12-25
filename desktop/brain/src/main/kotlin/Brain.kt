@@ -4,25 +4,25 @@
  */
 package app.yumadesktop.brain
 
-import app.yumadesktop.account.AccountStore
-import app.yumadesktop.data.db.MusicDatabase
-import app.yumadesktop.network.AppNetwork
 import app.yumadesktop.platform.AppPaths
-import app.yumadesktop.platform.Dpapi
-import app.yumadesktop.player.MpvPlayerEngine
-import app.yumadesktop.player.PlayerEngine
-import app.yumadesktop.settings.SettingsStore
-import app.yumadesktop.stream.OkHttpStreamProbe
-import app.yumadesktop.stream.StreamResolver
+import app.yumadesktop.platform.Log
+import app.yumadesktop.platform.RotatingFileLog
+import app.yumadesktop.platform.uses24HourClock
+import app.yumadesktop.player.MpvLibrary
+import app.yumadesktop.player.PlayerController
 import app.yumadesktop.ui.language.AppLanguages
-import app.yumadesktop.youtube.YouTubeSession
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
-import re.muwmix.yuma.innertube.SearchFilter
-import re.muwmix.yuma.innertube.YouTube
-import re.muwmix.yuma.innertube.models.SongItem
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import java.io.File
+
+private const val TAG = "brain"
 
 /**
  * The doors of the bridge. [start] and [call] come from Rust and return at once; [event] goes
@@ -30,59 +30,160 @@ import re.muwmix.yuma.innertube.models.SongItem
  * JNI's own strings use a different encoding that breaks emoji.
  */
 object Brain {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private lateinit var settings: SettingsStore
-    private lateinit var network: AppNetwork
-    private lateinit var session: YouTubeSession
-    private lateinit var streams: StreamResolver
-    private var player: PlayerEngine? = null
+    private val core by lazy { BrainCore(::event) }
 
     @JvmStatic
     external fun event(utf8: ByteArray)
 
     @JvmStatic
-    fun start(options: ByteArray) =
-        guarded {
-            System.setProperty("yuma.dataDir", options.decodeToString())
-            val paths = AppPaths.resolve().also { it.createDirectories() }
-            settings = SettingsStore(paths.settingsFile)
-            network = AppNetwork()
-            session = YouTubeSession(settings, AppLanguages.system, AccountStore(paths.accounts))
-            streams = StreamResolver(session, paths.cache, probe = OkHttpStreamProbe { network.client })
-            send("ready")
-        }
+    fun start(options: ByteArray) {
+        core.start(options)
+    }
 
     @JvmStatic
-    fun call(utf8: ByteArray) =
-        guarded {
-            val text = utf8.decodeToString()
-            when (text.substringBefore(' ')) {
-                "echo" -> send(text)
-                "secret" -> {
-                    val extra = byteArrayOf(1)
-                    send("secret " + Dpapi.unprotect(Dpapi.protect("ok ✓".encodeToByteArray(), extra), extra).decodeToString())
-                }
-                "database" -> send("database ${MusicDatabase.open(AppPaths.resolve().db).javaClass.simpleName}")
-                "play" -> {
-                    session.prepare()
-                    val found = YouTube.search(text.substringAfter(' '), SearchFilter.FILTER_SONG).getOrThrow()
-                    val song = found.items.filterIsInstance<SongItem>().first()
-                    val stream = streams.resolve(song.id)
-                    val engine = player ?: MpvPlayerEngine.create("null").also { player = it } // "null": silent
-                    engine.load(stream.url, stream.headers)
-                    send("play started")
-                }
-                "where" -> send("where ${player?.status?.value} ${player?.positionMs?.value} ms")
-                else -> error("Unknown command")
-            }
-        }
+    fun call(utf8: ByteArray) {
+        core.call(utf8)
+    }
+}
 
-    /** No exception may cross the border: Rust gets a message instead. */
-    private fun guarded(work: suspend () -> Unit) {
+/** True for the data folder of the installed app, and for anything inside it. */
+internal fun isRealData(
+    data: String,
+    appData: String?,
+): Boolean {
+    if (data.isBlank()) return true // blank means "the usual place"
+    val base = appData?.takeIf { it.isNotBlank() } ?: (System.getProperty("user.home") + "\\AppData\\Roaming")
+    val real = File(File(base).canonicalFile, AppPaths.DIR_NAME).path.lowercase()
+    val asked = File(data).canonicalFile.path.lowercase()
+    return asked == real || asked.startsWith(real + File.separator)
+}
+
+/**
+ * The brain behind [Brain], with the way out as a parameter so that tests can listen. Messages
+ * are handled one after the other in the order they came.
+ */
+internal class BrainCore(
+    private val emit: (ByteArray) -> Unit,
+    private val hooks: Hooks = Hooks(),
+) {
+    private sealed interface Incoming {
+        class Start(val options: ByteArray) : Incoming
+
+        class Message(val utf8: ByteArray) : Incoming
+    }
+
+    private val inbox = Channel<Incoming>(Channel.UNLIMITED)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** Set between a successful start and stop. */
+    @Volatile
+    var app: App? = null
+        private set
+
+    init {
         scope.launch {
-            runCatching { work() }.onFailure { send("failed ${it.javaClass.simpleName}: ${it.message?.substringBefore('?')}") }
+            for (incoming in inbox) {
+                // No exception may cross the border or end this loop.
+                try {
+                    when (incoming) {
+                        is Incoming.Start -> open(incoming.options)
+                        is Incoming.Message -> handle(incoming.utf8)
+                    }
+                } catch (error: CancellationException) {
+                    Log.w(TAG, "A message was cancelled")
+                } catch (error: Throwable) {
+                    // The text can hold an address: only the part before any "?" is kept.
+                    Log.w(TAG, "A message failed: ${error.javaClass.simpleName}: ${error.message?.substringBefore('?')?.take(200)}")
+                }
+            }
         }
     }
 
-    private fun send(text: String) = event(text.encodeToByteArray())
+    fun start(options: ByteArray) {
+        inbox.trySend(Incoming.Start(options))
+    }
+
+    fun call(utf8: ByteArray) {
+        inbox.trySend(Incoming.Message(utf8))
+    }
+
+    private fun <T> send(
+        serializer: KSerializer<T>,
+        value: T,
+    ) = emit(wireJson.encodeToString(serializer, value).encodeToByteArray())
+
+    private fun fail(code: String) = send(FailedEvent.serializer(), FailedEvent(Failure(code)))
+
+    private suspend fun open(bytes: ByteArray) {
+        if (app != null) {
+            Log.w(TAG, "Started twice: the second start is ignored")
+            return
+        }
+        AppLanguages.system // remember Windows' language before anything changes Java's default
+        val options =
+            runCatching { wireJson.decodeFromString(StartOptions.serializer(), bytes.decodeToString()) }
+                .getOrElse {
+                    Log.e(TAG, "The start options could not be read: ${it.javaClass.simpleName}")
+                    return fail("BAD_OPTIONS")
+                }
+        if (options.dev && isRealData(options.data, hooks.appData)) {
+            Log.e(TAG, "A development build may not use the data folder of the installed app")
+            return fail("REAL_DATA_FOLDER")
+        }
+        try {
+            val paths = AppPaths.resolve(override = options.data, appData = hooks.appData, browser = null)
+            paths.createDirectories()
+            Log.install(RotatingFileLog(paths.logs))
+            Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+                Log.e("crash", "Uncaught error on thread ${thread.name}", error)
+                Log.flush()
+            }
+            Log.i(TAG, "Brain ${options.version} starting (Java ${System.getProperty("java.version")}), data folder ${paths.root}")
+            if (options.libmpv.isNotBlank()) System.setProperty("yuma.libmpvDir", options.libmpv)
+            val playerDll = MpvLibrary.folder()?.resolve(MpvLibrary.DLL_NAME)
+            Log.i(TAG, "Player library: ${playerDll ?: "system search path"} (found: ${playerDll?.isFile})")
+            val started = App.start(options, paths, hooks)
+            app = started
+            ready(started)
+        } catch (error: Throwable) {
+            Log.e(TAG, "The brain could not start", error)
+            app?.close()
+            app = null
+            fail("START")
+        }
+    }
+
+    private fun ready(app: App) {
+        val player = app.koin.get<PlayerController>()
+        send(
+            ReadyEvent.serializer(),
+            ReadyEvent(ReadyValue(needsSetup = app.needsSetup, clock24 = uses24HourClock(), queue = player.savedQueue())),
+        )
+    }
+
+    private suspend fun handle(utf8: ByteArray) {
+        val message: JsonObject = wireJson.parseToJsonElement(utf8.decodeToString()).jsonObject
+        when {
+            "do" in message -> command(wireJson.decodeFromJsonElement(Command.serializer(), message))
+            else -> Log.w(TAG, "Unknown message with ${message.keys}")
+        }
+    }
+
+    private suspend fun command(command: Command) {
+        when (command) {
+            Command.Stop -> close()
+            Command.Shown -> app?.shown() ?: Log.w(TAG, "\"shown\" before a start")
+        }
+    }
+
+    /** Harmless when nothing runs, so closing twice or before "ready" does no harm. */
+    private suspend fun close() {
+        app?.let {
+            Log.i(TAG, "Brain closing")
+            app = null
+            it.close()
+            Log.close()
+        }
+        send(StoppedEvent.serializer(), StoppedEvent())
+    }
 }
