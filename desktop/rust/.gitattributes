@@ -1,2 +1,4 @@
 # Read by the Rust tests and written by the Kotlin test: the same bytes on every PC.
 fixtures/** text eol=lf
+# Pictures are not text: no line-ending changes.
+fixtures/**/*.png binary
