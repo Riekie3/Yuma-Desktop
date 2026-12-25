@@ -5,6 +5,7 @@
 package app.yumadesktop.brain
 
 import app.yumadesktop.brain.topics.Topics
+import app.yumadesktop.brain.topics.settingsValue
 import app.yumadesktop.platform.AppPaths
 import app.yumadesktop.platform.Log
 import app.yumadesktop.platform.RotatingFileLog
@@ -17,6 +18,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -155,11 +157,20 @@ internal class BrainCore(
         }
     }
 
-    private fun ready(app: App) {
+    /** Everything the first picture needs. */
+    private suspend fun ready(app: App) {
         val player = app.koin.get<PlayerController>()
         emit.send(
             ReadyEvent.serializer(),
-            ReadyEvent(ReadyValue(needsSetup = app.needsSetup, clock24 = uses24HourClock(), queue = player.savedQueue())),
+            ReadyEvent(
+                ReadyValue(
+                    needsSetup = app.needsSetup,
+                    clock24 = uses24HourClock(),
+                    settings = settingsValue(app.settings.data.first()),
+                    theme = app.theme.first(),
+                    queue = player.savedQueue(),
+                ),
+            ),
         )
     }
 

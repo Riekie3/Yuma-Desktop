@@ -62,6 +62,21 @@ pub enum Command {
         req: u32,
         v: Value,
     },
+    /// Saves one setting; `value` null removes it. Refused for names the brain does not know.
+    Set {
+        key: String,
+        value: Value,
+    },
+    /// The colour read from the cover playing, `#AARRGGBB`; `None` when there is none.
+    Seed {
+        color: Option<String>,
+    },
+    /// Windows changed its light or dark setting (`WM_SETTINGCHANGE`): look again.
+    SystemTheme,
+    /// The button of notice `n` was pressed.
+    NoticeAction {
+        n: u32,
+    },
     Echo {
         text: String,
     },
@@ -76,6 +91,9 @@ pub enum Command {
     },
     TestNeed {
         text: String,
+    },
+    TestNotice {
+        title: String,
     },
 }
 
@@ -95,12 +113,23 @@ pub enum Watch {
     Settings {
         sub: u32,
     },
+    Theme {
+        sub: u32,
+    },
+    /// One value per notice, from the moment of watching on.
+    Notices {
+        sub: u32,
+    },
 }
 
 impl Watch {
     pub fn sub(&self) -> u32 {
         match self {
-            Self::Echo { sub } | Self::Clock { sub, .. } | Self::Settings { sub } => *sub,
+            Self::Echo { sub }
+            | Self::Clock { sub, .. }
+            | Self::Settings { sub }
+            | Self::Theme { sub }
+            | Self::Notices { sub } => *sub,
         }
     }
 }
@@ -180,6 +209,8 @@ pub struct Ready {
     pub needs_setup: bool,
     /// Windows shows times as 14:00 rather than 2:00 PM.
     pub clock24: bool,
+    pub settings: SettingsValue,
+    pub theme: ThemeValue,
     /// The queue of last time, not playing.
     pub queue: SavedQueue,
 }
@@ -267,6 +298,40 @@ pub struct SettingsValue {
     pub values: BTreeMap<String, Value>,
     /// For settings that never leave the brain: only whether something is saved.
     pub secrets_set: BTreeMap<String, bool>,
+    pub language: LanguageValue,
+}
+
+/// The language of the app's texts, as the setting "appLanguage" comes out on this PC.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LanguageValue {
+    /// The saved choice (Android's codes, or "SYSTEM_DEFAULT").
+    pub choice: String,
+    /// The language tag to use, such as "ms-MY".
+    pub tag: String,
+    pub rtl: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ThemeValue {
+    pub dark: bool,
+    /// `#AARRGGBB` under the names of the Kotlin properties (`ColorScheme`, `YumaColorScheme`).
+    pub colors: BTreeMap<String, String>,
+    /// The same names for the full-screen player, which is always dark.
+    pub player: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NoticeValue {
+    /// Counts up; [`Command::NoticeAction`] names it.
+    pub n: u32,
+    /// The name of the text in the app's texts.
+    pub code: String,
+    pub args: Vec<String>,
+    /// "undo" or nothing.
+    pub action: Option<String>,
 }
 
 // The shapes that songs and things to open travel in, for every page.

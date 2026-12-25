@@ -12,16 +12,22 @@ import app.yumadesktop.brain.ClockValue
 import app.yumadesktop.brain.Command
 import app.yumadesktop.brain.EchoValue
 import app.yumadesktop.brain.NeedEvent
+import app.yumadesktop.brain.NoticeValue
 import app.yumadesktop.brain.SettingsValue
 import app.yumadesktop.brain.Storm
 import app.yumadesktop.brain.StormEvent
+import app.yumadesktop.brain.ThemeValue
 import app.yumadesktop.brain.TopicEvent
 import app.yumadesktop.brain.Watch
 import app.yumadesktop.brain.send
 import app.yumadesktop.brain.wireJson
+import app.yumadesktop.notice.Notice
+import app.yumadesktop.notice.Notices
 import app.yumadesktop.platform.Log
+import app.yumadesktop.settings.AppLanguageKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -36,6 +42,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.util.concurrent.ConcurrentHashMap
@@ -60,12 +67,14 @@ internal class Topics(
     /** Topics being collected right now (checked by tests). */
     val collectors = AtomicInteger()
 
+    private val notices = NoticeBook()
     private val echo = MutableStateFlow("")
     private val needs = ConcurrentHashMap<Int, CompletableDeferred<JsonElement>>()
     private val nextNeed = AtomicInteger()
 
     fun watch(watch: Watch) {
         unwatch(watch.sub) // a number used again starts afresh
+        if (watch is Watch.Notices) return watchNotices(watch.sub)
         val values: Flow<JsonElement> =
             when (watch) {
                 is Watch.Echo -> echo.map { json(EchoValue.serializer(), EchoValue(it)) }
@@ -77,6 +86,8 @@ internal class Topics(
                         }
                     }
                 is Watch.Settings -> app.settings.data.map { json(SettingsValue.serializer(), settingsValue(it)) }
+                is Watch.Theme -> app.theme.map { json(ThemeValue.serializer(), it) }
+                is Watch.Notices -> return
             }
         watching[watch.sub] =
             app.scope.launch {
@@ -89,6 +100,20 @@ internal class Topics(
                         out.send(TopicEvent.serializer(), TopicEvent(watch.sub, it))
                         delay(JOIN_MS)
                     }
+            }
+    }
+
+    /** Not a value that changes but things that happen: none is left out or joined. */
+    private fun watchNotices(sub: Int) {
+        watching[sub] =
+            // Undispatched: listening before the next message is read, so nothing slips by.
+            app.scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                app.koin
+                    .get<Notices>()
+                    .messages
+                    .onStart { collectors.incrementAndGet() }
+                    .onCompletion { collectors.decrementAndGet() }
+                    .collect { out.send(TopicEvent.serializer(), TopicEvent(sub, json(NoticeValue.serializer(), notices.value(it)))) }
             }
     }
 
@@ -132,7 +157,9 @@ internal class Topics(
 
     /** Every command except "stop" and "shown". */
     fun command(command: Command) {
-        val test = command is Command.TestStorm || command is Command.TestFail || command is Command.TestGc || command is Command.TestNeed
+        val test =
+            command is Command.TestStorm || command is Command.TestFail || command is Command.TestGc ||
+                command is Command.TestNeed || command is Command.TestNotice
         if (test && !dev) {
             Log.w(TAG, "A test command is only for development builds")
             return
@@ -141,6 +168,15 @@ internal class Topics(
             Command.Stop, Command.Shown -> Unit // handled by the brain itself
             is Command.Reply -> needs[command.req]?.complete(command.v) // a late reply is dropped
             is Command.Echo -> echo.value = command.text
+            is Command.Set -> set(command.key, command.value)
+            is Command.Seed -> {
+                val color = command.color?.let { parseColor(it) }
+                if (command.color != null && color == null) Log.w(TAG, "\"seed\" was not a colour")
+                app.coverColor.value = color
+            }
+            Command.SystemTheme -> app.lookAtSystemTheme()
+            is Command.NoticeAction -> notices.act(command.n)
+            is Command.TestNotice -> app.koin.get<Notices>().show(Notice.SongSkipped(command.title))
             is Command.TestStorm ->
                 repeat(command.threads) { thread ->
                     Thread { repeat(command.count) { out.send(StormEvent.serializer(), StormEvent(Storm(thread, it))) } }.start()
@@ -159,6 +195,20 @@ internal class Topics(
                     val reply = need("echo", json(EchoValue.serializer(), EchoValue(command.text)))
                     echo.value = reply.jsonObject["text"]?.jsonPrimitive?.content.orEmpty()
                 }
+        }
+    }
+
+    private fun set(
+        name: String,
+        value: JsonElement,
+    ) {
+        when (val change = changeOf(name, value)) {
+            is Change.Refused -> Log.w(TAG, "\"set $name\" refused: ${change.why}")
+            is Change.Save -> {
+                if (name == AppLanguageKey.name) app.useLanguage((value.takeUnless { it is JsonNull })?.jsonPrimitive?.content)
+                // Undispatched: takes its place in the line of saves at once, in the order asked.
+                app.scope.launch(start = CoroutineStart.UNDISPATCHED) { app.settings.edit(change.into) }
+            }
         }
     }
 

@@ -9,6 +9,7 @@ package app.yumadesktop.brain
 import app.yumadesktop.account.AccountStore
 import app.yumadesktop.account.BrowserRuntime
 import app.yumadesktop.account.SignInController
+import app.yumadesktop.brain.topics.themeValue
 import app.yumadesktop.data.db.MusicDatabase
 import app.yumadesktop.download.DownloadEngine
 import app.yumadesktop.download.DownloadExtras
@@ -72,9 +73,11 @@ import app.yumadesktop.search.SearchController
 import app.yumadesktop.search.SearchHistory
 import app.yumadesktop.search.SearchSource
 import app.yumadesktop.search.YouTubeSearchSource
+import app.yumadesktop.settings.AppLanguageKey
 import app.yumadesktop.settings.AutoLoadMoreKey
 import app.yumadesktop.settings.OnboardingCompletedKey
 import app.yumadesktop.settings.PersistentQueueKey
+import app.yumadesktop.settings.SYSTEM_DEFAULT
 import app.yumadesktop.settings.SettingsStore
 import app.yumadesktop.sponsorblock.SponsorBlockRepository
 import app.yumadesktop.sponsorblock.SponsorBlockSkipper
@@ -95,6 +98,7 @@ import app.yumadesktop.sync.YouTubeMusicApi
 import app.yumadesktop.sync.YtmSync
 import app.yumadesktop.sync.YtmWriteBack
 import app.yumadesktop.ui.language.AppLanguages
+import app.yumadesktop.ui.theme.themeSettings
 import app.yumadesktop.update.GitHubUpdateApi
 import app.yumadesktop.update.UpdateChecker
 import app.yumadesktop.youtube.YouTubeSession
@@ -106,6 +110,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -124,6 +130,7 @@ import re.muwmix.yuma.innertube.YouTube
 import re.muwmix.yuma.innertube.models.SongItem
 import re.muwmix.yuma.innertube.models.WatchEndpoint
 import java.io.File
+import java.util.Locale
 
 private const val TAG = "brain"
 
@@ -137,6 +144,7 @@ internal class Hooks(
     val online: Boolean = System.getProperty("yuma.offline") != "true",
     val streams: StreamSource? = null,
     val engine: (() -> PlayerEngine)? = null,
+    val systemDark: () -> Boolean = ::windowsIsDark,
 )
 
 /**
@@ -157,6 +165,22 @@ internal class App private constructor(
     var needsSetup = false
         private set
 
+    /** The colour the window read from the cover playing. */
+    val coverColor = MutableStateFlow<Int?>(null)
+    private val systemDark by lazy { MutableStateFlow(hooks.systemDark()) }
+
+    /** The colours, again whenever a setting, the cover's colour or Windows' setting changes. */
+    val theme by lazy { combine(settings.themeSettings, coverColor, systemDark, ::themeValue).distinctUntilChanged() }
+
+    fun lookAtSystemTheme() {
+        systemDark.value = hooks.systemDark()
+    }
+
+    /** Java's default language, for dates, numbers and sorting, follows the app's language. */
+    fun useLanguage(choice: String?) {
+        Locale.setDefault(AppLanguages.localeOf(choice ?: SYSTEM_DEFAULT))
+    }
+
     private var history: HistoryRecorder? = null
     private var savedQueue: QueuePersistence? = null
     private var media: MediaSession? = null
@@ -164,6 +188,7 @@ internal class App private constructor(
 
     /** The part of the start that happens before the window can draw anything. */
     private suspend fun open() {
+        useLanguage(settings.get(AppLanguageKey))
         needsSetup = settings.get(OnboardingCompletedKey) != true
         if (needsSetup) Log.i(TAG, "First run: showing setup")
         // The proxy and DNS settings come first: nothing may connect before they apply.
@@ -249,7 +274,9 @@ internal class App private constructor(
             .onFailure { Log.e(TAG, "Could not save the history", it) }
         runCatching { media?.close() }
         runCatching { koinApp.close() }.onFailure { Log.e(TAG, "Could not close everything", it) }
+        runCatching { settings.edit { } } // waits for the saves the window asked for just before
         runCatching { settings.close() }
+        useLanguage(SYSTEM_DEFAULT)
     }
 
     companion object {
@@ -266,6 +293,9 @@ internal class App private constructor(
                 CoroutineExceptionHandler { _, error -> Log.e(TAG, "A background task failed", error) }
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + handler)
             val app = App(options, hooks, koinApp, scope, restoring)
+            // The first colours take some tenths of a second (Windows' setting, the colour
+            // library): worked out beside the rest, so that "ready" finds them made.
+            scope.launch { app.theme.first() }
             try {
                 app.open()
             } catch (error: Throwable) {

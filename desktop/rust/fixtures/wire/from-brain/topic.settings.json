@@ -99,6 +99,11 @@
         "secretsSet": {
             "visitorData": false,
             "proxyPassword": false
+        },
+        "language": {
+            "choice": "SYSTEM_DEFAULT",
+            "tag": "en-US",
+            "rtl": false
         }
     }
 }

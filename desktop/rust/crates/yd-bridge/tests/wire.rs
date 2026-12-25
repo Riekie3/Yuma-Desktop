@@ -24,25 +24,34 @@ const FILES: &[&str] = &[
     "from-brain/storm.json",
     "from-brain/topic.clock.json",
     "from-brain/topic.echo.json",
+    "from-brain/topic.notices.json",
     "from-brain/topic.settings.json",
+    "from-brain/topic.theme.json",
     "shared/card.album.json",
     "shared/card.song.json",
     "shared/track.json",
     "to-brain/ask.echo.json",
     "to-brain/ask.test_fail.json",
     "to-brain/do.echo.json",
+    "to-brain/do.notice_action.json",
     "to-brain/do.reply.json",
+    "to-brain/do.seed.json",
+    "to-brain/do.set.json",
     "to-brain/do.shown.json",
     "to-brain/do.stop.json",
+    "to-brain/do.system_theme.json",
     "to-brain/do.test_fail.json",
     "to-brain/do.test_gc.json",
     "to-brain/do.test_need.json",
+    "to-brain/do.test_notice.json",
     "to-brain/do.test_storm.json",
     "to-brain/start-options.json",
     "to-brain/unwatch.json",
     "to-brain/watch.clock.json",
     "to-brain/watch.echo.json",
+    "to-brain/watch.notices.json",
     "to-brain/watch.settings.json",
+    "to-brain/watch.theme.json",
 ];
 
 fn fixtures() -> PathBuf {
@@ -89,6 +98,8 @@ fn every_message_has_a_type_and_every_type_a_message() {
                         "topic.echo.json" => typed::<EchoValue>(&topic.v, name),
                         "topic.clock.json" => typed::<ClockValue>(&topic.v, name),
                         "topic.settings.json" => typed::<SettingsValue>(&topic.v, name),
+                        "topic.theme.json" => typed::<ThemeValue>(&topic.v, name),
+                        "topic.notices.json" => typed::<NoticeValue>(&topic.v, name),
                         _ => panic!("{name}: no value type for this topic"),
                     },
                     FromBrain::Answer(answer) => typed::<EchoValue>(&answer.v, name),
@@ -99,6 +110,20 @@ fn every_message_has_a_type_and_every_type_a_message() {
             ("shared", "track") => typed::<Track>(&value, name),
             ("shared", _) => typed::<Card>(&value, name),
             _ => panic!("{name}: no type for this file"),
+        }
+    }
+}
+
+#[test]
+fn the_theme_holds_all_54_colours() {
+    let bytes = std::fs::read(fixtures().join("wire/from-brain/topic.theme.json")).unwrap();
+    let value: Value = serde_json::from_slice(&bytes).unwrap();
+    let theme: ThemeValue = serde_json::from_value(value["v"].clone()).unwrap();
+    for colors in [&theme.colors, &theme.player] {
+        assert_eq!(colors.len(), 54);
+        for name in ["primary", "onTertiaryFixedVariant", "surfaceContainerHigh", "rippleColor"] {
+            let color = &colors[name];
+            assert!(color.len() == 9 && color.starts_with('#'), "{name}: {color}");
         }
     }
 }

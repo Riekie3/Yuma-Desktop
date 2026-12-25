@@ -15,8 +15,12 @@ kotlin {
 
 sourceSets.main {
     kotlin.srcDir("../app/src/main/kotlin")
+    // Of the window's files only the theme: it is plain reckoning with colours.
+    val linkedFromUi = listOf("ColorScheme", "YumaColors", "ThemeSettings").map { "app/yumadesktop/ui/theme/$it.kt" }
+    kotlin.exclude {
+        !it.isDirectory && it.relativePath.pathString.startsWith("app/yumadesktop/ui/") && it.relativePath.pathString !in linkedFromUi
+    }
     kotlin.exclude(
-        "app/yumadesktop/ui/**",
         "app/yumadesktop/Main.kt",
         "app/yumadesktop/Smoke*.kt",
         "app/yumadesktop/Perf*.kt",
@@ -117,6 +121,10 @@ tasks.named<Test>("test") {
     val wire = layout.projectDirectory.dir("../rust/fixtures/wire")
     systemProperty("yuma.wireFixtures", wire.asFile.absolutePath)
     outputs.dir(wire)
+    // SettingsDefaultsTest reads the app's source files.
+    val appSources = layout.projectDirectory.dir("../app/src/main")
+    systemProperty("yuma.appSources", appSources.asFile.absolutePath)
+    inputs.dir(appSources)
 }
 tasks.test {
     exclude("**/*NetworkTest*")

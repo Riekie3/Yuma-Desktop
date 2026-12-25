@@ -1,0 +1,155 @@
+/*
+ * Yuma Desktop: unofficial desktop port of YumaPlayer.
+ * GPL-3.0 License | Contributors: see git history
+ */
+package app.yumadesktop.brain
+
+import app.yumadesktop.notice.Notice
+import app.yumadesktop.notice.Notices
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.util.Locale
+
+class SettingsTopicTest {
+    @get:Rule
+    val temp = TemporaryFolder()
+
+    private fun JsonObject.v() = this["v"]!!.jsonObject
+
+    private fun JsonObject.sub() = this["sub"]?.jsonPrimitive?.int
+
+    private fun JsonObject.value(name: String) = v()["values"]!!.jsonObject[name]!!
+
+    private fun JsonObject.color(name: String) = v()["colors"]!!.jsonObject[name]!!.jsonPrimitive.content
+
+    private fun Harness.set(
+        name: String,
+        value: String,
+    ) = call("""{"do":"set","key":"$name","value":$value}""")
+
+    /** Asks and waits, so that everything sent before has been handled. */
+    private fun Harness.settle() {
+        call("""{"ask":"echo","req":77,"text":""}""")
+        await { "re" in it }
+    }
+
+    @Test
+    fun setSavesKnownSettingsAndRefusesTheRest() {
+        val data = temp.newFolder("set")
+        Harness(data).use { harness ->
+            val ready = harness.start()
+            assertFalse("visitorData" in ready["settings"]!!.jsonObject["values"]!!.jsonObject)
+            harness.call("""{"watch":"settings","sub":1}""")
+            harness.set("pureBlack", "true")
+            harness.await { it.sub() == 1 && it.value("pureBlack").jsonPrimitive.content == "true" }
+            harness.set("sponsorBlockCategories", """["sponsor","intro"]""")
+            val categories = harness.await { it.sub() == 1 && (it.value("sponsorBlockCategories") as JsonArray).size == 2 }
+            assertEquals("""["intro","sponsor"]""", categories.value("sponsorBlockCategories").toString())
+            harness.set("proxyPassword", "\"hunter2\"")
+            val secret = harness.await { it.sub() == 1 && it.v()["secretsSet"].toString().contains("\"proxyPassword\":true") }
+            assertFalse("the password may not leave the brain", "hunter2" in secret.toString())
+
+            harness.set("nonsense", "1")
+            harness.set("pureBlack", "\"yes\"")
+            harness.set("playerVolume", "\"0.5\"")
+            harness.set("proxyPort", "1.5")
+            harness.set("visitorData", "\"abc\"")
+            harness.set("desktopUpdateFound", "\"9.9.9\"")
+            harness.set("pureBlack", "null") // back to the default
+            val back = harness.await { it.sub() == 1 && it.value("pureBlack").jsonPrimitive.content == "false" }
+            assertEquals("1.0", back.value("playerVolume").jsonPrimitive.content)
+            assertEquals(JsonNull, back.value("proxyPort"))
+            assertEquals("", back.value("desktopUpdateFound").jsonPrimitive.content)
+        }
+        val log = File(data, "logs/yuma.log").readText()
+        for (name in listOf("nonsense", "pureBlack", "playerVolume", "proxyPort", "visitorData", "desktopUpdateFound")) {
+            assertEquals(name, true, "\"set $name\" refused" in log)
+        }
+        assertFalse("hunter2" in log)
+    }
+
+    @Test
+    fun theThemeFollowsSettingsTheCoverAndWindows() {
+        Harness(temp.newFolder("theme")).use { harness ->
+            val ready = harness.start()["theme"]!!.jsonObject
+            assertEquals("false", ready["dark"]!!.jsonPrimitive.content)
+            harness.call("""{"watch":"theme","sub":2}""")
+            val first = harness.await { it.sub() == 2 }
+
+            fun next() = harness.await { it.sub() == 2 }
+
+            harness.systemDark = true
+            harness.call("""{"do":"system_theme"}""")
+            val dark = next()
+            assertEquals("true", dark.v()["dark"]!!.jsonPrimitive.content)
+
+            harness.call("""{"do":"seed","color":"#FF0000FF"}""")
+            val blue = next()
+            assertNotEquals(dark.color("primary"), blue.color("primary"))
+
+            harness.set("pureBlack", "true")
+            assertEquals("#FF000000", next().color("surface"))
+
+            harness.set("dynamicTheme", "false") // the cover's colour no longer counts
+            assertEquals(dark.color("primary"), next().color("primary"))
+
+            harness.set("darkMode", "\"OFF\"")
+            assertEquals(first.color("surface"), next().color("surface"))
+        }
+    }
+
+    @Test
+    fun noticesArriveAsNamesAndUndoRunsOnce() {
+        Harness(temp.newFolder("notices")).use { harness ->
+            harness.start()
+            harness.call("""{"watch":"notices","sub":3}""")
+            harness.call("""{"do":"test_notice","title":"日本 🎵"}""")
+            val skipped = harness.await { it.sub() == 3 }.v()
+            assertEquals("desktop_song_skipped", skipped["code"]!!.jsonPrimitive.content)
+            assertEquals("""["日本 🎵"]""", skipped["args"].toString())
+            assertEquals(JsonNull, skipped["action"])
+
+            var undone = 0
+            harness.core.app!!.koin.get<Notices>().show(Notice.Disliked { undone++ })
+            val disliked = harness.await { it.sub() == 3 }.v()
+            assertEquals("undo", disliked["action"]!!.jsonPrimitive.content)
+            val n = disliked["n"]!!.jsonPrimitive.int
+            harness.call("""{"do":"notice_action","n":$n}""")
+            harness.call("""{"do":"notice_action","n":$n}""")
+            harness.settle()
+            assertEquals(1, undone)
+        }
+    }
+
+    @Test
+    fun theLanguageSetsJavasDefaultAndIsPartOfTheSettings() {
+        val data = temp.newFolder("language")
+        val before = Locale.getDefault()
+        Harness(data).use { harness ->
+            harness.start()
+            harness.call("""{"watch":"settings","sub":4}""")
+            harness.set("appLanguage", "\"ar\"")
+            val arabic = harness.await { it.sub() == 4 && it.v()["language"]!!.jsonObject["choice"]!!.jsonPrimitive.content == "ar" }
+            assertEquals("""{"choice":"ar","tag":"ar","rtl":true}""", arabic.v()["language"].toString())
+            harness.settle()
+            assertEquals("ar", Locale.getDefault().toLanguageTag())
+        }
+        Harness(data).use { harness ->
+            val language = harness.start()["settings"]!!.jsonObject["language"]!!.jsonObject
+            assertEquals("ar", language["tag"]!!.jsonPrimitive.content)
+            assertEquals("ar", Locale.getDefault().toLanguageTag())
+        }
+        assertEquals(before, Locale.getDefault())
+    }
+}

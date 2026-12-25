@@ -4,6 +4,25 @@ Branch `rust-rebuild`. Plan: [PLAN-RUST-REBUILD.md](../PLAN-RUST-REBUILD.md). St
 
 ## Handover
 
+### Handover from session 2
+
+R1.1 to R1.3 are on branch `rust-s2-bridge` (not pushed). **Sessions 3 and 4 can start from it**; merge or branch from it, because they need its `Wire.kt` and `messages.rs`. Session 1's notes below about `Brain.kt` are out of date.
+
+- **Where things are:** `Brain.kt` (message loop, start, stop); `Services.kt` (copy of `AppModule.kt` and of the start and stop work in `Main.kt`: a change there has to be made here too); `topics/Topics.kt` (watch, ask, command); `Wire.kt` and `yd-bridge/src/messages.rs` (the two halves of the messages).
+- **A new message:** add it to `Wire.kt` and to an example in `WireFixturesTest`, then to `messages.rs` and to `FILES` in `yd-bridge/tests/wire.rs`. The Kotlin test writes `rust/fixtures/wire/`.
+- **Shared shapes:** a song is `player.Track` itself (Rust `Track`), in both directions. A card is `Card`: its line under the title travels as parts (`text`, `word` with a text name, `duration`), its click as `play` or `open`.
+- **What the window has to send:** `shown` after the first frame (watch `notices` before it); `seed` with the cover's colour (null: none); `system_theme` when Windows changes light/dark; `notice_action` for "Undo"; at the end `Bridge::stop` (waits 3 s at most), then end the process.
+- **`Bridge::launch`** waits until Java runs, and sets the program's working folder to the brain folder: use full paths everywhere else. Java starts once per program.
+- **`set`** only saves, one setting at a time. A settings page whose old window also calls a service needs its own command. The proxy form saves several at once in 1.5.0; here the connection settings are applied after each (R6.3 may want one command for all).
+- **Colours** carry the names of `yd_ui::theme::Colors::NAMES` of session 5 (54), as `#AARRGGBB`; `player` is the same set for the always-dark full-screen player.
+- **FakeBridge** answers from `rust/fixtures/`: `watch` x takes `fixtures/x.json` (the value alone) if it exists, else the wire example.
+- **Checks:** `test_…` commands only work with `dev`; `-Dyuma.offline=true` stops the brain using the internet by itself. `cargo run -p yd-bridge --example scenarios` needs `gradlew :brain:stage` first; `check.ps1` runs both.
+- **Window work of `Main.kt` that is now in the brain:** the start order, what is switched on after the first frame, the language as Java's default, the colours, notices, media keys (only with a window handle; never tried). **Still to move with their topics:** Home's load and "load more", retry of failed pages (R1.5); news load and "mark all read", Spotify and account loading, scrobble settings page, network form, SponsorBlock address, closing the playlist copy, storage sizes, licences, translator languages, artist pictures in Stats (R1.6, R1.7). The old window pauses its updates while not seen: the new one should `unwatch` while minimised.
+- **For packaging later:** the class path is relative, as needed, but still 75 jars (the plan wants one); ProGuard must keep `Brain`'s methods.
+- **Speed, to look at in R2.8:** in the scenarios (offline, new folder, dev build) `ready` comes 2.5–2.9 s after `launch`; before R1.3 it was 1.7–2.2 s. R1.3 added reading Windows' light/dark setting (about 0.2 s, mostly loading JNA) and the first colours (about 0.25 s); both now run beside the rest of the start.
+
+### Handover from session 1
+
 **Next: session 2, step R1.1.** Session 1 is done: both halves build, `check.ps1` is green, the old pictures exist. `YumaRust.exe` does nothing yet.
 
 - Run `desktop\rust\tools\check.ps1` first. It needs `JAVA_HOME` or finds Temurin 21 itself.
@@ -24,7 +43,7 @@ Status: `todo`, `doing`, `done`, `blocked`, `needs-owner-check` (built and teste
 | 1 | R0.3 | Reference pictures and made-up answers | done | 2026-12-25 | 158 window tests passed; 68 old pictures copied to `shots/old/`. Opened `home-fake`, `album-fake`, `full-player-1400`, `language-arabic` (made-up names, mirrored in Arabic) and looked over all the others in overview sheets. `compare.ps1`: all 68 "not yet"; the side-by-side joining tried once with a stand-in picture. Made-up answers of the brain come with R1.5 |
 | 2 | R1.1 | ★ Start and stop | done | 2026-12-25 | ★ re-read. `BrainStartTest` (5): queue back after a restart, not playing; damaged settings file starts with defaults; stop twice / before "ready" and a second start do no harm; dev build refuses the real data folder; no thread of ours left after stop |
 | 2 | R1.2 | ★ The bridge | done | 2026-12-25 | ★ re-read. Scenarios all ok: 8 threads × 125 in order, 2 MB, bad messages logged, `send` 99 of 100 under 6 µs while Java cleans up (worst seen 197 µs, scheduler), `Ünï 日本` install and data folder, stop ~50–160 ms. Wire test reads every example |
-| 2 | R1.3 | Settings, theme, notices | todo | | |
+| 2 | R1.3 | Settings, theme, notices | done | 2026-12-25 | `ThemeColorsTest`: 972 colour values (6 cover colours × dark, light, black × 54) equal the old app's, written once by a temporary test in `desktop/app` (then deleted). `SettingsDefaultsTest` holds the defaults table against the app's source. Scenarios: 10 settings and a password changed and read back after a restart; the password never sent. `check.ps1`: `ALL GREEN (Rust tests: 4, Kotlin tests: 422)`. Also `Track` and `Card` (for R1.4 and R1.5) with examples |
 | 3 | R1.4 | ★ Player and queue | todo | | |
 | 3 | R1.5 | Home, search, online pages | todo | | |
 | 4 | R1.6 | Library, history, stats, downloads | todo | | |

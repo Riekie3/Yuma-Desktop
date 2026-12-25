@@ -140,6 +140,7 @@ struct Session {
     bridge: Bridge,
     wakes: Receiver<()>,
     waiting: VecDeque<FromBrain>,
+    ready: Ready,
 }
 
 impl Session {
@@ -159,11 +160,20 @@ impl Session {
             }),
         )
         .unwrap_or_else(|error| panic!("{error}"));
-        let mut session = Self { bridge, wakes, waiting: VecDeque::new() };
-        let ready = session.until(|m| matches!(m, FromBrain::Ready(_)).then_some(()));
-        check(ready.is_some(), "the brain is ready");
+        let mut waiting = VecDeque::new();
+        let ready = loop {
+            match waiting.pop_front() {
+                Some(FromBrain::Ready(event)) => break event.ready,
+                Some(other) => panic!("before \"ready\": {other:?}"),
+                None => {
+                    wakes.recv_timeout(Duration::from_secs(40)).expect("the brain did not answer");
+                    waiting.extend(bridge.take());
+                }
+            }
+        };
+        check(true, "the brain is ready");
         println!("     ready after {} ms", begin.elapsed().as_millis());
-        session
+        Self { bridge, wakes, waiting, ready }
     }
 
     /// The next message [pick] takes, skipping others; none after 40 seconds.
@@ -215,7 +225,7 @@ fn run_phase(phase: &str, brain: &Path, data: &Path, libmpv: &str) {
     let mut session = Session::start(brain, data, libmpv);
     match phase {
         "first" => first(&mut session),
-        "again" => {}
+        "again" => again(&session.ready),
         _ => panic!("no such phase"),
     }
     session.stop();
@@ -260,6 +270,89 @@ fn first(session: &mut Session) {
     check(session.echoes(5, "shown"), "after \"shown\": still working");
 
     send_while_cleaning(session);
+    settings_theme_notices(session);
+}
+
+/// Ten settings (and a password) of every kind, as JSON texts.
+const SETTINGS: [(&str, &str); 11] = [
+    ("darkMode", r#""ON""#),
+    ("pureBlack", "true"),
+    ("blurRadius", "12.5"),
+    ("playerVolume", "0.5"),
+    ("historyDuration", "45"),
+    ("hideExplicit", "true"),
+    ("appLanguage", r#""ms""#),
+    ("contentCountry", r#""MY""#),
+    ("sponsorBlockCategories", r#"["intro","sponsor"]"#),
+    ("proxyHost", r#""proxy.example.invalid""#),
+    ("proxyPassword", r#""made-up-password""#),
+];
+
+fn json(text: &str) -> serde_json::Value {
+    serde_json::from_str(text).expect("JSON")
+}
+
+/// True when the settings hold every value of [`SETTINGS`], the password only as "set".
+fn has_all(values: &SettingsValue) -> bool {
+    SETTINGS.iter().all(|(name, value)| match *name {
+        "proxyPassword" => values.secrets_set.get(*name) == Some(&true) && !values.values.contains_key(*name),
+        _ => values.values.get(*name) == Some(&json(value)),
+    })
+}
+
+fn settings_theme_notices(session: &mut Session) {
+    session.bridge.send(&ToBrain::Watch(Watch::Settings { sub: 7 }));
+    for (name, value) in SETTINGS {
+        session.send(Command::Set { key: name.to_string(), value: json(value) });
+    }
+    let mut leaked = false;
+    let changed = session.until(|m| match m {
+        FromBrain::Topic(t) if t.sub == 7 => {
+            leaked |= t.v.to_string().contains("made-up-password");
+            let values: SettingsValue = serde_json::from_value(t.v.clone()).ok()?;
+            has_all(&values).then_some(values.language.tag)
+        }
+        _ => None,
+    });
+    check(changed.as_deref() == Some("ms"), "ten settings changed, and the language with them");
+    check(!leaked, "the password does not leave the brain");
+
+    session.bridge.send(&ToBrain::Watch(Watch::Theme { sub: 8 }));
+    let theme = |session: &mut Session| {
+        session.until(|m| match m {
+            FromBrain::Topic(t) if t.sub == 8 => serde_json::from_value::<ThemeValue>(t.v.clone()).ok(),
+            _ => None,
+        })
+    };
+    let before = theme(session);
+    session.send(Command::Seed { color: Some("#FF0000FF".to_string()) });
+    let after = theme(session);
+    check(
+        matches!(&before, Some(t) if t.dark && t.colors["surface"] == "#FF000000")
+            && matches!((&before, &after), (Some(a), Some(b)) if a.colors["primary"] != b.colors["primary"]),
+        "the theme: pure black, and the cover's colour changes it",
+    );
+
+    session.bridge.send(&ToBrain::Watch(Watch::Notices { sub: 9 }));
+    session.send(Command::TestNotice { title: "日本 🎵".to_string() });
+    let notice = session.until(|m| match m {
+        FromBrain::Topic(t) if t.sub == 9 => serde_json::from_value::<NoticeValue>(t.v.clone()).ok(),
+        _ => None,
+    });
+    check(
+        matches!(&notice, Some(n) if n.code == "desktop_song_skipped" && n.args == ["日本 🎵"]),
+        "a notice arrives as the name of a text and its values",
+    );
+
+    // Asked for and then "stop" at once: it has to be saved all the same.
+    session.send(Command::Set { key: "autoLoadMore".to_string(), value: json("false") });
+}
+
+/// After the restart.
+fn again(ready: &Ready) {
+    check(has_all(&ready.settings), "the settings are back after a restart");
+    check(ready.settings.values["autoLoadMore"] == json("false"), "also the one saved just before \"stop\"");
+    check(ready.settings.language.tag == "ms" && ready.theme.dark, "\"ready\" carries language and theme");
 }
 
 /// 1,000 messages from 8 of Java's threads.

@@ -6,7 +6,9 @@
 // SettingsDefaultsTest compares the defaults with the places in :app that use them.
 package app.yumadesktop.brain.topics
 
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
+import app.yumadesktop.brain.LanguageValue
 import app.yumadesktop.brain.SettingsValue
 import app.yumadesktop.network.DEFAULT_DNS_PROVIDER
 import app.yumadesktop.player.AudioOptions
@@ -18,12 +20,17 @@ import app.yumadesktop.sponsorblock.DEFAULT_SPONSOR_BLOCK_API_URL
 import app.yumadesktop.sponsorblock.SponsorBlockSettings
 import app.yumadesktop.stream.AudioQuality
 import app.yumadesktop.stream.AudioQualityKey
+import app.yumadesktop.ui.language.AppLanguages
 import app.yumadesktop.ui.yds.YdsDimens
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.floatOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.longOrNull
 
 internal enum class Kind { BOOL, INT, LONG, FLOAT, TEXT, TEXT_SET }
 
@@ -183,8 +190,58 @@ private fun jsonOf(value: Any?): JsonElement =
 internal fun settingsValue(preferences: Preferences): SettingsValue {
     val saved = preferences.asMap().mapKeys { it.key.name }
     val (secret, open) = allSettings.partition { it.secret }
+    val choice = saved[AppLanguageKey.name] as? String ?: SYSTEM_DEFAULT
+    val locale = AppLanguages.localeOf(choice)
     return SettingsValue(
         values = JsonObject(open.associate { it.key.name to jsonOf(saved[it.key.name] ?: it.default) }),
         secretsSet = secret.associate { it.key.name to ((saved[it.key.name] as? String)?.isNotEmpty() == true) },
+        language = LanguageValue(choice, locale.toLanguageTag(), AppLanguages.isRightToLeft(locale)),
     )
+}
+
+/** What "set" comes to: a change to save, or why not. */
+internal sealed interface Change {
+    class Save(
+        val into: (MutablePreferences) -> Unit,
+    ) : Change
+
+    /** Holds no value: it may be a password, and this goes into the log. */
+    class Refused(
+        val why: String,
+    ) : Change
+}
+
+private fun typed(
+    kind: Kind,
+    value: JsonElement,
+): Any? {
+    if (kind == Kind.TEXT_SET) {
+        val list = value as? JsonArray ?: return null
+        return list.map { item -> (item as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return null }.toSet()
+    }
+    val one = value as? JsonPrimitive ?: return null
+    if (kind == Kind.TEXT) return one.content.takeIf { one.isString }
+    if (one.isString) return null
+    return when (kind) {
+        Kind.BOOL -> one.booleanOrNull
+        Kind.INT -> one.intOrNull
+        Kind.LONG -> one.longOrNull
+        Kind.FLOAT -> one.floatOrNull?.takeIf { it.isFinite() }
+        else -> null
+    }
+}
+
+/** The change that "set [name] to [value]" asks for; JsonNull removes the setting. */
+internal fun changeOf(
+    name: String,
+    value: JsonElement,
+): Change {
+    val setting = allSettings.firstOrNull { it.key.name == name } ?: return Change.Refused("there is no setting of this name")
+    if (setting.readOnly) return Change.Refused("only the brain writes it")
+
+    @Suppress("UNCHECKED_CAST") // the table pairs each key with the kind of its values
+    val key = setting.key as Preferences.Key<Any>
+    if (value is JsonNull) return Change.Save { it.remove(key) }
+    val wanted = typed(setting.kind, value) ?: return Change.Refused("the value is not a ${setting.kind}")
+    return Change.Save { it[key] = wanted }
 }

@@ -62,6 +62,33 @@ sealed interface Command {
         val v: JsonElement,
     ) : Command
 
+    /** Saves one setting; `value` null removes it. Refused for names the brain does not know. */
+    @Serializable
+    @SerialName("set")
+    data class Set(
+        val key: String,
+        val value: JsonElement,
+    ) : Command
+
+    /** The colour the window read from the cover playing, `#AARRGGBB`; null when there is none. */
+    @Serializable
+    @SerialName("seed")
+    data class Seed(
+        val color: String?,
+    ) : Command
+
+    /** Windows changed its light or dark setting: look again. */
+    @Serializable
+    @SerialName("system_theme")
+    data object SystemTheme : Command
+
+    /** The button of notice [n] was pressed. */
+    @Serializable
+    @SerialName("notice_action")
+    data class NoticeAction(
+        val n: Int,
+    ) : Command
+
     /** The text of the "echo" topic. */
     @Serializable
     @SerialName("echo")
@@ -89,6 +116,13 @@ sealed interface Command {
     @SerialName("test_gc")
     data class TestGc(
         val times: Int,
+    ) : Command
+
+    /** Shows the "song skipped" notice for [title]. */
+    @Serializable
+    @SerialName("test_notice")
+    data class TestNotice(
+        val title: String,
     ) : Command
 
     /** Sends a "need"; the text of the reply becomes the "echo" topic. */
@@ -124,6 +158,19 @@ sealed interface Watch {
     @Serializable
     @SerialName("settings")
     data class Settings(
+        override val sub: Int,
+    ) : Watch
+
+    @Serializable
+    @SerialName("theme")
+    data class Theme(
+        override val sub: Int,
+    ) : Watch
+
+    /** One value per notice, from the moment of watching on. */
+    @Serializable
+    @SerialName("notices")
+    data class Notices(
         override val sub: Int,
     ) : Watch
 }
@@ -215,12 +262,45 @@ data class SettingsValue(
     val values: JsonObject,
     /** For settings that never leave the brain: only whether something is saved. */
     val secretsSet: Map<String, Boolean>,
+    val language: LanguageValue,
+)
+
+/** The language of the app's texts, as the setting "appLanguage" comes out on this PC. */
+@Serializable
+data class LanguageValue(
+    /** The saved choice (Android's codes, or "SYSTEM_DEFAULT"). */
+    val choice: String,
+    /** The language tag to use, such as "ms-MY". */
+    val tag: String,
+    val rtl: Boolean,
+)
+
+@Serializable
+data class ThemeValue(
+    val dark: Boolean,
+    /** `#AARRGGBB` under the names of ColorScheme's and YumaColorScheme's properties. */
+    val colors: Map<String, String>,
+    /** The same names for the full-screen player, which is always dark. */
+    val player: Map<String, String>,
+)
+
+@Serializable
+data class NoticeValue(
+    /** Counts up; "notice_action" names it. */
+    val n: Int,
+    /** The name of the text in the app's texts. */
+    val code: String,
+    val args: List<String>,
+    /** "undo" or null. */
+    val action: String?,
 )
 
 @Serializable
 data class ReadyValue(
     val needsSetup: Boolean,
     val clock24: Boolean,
+    val settings: SettingsValue,
+    val theme: ThemeValue,
     val queue: SavedQueue,
 )
 

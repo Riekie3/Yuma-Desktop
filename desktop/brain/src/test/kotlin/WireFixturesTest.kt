@@ -5,6 +5,8 @@
 package app.yumadesktop.brain
 
 import app.yumadesktop.brain.topics.settingsValue
+import app.yumadesktop.brain.topics.themeValue
+import app.yumadesktop.ui.theme.ThemeSettings
 import app.yumadesktop.player.RepeatMode
 import app.yumadesktop.player.SavedQueue
 import app.yumadesktop.player.Track
@@ -15,6 +17,8 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.descriptors.elementNames
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
@@ -71,13 +75,24 @@ class WireFixturesTest {
             Command.TestFail,
             Command.TestGc(50),
             Command.TestNeed("please"),
+            Command.Set("blurRadius", JsonPrimitive(12.5f)),
+            Command.Seed("#FF336699"),
+            Command.SystemTheme,
+            Command.NoticeAction(4),
+            Command.TestNotice("A Made-up Song"),
         )
+
+    /** The settings of a new install on an English PC (the language depends on the PC). */
+    private val settings = settingsValue(emptyPreferences()).copy(language = LanguageValue("SYSTEM_DEFAULT", "en-US", false))
+    private val theme = themeValue(ThemeSettings(), cover = null, systemDark = true)
 
     private val watches =
         listOf(
             Watch.Echo(1),
             Watch.Clock(2, 20, 10),
             Watch.Settings(3),
+            Watch.Theme(4),
+            Watch.Notices(5),
         )
 
     private val asks = listOf(Ask.Echo(12, "hello"), Ask.TestFail(13))
@@ -90,7 +105,11 @@ class WireFixturesTest {
         example("to-brain/start-options", StartOptions.serializer(), StartOptions("C:\\data", "C:\\libmpv", "2.0.0", 0, false, true))
 
         val queue = SavedQueue(listOf(track), 0, false, RepeatMode.ALL, emptyList(), 41_000)
-        example("from-brain/ready", ReadyEvent.serializer(), ReadyEvent(ReadyValue(needsSetup = false, clock24 = true, queue = queue)))
+        example(
+            "from-brain/ready",
+            ReadyEvent.serializer(),
+            ReadyEvent(ReadyValue(needsSetup = false, clock24 = true, settings = settings, theme = theme, queue = queue)),
+        )
         example("from-brain/stopped", StoppedEvent.serializer(), StoppedEvent())
         example("from-brain/failed", FailedEvent.serializer(), FailedEvent(Failure("REAL_DATA_FOLDER")))
         fun <T> topic(
@@ -101,7 +120,9 @@ class WireFixturesTest {
         ) = example("from-brain/topic.$name", TopicEvent.serializer(), TopicEvent(sub, json(serializer, value)))
         topic("echo", 1, EchoValue.serializer(), EchoValue("Ünï 日本 🎵 العربية"))
         topic("clock", 2, ClockValue.serializer(), ClockValue(7))
-        topic("settings", 3, SettingsValue.serializer(), settingsValue(emptyPreferences()))
+        topic("settings", 3, SettingsValue.serializer(), settings)
+        topic("theme", 4, ThemeValue.serializer(), theme)
+        topic("notices", 5, NoticeValue.serializer(), NoticeValue(4, "disliked_track", emptyList(), "undo"))
         example("from-brain/answer.echo", AnswerEvent.serializer(), AnswerEvent(12, json(EchoValue.serializer(), EchoValue("hello"))))
         example("from-brain/answer.error", AnswerErrorEvent.serializer(), AnswerErrorEvent(13, "UNKNOWN"))
         example("from-brain/need", NeedEvent.serializer(), NeedEvent("echo", 3, json(EchoValue.serializer(), EchoValue("please"))))

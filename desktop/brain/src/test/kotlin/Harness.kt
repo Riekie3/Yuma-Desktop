@@ -21,6 +21,10 @@ internal class Harness(
     private val events = LinkedBlockingQueue<JsonObject>()
     val engines = CopyOnWriteArrayList<FakeEngine>()
     val streams = FakeStreams()
+
+    /** What "Windows" is set to; send "system_theme" after changing it. */
+    @Volatile
+    var systemDark = false
     val core =
         BrainCore(
             emit = { events.put(wireJson.parseToJsonElement(it.decodeToString()).jsonObject) },
@@ -30,6 +34,7 @@ internal class Harness(
                     online = false,
                     streams = streams,
                     engine = { FakeEngine().also { engines.add(it) } },
+                    systemDark = { systemDark },
                 ),
         )
 
