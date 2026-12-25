@@ -50,6 +50,7 @@ const TICK: u32 = 1;
 const NOTICE_END: u32 = 2;
 const TRIM: u32 = 3;
 const STEP: u32 = 4;
+const CARET: u32 = 5;
 /// Questions about covers are numbered from here on.
 const COVER_REQS: u32 = 1_000_000;
 
@@ -111,6 +112,8 @@ struct App {
     state: State,
     hosts: [Host<Act>; shell::AREAS],
     ui: Interaction,
+    /// Where the caret of a text box stood last.
+    caret: Option<Rect>,
     keys: Shortcuts,
     pictures: Pictures,
     seed: Seed,
@@ -681,6 +684,20 @@ impl App {
         cx.set_cursor(self.ui.cursor());
     }
 
+    /// The input method and the blinking follow the caret of the text box with the keyboard.
+    fn follow_caret(&mut self, cx: &mut WindowCx) {
+        let caret = self.ui.caret();
+        if std::mem::replace(&mut self.caret, caret) == caret {
+            return;
+        }
+        cx.set_caret(caret.map(|caret| Point { x: caret.x, y: caret.bottom() }));
+        match yd_win::settings::caret_blink() {
+            // Set again with every move: a caret that moves does not blink away.
+            Some(every) if caret.is_some() => cx.set_timer(CARET, every),
+            _ => cx.kill_timer(CARET),
+        }
+    }
+
     fn step(&mut self, cx: &mut WindowCx) {
         cx.kill_timer(STEP);
         while let Some(step) = self.steps.pop_front() {
@@ -832,6 +849,7 @@ impl WindowHandler for Handler {
         let app = &mut self.0;
         app.window = cx.size();
         app.software = cx.software();
+        app.ui.set_owner(cx.handle());
         match event {
             WindowEvent::Wake => app.take(cx),
             WindowEvent::Input(input) => app.input(cx, input),
@@ -847,6 +865,12 @@ impl WindowHandler for Handler {
                 cx.kill_timer(TRIM);
                 let keep = app.state.track().and_then(|track| track.thumbnail_url.clone());
                 app.pictures.trim(keep.as_deref());
+            }
+            WindowEvent::Timer(CARET) => {
+                app.ui.blink();
+                if let Some(caret) = app.caret {
+                    cx.invalidate_rect(caret);
+                }
             }
             WindowEvent::Timer(_) => {}
             WindowEvent::Visible(visible) => {
@@ -873,6 +897,7 @@ impl WindowHandler for Handler {
             WindowEvent::Closing => app.close(),
             WindowEvent::Resized(_) | WindowEvent::ScaleChanged(_) => cx.invalidate(),
         }
+        app.follow_caret(cx);
         app.redraw_changed(cx);
         app.send_pictures();
         app.drag_areas(cx);
@@ -997,6 +1022,7 @@ pub fn run(args: Args) -> Result<(), String> {
     };
     let (launch, launched) = channel();
     let mut ui = Interaction::new();
+    ui.set_toolkit(toolkit.clone());
     ui.right_to_left = texts.right_to_left();
     ui.wheel_lines = yd_win::settings::wheel_lines();
     ui.set_animations(yd_win::settings::animations());
@@ -1008,6 +1034,7 @@ pub fn run(args: Args) -> Result<(), String> {
         state,
         hosts: Default::default(),
         ui,
+        caret: None,
         keys: Shortcuts::default(),
         pictures: Pictures::new(wake.clone()).first_req(COVER_REQS),
         seed: Seed::default(),

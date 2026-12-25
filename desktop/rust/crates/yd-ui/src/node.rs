@@ -9,7 +9,7 @@
 use std::rc::Rc;
 
 use crate::icons::IconId;
-use crate::theme::{Color, TextStyle, motion};
+use crate::theme::{Color, Colors, TextStyle, motion};
 
 /// What keeps a node's state (scroll place, later hover and caret) from one build to the next.
 /// In lists it is the id of the entry, never the row number.
@@ -338,11 +338,94 @@ impl<A> PartialEq for GridSpec<A> {
     }
 }
 
-/// A text box (step R3.1).
-#[derive(Clone, Debug, PartialEq)]
+/// The colours of a text box.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct InputColors {
+    pub text: Color,
+    /// The label and the words shown while the box is empty.
+    pub hint: Color,
+    pub outline: Color,
+    pub focus: Color,
+    pub error: Color,
+}
+
+impl InputColors {
+    pub fn of(colors: &Colors) -> Self {
+        Self {
+            text: colors.on_surface,
+            hint: colors.on_surface_variant,
+            outline: colors.outline,
+            focus: colors.primary,
+            error: colors.error,
+        }
+    }
+}
+
+/// A text box, as Material's outlined one. The window keeps what is typed
+/// (`textbox.rs`); `value` is what the box starts with, and replaces what is in it only when
+/// `revision` went up. Children of the node stand at the end of the box (a button).
+#[derive(Clone, PartialEq)]
 pub struct InputSpec {
     pub value: Rc<str>,
+    pub revision: u64,
     pub placeholder: Rc<str>,
+    /// Stands in the box, and on its edge while there is something in it.
+    pub label: Option<Rc<str>>,
+    /// Under the box, and the edge turns red.
+    pub error: Option<Rc<str>>,
+    /// A password or a cookie: dots, no copying, no undo.
+    pub secret: bool,
+    /// Lines the box shows. With 1, Enter sends the text off.
+    pub lines: u32,
+    pub colors: InputColors,
+}
+
+/// The height of a line in a text box, and of the box around one.
+pub const INPUT_LINE: f32 = 24.0;
+pub const INPUT_AROUND: f32 = 16.0;
+/// Room over a box for the label that sits on its edge, and under it for the error.
+pub const INPUT_LABEL: f32 = 8.0;
+pub const INPUT_ERROR: f32 = 20.0;
+
+impl InputSpec {
+    pub fn new(value: impl Into<Rc<str>>, colors: &Colors) -> Self {
+        Self {
+            value: value.into(),
+            revision: 0,
+            placeholder: "".into(),
+            label: None,
+            error: None,
+            secret: false,
+            lines: 1,
+            colors: InputColors::of(colors),
+        }
+    }
+
+    /// The box itself, without what stands over and under it.
+    pub fn box_height(&self) -> f32 {
+        self.lines.max(1) as f32 * INPUT_LINE + 2.0 * INPUT_AROUND
+    }
+
+    pub fn top(&self) -> f32 {
+        if self.label.is_some() { INPUT_LABEL } else { 0.0 }
+    }
+
+    pub fn height(&self) -> f32 {
+        self.top() + self.box_height() + if self.error.is_some() { INPUT_ERROR } else { 0.0 }
+    }
+}
+
+impl std::fmt::Debug for InputSpec {
+    /// A secret is never written out, not even into a failed test's message.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let value: &str = if self.secret { "(secret)" } else { &self.value };
+        f.debug_struct("InputSpec")
+            .field("value", &value)
+            .field("revision", &self.revision)
+            .field("label", &self.label)
+            .field("lines", &self.lines)
+            .finish_non_exhaustive()
+    }
 }
 
 /// A slider (step R3.3): `value` from 0 to 1.

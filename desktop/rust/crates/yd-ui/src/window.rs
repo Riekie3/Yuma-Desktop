@@ -245,6 +245,33 @@ impl WindowCx<'_> {
     pub fn waker(&self) -> Waker {
         self.shared.waker()
     }
+
+    /// The window's handle, for the clipboard.
+    pub fn handle(&self) -> isize {
+        self.shared.window.get().0 as isize
+    }
+
+    /// Where the caret of the text box stands, in DIP from the top left: the input method shows
+    /// its unfinished letters there. None: no text box has the keyboard, and it is off.
+    pub fn set_caret(&self, at: Option<Point>) {
+        let scale = self.shared.scale.get();
+        let at = at.map(|at| ((at.x * scale).round() as i32, (at.y * scale).round() as i32));
+        let before = self.shared.caret.replace(Some(at));
+        if before == Some(at) {
+            return;
+        }
+        let window = self.handle();
+        // A window starts with its input method.
+        let had = before.is_none_or(|before| before.is_some());
+        if had && at.is_none() {
+            yd_win::ime::take_away(window);
+        } else if !had && at.is_some() {
+            yd_win::ime::give_back(window);
+        }
+        if let Some((x, y)) = at {
+            yd_win::ime::set_composition_pos(window, x, y);
+        }
+    }
 }
 
 /// What has to be drawn again.
@@ -386,6 +413,10 @@ struct Shared {
     drag: RefCell<Vec<Rect>>,
     holes: RefCell<Vec<Rect>>,
     cursor: Cell<Cursor>,
+    /// What [`WindowCx::set_caret`] was last told, in pixels. None: never told.
+    caret: Cell<Option<Option<(i32, i32)>>>,
+    /// The first half of a letter that comes in two (an emoji).
+    half: Cell<u16>,
     /// The mouse buttons held down, as bits, and whether Windows will say when the mouse leaves.
     held: Cell<u8>,
     tracking: Cell<bool>,
@@ -649,6 +680,31 @@ impl Shared {
             WM_XBUTTONDOWN if (wparam.0 >> 16) & 0xFFFF == 1 => {
                 self.emit(WindowEvent::Input(Input::Down { button: Button::Back, at: at(), double: false }));
             }
+            WM_CHAR => {
+                let unit = (wparam.0 & 0xFFFF) as u16;
+                let letter = match unit {
+                    0xD800..=0xDBFF => {
+                        self.half.set(unit);
+                        None
+                    }
+                    0xDC00..=0xDFFF => {
+                        let first = self.half.replace(0);
+                        char::decode_utf16([first, unit]).next().and_then(|pair| pair.ok())
+                    }
+                    _ => {
+                        self.half.set(0);
+                        char::from_u32(u32::from(unit))
+                    }
+                };
+                // Control characters are keys, which come as keys too.
+                if let Some(letter) = letter.filter(|letter| !letter.is_control()) {
+                    self.emit(WindowEvent::Input(Input::Char(letter)));
+                }
+            }
+            WM_SETFOCUS => {
+                self.emit(WindowEvent::Input(Input::Active(true)));
+                return None;
+            }
             WM_CAPTURECHANGED | WM_KILLFOCUS => {
                 let held = self.held.replace(0) != 0;
                 if message == WM_KILLFOCUS {
@@ -656,7 +712,9 @@ impl Shared {
                         // SAFETY: fine when the mouse is not ours.
                         let _ = unsafe { ReleaseCapture() };
                     }
+                    self.half.set(0);
                     self.emit(WindowEvent::Input(Input::Cancel));
+                    self.emit(WindowEvent::Input(Input::Active(false)));
                     return None;
                 }
                 if held {
@@ -1022,6 +1080,8 @@ impl Window {
             drag: RefCell::default(),
             holes: RefCell::default(),
             cursor: Cell::default(),
+            caret: Cell::new(None),
+            half: Cell::new(0),
             held: Cell::new(0),
             tracking: Cell::new(false),
             woken: Arc::default(),

@@ -4,6 +4,11 @@ Branch `rust-rebuild`. Plan: [PLAN-RUST-REBUILD.md](../PLAN-RUST-REBUILD.md). St
 
 ## Handover
 
+### Session 9, in progress (part-way note)
+
+- R3.1: text boxes written (`yd-ui` `edit.rs`, `textbox.rs`, IME and clipboard in `yd-win`), its tests pass, clippy is clean. **Left:** gallery pictures, `check.ps1`, the table row. Then R3.2.
+
+
 **Next: the owner decides whether phase 3 goes ahead** ("Opus review" in [GATE-A.md](GATE-A.md): advice is go, with conditions). Do not start phase 3 before. After a yes: session 9 (R3.1, R3.2). Sessions 1 to 8 and the review are done, on `rust-rebuild` and pushed. The branch names in the older notes below are history.
 
 ### Handover from the Opus review (Gate A)

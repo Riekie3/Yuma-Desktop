@@ -20,6 +20,7 @@ use windows::Win32::System::StationsAndDesktops::{
 };
 use windows::Win32::System::Threading::{GR_GDIOBJECTS, GR_USEROBJECTS, GetCurrentProcess, GetGuiResources};
 use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
+use windows::Win32::UI::Input::Ime::{ImmGetContext, ImmReleaseContext};
 use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetKeyboardState, VK_CONTROL};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
@@ -53,6 +54,7 @@ enum Do {
     Close,
     Timer,
     Move,
+    Caret(Option<Point>),
 }
 
 #[derive(Default)]
@@ -88,6 +90,7 @@ impl WindowHandler for Page {
                         Do::Close => cx.close(),
                         Do::Timer => cx.set_timer(7, Duration::from_millis(20)),
                         Do::Move => cx.invalidate(),
+                        Do::Caret(at) => cx.set_caret(at),
                     }
                 }
             }
@@ -475,6 +478,52 @@ fn wakes_timers_and_closing_reach_the_handler() {
         assert_eq!(log.borrow().events.last(), Some(&WindowEvent::Closing));
         // A wake after the end does no harm.
         window.waker().wake();
+    });
+}
+
+#[test]
+fn typed_letters_arrive_whole_and_the_input_method_is_on_only_with_a_caret() {
+    on_hidden_desktop(|| {
+        let (window, log) = open(false, false);
+        log.borrow_mut().events.clear();
+        // A letter, an emoji in its two halves, Backspace and Ctrl+A (which are keys, not letters).
+        for unit in [0x61, 0xD83D, 0xDE00, 0x8, 0x1, 0x4E2D] {
+            // SAFETY: our own window, on this thread: the procedure runs at once.
+            unsafe { SendMessageW(hwnd(&window), WM_CHAR, Some(WPARAM(unit)), Some(LPARAM(0))) };
+        }
+        let letters: Vec<char> = log
+            .borrow()
+            .events
+            .iter()
+            .filter_map(|event| match event {
+                WindowEvent::Input(Input::Char(letter)) => Some(*letter),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(letters, ['a', '😀', '中']);
+
+        // The window's input method, by the number Windows gives it; 0 when it has none.
+        let input_method = || {
+            // SAFETY: asks about our own window and gives the context back.
+            unsafe {
+                let context = ImmGetContext(hwnd(&window));
+                if !context.is_invalid() {
+                    let _ = ImmReleaseContext(hwnd(&window), context);
+                }
+                context.0 as isize
+            }
+        };
+        let own = input_method();
+        assert_ne!(own, 0);
+        // Twice: off and on again has to work every time a box gets the keyboard.
+        for _ in 0..2 {
+            ask(&window, &log, Do::Caret(None));
+            assert_eq!(input_method(), 0, "letters would start a composition with no text box");
+            ask(&window, &log, Do::Caret(Some(Point { x: 40.0, y: 60.0 })));
+            assert_eq!(input_method(), own);
+        }
+        ask(&window, &log, Do::Caret(None));
+        assert_eq!(input_method(), 0);
     });
 }
 
@@ -871,6 +920,9 @@ fn mouse_and_keys_arrive_and_a_quiet_window_draws_nothing() {
             unsafe { SendMessageW(hwnd(&window), message, Some(WPARAM(wparam)), Some(lparam)) }
         };
         let taken = || std::mem::take(&mut heard.borrow_mut().input);
+        // Opening the window gave it the keyboard.
+        window.run_for(Duration::from_millis(100));
+        taken();
 
         send(WM_MOUSEMOVE, 0, pixels(20.0, 60.0));
         send(WM_LBUTTONDOWN, 1, pixels(20.0, 60.0));

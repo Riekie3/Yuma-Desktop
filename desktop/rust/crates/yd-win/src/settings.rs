@@ -6,7 +6,7 @@
 use std::ffi::c_void;
 
 use windows::Win32::UI::WindowsAndMessaging::{
-    SPI_GETCLIENTAREAANIMATION, SPI_GETWHEELSCROLLLINES, SYSTEM_PARAMETERS_INFO_ACTION,
+    GetCaretBlinkTime, SPI_GETCLIENTAREAANIMATION, SPI_GETWHEELSCROLLLINES, SYSTEM_PARAMETERS_INFO_ACTION,
     SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW,
 };
 
@@ -28,4 +28,11 @@ pub fn animations() -> bool {
 /// Lines a notch of the mouse wheel scrolls; `u32::MAX`: a page at a time.
 pub fn wheel_lines() -> u32 {
     number(SPI_GETWHEELSCROLLLINES).unwrap_or(3)
+}
+
+/// How long the caret of a text box shows, and then hides. None: it does not blink.
+pub fn caret_blink() -> Option<std::time::Duration> {
+    // SAFETY: a plain question.
+    let ms = unsafe { GetCaretBlinkTime() };
+    (ms != 0 && ms != u32::MAX).then(|| std::time::Duration::from_millis(u64::from(ms)))
 }

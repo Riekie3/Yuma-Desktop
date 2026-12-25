@@ -17,6 +17,7 @@
 //! Nothing here uses a timer, and nothing moves unless something was done.
 
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use crate::anim::{Animator, Motion};
@@ -24,8 +25,10 @@ use crate::area::Host;
 use crate::geometry::{Point, Rect};
 use crate::input::{Button, Input, Mods, key};
 use crate::layout::{Id, Placed, Scrolled, child_id, child_ids};
-use crate::node::{Actions, Kind, Node};
+use crate::node::{Actions, Key, Kind, Node};
+use crate::textbox::{BoxLook, Boxes, Clipboard, EditCommand};
 use crate::theme::motion;
+use crate::toolkit::Toolkit;
 use crate::window::Cursor;
 
 /// How far the mouse goes, pressed, before it drags.
@@ -54,6 +57,25 @@ pub enum Drag {
     Cancel { from: Target },
 }
 
+/// The words of a text box changed, or were sent off with Enter.
+#[derive(Clone, PartialEq)]
+pub struct Typed {
+    pub target: Target,
+    pub key: Option<Key>,
+    pub text: Rc<str>,
+    pub submitted: bool,
+}
+
+impl std::fmt::Debug for Typed {
+    /// What was typed can be a cookie: it is never written out.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Typed")
+            .field("key", &self.key)
+            .field("submitted", &self.submitted)
+            .finish_non_exhaustive()
+    }
+}
+
 /// What one input did.
 #[derive(Debug, PartialEq)]
 pub struct Response<A> {
@@ -64,11 +86,12 @@ pub struct Response<A> {
     /// A node took it.
     pub used: bool,
     pub drag: Option<Drag>,
+    pub typed: Option<Typed>,
 }
 
 impl<A> Default for Response<A> {
     fn default() -> Self {
-        Self { actions: Vec::new(), redraw: false, used: false, drag: None }
+        Self { actions: Vec::new(), redraw: false, used: false, drag: None, typed: None }
     }
 }
 
@@ -81,6 +104,8 @@ pub struct Marks {
     pub ring: Option<Id>,
     /// Nodes that are smaller than usual.
     pub scales: HashMap<Id, f32>,
+    /// What the text boxes show.
+    pub boxes: HashMap<Id, BoxLook>,
 }
 
 /// One node on the way from the one under the mouse up to the area.
@@ -202,6 +227,8 @@ struct Press {
     group: Option<&'static str>,
     dragging: bool,
     shrinks_to: f32,
+    /// In a text box: moving the mouse selects.
+    text: bool,
 }
 
 pub struct Interaction {
@@ -218,6 +245,8 @@ pub struct Interaction {
     /// Lines a notch of the wheel moves, as Windows is set; `u32::MAX`: a page.
     pub wheel_lines: u32,
     pub right_to_left: bool,
+    boxes: Boxes<Target>,
+    shift: bool,
 }
 
 impl Default for Interaction {
@@ -234,6 +263,8 @@ impl Default for Interaction {
             animations: true,
             wheel_lines: USUAL_LINES,
             right_to_left: false,
+            boxes: Boxes::default(),
+            shift: false,
         }
     }
 }
@@ -267,6 +298,169 @@ impl Interaction {
 
     pub fn is_moving(&self) -> bool {
         self.scales.is_active() || self.scrolls.is_active()
+    }
+
+    /// Text boxes need it to know where their letters stand.
+    pub fn set_toolkit(&mut self, toolkit: Rc<Toolkit>) {
+        self.boxes.toolkit = Some(toolkit);
+    }
+
+    /// Instead of Windows' clipboard, for tests.
+    pub fn set_clipboard(&mut self, clipboard: Box<dyn Clipboard>) {
+        self.boxes.clipboard = clipboard;
+    }
+
+    /// The window the clipboard is opened for.
+    pub fn set_owner(&mut self, window: isize) {
+        self.boxes.owner = window;
+    }
+
+    /// What is in the box with this key.
+    pub fn text_of<A: Clone + PartialEq>(&mut self, areas: Areas<A>, key: impl Into<Key>) -> Option<&str> {
+        let target = self.box_of(areas, &key.into())?;
+        self.boxes.text(target)
+    }
+
+    /// Puts another text into the box with this key, as a button of the program does.
+    pub fn set_text<A: Clone + PartialEq>(
+        &mut self,
+        areas: Areas<A>,
+        key: impl Into<Key>,
+        text: &str,
+    ) -> Response<A> {
+        let mut answer = Response::default();
+        if let Some(target) = self.box_of(areas, &key.into())
+            && self.boxes.set_text(target, text)
+        {
+            self.typed(areas, target, false, &mut answer);
+            self.show_boxes();
+        }
+        answer
+    }
+
+    /// Gives the keyboard to the box with this key. False: there is none.
+    pub fn focus_box<A: Clone + PartialEq>(&mut self, areas: Areas<A>, key: impl Into<Key>) -> bool {
+        let Some(target) = self.box_of(areas, &key.into()) else { return false };
+        self.focus = Some(target);
+        self.boxes.caret_on = true;
+        self.show_ring();
+        self.show_boxes();
+        true
+    }
+
+    /// Runs an entry of a box's menu on the box with the keyboard.
+    pub fn command<A: Clone + PartialEq>(&mut self, areas: Areas<A>, command: EditCommand) -> Response<A> {
+        let mut answer = Response::default();
+        if let Some(target) = self.focused_box(areas) {
+            if self.boxes.command(target, command) {
+                self.typed(areas, target, false, &mut answer);
+            }
+            (answer.redraw, answer.used) = (true, true);
+            self.show_boxes();
+        }
+        answer
+    }
+
+    /// Whether that entry would do something.
+    pub fn can<A: Clone + PartialEq>(&mut self, areas: Areas<A>, command: EditCommand) -> bool {
+        self.focused_box(areas).is_some_and(|target| self.boxes.can(target, command))
+    }
+
+    /// Where the caret stands, while a text box has the keyboard and the window too.
+    pub fn caret(&self) -> Option<Rect> {
+        self.focus.filter(|_| self.boxes.active).and_then(|focus| self.boxes.caret_rect(focus))
+    }
+
+    /// The caret blinks: shows what it hid, or hides it.
+    pub fn blink(&mut self) {
+        self.boxes.caret_on = !self.boxes.caret_on;
+        self.show_boxes();
+    }
+
+    /// The box with this key, taken in if it is new.
+    fn box_of<A: Clone + PartialEq>(&mut self, areas: Areas<A>, key: &Key) -> Option<Target> {
+        let target = areas
+            .iter()
+            .enumerate()
+            .find_map(|(area, host)| Some(Target { area, id: host.find(key.clone())? }))?;
+        self.see(areas, target).then_some(target)
+    }
+
+    fn focused_box<A: Clone + PartialEq>(&mut self, areas: Areas<A>) -> Option<Target> {
+        let focus = self.focus?;
+        self.see(areas, focus).then_some(focus)
+    }
+
+    /// Takes the node in as a text box. False: it is none.
+    fn see<A: Clone + PartialEq>(&mut self, areas: Areas<A>, target: Target) -> bool {
+        self.boxes.right_to_left = self.right_to_left;
+        let Some(host) = areas.get(target.area) else { return false };
+        let (Some(tree), Some(placed)) = (host.tree(), host.placed()) else { return false };
+        let Some((node, placed)) = node_at(tree, placed, target.id) else { return false };
+        let Kind::Input(spec) = &node.kind else { return false };
+        self.boxes.see(target, spec, placed.rect, trailing(placed));
+        true
+    }
+
+    /// All boxes that are built now; the others are forgotten.
+    fn see_all<A: Clone + PartialEq>(&mut self, areas: Areas<A>) {
+        fn walk<A>(
+            node: &Node<A>,
+            placed: &Placed,
+            area: usize,
+            into: &mut Boxes<Target>,
+            there: &mut HashSet<Target>,
+        ) {
+            if let Kind::Input(spec) = &node.kind {
+                let target = Target { area, id: placed.id };
+                into.see(target, spec, placed.rect, trailing(placed));
+                there.insert(target);
+            }
+            for (child, placed) in node.children.iter().zip(&placed.children) {
+                walk(child, placed, area, into, there);
+            }
+        }
+        self.boxes.right_to_left = self.right_to_left;
+        let mut there = HashSet::new();
+        for (area, host) in areas.iter().enumerate() {
+            if let (Some(tree), Some(placed)) = (host.tree(), host.placed()) {
+                walk(tree, placed, area, &mut self.boxes, &mut there);
+            }
+        }
+        self.boxes.keep(&there);
+    }
+
+    /// Writes what the boxes look like into the marks. True when that changed.
+    fn show_boxes(&mut self) -> bool {
+        let mut looks: Vec<HashMap<Id, BoxLook>> = vec![HashMap::new(); self.marks.len()];
+        for (target, look) in self.boxes.looks(self.focus) {
+            if let Some(area) = looks.get_mut(target.area) {
+                area.insert(target.id, look);
+            }
+        }
+        let mut changed = false;
+        for (marks, looks) in self.marks.iter_mut().zip(looks) {
+            changed |= marks.boxes != looks;
+            marks.boxes = looks;
+        }
+        changed
+    }
+
+    /// Says what is in a box now.
+    fn typed<A: Clone + PartialEq>(
+        &mut self,
+        areas: Areas<A>,
+        target: Target,
+        submitted: bool,
+        answer: &mut Response<A>,
+    ) {
+        let key = areas
+            .get(target.area)
+            .and_then(|host| node_at(host.tree()?, host.placed()?, target.id))
+            .and_then(|(node, _)| node.key.clone());
+        let Some(text) = self.boxes.text(target) else { return };
+        answer.typed = Some(Typed { target, key, text: text.into(), submitted });
+        (answer.redraw, answer.used) = (true, true);
     }
 
     /// True while the keyboard is in a text box: Space and the arrows type.
@@ -309,10 +503,28 @@ impl Interaction {
                 self.pointer = Some(at);
                 self.wheel(areas, at, x, y, now, &mut answer);
             }
-            Input::Key { key, down: true, mods, .. } => self.key(areas, key, mods, now, &mut answer),
+            Input::Key { key: key::SHIFT, down, .. } => self.shift = down,
+            Input::Key { key, down: true, mods, .. } => {
+                self.shift = mods.shift;
+                self.key(areas, key, mods, now, &mut answer);
+            }
             Input::Key { .. } => {}
+            Input::Char(letter) => {
+                if let Some(target) = self.focused_box(areas) {
+                    if self.boxes.letter(target, letter) {
+                        self.typed(areas, target, false, &mut answer);
+                    }
+                    (answer.redraw, answer.used) = (true, true);
+                }
+            }
+            Input::Active(active) => {
+                answer.redraw |= self.boxes.active != active && self.focus.is_some();
+                (self.boxes.active, self.boxes.caret_on) = (active, true);
+                self.shift = false;
+            }
             Input::Cancel => self.cancel(now, &mut answer),
         }
+        self.show_boxes();
         answer
     }
 
@@ -346,6 +558,11 @@ impl Interaction {
         }
         let Some((target, rung)) = found else { return };
         answer.used = true;
+        let text = button == Button::Left && rung.input && self.see(areas, target);
+        if text {
+            self.boxes.press(target, at, double, self.shift);
+            answer.redraw = true;
+        }
         let shrinks_to = if button == Button::Left { rung.press } else { 1.0 };
         self.press = Some(Press {
             button,
@@ -356,6 +573,7 @@ impl Interaction {
             group: rung.on.drag.filter(|_| button == Button::Left).map(|drag| drag.group),
             dragging: false,
             shrinks_to,
+            text,
         });
         answer.redraw |= self.shrink(target, shrinks_to, PRESS, now);
     }
@@ -394,6 +612,11 @@ impl Interaction {
     ) {
         let Some(press) = self.press.as_mut() else { return };
         let from = press.target;
+        if press.text {
+            self.boxes.drag(from, at);
+            (answer.redraw, answer.used) = (true, true);
+            return;
+        }
         if let Some(group) = press.group {
             let far = (at.x - press.at.x).hypot(at.y - press.at.y) > DRAG_STARTS;
             if press.dragging {
@@ -467,6 +690,14 @@ impl Interaction {
         answer: &mut Response<A>,
     ) {
         let Some((area, way)) = hit(areas, at) else { return };
+        // A box of several lines moves its own words first.
+        if let Some(rung) = way.first().filter(|rung| rung.input) {
+            let lines = if self.wheel_lines == u32::MAX { 3.0 } else { self.wheel_lines as f32 };
+            if self.boxes.wheel(Target { area, id: rung.id }, y * lines) {
+                (answer.redraw, answer.used) = (true, true);
+                return;
+            }
+        }
         // To the right is towards the start where text runs to the left.
         let x = if self.right_to_left { -x } else { x };
         for (amount, horizontal) in [(x, true), (y, false)] {
@@ -511,6 +742,16 @@ impl Interaction {
         now: Instant,
         answer: &mut Response<A>,
     ) {
+        if let Some(target) = self.focused_box(areas) {
+            let did = self.boxes.key(target, pressed, mods);
+            if did.used {
+                if did.changed || did.submitted {
+                    self.typed(areas, target, did.submitted, answer);
+                }
+                (answer.redraw, answer.used) = (true, true);
+                return;
+            }
+        }
         match pressed {
             key::TAB if !mods.ctrl && !mods.alt => {
                 self.tab(areas, mods.shift);
@@ -560,6 +801,7 @@ impl Interaction {
             (None, true) => all.len() - 1,
         };
         self.focus = Some(all[next]);
+        self.boxes.caret_on = true;
         self.ring = true;
         self.show_ring();
         self.scroll_into_view(areas, all[next]);
@@ -657,6 +899,8 @@ impl Interaction {
                 marks.scales.remove(&target.id);
             }
         }
+        self.see_all(areas);
+        changed |= self.show_boxes();
         self.hover(areas) || changed
     }
 
@@ -679,6 +923,19 @@ impl Interaction {
         }
         self.is_moving()
     }
+}
+
+/// The node with this id and where it is.
+fn node_at<'a, A>(node: &'a Node<A>, placed: &'a Placed, id: Id) -> Option<(&'a Node<A>, &'a Placed)> {
+    if placed.id == id {
+        return Some((node, placed));
+    }
+    node.children.iter().zip(&placed.children).find_map(|(node, placed)| node_at(node, placed, id))
+}
+
+/// The width of what stands at the end of a text box.
+fn trailing(placed: &Placed) -> f32 {
+    placed.children.iter().map(|child| child.rect.width).sum()
 }
 
 /// The topmost node at `at` that takes a drop of this group.

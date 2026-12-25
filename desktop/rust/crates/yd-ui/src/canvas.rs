@@ -127,6 +127,23 @@ impl<'a> Canvas<'a> {
             && rect.bottom() <= part.bottom() + 0.001
     }
 
+    pub(crate) fn toolkit(&self) -> &'a Toolkit {
+        self.toolkit
+    }
+
+    /// A text that is laid out already, with its top left at `at`.
+    pub(crate) fn layout(&mut self, layout: &IDWriteTextLayout, at: Point, color: Color) {
+        // SAFETY: drawing between BeginDraw and EndDraw with a layout of the toolkit's factory.
+        unsafe {
+            self.context.DrawTextLayout(
+                Vector2 { x: at.x, y: at.y },
+                layout,
+                self.brush(color),
+                D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
+            );
+        }
+    }
+
     pub(crate) fn context(&self) -> &ID2D1DeviceContext {
         self.context
     }

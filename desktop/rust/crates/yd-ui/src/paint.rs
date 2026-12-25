@@ -18,6 +18,7 @@ use crate::interact::Marks;
 use crate::layout::Placed;
 use crate::node::{Border, CoverSpec, CustomId, Edges, Fill, Kind, Node, Paint};
 use crate::pictures::{Pictures, Want};
+use crate::textbox;
 use crate::theme::{Color, Colors, dimens};
 
 const RING_THICKNESS: f32 = 2.0;
@@ -139,6 +140,11 @@ pub fn paint_live<A>(
         canvas.push_clip(rect);
     }
 
+    if let Kind::Input(spec) = &node.kind {
+        let trailing = placed.children.iter().map(|child| child.rect.width).sum();
+        let look = live.marks.and_then(|marks| marks.boxes.get(&placed.id));
+        textbox::paint(canvas, spec, rect, trailing, look);
+    }
     content(canvas, node, inside(rect, node.style.padding, canvas.right_to_left), live, custom);
     for (child, placed) in node.children.iter().zip(&placed.children) {
         drawn += paint_live(canvas, child, placed, live, custom);
@@ -170,7 +176,7 @@ fn content<A>(canvas: &mut Canvas, node: &Node<A>, rect: Rect, live: &mut Live, 
         Kind::Icon(icon, color) => canvas.icon(*icon, rect, *color),
         Kind::Cover(spec) => cover(canvas, rect, &node.paint, spec, live),
         Kind::Custom(id) => custom(canvas, *id, rect),
-        // Lists, text boxes and sliders come with their steps (R3.1 to R3.3).
+        // Text boxes are drawn above; lists and sliders come with their steps (R3.2, R3.3).
         _ => {}
     }
 }

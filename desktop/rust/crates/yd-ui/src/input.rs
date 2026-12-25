@@ -40,6 +40,20 @@ pub mod key {
     pub const TAB: u16 = 0x09;
     pub const ENTER: u16 = 0x0D;
     pub const ESCAPE: u16 = 0x1B;
+    pub const BACKSPACE: u16 = 0x08;
+    pub const SHIFT: u16 = 0x10;
+    pub const PAGE_UP: u16 = 0x21;
+    pub const PAGE_DOWN: u16 = 0x22;
+    pub const END: u16 = 0x23;
+    pub const HOME: u16 = 0x24;
+    pub const INSERT: u16 = 0x2D;
+    pub const DELETE: u16 = 0x2E;
+    pub const A: u16 = 0x41;
+    pub const C: u16 = 0x43;
+    pub const V: u16 = 0x56;
+    pub const X: u16 = 0x58;
+    pub const Y: u16 = 0x59;
+    pub const Z: u16 = 0x5A;
     pub const SPACE: u16 = 0x20;
     pub const LEFT: u16 = 0x25;
     pub const UP: u16 = 0x26;
@@ -82,6 +96,10 @@ pub enum Input {
         repeat: bool,
         mods: Mods,
     },
+    /// A letter typed, as the keyboard's layout or the input method makes it.
+    Char(char),
+    /// The window got the keyboard, or lost it: the caret of a text box shows only with it.
+    Active(bool),
     /// The window lost the mouse or the keyboard: nothing is held any more.
     Cancel,
 }

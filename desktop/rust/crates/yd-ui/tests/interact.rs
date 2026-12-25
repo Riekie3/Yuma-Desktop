@@ -70,7 +70,7 @@ impl Area for Page {
             })
             .collect();
         parts.push(Node::scroll(rows).key("list").size(100.0, 40.0));
-        let text = InputSpec { value: "".into(), placeholder: "".into() };
+        let text = InputSpec::new("", &Colors::DARK);
         parts.push(Node::new(Kind::Input(text)).key("box").size(100.0, 20.0));
         for name in ["one", "two"] {
             parts.push(Node::stack(vec![]).key(name).size(100.0, 20.0).draggable("songs"));

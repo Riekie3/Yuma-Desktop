@@ -81,6 +81,74 @@ impl Kept {
     }
 }
 
+/// The byte places a caret may stand at: the edges of the clusters DirectWrite makes of `text`,
+/// so never inside an emoji of several parts or between a letter and its accent. Starts with 0 and
+/// ends with `text.len()`.
+pub fn cluster_boundaries(text: &str) -> Vec<usize> {
+    thread_local! {
+        static PLAIN: Option<(IDWriteFactory, IDWriteTextFormat)> = plain();
+    }
+    let lengths = PLAIN.with(|plain| {
+        let (write, format) = plain.as_ref()?;
+        cluster_lengths(write, format, text).ok()
+    });
+    let mut edges = vec![0];
+    let (mut units, mut bytes) = (0, 0);
+    let mut letters = text.chars();
+    for length in lengths.unwrap_or_default() {
+        units += usize::from(length);
+        while units > 0 {
+            let Some(letter) = letters.next() else { break };
+            units = units.saturating_sub(letter.len_utf16());
+            bytes += letter.len_utf8();
+        }
+        // A line break of two characters is one step.
+        let inside_break = text[..bytes].ends_with('\r') && text[bytes..].starts_with('\n');
+        if bytes > edges.last().copied().unwrap_or(0) && !inside_break {
+            edges.push(bytes);
+        }
+    }
+    if edges.last() != Some(&text.len()) {
+        // DirectWrite failed: by characters.
+        return text.char_indices().map(|(place, _)| place).chain([text.len()]).collect();
+    }
+    edges
+}
+
+fn plain() -> Option<(IDWriteFactory, IDWriteTextFormat)> {
+    // SAFETY: plain factory calls with static strings.
+    unsafe {
+        let write: IDWriteFactory = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED).ok()?;
+        let format = write
+            .CreateTextFormat(
+                windows::core::w!("Segoe UI"),
+                None,
+                DWRITE_FONT_WEIGHT_NORMAL,
+                DWRITE_FONT_STYLE_NORMAL,
+                DWRITE_FONT_STRETCH_NORMAL,
+                13.0,
+                windows::core::w!("en"),
+            )
+            .ok()?;
+        Some((write, format))
+    }
+}
+
+/// The length of each cluster, in UTF-16 units.
+fn cluster_lengths(write: &IDWriteFactory, format: &IDWriteTextFormat, text: &str) -> Result<Vec<u16>> {
+    let utf16: Vec<u16> = text.encode_utf16().collect();
+    // SAFETY: the text and the format live through the calls; the buffer has the size asked for.
+    unsafe {
+        let layout = write.CreateTextLayout(&utf16, format, ENDLESS, ENDLESS)?;
+        let mut count = 0;
+        // The first call only counts and "fails" for want of room.
+        let _ = layout.GetClusterMetrics(None, &mut count);
+        let mut each = vec![DWRITE_CLUSTER_METRICS::default(); count as usize];
+        layout.GetClusterMetrics(Some(&mut each), &mut count)?;
+        Ok(each.iter().map(|cluster| cluster.length).collect())
+    }
+}
+
 /// True when the first letter with a direction of its own runs from right to left.
 pub fn starts_right_to_left(text: &str) -> Option<bool> {
     text.chars().find_map(|letter| match letter {

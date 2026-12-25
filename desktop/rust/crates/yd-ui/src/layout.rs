@@ -17,7 +17,8 @@ use std::collections::{HashMap, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 use crate::geometry::{Rect, Size};
-use crate::node::{Align, Arrange, Kind, Length, Node, TextSpec};
+use crate::node::{Align, Arrange, InputSpec, Kind, Length, Node, TextSpec};
+use crate::textbox::TRAILING_GAP;
 
 /// Which node this is, from one build to the next: from its key, or else from where it stands.
 pub type Id = u64;
@@ -340,9 +341,8 @@ impl Layouter<'_> {
             }
             Kind::Icon(icon, _) => (Vec::new(), icon.data().height),
             Kind::Cover(_) => (Vec::new(), inner),
-            Kind::List(_) | Kind::Grid(_) | Kind::Input(_) | Kind::Slider(_) | Kind::Custom(_) => {
-                (Vec::new(), 0.0)
-            }
+            Kind::Input(spec) => (self.trailing(node, info, &ids, inner, spec), spec.height()),
+            Kind::List(_) | Kind::Grid(_) | Kind::Slider(_) | Kind::Custom(_) => (Vec::new(), 0.0),
         };
 
         // Content that does not fit sticks out; only the node's own limits hold it.
@@ -354,6 +354,30 @@ impl Layouter<'_> {
         }
         let rect = Rect::new(0.0, 0.0, width, height);
         Placed { id, rect, bounds: rect, scroll, children }
+    }
+
+    /// What stands at the end of a text box, in the middle of its height.
+    fn trailing<A>(
+        &mut self,
+        node: &Node<A>,
+        info: &Info,
+        ids: &[Id],
+        inner: f32,
+        spec: &InputSpec,
+    ) -> Vec<Placed> {
+        let mut placed: Vec<Placed> = Vec::with_capacity(node.children.len());
+        for (index, child) in node.children.iter().enumerate() {
+            let info = &info.children[index];
+            let width = self.across(child, info, inner);
+            placed.push(self.lay(child, info, ids[index], width, None, spec.box_height()));
+        }
+        let mut x = inner - placed.iter().map(|p| p.rect.width).sum::<f32>() - TRAILING_GAP;
+        for child in &mut placed {
+            child.rect.x = x;
+            child.rect.y = spec.top() + (spec.box_height() - child.rect.height) / 2.0;
+            x += child.rect.width;
+        }
+        placed
     }
 
     /// The widths of the children of a row.
