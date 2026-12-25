@@ -11,9 +11,10 @@ Needs JDK 21 (`JAVA_HOME`), Rust, the Windows SDK and 7-Zip.
 | Build the program (`target/debug/YumaRust.exe`) | in `desktop/rust/`: `cargo build --workspace` |
 | All checks | `desktop\rust\tools\check.ps1` (`-Rust` for the Rust part only) |
 | Old picture beside new one (`shots/<name>.png`) | `desktop\rust\tools\compare.ps1 -Only home-fake` |
+| Draw the gallery of everything that can be painted | in `desktop/rust/`, after building: `target\debug\YumaRust.exe --size 1200x1900 --theme light --scale 1.5 --language ar --shot gallery=$PWD\shots\gallery.png` |
 
 The old pictures are not in git. To draw them again (no window is shown), in `desktop/`:
 `.\gradlew.bat :app:test --tests "app.yumadesktop.ui.*" --rerun`, then copy the pictures named in
 `tools/shots.csv` from `app/build/screenshots/` to `rust/shots/old/`.
 
-The program does nothing yet: its window comes in step R2.2.
+The program opens no window yet (step R2.7); it only draws pictures with `--shot`.

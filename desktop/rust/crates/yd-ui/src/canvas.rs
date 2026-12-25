@@ -2,16 +2,19 @@
 // GPL-3.0 License | Contributors: see git history
 
 //! What a window or a picture is drawn on. All places and sizes are in DIP. The window and the
-//! test pictures use the same canvas. Step R2.4 adds the rest of the painting.
+//! test pictures use the same canvas. Glass that blurs comes in step R2.5.
+
+use std::mem::ManuallyDrop;
 
 use windows::Foundation::Numerics::{Matrix3x2, Vector2};
 use windows::Win32::Graphics::Direct2D::Common::*;
 use windows::Win32::Graphics::Direct2D::*;
 use windows::Win32::Graphics::DirectWrite::*;
+use windows::core::Interface;
 
-use crate::geometry::{Rect, Size};
-use crate::icons::IconId;
-use crate::node::TextSpec;
+use crate::geometry::{Point, Rect, Size};
+use crate::icons::{Cap, IconId, Join};
+use crate::node::{Fill, Shadow, TextSpec};
 use crate::text::utf16_range;
 use crate::theme::{Color, TextStyle};
 use crate::toolkit::Toolkit;
@@ -25,6 +28,29 @@ pub struct Canvas<'a> {
     /// Icons that point somewhere are mirrored in right-to-left languages.
     pub right_to_left: bool,
     again: bool,
+    /// What can still be seen, after each clip and layer.
+    clips: Vec<Rect>,
+    /// Made for a layer and kept until it is popped.
+    layers: Vec<Layer>,
+}
+
+/// What [`Canvas::push_layer`] makes of everything drawn until [`Canvas::pop_layer`].
+#[derive(Clone, Copy, Debug)]
+pub struct LayerSpec<'m> {
+    /// Nothing outside is kept.
+    pub rect: Rect,
+    /// How round its corners are.
+    pub radius: f32,
+    pub opacity: f32,
+    /// How solid it is from place to place: across when the flag is true, else downwards. Places
+    /// and solidity are from 0 to 1.
+    pub mask: Option<(bool, &'m [(f32, f32)])>,
+}
+
+/// The geometry and brush of a layer, which live until it is popped.
+struct Layer {
+    _shape: Option<ID2D1Geometry>,
+    _mask: Option<ID2D1Brush>,
 }
 
 fn d2d_color(color: Color) -> D2D1_COLOR_F {
@@ -52,6 +78,8 @@ impl<'a> Canvas<'a> {
             scale,
             right_to_left: false,
             again: false,
+            clips: vec![Rect::new(0.0, 0.0, width, height)],
+            layers: Vec::new(),
         }
     }
 
@@ -79,13 +107,28 @@ impl<'a> Canvas<'a> {
         self.again
     }
 
+    /// What can still be seen here: the window, cut down by the clips and layers that are open.
+    pub fn visible(&self) -> Rect {
+        self.clips.last().copied().unwrap_or_default()
+    }
+
+    fn narrow(&mut self, rect: Rect) {
+        let now = self.visible();
+        let (x, y) = (now.x.max(rect.x), now.y.max(rect.y));
+        let width = (now.right().min(rect.right()) - x).max(0.0);
+        let height = (now.bottom().min(rect.bottom()) - y).max(0.0);
+        self.clips.push(Rect::new(x, y, width, height));
+    }
+
     /// Nothing outside `rect` changes until [`Self::pop_clip`].
     pub fn push_clip(&mut self, rect: Rect) {
+        self.narrow(rect);
         // SAFETY: drawing between BeginDraw and EndDraw.
         unsafe { self.context.PushAxisAlignedClip(&d2d_rect(rect), D2D1_ANTIALIAS_MODE_ALIASED) };
     }
 
     pub fn pop_clip(&mut self) {
+        self.clips.pop();
         // SAFETY: pairs with `push_clip`; an extra one makes EndDraw report an error.
         unsafe { self.context.PopAxisAlignedClip() };
     }
@@ -104,6 +147,188 @@ impl<'a> Canvas<'a> {
         let round = D2D1_ROUNDED_RECT { rect: d2d_rect(rect), radiusX: radius, radiusY: radius };
         // SAFETY: drawing between BeginDraw and EndDraw.
         unsafe { self.context.FillRoundedRectangle(&round, self.brush(color)) };
+    }
+
+    /// A rect with round corners filled; `radius` may be [`ROUND`] for a circle or pill.
+    pub fn fill(&mut self, rect: Rect, radius: f32, fill: &Fill) {
+        let Some(brush) = self.paint_brush(rect, fill) else { return };
+        let radius = radius.min(rect.width.min(rect.height) / 2.0).max(0.0);
+        // SAFETY: drawing between BeginDraw and EndDraw with a brush of this context.
+        unsafe {
+            if radius > 0.0 {
+                let round = D2D1_ROUNDED_RECT { rect: d2d_rect(rect), radiusX: radius, radiusY: radius };
+                self.context.FillRoundedRectangle(&round, &brush);
+            } else {
+                self.context.FillRectangle(&d2d_rect(rect), &brush);
+            }
+        }
+    }
+
+    /// A line along the edge of a rect, inside it.
+    pub fn stroke(&mut self, rect: Rect, radius: f32, width: f32, fill: &Fill) {
+        let Some(brush) = self.paint_brush(rect, fill) else { return };
+        let radius = radius.min(rect.width.min(rect.height) / 2.0).max(0.0);
+        let half = width / 2.0;
+        let inside = Rect::new(rect.x + half, rect.y + half, rect.width - width, rect.height - width);
+        // SAFETY: drawing between BeginDraw and EndDraw with a brush of this context.
+        unsafe {
+            if radius > 0.0 {
+                let radius = (radius - half).max(0.0);
+                let round = D2D1_ROUNDED_RECT { rect: d2d_rect(inside), radiusX: radius, radiusY: radius };
+                self.context.DrawRoundedRectangle(&round, &brush, width, None);
+            } else {
+                self.context.DrawRectangle(&d2d_rect(inside), &brush, width, None);
+            }
+        }
+    }
+
+    /// The brush for a fill over `rect`. None: nothing to draw.
+    fn paint_brush(&mut self, rect: Rect, fill: &Fill) -> Option<ID2D1Brush> {
+        let (left, top) = (rect.x, rect.y);
+        let linear = |end_x, end_y| D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES {
+            startPoint: Vector2 { x: left, y: top },
+            endPoint: Vector2 { x: end_x, y: end_y },
+        };
+        match fill {
+            Fill::Solid(color) => self.brush(*color).cast().ok(),
+            Fill::Vertical(stops) => self.linear_brush(linear(left, rect.bottom()), stops),
+            // Left to right in every language, as Compose does it.
+            Fill::Horizontal(stops) => self.linear_brush(linear(rect.right(), top), stops),
+            Fill::Radial(stops) => {
+                let radius = rect.width.min(rect.height) / 2.0;
+                let properties = D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES {
+                    center: Vector2 { x: left + rect.width / 2.0, y: top + rect.height / 2.0 },
+                    gradientOriginOffset: Vector2::default(),
+                    radiusX: radius,
+                    radiusY: radius,
+                };
+                let stops = self.stop_collection(stops.iter().copied())?;
+                // SAFETY: the properties and the stops live through the call.
+                unsafe { self.target().CreateRadialGradientBrush(&properties, None, &stops) }
+                    .ok()?
+                    .cast()
+                    .ok()
+            }
+        }
+    }
+
+    /// The context as the older kind of target, whose gradient calls are the simple ones.
+    fn target(&self) -> &ID2D1RenderTarget {
+        // Every device context is a render target.
+        self.context
+    }
+
+    fn stop_collection(
+        &self,
+        stops: impl Iterator<Item = (f32, Color)>,
+    ) -> Option<ID2D1GradientStopCollection> {
+        let stops: Vec<D2D1_GRADIENT_STOP> =
+            stops.map(|(position, color)| D2D1_GRADIENT_STOP { position, color: d2d_color(color) }).collect();
+        // SAFETY: the stops live through the call.
+        unsafe { self.target().CreateGradientStopCollection(&stops, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP) }
+            .ok()
+    }
+
+    fn linear_brush(
+        &self,
+        ends: D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES,
+        stops: &[(f32, Color)],
+    ) -> Option<ID2D1Brush> {
+        let stops = self.stop_collection(stops.iter().copied())?;
+        // SAFETY: the properties and the stops live through the call.
+        unsafe { self.target().CreateLinearGradientBrush(&ends, None, &stops) }.ok()?.cast().ok()
+    }
+
+    /// Lines from point to point, with round ends and corners.
+    pub fn polyline(&mut self, points: &[Point], width: f32, color: Color) {
+        let [first, rest @ ..] = points else { return };
+        let Ok(style) = self.toolkit.stroke_style(Cap::Round, Join::Round) else { return };
+        let at = |p: &Point| Vector2 { x: p.x, y: p.y };
+        // SAFETY: a new geometry, written once through its own sink, then drawn.
+        unsafe {
+            let Ok(shape) = self.toolkit.drawing.CreatePathGeometry() else { return };
+            let Ok(sink) = shape.Open() else { return };
+            sink.BeginFigure(at(first), D2D1_FIGURE_BEGIN_HOLLOW);
+            for point in rest {
+                sink.AddLine(at(point));
+            }
+            sink.EndFigure(D2D1_FIGURE_END_OPEN);
+            if sink.Close().is_ok() {
+                self.context.DrawGeometry(&shape, self.brush(color), width, &style);
+            }
+        }
+    }
+
+    /// The soft shadow of a rect with round corners: rings, each fainter than the one inside.
+    pub fn shadow(&mut self, rect: Rect, radius: f32, shadow: &Shadow) {
+        let radius = radius.min(rect.width.min(rect.height) / 2.0).max(0.0);
+        let at = Rect { x: rect.x + shadow.dx, y: rect.y + shadow.dy, ..rect };
+        let blur = shadow.blur.max(0.5);
+        let grown = |by: f32| Rect::new(at.x - by, at.y - by, at.width + 2.0 * by, at.height + 2.0 * by);
+        // Full inside; around the edge it falls off like a blurred edge does.
+        let core = grown(-blur.min(at.width.min(at.height) / 2.0));
+        self.fill(core, (radius - blur).max(0.0), &Fill::Solid(shadow.color));
+        let step = 1.0;
+        let mut distance = -blur;
+        while distance < blur {
+            let part = (distance + step / 2.0) / blur;
+            let solid = (1.0 - part).clamp(0.0, 2.0) / 2.0;
+            let color = shadow.color.with_alpha(shadow.color.a * solid * solid * (3.0 - 2.0 * solid));
+            self.stroke(grown(distance + step), (radius + distance).max(0.0), step, &Fill::Solid(color));
+            distance += step;
+        }
+    }
+
+    /// From here to [`Self::pop_layer`] everything is drawn as one: cut to the round rect,
+    /// see-through, faded. Dearer than a clip.
+    pub fn push_layer(&mut self, spec: LayerSpec) {
+        self.narrow(spec.rect);
+        let radius = spec.radius.min(spec.rect.width.min(spec.rect.height) / 2.0).max(0.0);
+        let shape: Option<ID2D1Geometry> = (radius > 0.0)
+            .then(|| {
+                let round = D2D1_ROUNDED_RECT { rect: d2d_rect(spec.rect), radiusX: radius, radiusY: radius };
+                // SAFETY: the description lives through the call.
+                unsafe { self.toolkit.drawing.CreateRoundedRectangleGeometry(&round) }.ok()?.cast().ok()
+            })
+            .flatten();
+        let mask: Option<ID2D1Brush> = spec.mask.and_then(|(across, stops)| {
+            let ends = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES {
+                startPoint: Vector2 { x: spec.rect.x, y: spec.rect.y },
+                endPoint: if across {
+                    Vector2 { x: spec.rect.right(), y: spec.rect.y }
+                } else {
+                    Vector2 { x: spec.rect.x, y: spec.rect.bottom() }
+                },
+            };
+            let white: Vec<(f32, Color)> =
+                stops.iter().map(|&(at, solid)| (at, Color { r: 1.0, g: 1.0, b: 1.0, a: solid })).collect();
+            self.linear_brush(ends, &white)
+        });
+        let mut parameters = D2D1_LAYER_PARAMETERS1 {
+            contentBounds: d2d_rect(spec.rect),
+            geometricMask: ManuallyDrop::new(shape.clone()),
+            maskAntialiasMode: D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
+            maskTransform: Matrix3x2 { m11: 1.0, m12: 0.0, m21: 0.0, m22: 1.0, m31: 0.0, m32: 0.0 },
+            opacity: spec.opacity,
+            opacityBrush: ManuallyDrop::new(mask.clone()),
+            layerOptions: D2D1_LAYER_OPTIONS1_NONE,
+        };
+        // SAFETY: drawing between BeginDraw and EndDraw; the shape and the brush are kept in
+        // `layers` until the layer is popped, and the two references in the parameters are
+        // given back right after the call.
+        unsafe {
+            self.context.PushLayer(&parameters, None);
+            ManuallyDrop::drop(&mut parameters.geometricMask);
+            ManuallyDrop::drop(&mut parameters.opacityBrush);
+        }
+        self.layers.push(Layer { _shape: shape, _mask: mask });
+    }
+
+    pub fn pop_layer(&mut self) {
+        self.clips.pop();
+        // SAFETY: pairs with `push_layer`; an extra one makes EndDraw report an error.
+        unsafe { self.context.PopLayer() };
+        self.layers.pop();
     }
 
     /// An icon stretched into `rect`, in one colour.

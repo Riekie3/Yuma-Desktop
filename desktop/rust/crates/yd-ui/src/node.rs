@@ -149,7 +149,7 @@ pub enum Fill {
     Solid(Color),
     /// From top to bottom; the places are from 0 to 1.
     Vertical(Rc<[(f32, Color)]>),
-    /// From start to end.
+    /// From left to right, in Arabic and Hebrew too (as Compose's gradients).
     Horizontal(Rc<[(f32, Color)]>),
     /// From the middle outwards, to half the shorter side.
     Radial(Rc<[(f32, Color)]>),
@@ -192,7 +192,7 @@ pub struct Paint {
     /// Cut the children off at the (round) edge. A `Scroll` always does.
     pub clip: bool,
     pub opacity: f32,
-    /// Fades the start and end of the node over this many DIP (0: not).
+    /// Fades the left and right ends of the node over this many DIP (0: not).
     pub fade: (f32, f32),
 }
 
@@ -676,8 +676,8 @@ impl<A> Node<A> {
         self
     }
 
-    pub fn fade(mut self, start: f32, end: f32) -> Self {
-        self.paint.fade = (start, end);
+    pub fn fade(mut self, left: f32, right: f32) -> Self {
+        self.paint.fade = (left, right);
         self
     }
 

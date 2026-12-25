@@ -4,7 +4,18 @@ Branch `rust-rebuild`. Plan: [PLAN-RUST-REBUILD.md](../PLAN-RUST-REBUILD.md). St
 
 ## Handover
 
-**Next: session 6 (R2.3, R2.4).** Sessions 1 to 5 are done and merged into `rust-rebuild` (2026-12-25). The branch names in the notes below are history: everything is on `rust-rebuild`. Merging 3 and 4: session 3's wire classes `SongsValue`, `PlaylistValue` and `SpotifyValue` were renamed to `PageSongsValue`, `OnlinePlaylistValue` and `SpotifyPlaylistValue` (session 4 had classes of the same names; the messages themselves did not change). After the merge `check.ps1` was green (40 Rust tests, 448 Kotlin tests).
+**Next: session 7 (R2.5, R2.6).** Sessions 1 to 6 are done, on `rust-rebuild` and pushed. The branch names in the older notes below are history. `YumaRust.exe` opens no window yet (R2.7); it draws pictures with `--shot`.
+
+### Handover from session 6
+
+R2.3 and R2.4 are done. `check.ps1` was green (146 Rust tests, 448 Kotlin tests).
+
+- **Where things are** (`yd-ui`): `node.rs` (the tree and its builder), `layout.rs`, `area.rs` (`Area`, `Host`, what changed), `text.rs` (kept DirectWrite layouts, `Measurer`), `canvas.rs`, `paint.rs`. `yd-app`: `gallery.rs`, `shot.rs` (`--shot`; add a page in `shot::take`).
+- **Drawing a page:** `host.update(&area, &cx, rect, &mut Measurer { .. })`, then `paint(canvas, host.tree(), host.placed(), custom)`; set `canvas.right_to_left` first.
+- **For R2.5:** covers are drawn by `paint::cover` (ground, note, edge) and `CoverSpec` has the `url`: the picture goes there, as a bitmap brush in the round rect, and needs a way from the painter to the picture store. Glass that blurs needs a mark on `Paint` (there is none yet); the noise of `Glass.kt` is missing too. `paint::glass_card` is the flat look. Pictures belong to the device; kept text layouts do not (nothing to drop for them on `DeviceLost`).
+- **For R2.6:** `Placed` follows the tree child by child, the last child is on top; `rect` is where a node is, after mirroring. Actions are in `Node::on`. Scrolling: `Host::scroll_to(id, offset)` places again without building; `Placed::scroll` has offset, content and viewport. Hover, press and animation values belong in `layout::NodeState`, kept by id. **There is no scale or shift in `Paint` yet** (press 0.96, moving rows).
+- **Not built yet, on purpose:** `List` and `Grid` take their room and stay empty (R3.2; R2.7's list page can use a `Scroll`), `Input` and `Slider` are not drawn (R3.1, R3.3).
+- **Speed:** a page of 396 nodes: 274 µs to build and place (release). A `Scroll` places all its rows, seen or not; painting skips the unseen ones.
 
 ### Handover from session 3
 
@@ -92,7 +103,7 @@ Status: `todo`, `doing`, `done`, `blocked`, `needs-owner-check` (built and teste
 | 5 | R2.1 | Colours, fonts, texts | done | 2026-12-25 | Every `Res.string.*`, `Res.plurals.*` and `Res.drawable.*` of the old window code is in the tables (test). All 5,679 texts of the 30 languages equal those 1.5.0 compiled (compared once with its build output: 0 differences). Plural rules equal the old library's for 32 language tags and 216 numbers (test). All 64 icons drawn to `shots/icons.png` and looked at |
 | 5 | R2.2 | ★ The window | needs-owner-check | 2026-12-25 | 8 tests on a hidden desktop, three runs: 300 changes of size (graphics chip and WARP) leave GDI and user handles as they were and memory no higher; after a lost device the same pixels; sharp at 100, 150, 200 %; 0 frames in 10 quiet seconds, none while minimised or covered; maximised, the inside is exactly the work area. **Not checked:** moving, snapping, maximising on the real screen, and the frame pace at 300 Hz. ★ re-read |
 | 6 | R2.3 | ★ Nodes and layout | done | 2026-12-25 | 82 layout tests with numbers (`yd-ui/tests/layout.rs`, letters 10 wide), mirrored trees among them; 396-node page built and placed in 274 µs (middle of 51, release build; limit 1 ms) with real DirectWrite widths, no text laid out twice. Edges on whole pixels at 125 and 150 %. ★ re-read |
-| 6 | R2.4 | Painting | todo | | |
+| 6 | R2.4 | Painting | done | 2026-12-25 | `--shot gallery=…` (all shapes, 64 icons, 15 text styles, long texts, 30 languages) drawn and looked at: dark and light at 100 and 150 %, and in Arabic (mirrored). Dots on one and two lines, emoji in colour, Hebrew, Arabic, Thai, Tamil and CJK all show; nothing empty. 16 pixel tests (`yd-ui/tests/paint.rs`), 5 text tests. Not compared with the old app's picture: its gallery shows controls of R3.3. `compare.ps1 -Only home-fake`: "not yet", as before |
 | 7 | R2.5 | Pictures, colour from the cover, glass | todo | | |
 | 7 | R2.6 | ★ Mouse, keyboard, movement | todo | | |
 | 8 | R2.7 | The shell | todo | | |
@@ -183,6 +194,11 @@ Left out on purpose: `theme-dark`, `theme-light`, `theme-pure-black`, `window-fr
 ## Deviations
 
 (What differs from the plan or from 1.5.0, and why.)
+
+- **`Node<A>` and `Area::Action`** (session 6): the node tree is generic over the program's action enum, because `yd-ui` cannot know it. `Node` also has `paint` (fill, corners, edge, shadow, clip) beside `style`.
+- **Too little room in a row** (session 6): filling parts shrink first, then the widest texts are cut to one shared width. Compose instead squeezes whatever comes last.
+- **Shadows** (session 6): a box shadow is drawn as faint rings, a text shadow as three faint copies; Compose blurs. Same size and strength by eye only.
+- **Gallery** (session 6): its sample sentences are typed in `gallery.rs` (a developer's page, never shown to users); its pure black look is made by hand, because the brain works out the real one.
 
 ## Blocked
 

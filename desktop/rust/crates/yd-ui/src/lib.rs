@@ -10,9 +10,13 @@ pub mod gpu;
 pub mod icons;
 pub mod layout;
 pub mod node;
+pub mod paint;
 pub mod path;
 pub mod png;
 pub mod text;
 pub mod theme;
 pub mod toolkit;
 pub mod window;
+
+/// What drawing reports when Windows refuses.
+pub use windows::core::Error;
