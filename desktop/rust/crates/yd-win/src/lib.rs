@@ -6,3 +6,4 @@
 pub mod locale;
 pub mod monitors;
 pub mod settings;
+pub mod webview;

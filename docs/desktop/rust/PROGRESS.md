@@ -20,6 +20,23 @@ R2.5 and R2.6 are done. Nothing of them is wired into a program yet; R2.7 does t
 - **Left for later steps:** Tab goes through all areas, also those under a pop-up (R3.4 must stop that); nothing scrolls by itself while something is dragged to an edge (R4.5); text boxes only report that they have the keyboard (R3.1).
 - **Not tried by a person:** a real mouse, wheel, touchpad and keyboard, and how the smooth scrolling feels. Possible once R2.7 opens a window.
 
+### Handover from R2.9
+
+On branch `rust-s8-webview` (not pushed, not merged), only `yd-win` changed.
+
+**Owner's sign-in check** (PowerShell, one line; opens a window, 10 minutes to sign in, then prints cookie names only):
+
+```powershell
+cargo run --manifest-path "D:\Rie\Claude\Yuma Desktop\desktop\rust\Cargo.toml" -p yd-win --example webview
+```
+
+Good result: `SIGNED IN. Cookie names: …` with `SAPISID` among them, then `data folder removed`. If Google refuses the browser, note its words here (plan section 10). After the merge, use the same path under `Yuma Desktop`.
+
+- **Where:** `yd-win/src/webview.rs` (`Browser::open`, `cookies`, `host`, `close`, `Event`), `yd-win/examples/webview.rs` (`-- --check` is the hidden check; it needs the internet and is not part of `check.ps1`).
+- **For R7.1:** wait for `Event::Gone` after `close()` before removing the data folder. Not there yet: reading the page's HTML (`VISITOR_DATA`, `DATASYNC_ID`), running a script, the window's icon and its line of text.
+- **One addition to plan 4.3:** `windows-core` 0.62 (as `windows-core-webview`), which `webview2-com` already pulls in; without its `Interface` trait the cookie manager cannot be reached. HWND and RECT cross by `transmute`.
+- **Not tried:** the window on screen, signing in, closing it by hand, another scale than this PC's.
+
 ### Handover from session 6
 
 R2.3 and R2.4 are done. `check.ps1` was green (146 Rust tests, 448 Kotlin tests).
@@ -122,7 +139,7 @@ Status: `todo`, `doing`, `done`, `blocked`, `needs-owner-check` (built and teste
 | 7 | R2.6 | ★ Mouse, keyboard, movement | done | 2026-12-25 | ★ re-read. Made-up events and a made-up clock: 14 tests (`yd-ui/tests/interact.rs`: every item of the step), 3 shortcut tests (every key of `handleShortcut`), 3 movement tests, 1 pixel test (hover, press, ring). Real messages on a hidden desktop: mouse, wheel with and without Shift, keys with Ctrl and Alt, capture taken away; then 0 frames in 2 quiet seconds and no timer (the check was seen to notice one). Not tried with a real mouse or touchpad |
 | 8 | R2.7 | The shell | todo | | |
 | 8 | R2.8 | ★ The first real run | todo | | |
-| 8 | R2.9 | WebView2, first try | todo | | |
+| 8 | R2.9 | WebView2, first try | needs-owner-check | 2026-12-25 | Hidden window: `accounts.google.com` loaded (200), 3 anonymous cookie names read, browser ended, data folder removed. `check.ps1` green (147 Rust, 448 Kotlin). **Owner:** sign in once (command in "Handover from R2.9"). |
 | | **Gate A** | Opus review | todo | | |
 | 9 | R3.1 | ★ Text boxes | todo | | |
 | 9 | R3.2 | ★ Long lists | todo | | |
