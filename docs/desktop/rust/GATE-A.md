@@ -111,7 +111,7 @@ The same short run with **streamed** songs, library opened first, 8 skips, threa
 
 **How the numbers were taken.** The standard run was repeated on the final code, but YouTube refused every song (`bot_check` in the window log), so nothing played. That run was thrown away except for the start (0.30 s, 91 MB) and the library (107 MB). It was not tried again: probably too many requests from this PC today, but that is not proven. Instead `measure.ps1` ran the same steps and the same 60 s holds with made-up downloaded songs (a 4-minute Opus file, invented lyrics). So the "now" column has **no streaming, no covers and no lyrics look-ups**, and is not a like-for-like comparison with session 8. The second table is, but it is shorter and older than the last two small fixes (seek bar, position messages).
 
-Where the processor goes, songs from files, thread counters: playing 3.1 % after settling: libmpv 1.7 %, Kotlin and Java 0.9 %, window 0.4 %, graphics driver 0.2 %. Minimised 2.6 %: libmpv 1.8 %, Kotlin and Java 0.6 %, graphics driver 0.2 %, window 0. **So libmpv alone is over the 1.5 % target**, and nothing in our own code can bring it under.
+Where the processor goes, songs from files, thread counters: playing 3.1 % after settling: libmpv 1.6 %, Kotlin and Java 0.8 %, window 0.4 %, graphics driver 0.2 %, the rest small. Minimised 2.6 %: libmpv 1.8 %, Kotlin and Java 0.6 %, graphics driver 0.2 %, window 0. **So libmpv alone is over the 1.5 % target**, and nothing in our own code can bring it under.
 
 ### Found and fixed
 
