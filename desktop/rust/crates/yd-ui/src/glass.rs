@@ -8,7 +8,7 @@
 //! The pixels behind are copied out of the picture being drawn, so they are right only where
 //! this frame has drawn them: a new blur is made only when the whole strip was redrawn.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use windows::Win32::Graphics::Direct2D::Common::*;
 use windows::Win32::Graphics::Direct2D::*;
@@ -64,6 +64,20 @@ impl Glass {
         self.kept.clear();
         self.second = None;
         self.noise = None;
+    }
+
+    /// Drops cached blur strips for panels that are no longer on screen (GATE-A #3).
+    pub fn retain(&mut self, live: &HashSet<Id>) {
+        self.kept.retain(|id, _| live.contains(id));
+    }
+
+    /// How many panels currently hold a cached blur strip.
+    pub fn len(&self) -> usize {
+        self.kept.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.kept.is_empty()
     }
 
     /// Draws the glass without its edges. False: no blur could be had, draw it flat.

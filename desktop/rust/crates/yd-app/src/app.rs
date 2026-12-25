@@ -19,12 +19,13 @@ use yd_bridge::{BrainFiles, Bridge, FakeBridge, StartOptions, covers, library};
 use yd_ui::area::{BuildCx, Host};
 use yd_ui::canvas::Canvas;
 use yd_ui::geometry::{Point, Rect, Size};
-use yd_ui::input::{Button, Input};
-use yd_ui::interact::Interaction;
+use yd_ui::input::{Button, Input, key};
+use yd_ui::interact::{Interaction, TOOLTIP_DELAY};
 use yd_ui::layout::Placed;
 use yd_ui::node::Node;
 use yd_ui::paint::covers_on_screen;
 use yd_ui::pictures::{Out, Pictures, TRIM_AFTER, Want};
+use yd_ui::popup::{MenuKey, NOTICE_ACTION_DURATION, NOTICE_DURATION, Side, TextboxMenuLabels, textbox_menu};
 use yd_ui::text::Measurer;
 use yd_ui::theme::{Color, Colors};
 use yd_ui::toolkit::Toolkit;
@@ -51,6 +52,7 @@ const NOTICE_END: u32 = 2;
 const TRIM: u32 = 3;
 const STEP: u32 = 4;
 const CARET: u32 = 5;
+const TIP: u32 = 6;
 /// Questions about covers are numbered from here on.
 const COVER_REQS: u32 = 1_000_000;
 
@@ -254,7 +256,14 @@ impl App {
     }
 
     fn dirty_all(&mut self) {
-        self.dirty(&[shell::SIDEBAR, shell::PAGE, shell::QUEUE, shell::PLAYER_BAR, shell::BUTTONS]);
+        self.dirty(&[
+            shell::SIDEBAR,
+            shell::PAGE,
+            shell::QUEUE,
+            shell::PLAYER_BAR,
+            shell::BUTTONS,
+            shell::POPUPS,
+        ]);
     }
 
     /// Scroll offset of the page's list.
@@ -319,8 +328,31 @@ impl App {
             Act::QueueSelect(key) => self.player(PlayerCommand::QueueSelect { key }),
             Act::Notice(n) => {
                 self.command(Command::NoticeAction { n });
+                if let Some(id) = self.state.notice_id.take() {
+                    self.state.overlays.close_notice(id);
+                }
                 self.state.notice = None;
-                self.dirty(&[shell::PAGE]);
+                self.dirty(&[shell::POPUPS]);
+            }
+            Act::DismissMenu(id) => {
+                if self.state.overlays.close_menu(id) {
+                    self.ui.pop_focus_trap(&mut areas(&mut self.hosts));
+                    self.dirty(&[shell::POPUPS]);
+                }
+            }
+            Act::OpenSubmenu(level, row) => {
+                let bounds = Rect::new(0.0, 0.0, self.window.width, self.window.height);
+                if self.state.overlays.open_submenu(level, row, bounds, self.ui.right_to_left).is_some() {
+                    self.dirty(&[shell::POPUPS]);
+                }
+            }
+            Act::EditBox(cmd) => {
+                if let Some(root_id) = self.state.overlays.menu.root_id() {
+                    self.state.overlays.close_menu(root_id);
+                    self.ui.pop_focus_trap(&mut areas(&mut self.hosts));
+                }
+                let _ = self.ui.command(&mut areas(&mut self.hosts), cmd);
+                self.dirty(&[shell::PAGE, shell::POPUPS]);
             }
         }
     }
@@ -427,9 +459,13 @@ impl App {
                 }
             }
             NOTICES => {
-                self.state.notice = read(value);
-                self.dirty(&[shell::PAGE]);
-                cx.set_timer(NOTICE_END, Duration::from_secs(5));
+                let notice: Option<messages::NoticeValue> = read(value);
+                let has_action = notice.as_ref().is_some_and(|n| n.action.is_some());
+                self.state.notice = notice;
+                self.state.notice_id = self.state.notice.as_ref().map(|_| self.state.overlays.show_notice());
+                self.dirty(&[shell::POPUPS]);
+                let duration = if has_action { NOTICE_ACTION_DURATION } else { NOTICE_DURATION };
+                cx.set_timer(NOTICE_END, duration);
             }
             PLAYER => {
                 let Some(mut player) = read::<messages::PlayerValue>(value) else { return };
@@ -642,23 +678,68 @@ impl App {
             Input::Leave => self.pointer = Point { x: -1.0, y: -1.0 },
             _ => {}
         }
-        let [.., buttons] = shell::rects(self.window, self.state.queue_open, self.ui.right_to_left);
+        let [.., buttons, _popups] = shell::rects(self.window, self.state.queue_open, self.ui.right_to_left);
         let over = buttons.contains(self.pointer);
         if std::mem::replace(&mut self.over_buttons, over) != over {
             cx.invalidate();
+        }
+        // When a menu is open, keys navigate it directly; Escape closes only the top layer.
+        if self.state.overlays.menu.is_open() {
+            match input {
+                Input::Key { key: pressed, down: true, mods, .. } => {
+                    let bounds = Rect::new(0.0, 0.0, self.window.width, self.window.height);
+                    match self.state.overlays.menu_key(pressed, mods, bounds, self.ui.right_to_left) {
+                        MenuKey::Ignored => {}
+                        MenuKey::Updated | MenuKey::ClosedSubmenu => {
+                            self.dirty(&[shell::POPUPS]);
+                            cx.invalidate();
+                            return;
+                        }
+                        MenuKey::ClosedAll => {
+                            self.ui.pop_focus_trap(&mut areas(&mut self.hosts));
+                            self.dirty(&[shell::POPUPS]);
+                            cx.invalidate();
+                            return;
+                        }
+                        MenuKey::Chosen(act) => {
+                            self.ui.pop_focus_trap(&mut areas(&mut self.hosts));
+                            self.dirty(&[shell::POPUPS]);
+                            self.run(cx, act);
+                            cx.invalidate();
+                            return;
+                        }
+                    }
+                }
+                Input::Char(ch) if self.state.overlays.menu.letter(ch) => {
+                    self.dirty(&[shell::POPUPS]);
+                    cx.invalidate();
+                    return;
+                }
+                _ => {}
+            }
+        }
+        if let Input::Key { key: key::ESCAPE, down: true, .. } = input
+            && self.state.overlays.escape()
+        {
+            if !self.state.overlays.has_modal() {
+                self.ui.pop_focus_trap(&mut areas(&mut self.hosts));
+            }
+            self.dirty(&[shell::POPUPS]);
+            cx.invalidate();
+            return;
         }
         if let Input::Down { button: Button::Back, .. } = input {
             self.go_back();
             cx.invalidate();
             return;
         }
-        if self.bars(cx, input) {
+        if !self.state.overlays.has_modal() && self.bars(cx, input) {
             return;
         }
         if let Input::Key { key, down, mods, .. } = input {
             let areas = &mut areas(&mut self.hosts);
             let context = shortcuts::Context {
-                typing: self.ui.typing(areas),
+                typing: self.ui.typing(areas) || self.state.overlays.has_modal(),
                 player: self.state.track().is_some(),
                 player_open: false,
             };
@@ -674,9 +755,33 @@ impl App {
             self.keys.cancel();
         }
         let answer = self.ui.input(&mut areas(&mut self.hosts), input, Instant::now());
+        if let Some((_, at)) = answer.box_menu {
+            let mut host_refs = areas(&mut self.hosts);
+            let entries = textbox_menu(
+                |cmd| self.ui.can(&mut host_refs, cmd),
+                TextboxMenuLabels::default(),
+                Act::EditBox,
+            );
+            self.state.overlays.open_menu(Rect::new(at.x, at.y, 0.0, 0.0), Side::Point, entries);
+            self.ui.push_focus_trap(&mut host_refs, shell::POPUPS);
+            self.dirty(&[shell::POPUPS]);
+            cx.invalidate();
+        }
         for act in answer.actions {
             self.run(cx, act);
             cx.invalidate();
+        }
+        // Keep tooltip timer in sync with hover state.
+        if self.ui.hovered_tooltip().is_some() && !self.state.overlays.has_modal() {
+            cx.set_timer(TIP, TOOLTIP_DELAY);
+        } else {
+            cx.kill_timer(TIP);
+            if let Some((id, _, _)) = self.state.overlays.tooltip()
+                && self.state.overlays.close_tooltip(id)
+            {
+                self.dirty(&[shell::POPUPS]);
+                cx.invalidate();
+            }
         }
         if answer.redraw {
             cx.invalidate();
@@ -849,9 +954,23 @@ impl WindowHandler for Handler {
             WindowEvent::Timer(STEP) => app.step(cx),
             WindowEvent::Timer(NOTICE_END) => {
                 cx.kill_timer(NOTICE_END);
-                app.state.notice = None;
-                app.dirty(&[shell::PAGE]);
-                cx.invalidate();
+                if let Some(id) = app.state.notice_id.take()
+                    && app.state.overlays.close_notice(id)
+                {
+                    app.state.notice = None;
+                    app.dirty(&[shell::POPUPS]);
+                    cx.invalidate();
+                }
+            }
+            WindowEvent::Timer(TIP) => {
+                cx.kill_timer(TIP);
+                if !app.state.overlays.has_modal()
+                    && let Some((tip, anchor)) = app.ui.tooltip(Instant::now())
+                {
+                    app.state.overlays.show_tooltip(tip, anchor);
+                    app.dirty(&[shell::POPUPS]);
+                    cx.invalidate();
+                }
             }
             WindowEvent::Timer(TRIM) => {
                 cx.kill_timer(TRIM);

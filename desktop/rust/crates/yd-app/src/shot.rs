@@ -22,7 +22,7 @@ use yd_ui::text::Measurer;
 use yd_ui::theme::{Color, Colors};
 use yd_ui::toolkit::Toolkit;
 
-use crate::gallery::{FOCUSED_BOX, Gallery, Inputs, PICTURE, YdsGallery, draw_custom};
+use crate::gallery::{FOCUSED_BOX, Gallery, Inputs, OverlaysShowcase, PICTURE, YdsGallery, draw_custom};
 use crate::shell::{self, Act, Page, State};
 use crate::texts::Texts;
 
@@ -105,6 +105,9 @@ pub fn take(options: &Options, page: &str, file: &Path) -> Result<(), String> {
     if page == "inputs" {
         return take_inputs(options, page, file);
     }
+    if page == "overlays" {
+        return take_overlays(options, page, file);
+    }
     if matches!(page, "yds-gallery-dark" | "yds-gallery-light" | "yds-gallery-lightweight") {
         return take_yds_gallery(options, page, file);
     }
@@ -157,6 +160,44 @@ pub fn take(options: &Options, page: &str, file: &Path) -> Result<(), String> {
                 });
                 answer(&mut pictures);
             }
+        },
+    )
+    .map_err(failed)?;
+    png::save(&picture, file).map_err(failed)
+}
+
+/// The R3.4 overlays showcase (`--shot overlays=…`).
+fn take_overlays(options: &Options, page: &str, file: &Path) -> Result<(), String> {
+    let failed = |error: yd_ui::Error| format!("{page}: {error}");
+    let toolkit = Toolkit::new().map_err(failed)?;
+    let texts = Texts::of(&options.language);
+    toolkit.set_language(texts.language(), texts.region());
+    let right_to_left = texts.right_to_left();
+    let cx = BuildCx {
+        window: options.size,
+        scale: options.scale,
+        colors: options.colors(),
+        right_to_left,
+        software: options.software,
+        animations: false,
+    };
+    let area = Rect::new(0.0, 0.0, options.size.width, options.size.height);
+    let mut host = Host::new();
+    host.update(&OverlaysShowcase, &cx, area, &mut Measurer { toolkit: &toolkit, right_to_left });
+    let (Some(tree), Some(placed)) = (host.tree(), host.placed()) else {
+        return Err(format!("{page}: nothing to draw"));
+    };
+    let picture = draw_picture(
+        &toolkit,
+        options.size.width,
+        options.size.height,
+        options.scale,
+        options.software,
+        |canvas| {
+            canvas.right_to_left = right_to_left;
+            canvas.clear(cx.colors.background);
+            let mut live = Live { animations: false, ..Live::still() };
+            paint_live(canvas, tree, placed, &mut live, &mut |_, _, _| {});
         },
     )
     .map_err(failed)?;

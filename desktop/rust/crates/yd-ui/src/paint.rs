@@ -7,6 +7,7 @@
 //! The order within a node is Compose's: shadow, background, overlay, content, children, and the
 //! edge over them all.
 
+use std::collections::HashSet;
 use std::rc::Rc;
 use std::time::Instant;
 
@@ -451,6 +452,19 @@ fn want(spec: &CoverSpec, rect: Rect, scale: f32) -> Option<Want> {
     let url = spec.url.as_ref().filter(|url| !url.trim().is_empty())?;
     let side = rect.width.max(rect.height);
     (side >= 1.0).then(|| Want::new(url.clone(), side, scale))
+}
+
+/// Collects the ids of all visible glass panels in `node`, for [`Glass::retain`].
+pub fn glass_on_screen<A>(node: &Node<A>, placed: &Placed, into: &mut HashSet<layout::Id>) {
+    if node.paint.opacity <= 0.0 {
+        return;
+    }
+    if node.paint.glass.is_some() {
+        into.insert(placed.id);
+    }
+    for (child, placed) in node.children.iter().zip(&placed.children) {
+        glass_on_screen(child, placed, into);
+    }
 }
 
 /// The pictures of the covers that can be seen in `clip`, for [`Pictures::on_screen`].

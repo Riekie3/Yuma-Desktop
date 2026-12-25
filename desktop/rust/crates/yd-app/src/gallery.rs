@@ -25,6 +25,7 @@ use yd_ui::node::{
 };
 use yd_ui::paint::{Segment, glass_card, glass_panel};
 use yd_ui::palette;
+use yd_ui::popup::{MenuEntry, Overlays, Side, confirm_dialog, notice_node, tooltip_node};
 use yd_ui::theme::dimens;
 use yd_ui::theme::{Color, TextStyle, text};
 
@@ -423,6 +424,84 @@ pub fn controls_showcase(cx: &BuildCx) -> N {
     ])
     .gap(12.0)
     .fill_width()
+}
+
+/// The R3.4 overlays on one page (`--shot overlays=…`): dialog over dimmed content, menu with
+/// open submenu, tooltip, and notice with "Undo".
+pub struct OverlaysShowcase;
+
+impl Area for OverlaysShowcase {
+    type Action = ();
+
+    fn build(&self, cx: &BuildCx) -> N {
+        let colors = &cx.colors;
+        let bounds = Rect::new(0.0, 0.0, cx.window.width, cx.window.height);
+        let backdrop = Node::column(vec![
+            heading(cx, "Library"),
+            ListItem::new("Paper Boats", cover_box(None, dimens::LIST_THUMBNAIL_SIZE, 10.0, colors))
+                .subtitle("Linden · 3:20")
+                .build(colors),
+            ListItem::new("Morning Light", cover_box(None, dimens::LIST_THUMBNAIL_SIZE, 10.0, colors))
+                .subtitle("Aster · 4:10")
+                .build(colors),
+        ])
+        .gap(8.0)
+        .padding(24.0)
+        .fill_width()
+        .fill_height()
+        .background(colors.background);
+
+        let dialog =
+            confirm_dialog("Remove this song from your playlist?", "Remove", "Cancel", (), (), colors);
+
+        let mut overlays: Overlays<(), ()> = Overlays::default();
+        let _ = overlays.open_menu(
+            Rect::new(40.0, 90.0, 0.0, 0.0),
+            Side::Point,
+            vec![
+                MenuEntry::title("Track actions"),
+                MenuEntry::item("Play next", ()).with_icon(IconId::PlaylistPlay),
+                MenuEntry::item("Add to queue", ()).with_icon(IconId::QueueMusic),
+                MenuEntry::Separator,
+                MenuEntry::submenu(
+                    "Add to playlist",
+                    vec![
+                        MenuEntry::item("New playlist…", ()).with_icon(IconId::Add),
+                        MenuEntry::item("Road trip 2026", ()).checked(true),
+                        MenuEntry::item("Late night", ()),
+                    ],
+                )
+                .with_icon(IconId::PlaylistAdd),
+                MenuEntry::item("Download", ()).with_icon(IconId::Download).enabled(false),
+            ],
+        );
+        let _ = overlays.open_submenu(0, 4, bounds, cx.right_to_left);
+        // Drop the transparent scrim for this composite picture so dialog + menu both show clearly.
+        let mut menu_panels = overlays.menu.build_nodes(bounds, cx.right_to_left, colors, (), |_, _| ());
+        if !menu_panels.is_empty() {
+            menu_panels.remove(0);
+        }
+
+        let tip = tooltip_node(
+            "Shuffle queue (Ctrl+S)",
+            Rect::new(660.0, 80.0, 36.0, 36.0),
+            bounds,
+            cx.right_to_left,
+            colors,
+        );
+        let notice = Node::stack(vec![notice_node("Track disliked", Some("Undo".into()), Some(()), colors)])
+            .align_x(Align::Center)
+            .align_y(Align::End)
+            .fill_width()
+            .fill_height()
+            .padding(20.0);
+
+        let mut layers = vec![backdrop, dialog];
+        layers.extend(menu_panels);
+        layers.push(tip);
+        layers.push(notice);
+        Node::stack(layers).fill_width().fill_height()
+    }
 }
 
 impl Area for Gallery {

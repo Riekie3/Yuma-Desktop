@@ -2,7 +2,7 @@
 
 Started at commit `38a52182`.
 
-### R3.3 Buttons and friends
+### R3.3 Buttons and friends (commit af8f0ba4)
 - Done when:
   - Gallery looked at next to `YdsGallery`: ran `compare.ps1 -Only yds-gallery-dark,yds-gallery-light,yds-gallery-lightweight` and opened all three side-by-side PNGs plus `--shot gallery=shots\gallery-controls.png`. Layout, typography, colours, pill chips, active/inactive list items, grid items, glass cards (~6 px tighter vertically than Compose), settings group & switch, marquee (faded clip when animated, ellipsis in lightweight), sine wave, blurred vs flat glass, 7 cover swatches + 6-stop gradient bar with play icon shadow, shimmer vertical fade + placeholders, 5 WebP mascots, and empty state + filled button all match `YdsGallery` closely. All extra controls (4 button kinds, 4 icon button kinds, tabs, checkboxes, radio rows, outlined chips, picker row, standard/compact/disabled sliders, determinate/indeterminate linear & circular progress, pill/dot/explicit badges) render cleanly on `gallery`.
   - Each control works with mouse, keyboard and screen reader: added `yd-ui/tests/controls.rs` (4 tests) verifying mouse click on every control, disabled controls ignoring clicks, slider drag/release/arrows/Home/End/RTL, Tab+Enter activation, animation on/off frame requests, and asserting every clickable/slider node carries a non-empty `Access::name` and non-default `Access::role`. Live UI Automation / AccessKit tree comes in R3.5.
@@ -18,4 +18,21 @@ Started at commit `38a52182`.
   - `yd-ui/src/controls.rs` (`tabs`): each tab column hugs a `fill_width` indicator so tabs share width equally like M3 `PrimaryTabRow`; check whether scrollable tabs are needed later in Search/Explore.
 - Not done or not tested:
   - Live mouse/keyboard feel on screen; live UI Automation read-out (done in R3.5).
+- Existing tests changed: none.
+
+### R3.4 Menus, dialogs, tips, notices
+- Done when:
+  - Tests for every trap: added 6 tests in `yd-ui/tests/popup.rs` covering edge flipping for menus/submenus/tooltips in LTR and RTL, stale `PopupId` late closes ignored across menus/dialogs/notices/tooltips (plan 7.4 no. 3), Escape closing only the top layer one by one (submenu -> menu -> dialog -> tooltip), dialog scrim blocking clicks underneath + Tab strictly trapped inside the dialog + focus restored and keys working after closing (plan 7.4 no. 5 + session 7 handover), menu keyboard navigation + submenus + type-ahead letter jump, and text-box right-click `Response::box_menu` + `textbox_menu` + tooltip 500 ms delay. Added `glass_drops_strips_of_panels_that_are_gone` in `yd-ui/tests/pictures.rs` (GATE-A #3).
+  - Pictures checked: rendered `--shot overlays` in dark, light and Arabic RTL (`shots/overlays-{dark,light,ar}.png`) and opened all three; compared notice pill proportions and spacing against `shots/old/dislike.png` (caught and fixed a `.padding_xy` / `.edges` overwrite on the Undo button, re-rendered and confirmed).
+  - Full `check.ps1`: `ALL GREEN (Rust tests: 238, Kotlin tests: 450)`.
+- Decisions:
+  - Added `Style::offset: Option<Point>` (`.at(Point)`) so `Stack` can place menus, submenus and tooltips at exact window DIP coordinates computed by `popup::place` in both LTR and RTL without nested modal message loops (plan 7.4 no. 1).
+  - Added `POPUPS` as area 5 (`shell::AREAS = 6`) in `yd-app`, moving notices into `PopupArea` with 3 s / 6 s durations matching `NoticePopup.kt` and `PopupId` checks on `NOTICE_END`.
+  - Wired `textbox_menu` to `EditCommand::{Cut, Copy, Paste, SelectAll}` (the four commands defined in `yd-ui/src/textbox.rs`; Undo/Redo remain keyboard shortcuts Ctrl+Z/Ctrl+Y).
+- Unsure:
+  - `yd-app/src/app.rs` (`App::input`): clicking a submenu row currently opens it via `Act::OpenSubmenu`; hover-to-open-submenu is not wired yet (only click or Right/Enter arrow opens a submenu). Check in Phase 4 if any menu needs hover-open submenus.
+  - `yd-ui/src/popup.rs` (`OpenMenu::estimated_size`): estimates menu width from character count (~7.8 DIP/char) for edge placement rather than measuring through DirectWrite; very wide CJK or bold labels near the right edge could shift by a few pixels.
+  - `yd-ui/src/interact.rs` (`Interaction::pop_focus_trap`): if a dialog closes and the previously focused node was removed while the dialog was open, focus clears to `None` cleanly; verify with real keyboard usage once dialogs are added in Phase 4.
+- Not done or not tested:
+  - Opening menus/dialogs with a real mouse and keyboard on screen (no page in `yd-app` opens a dialog or song menu yet; Phase 4 wires them).
 - Existing tests changed: none.

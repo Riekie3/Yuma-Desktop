@@ -128,7 +128,8 @@ pub fn place<A>(
     text: &mut dyn MeasureText,
     states: &mut States,
 ) -> Placed {
-    let mut layouter = Layouter { text, states, scale: options.scale.max(0.01) };
+    let mut layouter =
+        Layouter { text, states, scale: options.scale.max(0.01), right_to_left: options.right_to_left };
     let id = child_id(0, root, 0);
     let info = layouter.intrinsic(root);
     let exact = Some(area.height);
@@ -230,6 +231,7 @@ struct Layouter<'a> {
     text: &'a mut dyn MeasureText,
     states: &'a mut States,
     scale: f32,
+    right_to_left: bool,
 }
 
 fn clamp(value: f32, least: f32, most: f32) -> f32 {
@@ -787,8 +789,15 @@ impl Layouter<'_> {
         }
         let height = exact.unwrap_or_else(|| placed.iter().map(|p| p.rect.height).fold(least, f32::max));
         for (child, placed) in node.children.iter().zip(&mut placed) {
-            placed.rect.x = aligned(child.style.self_x.unwrap_or(style.align_x), inner - placed.rect.width);
-            placed.rect.y = aligned(child.style.self_y.unwrap_or(style.align_y), height - placed.rect.height);
+            if let Some(at) = child.style.offset {
+                placed.rect.x = if self.right_to_left { inner - at.x - placed.rect.width } else { at.x };
+                placed.rect.y = at.y;
+            } else {
+                placed.rect.x =
+                    aligned(child.style.self_x.unwrap_or(style.align_x), inner - placed.rect.width);
+                placed.rect.y =
+                    aligned(child.style.self_y.unwrap_or(style.align_y), height - placed.rect.height);
+            }
         }
         (placed, height)
     }

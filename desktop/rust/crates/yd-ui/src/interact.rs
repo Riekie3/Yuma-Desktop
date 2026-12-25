@@ -48,6 +48,9 @@ const SCROLL_TAU: Duration = Duration::from_millis(40);
 const PRESS: Motion = Motion::Curve { time: Duration::from_millis(60), bezier: [0.25, 0.1, 0.25, 1.0] };
 const RELEASE: Motion = Motion::Spring { damping: motion::PRESS_DAMPING, stiffness: motion::STIFFNESS };
 
+/// How long the pointer rests on a control before its tooltip appears.
+pub const TOOLTIP_DELAY: Duration = Duration::from_millis(500);
+
 /// A node of one of the areas.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Target {
@@ -116,6 +119,8 @@ pub struct Response<A> {
     pub typed: Option<Typed>,
     pub moved: Option<Moved>,
     pub slid: Option<Slid>,
+    /// Right-click or menu key on a text box: open its edit menu (Cut, Copy, Paste, …) at `Point`.
+    pub box_menu: Option<(Target, Point)>,
 }
 
 impl<A> Default for Response<A> {
@@ -128,6 +133,7 @@ impl<A> Default for Response<A> {
             typed: None,
             moved: None,
             slid: None,
+            box_menu: None,
         }
     }
 }
@@ -168,6 +174,7 @@ struct Rung<A> {
     /// A scroll bar.
     bar: bool,
     movable: bool,
+    tooltip: Option<Rc<str>>,
 }
 
 impl<A: Clone> Rung<A> {
@@ -187,6 +194,7 @@ impl<A: Clone> Rung<A> {
             item: placed.item,
             bar: node.paint.bar.is_some(),
             movable: matches!(&node.kind, Kind::List(spec) if spec.movable && !spec.horizontal),
+            tooltip: node.tooltip.clone(),
         }
     }
 
@@ -330,6 +338,10 @@ pub struct Interaction {
     awaited: Option<(Target, u32)>,
     /// When each hovered target first became hovered.
     hover_since: HashMap<Target, Instant>,
+    /// Stack of modal focus traps: `(trapped_area, previous_focus, previous_ring)`.
+    focus_traps: Vec<(usize, Option<Target>, bool)>,
+    /// Hovered node carrying a tooltip, with when hover started.
+    hovered_tip: Option<(Target, Rc<str>, Rect, Instant)>,
 }
 
 impl Default for Interaction {
@@ -352,6 +364,8 @@ impl Default for Interaction {
             edge: None,
             awaited: None,
             hover_since: HashMap::new(),
+            focus_traps: Vec::new(),
+            hovered_tip: None,
         }
     }
 }
@@ -381,6 +395,49 @@ impl Interaction {
 
     pub fn focused(&self) -> Option<Target> {
         self.focus
+    }
+
+    /// Traps keyboard focus inside `area` (e.g. a dialog or menu), remembering the previous focus
+    /// so [`Self::pop_focus_trap`] restores it when the popup closes (plan 7.4 no. 5).
+    pub fn push_focus_trap<A: Clone + PartialEq>(&mut self, areas: Areas<A>, area: usize) {
+        self.marks.resize_with(areas.len(), Marks::default);
+        self.focus_traps.push((area, self.focus, self.ring));
+        let mut inside = Vec::new();
+        if let Some(tree) = areas.get(area).and_then(|host| host.tree()) {
+            focusables(tree, child_id(0, tree, 0), area, &mut inside);
+        }
+        self.focus = inside.first().copied();
+        self.boxes.caret_on = true;
+        self.show_ring();
+        self.show_boxes();
+    }
+
+    /// Ends the topmost focus trap and restores the focus that was active before it opened.
+    pub fn pop_focus_trap<A: Clone + PartialEq>(&mut self, areas: Areas<A>) {
+        let Some((_, prev_focus, prev_ring)) = self.focus_traps.pop() else { return };
+        self.focus = prev_focus.filter(|&target| find(areas, target).is_some());
+        self.ring = prev_ring && self.focus.is_some();
+        self.boxes.caret_on = true;
+        self.show_ring();
+        self.show_boxes();
+    }
+
+    /// The area currently trapping Tab focus, if a modal popup is open.
+    pub fn focus_trapped(&self) -> Option<usize> {
+        self.focus_traps.last().map(|&(area, ..)| area)
+    }
+
+    /// The hovered node's tooltip right now (regardless of delay), with its anchor rect and start time.
+    pub fn hovered_tooltip(&self) -> Option<(&str, Rect, Instant)> {
+        self.hovered_tip.as_ref().map(|(_, text, rect, since)| (text.as_ref(), *rect, *since))
+    }
+
+    /// The tooltip ready to show at `now` (after [`TOOLTIP_DELAY`]).
+    pub fn tooltip(&self, now: Instant) -> Option<(&str, Rect)> {
+        self.hovered_tip
+            .as_ref()
+            .filter(|(_, _, _, since)| now.saturating_duration_since(*since) >= TOOLTIP_DELAY)
+            .map(|(_, text, rect, _)| (text.as_ref(), *rect))
     }
 
     pub fn is_moving(&self) -> bool {
@@ -640,6 +697,7 @@ impl Interaction {
         let found = hit(areas, at).and_then(|(area, way)| {
             let rung = way.into_iter().find(|rung| match button {
                 Button::Left => rung.pressable(),
+                Button::Right => rung.on.menu.is_some() || rung.input,
                 _ => rung.on.menu.is_some(),
             })?;
             Some((Target { area, id: rung.id }, rung))
@@ -657,6 +715,12 @@ impl Interaction {
         if button == Button::Left {
             // A click on empty space leaves the text box.
             self.focus = found.as_ref().filter(|(_, rung)| rung.focusable()).map(|(target, _)| *target);
+        } else if button == Button::Right
+            && let Some((target, rung)) = &found
+            && rung.input
+        {
+            self.focus = Some(*target);
+            self.see(areas, *target);
         }
         let Some((target, rung)) = found else { return };
         answer.used = true;
@@ -833,6 +897,11 @@ impl Interaction {
         if area != press.target.area {
             return;
         }
+        if button == Button::Right && rung.input && rung.on.menu.is_none() {
+            answer.box_menu = Some((press.target, at));
+            answer.redraw = true;
+            return;
+        }
         let action = match button {
             Button::Left if press.double && rung.on.double.is_some() => rung.on.double,
             Button::Left => rung.on.click,
@@ -950,8 +1019,8 @@ impl Interaction {
             }
             // Space never presses the node with the focus: it plays and pauses.
             key::ENTER if mods.plain() => self.act(areas, |on| on.click, answer),
-            key::APPS if mods.plain() => self.act(areas, |on| on.menu, answer),
-            key::F10 if mods == Mods::SHIFT => self.act(areas, |on| on.menu, answer),
+            key::APPS if mods.plain() => self.menu_key(areas, answer),
+            key::F10 if mods == Mods::SHIFT => self.menu_key(areas, answer),
             key::ESCAPE if self.press.as_ref().is_some_and(|press| press.dragging) => {
                 self.cancel(areas, now, answer);
             }
@@ -967,9 +1036,32 @@ impl Interaction {
         answer: &mut Response<A>,
     ) {
         let Some(focus) = self.focus.filter(|_| self.ring) else { return };
+        if self.focus_trapped().is_some_and(|area| area != focus.area) {
+            return;
+        }
         let action = find(areas, focus).and_then(|way| way.into_iter().next()).and_then(|r| which(r.on));
         answer.used |= action.is_some();
         answer.actions.extend(action);
+    }
+
+    /// Opens either an explicit `on.menu` or a text box's own edit menu via Apps / Shift+F10.
+    fn menu_key<A: Clone + PartialEq>(&mut self, areas: Areas<A>, answer: &mut Response<A>) {
+        let Some(focus) = self.focus else { return };
+        if self.focus_trapped().is_some_and(|area| area != focus.area) {
+            return;
+        }
+        let Some(rung) = find(areas, focus).and_then(|way| way.into_iter().next()) else { return };
+        if let Some(action) = rung.on.menu {
+            answer.used = true;
+            answer.actions.push(action);
+        } else if rung.input {
+            let at = self
+                .caret()
+                .map(|c| Point { x: c.x, y: c.bottom() })
+                .unwrap_or(Point { x: rung.rect.x, y: rung.rect.bottom() });
+            answer.box_menu = Some((focus, at));
+            (answer.used, answer.redraw) = (true, true);
+        }
     }
 
     /// Takes a scroll bar under the mouse. A press beside its thumb brings the thumb there.
@@ -1221,7 +1313,11 @@ impl Interaction {
 
     fn tab<A: Clone + PartialEq>(&mut self, areas: Areas<A>, back: bool) {
         let mut all = Vec::new();
+        let trapped = self.focus_trapped();
         for (area, host) in areas.iter().enumerate() {
+            if trapped.is_some_and(|only| only != area) {
+                continue;
+            }
             if let Some(tree) = host.tree() {
                 focusables(tree, child_id(0, tree, 0), area, &mut all);
             }
@@ -1321,6 +1417,19 @@ impl Interaction {
             }
         }
         self.hover_since.retain(|target, _| live_hover.contains(target));
+        let next_tip = found.as_ref().and_then(|(area, way)| {
+            way.iter().find_map(|rung| {
+                let text = rung.tooltip.as_ref()?;
+                Some((Target { area: *area, id: rung.id }, text.clone(), rung.rect))
+            })
+        });
+        self.hovered_tip = match (next_tip, self.hovered_tip.take()) {
+            (Some((target, text, rect)), Some((prev, _, _, since))) if prev == target => {
+                Some((target, text, rect, since))
+            }
+            (Some((target, text, rect)), _) => Some((target, text, rect, now)),
+            (None, _) => None,
+        };
         changed
     }
 

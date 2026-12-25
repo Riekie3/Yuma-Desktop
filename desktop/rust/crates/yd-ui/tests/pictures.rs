@@ -11,7 +11,7 @@ use yd_ui::geometry::{Rect, Size};
 use yd_ui::glass::Glass;
 use yd_ui::gpu::{Picture, draw_picture};
 use yd_ui::node::{CoverSpec, Fill, Kind, Node};
-use yd_ui::paint::{Live, paint_live};
+use yd_ui::paint::{Live, glass_on_screen, paint_live};
 use yd_ui::pictures::{BUDGET, FADE, Out, Pictures, Want};
 use yd_ui::text::Measurer;
 use yd_ui::theme::{Color, Colors};
@@ -360,4 +360,28 @@ fn a_blur_is_made_again_only_when_what_is_behind_changes() {
     })
     .expect("a picture");
     assert_eq!(made, [1, 1, 1, 2, 2]);
+}
+
+#[test]
+fn glass_drops_strips_of_panels_that_are_gone() {
+    let toolkit = Toolkit::new().expect("a toolkit");
+    let with_panel = host(&toolkit, panel());
+    let without_panel = host(&toolkit, Node::stack(vec![]).size(100.0, 100.0));
+    let mut glass = Glass::default();
+    let _ = draw_picture(&toolkit, 100.0, 100.0, 1.0, true, |canvas| {
+        stripes(canvas);
+        let mut live = Live { glass: Some(&mut glass), ..Live::still() };
+        paint_host(canvas, &with_panel, &mut live);
+    })
+    .expect("a picture");
+    assert_eq!(glass.len(), 1);
+
+    let mut live_ids = std::collections::HashSet::new();
+    glass_on_screen(
+        without_panel.tree().expect("tree"),
+        without_panel.placed().expect("placed"),
+        &mut live_ids,
+    );
+    glass.retain(&live_ids);
+    assert!(glass.is_empty(), "gone panel's blur strip must be dropped");
 }

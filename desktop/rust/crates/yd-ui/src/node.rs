@@ -9,6 +9,7 @@
 use std::rc::Rc;
 
 use crate::decode::Fit;
+use crate::geometry::Point;
 use crate::icons::IconId;
 pub use crate::rows::{GridSpec, ListSpec};
 use crate::theme::{Color, Colors, TextStyle, motion};
@@ -121,6 +122,8 @@ pub struct Style {
     /// Where this node sits, instead of what the parent says.
     pub self_x: Option<Align>,
     pub self_y: Option<Align>,
+    /// Physical position inside a `Stack` (e.g. a placed menu or tooltip), in DIP from top-left.
+    pub offset: Option<Point>,
 }
 
 impl Default for Style {
@@ -141,6 +144,7 @@ impl Default for Style {
             align_y: Align::Start,
             self_x: None,
             self_y: None,
+            offset: None,
         }
     }
 }
@@ -631,6 +635,7 @@ pub struct Node<A> {
     pub paint: Paint,
     pub on: Actions<A>,
     pub access: Access,
+    pub tooltip: Option<Rc<str>>,
     pub children: Vec<Node<A>>,
 }
 
@@ -643,6 +648,7 @@ impl<A: Clone> Clone for Node<A> {
             paint: self.paint.clone(),
             on: self.on.clone(),
             access: self.access.clone(),
+            tooltip: self.tooltip.clone(),
             children: self.children.clone(),
         }
     }
@@ -657,6 +663,7 @@ impl<A: PartialEq> Node<A> {
             && self.paint == other.paint
             && self.on == other.on
             && self.access == other.access
+            && self.tooltip == other.tooltip
     }
 }
 
@@ -669,6 +676,7 @@ impl<A> Node<A> {
             paint: Paint::default(),
             on: Actions::default(),
             access: Access::default(),
+            tooltip: None,
             children: Vec::new(),
         }
     }
@@ -930,6 +938,12 @@ impl<A> Node<A> {
         self
     }
 
+    /// Places this node at an exact DIP point inside a `Stack` (used by menus and tooltips).
+    pub fn at(mut self, point: Point) -> Self {
+        self.style.offset = Some(point);
+        self
+    }
+
     pub fn background(mut self, fill: impl Into<Fill>) -> Self {
         self.paint.background = Some(fill.into());
         self
@@ -1047,6 +1061,11 @@ impl<A> Node<A> {
 
     pub fn value_text(mut self, value: impl Into<Rc<str>>) -> Self {
         self.access.value_text = Some(value.into());
+        self
+    }
+
+    pub fn tooltip(mut self, text: impl Into<Rc<str>>) -> Self {
+        self.tooltip = Some(text.into());
         self
     }
 }

@@ -18,6 +18,8 @@ use yd_ui::layout::MeasureText;
 use yd_ui::node::{Align, CoverSpec, CustomId, Fill, Key, Kind, Length, Node, ROUND, TextSpec};
 use yd_ui::paint::{Live, paint_live};
 use yd_ui::pictures::Pictures;
+use yd_ui::popup::{Overlays, PopupId, notice_node, tooltip_node};
+use yd_ui::textbox::EditCommand;
 use yd_ui::theme::{Color, Colors, TextStyle, text};
 
 use crate::texts::{Text, Texts};
@@ -39,7 +41,8 @@ pub const PAGE: usize = 1;
 pub const QUEUE: usize = 2;
 pub const PLAYER_BAR: usize = 3;
 pub const BUTTONS: usize = 4;
-pub const AREAS: usize = 5;
+pub const POPUPS: usize = 5;
+pub const AREAS: usize = 6;
 
 /// The seek bar and the volume bar: drawn from the live values, without a new build.
 pub const SEEK: CustomId = CustomId(1);
@@ -94,6 +97,9 @@ pub enum Act {
     PlayRow(usize),
     QueueSelect(i64),
     Notice(u32),
+    DismissMenu(PopupId),
+    OpenSubmenu(usize, usize),
+    EditBox(EditCommand),
 }
 
 /// Everything the frame shows.
@@ -117,6 +123,8 @@ pub struct State {
     pub scrub: Option<f32>,
     pub queue_open: bool,
     pub notice: Option<NoticeValue>,
+    pub notice_id: Option<PopupId>,
+    pub overlays: Overlays<Act, ()>,
 }
 
 impl State {
@@ -136,6 +144,8 @@ impl State {
             scrub: None,
             queue_open: false,
             notice: None,
+            notice_id: None,
+            overlays: Overlays::default(),
         }
     }
 
@@ -168,8 +178,9 @@ pub fn rects(window: Size, queue_open: bool, right_to_left: bool) -> [Rect; AREA
         Rect::new(window.width - GAP - PANEL, GAP, if queue_open { PANEL } else { 0.0 }, top),
         Rect::new(GAP, window.height - BAR - GAP, window.width - 2.0 * GAP, BAR),
         Rect::new(window.width - 80.0, 18.0, 60.0, 20.0),
+        Rect::new(0.0, 0.0, window.width, window.height),
     ];
-    // The buttons stay at the right, as Windows' own do in this app.
+    // The buttons stay at the right, as Windows' own do in this app; popups span the whole window.
     if right_to_left {
         for rect in &mut all[..BUTTONS] {
             rect.x = window.width - rect.x - rect.width;
@@ -411,10 +422,7 @@ impl Area for PageArea<'_> {
         } else {
             Node::stack(vec![]).fill_width()
         };
-        let mut all = vec![header, content.height(Length::Fill(1.0))];
-        if let Some(notice) = &state.notice {
-            all.push(notice_bar(state, notice));
-        }
+        let all = vec![header, content.height(Length::Fill(1.0))];
         panel(colors, Node::column(all).fill_width().fill_height())
     }
 }
@@ -433,7 +441,6 @@ pub fn list_key(page: &Page) -> &'static str {
 }
 
 fn notice_bar(state: &State, notice: &NoticeValue) -> N {
-    let colors = &state.colors;
     let text_of = Text::ALL.iter().find(|text| text.name() == notice.code);
     let words = match text_of {
         Some(text) => {
@@ -443,23 +450,50 @@ fn notice_bar(state: &State, notice: &NoticeValue) -> N {
         }
         None => notice.code.clone(),
     };
-    let mut parts = vec![label(words, text::BODY_MEDIUM, colors.inverse_on_surface).width(Length::Fill(1.0))];
-    if notice.action.as_deref() == Some("undo") {
-        parts.push(
-            label(state.texts.get(Text::Undo), text::LABEL_LARGE, colors.inverse_primary)
-                .padding(8.0)
-                .on_click(Act::Notice(notice.n)),
-        );
+    let (action_label, on_action) = if notice.action.as_deref() == Some("undo") {
+        (Some(Rc::from(state.texts.get(Text::Undo))), Some(Act::Notice(notice.n)))
+    } else {
+        (None, None)
+    };
+    notice_node(words, action_label, on_action, &state.colors)
+}
+
+/// Overlays drawn inside the window over everything else: notices, tooltips, dialogs, menus.
+pub struct PopupArea<'a>(pub &'a State);
+
+impl Area for PopupArea<'_> {
+    type Action = Act;
+
+    fn build(&self, cx: &BuildCx) -> N {
+        let state = self.0;
+        let bounds = Rect::new(0.0, 0.0, cx.window.width, cx.window.height);
+        let mut layers = Vec::new();
+        if let Some(notice) = &state.notice {
+            let page_rect = rects(cx.window, state.queue_open, cx.right_to_left)[PAGE];
+            let positioned = Node::stack(vec![notice_bar(state, notice)])
+                .align_x(Align::Center)
+                .align_y(Align::End)
+                .size(page_rect.width, page_rect.height)
+                .padding(12.0)
+                .at(Point { x: page_rect.x, y: page_rect.y });
+            layers.push(positioned);
+        }
+        if !state.overlays.has_modal()
+            && let Some((_, tip, anchor)) = state.overlays.tooltip()
+        {
+            layers.push(tooltip_node(tip, anchor, bounds, cx.right_to_left, &state.colors));
+        }
+        if let Some(root_id) = state.overlays.menu.root_id() {
+            layers.extend(state.overlays.menu.build_nodes(
+                bounds,
+                cx.right_to_left,
+                &state.colors,
+                Act::DismissMenu(root_id),
+                Act::OpenSubmenu,
+            ));
+        }
+        Node::stack(layers).fill_width().fill_height()
     }
-    let bar = Node::row(parts)
-        .gap(12.0)
-        .align_y(Align::Center)
-        .padding_xy(16.0, 8.0)
-        .width(Length::Fill(1.0))
-        .max_width(480.0)
-        .radius(12.0)
-        .background(colors.inverse_surface);
-    Node::stack(vec![bar]).centre().fill_width().padding(12.0)
 }
 
 pub struct QueueArea<'a>(pub &'a State);
@@ -714,12 +748,13 @@ pub fn draw_custom(canvas: &mut Canvas, id: CustomId, rect: Rect, state: &State,
 /// Builds and places the parts that changed.
 pub fn update(hosts: &mut [Host<Act>; AREAS], state: &State, cx: &BuildCx, text: &mut dyn MeasureText) {
     let rects = rects(cx.window, state.queue_open, cx.right_to_left);
-    let [side, page, queue, bar, buttons] = hosts;
+    let [side, page, queue, bar, buttons, popups] = hosts;
     side.update(&Sidebar(state), cx, rects[SIDEBAR], text);
     page.update(&PageArea(state), cx, rects[PAGE], text);
     queue.update(&QueueArea(state), cx, rects[QUEUE], text);
     bar.update(&PlayerBar(state), cx, rects[PLAYER_BAR], text);
     buttons.update(&WindowButtons(state), cx, rects[BUTTONS], text);
+    popups.update(&PopupArea(state), cx, rects[POPUPS], text);
 }
 
 /// Draws the window: the glow, then the parts. The window and `--shot` both use it.

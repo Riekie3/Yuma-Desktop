@@ -22,6 +22,7 @@ pub mod palette;
 pub mod path;
 pub mod pictures;
 pub mod png;
+pub mod popup;
 pub mod rows;
 pub mod text;
 pub mod textbox;
