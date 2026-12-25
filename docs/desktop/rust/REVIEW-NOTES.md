@@ -102,7 +102,7 @@ Started at commit `38a52182`.
 - Existing tests changed: `yd-app/src/shot.rs::a_page_that_cannot_be_drawn_yet_writes_nothing` changed its sample unimplemented page name from `"home-fake"` (now implemented) to `"year-top"`.
 
 
-### R4.3 Search: box, suggestions, history, tabs
+### R4.3 Search: box, suggestions, history, tabs (commit 486c18c5)
 - Done when:
   - Pictures rendered and inspected: rendered `shots/new/search-songs.png`, `shots/new/search-suggestions.png`, and `shots/new/search-history.png` and opened all three. Verified search input box with placeholder and trailing Clear (`X`) button, Search history header + Clear search history button + clock rows with remove buttons, live suggestion rows with top-left fill arrows, 4 filter chips (`Songs`, `Albums`, `Artists`, `Playlists`), and `ResultRow` list with live heart/downloaded/45%-running/`[E]` marks. (Note: `tools/shots.csv` and `shots/old/` contain no `search-*` reference PNGs.)
   - Action tests pass: added `search_page_builds_history_suggestions_tabs_results_and_errors` in `yd-app/src/pages/tests.rs` verifying history actions (`SearchForget`, `SearchForgetAll`, `SearchSubmit`), suggestions (`SearchClear`, `SearchFill`, `SearchSubmit`, deduplication), all 4 tabs (`SearchTab`), and failed state (`SearchRetry` + `DownloadedSongs` shortcut).
@@ -118,4 +118,22 @@ Started at commit `38a52182`.
 - Not done or not tested:
   - Side-by-side comparison against Compose `search-*` PNGs (none exist in `shots/old/` or `shots.csv`).
   - Live Chinese/Japanese IME typing in Search on screen (remains on R3.1 owner check).
+- Existing tests changed: none.
+
+
+### R4.4 Album, artist, artist items
+- Done when:
+  - Pictures compared and noted: ran `compare.ps1 -Only album-fake,artist-fake` and opened both side-by-side PNGs, plus rendered and inspected `shots/new/artist-items-fake.png`. Both `album-fake` and `artist-fake` match the old Compose screenshots closely in header layout, 220 dp album / 180 dp round artist covers, clickable pink artist link, metadata line, 3-line ellipsized description + `more` button, Play/Shuffle/Radio/Save/Subscribe/Copy link buttons, numbered tracks without artwork, `Top songs` + `See all`, `Albums` with `->` arrow, and `Other versions` shelf. Noted differences: `fixtures/album.json` contains 7 tracks (including `[E]` Rude track) and shows `Download all` (Compose's old screenshot had `LocalDownloads = null` and 6 tracks); vertical scrollbar thumb is visible; player bar idle play button / R5.1 extras remain for Phase 5.
+  - Action tests pass: added `album_artist_and_artist_items_emit_expected_actions` in `yd-app/src/pages/tests.rs` verifying `PlaySource`, `PageSave`, artist/album link navigation, `ToggleArtistDescription`, `See all` -> `ArtistItems` (with and without `params`), song list vs card grid modes, and `PageRetry`.
+  - Real program with `--steps` (hidden desktop): ran `page:album;wait:1;press:Artist;wait:1;press:more;press:See all;wait:1;press:Back;state;close` -> navigated Album -> Artist -> expanded description -> ArtistItems -> Back cleanly (`wait=0`, 5 frames).
+  - Full `check.ps1`: `ALL GREEN (Rust tests: 251, Kotlin tests: 450)`.
+- Decisions:
+  - Consolidated per-page topic watching in `App` into a single `page_sub: Option<(u32, Page)>` managed by `watch_page()` and `page_topic()`, allocating a monotonic `fresh_sub()` on every page open and unwatching whenever navigating away or minimising (Gate A rule #1).
+  - Heuristic for showing the Artist `"more"` description toggle (`desc.chars().count() > 210 || desc.lines().count() > 3`) since `Area::build` runs before text layout (`onTextLayout` does not exist in a declarative tree); matches `artist-fake` cleanly.
+  - Added direct page names (`album`, `artist`, `items`, `explore`, `charts`, `releases`, `playlist`, `online_playlist`, `spotify_playlist`) to `--steps page:<name>` for deterministic hidden-desktop walkthroughs.
+- Unsure:
+  - `yd-app/src/pages/online.rs` (`artist_header`): the 210-char threshold for showing the `"more"` button could slightly misclassify a ~190-char description on a narrow 700 px window or a 220-char single-line description on a very wide monitor.
+  - `yd-app/src/pages/online.rs` (`build_items_page` grid branch): uses `Node::wrap` inside `Node::scroll` rather than lazy `Node::grid`, which is crisp for typical artist discographies (tens of albums) but would not virtualize if an artist had thousands of items.
+- Not done or not tested:
+  - Live pagination (`PageMore`) on an ArtistItems list with real YouTube Music continuations.
 - Existing tests changed: none.

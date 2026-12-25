@@ -10,7 +10,8 @@ use std::rc::Rc;
 use std::time::Instant;
 
 use yd_bridge::messages::{
-    Card, HomeValue, NoticeValue, PageValue, PlayerValue, QueueValue, RepeatMode, SearchValue, Track,
+    AlbumValue, ArtistValue, Card, HomeValue, ItemsValue, NoticeValue, PageValue, PlayerValue, QueueValue,
+    RepeatMode, SearchValue, Track,
 };
 use yd_ui::area::{Area, BuildCx, Host};
 use yd_ui::canvas::Canvas;
@@ -29,6 +30,7 @@ use crate::pages::MarksStore;
 use crate::pages::home::{QuickPicksMode, RollState, build_home};
 use crate::pages::items::{TRACK_ROW_HEIGHT, TrackRowOptions, dislike_button, like_button, track_row};
 use crate::pages::menus::{AllSongsOp, DialogState, MenuTarget, dialog_overlay};
+use crate::pages::online::{build_album, build_artist, build_artist_items};
 use crate::pages::search::build_search;
 use crate::texts::{Text, Texts};
 
@@ -166,6 +168,13 @@ pub enum Act {
         fraction: f32,
     },
     PageRetry(String),
+    PageSave(String),
+    PlaySource {
+        source: String,
+        index: i32,
+        shuffle: bool,
+    },
+    ToggleArtistDescription,
     HomeChip(String),
     HomeRefresh,
     QuickPicksRoll,
@@ -210,6 +219,14 @@ pub struct State {
     pub roll: RollState,
     /// Active search page state.
     pub search: Option<PageValue<SearchValue>>,
+    /// Active album page state (`PageWatch::Album`).
+    pub album: Option<PageValue<AlbumValue>>,
+    /// Active artist page state (`PageWatch::Artist`).
+    pub artist: Option<PageValue<ArtistValue>>,
+    /// Whether the artist page description is expanded.
+    pub artist_desc_expanded: bool,
+    /// Active artist items page state (`PageWatch::ArtistItems`).
+    pub artist_items: Option<PageValue<ItemsValue>>,
     /// Current text shown in the search box (updated live on typing or brain revision).
     pub search_input: String,
     /// Last `input_revision` received from the brain.
@@ -248,6 +265,10 @@ impl State {
             quick_picks_mode: QuickPicksMode::Hero,
             roll: RollState::Idle,
             search: None,
+            album: None,
+            artist: None,
+            artist_desc_expanded: false,
+            artist_items: None,
             search_input: String::new(),
             search_brain_revision: 0,
             search_box_revision: 0,
@@ -553,6 +574,9 @@ impl Area for PageArea<'_> {
             }
             Page::Search => build_search(state),
             Page::Home => build_home(state, page_width),
+            Page::Album { id, .. } => build_album(id, state, page_width),
+            Page::Artist { id, .. } => build_artist(id, state, page_width),
+            Page::ArtistItems { id, params, .. } => build_artist_items(id, params.as_deref(), state),
             _ => Node::stack(vec![]).fill_width(),
         };
         let all = vec![header, content.height(Length::Fill(1.0))];

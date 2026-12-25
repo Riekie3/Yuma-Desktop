@@ -38,6 +38,7 @@ use yd_ui::window::{Waker, Window, WindowCx, WindowEvent, WindowHandler, WindowO
 
 use crate::pages::home::{QuickPicksMode, RollState, quick_picks_shelf_key};
 use crate::pages::menus::{self, AllSongsOp, DIALOG_NAME_INPUT, DialogState};
+use crate::pages::online::artist_items_key;
 use crate::pages::search::SEARCH_BOX;
 use crate::seed::Seed;
 use crate::shell::{self, Act, Page, State};
@@ -144,11 +145,8 @@ struct App {
     back: Vec<(Page, f32)>,
     scroll_back: Option<f32>,
     next_sub: u32,
-    songs_sub: Option<u32>,
-    home_sub: Option<u32>,
-    home_more_asked: bool,
-    search_sub: Option<u32>,
-    search_more_asked: bool,
+    page_sub: Option<(u32, Page)>,
+    page_more_asked: bool,
     focus_search_box: bool,
     next_req: u32,
     pending_all_songs: HashMap<u32, AllSongsOp>,
@@ -343,42 +341,47 @@ impl App {
 
     /// Pages are watched only while visible; every new open gets a fresh `sub` (Gate A #1).
     fn watch_page(&mut self) {
-        let want_songs = self.state.page == Page::Library && self.visible;
-        if want_songs != self.songs_sub.is_some() {
-            if want_songs {
-                let sub = self.fresh_sub();
-                self.songs_sub = Some(sub);
-                self.watch(messages::Watch::Library(library::Watch::LibrarySongs {
+        let wanted = self.visible.then(|| self.state.page.clone());
+        if self.page_sub.as_ref().map(|(_, p)| p) == wanted.as_ref() {
+            return;
+        }
+        if let Some((old_sub, _)) = self.page_sub.take() {
+            self.send(ToBrain::Unwatch(messages::Unwatch { unwatch: old_sub }));
+        }
+        let Some(page) = wanted else { return };
+        let sub = self.fresh_sub();
+        let watch = match &page {
+            Page::Library => Some(messages::Watch::Library(library::Watch::LibrarySongs {
+                sub,
+                filter: "LIBRARY".into(),
+                sort: "CREATE_DATE".into(),
+                descending: true,
+            })),
+            Page::Home => Some(messages::Watch::Page(messages::PageWatch::Home { sub })),
+            Page::Search => Some(messages::Watch::Page(messages::PageWatch::Search { sub })),
+            Page::Album { id, .. } => {
+                self.state.album = None;
+                Some(messages::Watch::Page(messages::PageWatch::Album { sub, id: id.clone() }))
+            }
+            Page::Artist { id, .. } => {
+                self.state.artist = None;
+                self.state.artist_desc_expanded = false;
+                Some(messages::Watch::Page(messages::PageWatch::Artist { sub, id: id.clone() }))
+            }
+            Page::ArtistItems { id, params, .. } => {
+                self.state.artist_items = None;
+                Some(messages::Watch::Page(messages::PageWatch::ArtistItems {
                     sub,
-                    filter: "LIBRARY".into(),
-                    sort: "CREATE_DATE".into(),
-                    descending: true,
-                }));
-            } else if let Some(sub) = self.songs_sub.take() {
-                self.send(ToBrain::Unwatch(messages::Unwatch { unwatch: sub }));
+                    id: id.clone(),
+                    params: params.clone(),
+                }))
             }
-        }
-        let want_home = self.state.page == Page::Home && self.visible;
-        if want_home != self.home_sub.is_some() {
-            if want_home {
-                let sub = self.fresh_sub();
-                self.home_sub = Some(sub);
-                self.home_more_asked = false;
-                self.watch(messages::Watch::Page(messages::PageWatch::Home { sub }));
-            } else if let Some(sub) = self.home_sub.take() {
-                self.send(ToBrain::Unwatch(messages::Unwatch { unwatch: sub }));
-            }
-        }
-        let want_search = self.state.page == Page::Search && self.visible;
-        if want_search != self.search_sub.is_some() {
-            if want_search {
-                let sub = self.fresh_sub();
-                self.search_sub = Some(sub);
-                self.search_more_asked = false;
-                self.watch(messages::Watch::Page(messages::PageWatch::Search { sub }));
-            } else if let Some(sub) = self.search_sub.take() {
-                self.send(ToBrain::Unwatch(messages::Unwatch { unwatch: sub }));
-            }
+            _ => None,
+        };
+        if let Some(watch) = watch {
+            self.page_sub = Some((sub, page));
+            self.page_more_asked = false;
+            self.watch(watch);
         }
     }
 
@@ -579,7 +582,18 @@ impl App {
                 }
             }
             Act::PageRetry(page) => {
+                self.page_more_asked = false;
                 self.command(Command::Page(PageCommand::PageRetry { page }));
+            }
+            Act::PageSave(page) => {
+                self.command(Command::Page(PageCommand::PageSave { page }));
+            }
+            Act::PlaySource { source, index, shuffle } => {
+                self.command(Command::Page(PageCommand::PlaySource { source, index, shuffle }));
+            }
+            Act::ToggleArtistDescription => {
+                self.state.artist_desc_expanded = !self.state.artist_desc_expanded;
+                self.dirty(&[shell::PAGE]);
             }
             Act::HomeChip(title) => {
                 self.command(Command::Page(PageCommand::HomeChip { title }));
@@ -612,11 +626,11 @@ impl App {
                 self.dirty(&[shell::PAGE]);
             }
             Act::SearchTab(tab) => {
-                self.search_more_asked = false;
+                self.page_more_asked = false;
                 self.command(Command::Page(PageCommand::SearchTab { tab }));
             }
             Act::SearchRetry => {
-                self.search_more_asked = false;
+                self.page_more_asked = false;
                 self.command(Command::Page(PageCommand::SearchRetry));
             }
             Act::SearchForget(query) => {
@@ -762,6 +776,69 @@ impl App {
         }
     }
 
+    fn page_topic(&mut self, value: Value) {
+        fn read<T: serde::de::DeserializeOwned>(value: Value) -> Option<T> {
+            serde_json::from_value(value).ok()
+        }
+        let Some((_, page)) = self.page_sub.clone() else { return };
+        self.page_more_asked = false;
+        match page {
+            Page::Library => {
+                if let Some(value) = read::<library::SongsValue>(value) {
+                    self.note(&format!("songs {}", value.songs.len()));
+                    self.state.songs = Rc::new(value.songs);
+                    self.dirty(&[shell::PAGE]);
+                }
+            }
+            Page::Home => {
+                if let Some(value) = read::<messages::PageValue<messages::HomeValue>>(value) {
+                    self.state.home = Some(value);
+                    self.dirty(&[shell::PAGE]);
+                }
+            }
+            Page::Search => {
+                if let Some(page) = read::<messages::PageValue<messages::SearchValue>>(value) {
+                    if let Some(val) = &page.value
+                        && val.input_revision > self.state.search_brain_revision
+                    {
+                        self.state.search_brain_revision = val.input_revision;
+                        if val.input != self.state.search_input {
+                            self.state.search_input = val.input.clone();
+                            self.state.search_box_revision += 1;
+                        }
+                    }
+                    self.state.search = Some(page);
+                    self.dirty(&[shell::PAGE]);
+                }
+            }
+            Page::Album { .. } => {
+                if let Some(page) = read::<messages::PageValue<messages::AlbumValue>>(value) {
+                    if let (Some(val), Page::Album { title, .. }) = (&page.value, &mut self.state.page) {
+                        *title = val.title.clone();
+                    }
+                    self.state.album = Some(page);
+                    self.dirty(&[shell::PAGE]);
+                }
+            }
+            Page::Artist { .. } => {
+                if let Some(page) = read::<messages::PageValue<messages::ArtistValue>>(value) {
+                    if let (Some(val), Page::Artist { title, .. }) = (&page.value, &mut self.state.page) {
+                        *title = val.title.clone();
+                    }
+                    self.state.artist = Some(page);
+                    self.dirty(&[shell::PAGE]);
+                }
+            }
+            Page::ArtistItems { .. } => {
+                if let Some(page) = read::<messages::PageValue<messages::ItemsValue>>(value) {
+                    self.state.artist_items = Some(page);
+                    self.dirty(&[shell::PAGE]);
+                }
+            }
+            _ => {}
+        }
+    }
+
     fn topic(&mut self, cx: &mut WindowCx, sub: u32, value: Value) {
         fn read<T: serde::de::DeserializeOwned>(value: Value) -> Option<T> {
             serde_json::from_value(value).ok()
@@ -817,35 +894,8 @@ impl App {
                 self.state.queue = read(value).map(Rc::new);
                 self.dirty(&[shell::QUEUE, shell::PLAYER_BAR]);
             }
-            sub if Some(sub) == self.songs_sub => {
-                if let Some(value) = read::<library::SongsValue>(value) {
-                    self.note(&format!("songs {}", value.songs.len()));
-                    self.state.songs = Rc::new(value.songs);
-                    self.dirty(&[shell::PAGE]);
-                }
-            }
-            sub if Some(sub) == self.home_sub => {
-                if let Some(value) = read::<messages::PageValue<messages::HomeValue>>(value) {
-                    self.home_more_asked = false;
-                    self.state.home = Some(value);
-                    self.dirty(&[shell::PAGE]);
-                }
-            }
-            sub if Some(sub) == self.search_sub => {
-                if let Some(page) = read::<messages::PageValue<messages::SearchValue>>(value) {
-                    self.search_more_asked = false;
-                    if let Some(val) = &page.value
-                        && val.input_revision > self.state.search_brain_revision
-                    {
-                        self.state.search_brain_revision = val.input_revision;
-                        if val.input != self.state.search_input {
-                            self.state.search_input = val.input.clone();
-                            self.state.search_box_revision += 1;
-                        }
-                    }
-                    self.state.search = Some(page);
-                    self.dirty(&[shell::PAGE]);
-                }
+            sub if self.page_sub.as_ref().is_some_and(|(s, _)| *s == sub) => {
+                self.page_topic(value);
             }
             PINS => {
                 if let Some(value) = read::<library::PinsValue>(value) {
@@ -1272,6 +1322,9 @@ impl App {
     }
 
     fn maybe_load_more(&mut self) {
+        if self.page_more_asked {
+            return;
+        }
         let host = &self.hosts[shell::PAGE];
         let near_end = host
             .find(shell::list_key(&self.state.page))
@@ -1280,25 +1333,35 @@ impl App {
         if !near_end {
             return;
         }
-        match self.state.page {
-            Page::Home if !self.home_more_asked => {
+        match &self.state.page {
+            Page::Home => {
                 let can_more = self.state.home.as_ref().is_some_and(|page| {
                     !page.loading && !page.loading_more && page.value.as_ref().is_some_and(|v| v.has_more)
                 });
                 if can_more {
-                    self.home_more_asked = true;
+                    self.page_more_asked = true;
                     self.command(Command::Page(PageCommand::HomeMore));
                 }
             }
-            Page::Search if !self.search_more_asked => {
+            Page::Search => {
                 let can_more = self.state.search.as_ref().is_some_and(|page| {
                     !page.loading
                         && !page.loading_more
                         && page.value.as_ref().is_some_and(|v| v.show_results && v.has_more && !v.more_failed)
                 });
                 if can_more {
-                    self.search_more_asked = true;
+                    self.page_more_asked = true;
                     self.command(Command::Page(PageCommand::SearchMore));
+                }
+            }
+            Page::ArtistItems { id, params, .. } => {
+                let can_more = self.state.artist_items.as_ref().is_some_and(|page| {
+                    !page.loading && !page.loading_more && page.value.as_ref().is_some_and(|v| v.has_more)
+                });
+                if can_more {
+                    let key = artist_items_key(id, params.as_deref());
+                    self.page_more_asked = true;
+                    self.command(Command::Page(PageCommand::PageMore { page: key }));
                 }
             }
             _ => {}
@@ -1336,6 +1399,23 @@ impl App {
                         "library" => Page::Library,
                         "settings" => Page::Settings,
                         "history" => Page::History,
+                        "explore" => Page::Explore,
+                        "charts" => Page::Charts,
+                        "releases" => Page::NewReleases,
+                        "album" => Page::Album { id: "MPREx".into(), title: "Album".into() },
+                        "artist" => Page::Artist { id: "UCx".into(), title: "Artist".into() },
+                        "items" => Page::ArtistItems {
+                            id: "VLall-songs".into(),
+                            params: None,
+                            title: "Top songs".into(),
+                        },
+                        "online_playlist" => {
+                            Page::OnlinePlaylist { id: "PLx".into(), title: "Playlist".into() }
+                        }
+                        "spotify_playlist" => {
+                            Page::SpotifyPlaylist { id: "SPx".into(), title: "Spotify".into() }
+                        }
+                        "playlist" => Page::Playlist { id: "LPseed1".into(), title: "Playlist".into() },
                         _ => Page::Home,
                     };
                     self.open(page);
@@ -1739,11 +1819,8 @@ pub fn run(args: Args) -> Result<(), String> {
         back: Vec::new(),
         scroll_back: None,
         next_sub: FIRST_PAGE_SUB,
-        songs_sub: None,
-        home_sub: None,
-        home_more_asked: false,
-        search_sub: None,
-        search_more_asked: false,
+        page_sub: None,
+        page_more_asked: false,
         focus_search_box: false,
         next_req: 1,
         pending_all_songs: HashMap::new(),

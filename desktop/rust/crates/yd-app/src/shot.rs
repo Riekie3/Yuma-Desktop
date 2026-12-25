@@ -9,8 +9,8 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use yd_bridge::messages::{
-    HomeValue, NoticeValue, PageValue, PlayerValue, QueueEntry, QueueValue, RepeatMode, SearchValue,
-    SleepValue, Track,
+    AlbumValue, ArtistValue, HomeValue, ItemsValue, NoticeValue, PageValue, PlayerValue, QueueEntry,
+    QueueValue, RepeatMode, SearchValue, SleepValue, Track,
 };
 use yd_ui::area::{BuildCx, Host};
 use yd_ui::geometry::{Rect, Size};
@@ -119,6 +119,9 @@ pub fn take(options: &Options, page: &str, file: &Path) -> Result<(), String> {
             | "quick-picks-list"
             | "quick-picks-cards"
             | "quick-picks-carousel"
+            | "album-fake"
+            | "artist-fake"
+            | "artist-items-fake"
     ) {
         return take_shell(options, page, file);
     }
@@ -490,7 +493,31 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
         animations: false,
     };
     let mut state = State::new(texts, cx.colors);
-    if matches!(page, "home-fake" | "quick-picks-list" | "quick-picks-cards" | "quick-picks-carousel") {
+    if page == "album-fake" {
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+        let bytes = std::fs::read(fixtures.join("album.json")).map_err(|e| e.to_string())?;
+        let album: PageValue<AlbumValue> = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+        let title = album.value.as_ref().map_or_else(|| "Album".into(), |a| a.title.clone());
+        state.page = Page::Album { id: "MPREx".into(), title };
+        state.deep = 1;
+        state.album = Some(album);
+    } else if page == "artist-fake" {
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+        let bytes = std::fs::read(fixtures.join("artist.json")).map_err(|e| e.to_string())?;
+        let artist: PageValue<ArtistValue> = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+        let title = artist.value.as_ref().map_or_else(|| "Artist".into(), |a| a.title.clone());
+        state.page = Page::Artist { id: "UCx".into(), title };
+        state.deep = 1;
+        state.artist = Some(artist);
+    } else if page == "artist-items-fake" {
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+        let bytes = std::fs::read(fixtures.join("artist_items.json")).map_err(|e| e.to_string())?;
+        let items: PageValue<ItemsValue> = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+        state.page = Page::ArtistItems { id: "VLall-songs".into(), params: None, title: "Top songs".into() };
+        state.deep = 1;
+        state.artist_items = Some(items);
+    } else if matches!(page, "home-fake" | "quick-picks-list" | "quick-picks-cards" | "quick-picks-carousel")
+    {
         let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
         let bytes = std::fs::read(fixtures.join("home.json")).map_err(|e| e.to_string())?;
         let home: PageValue<HomeValue> = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;

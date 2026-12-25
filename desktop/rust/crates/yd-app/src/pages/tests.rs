@@ -551,3 +551,81 @@ fn search_page_builds_history_suggestions_tabs_results_and_errors() {
     assert!(find_action(&err, &Act::SearchRetry));
     assert!(find_action(&err, &Act::Go(Page::DownloadedSongs)));
 }
+
+#[test]
+fn album_artist_and_artist_items_emit_expected_actions() {
+    use crate::pages::online::{build_album, build_artist, build_artist_items};
+    use std::path::Path;
+    use yd_bridge::messages::{AlbumValue, ArtistValue, ItemsValue, PageValue};
+
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+    let mut state = State::new(Texts::of("en"), Colors::DARK);
+
+    // Album
+    let album: PageValue<AlbumValue> =
+        serde_json::from_slice(&std::fs::read(fixtures.join("album.json")).unwrap()).unwrap();
+    state.album = Some(album);
+    let tree = build_album("MPREx", &state, 960.0);
+    assert!(find_action(&tree, &Act::PlaySource { source: "album:MPREx".into(), index: -1, shuffle: false }));
+    assert!(find_action(&tree, &Act::PlaySource { source: "album:MPREx".into(), index: -1, shuffle: true }));
+    assert!(find_action(&tree, &Act::PlaySource { source: "album:MPREx".into(), index: 0, shuffle: false }));
+    assert!(find_action(&tree, &Act::PageSave("album:MPREx".into())));
+    assert!(find_action(&tree, &Act::Go(Page::Artist { id: "UCArtist".into(), title: "Artist".into() })));
+    assert!(find_action(
+        &tree,
+        &Act::Go(Page::Album { id: "MPREv2".into(), title: "Blue Hours (Deluxe)".into() })
+    ));
+
+    // Artist
+    let artist: PageValue<ArtistValue> =
+        serde_json::from_slice(&std::fs::read(fixtures.join("artist.json")).unwrap()).unwrap();
+    state.artist = Some(artist);
+    let tree = build_artist("UCx", &state, 960.0);
+    assert!(find_action(&tree, &Act::PlaySource { source: "artist:UCx".into(), index: -1, shuffle: false }));
+    assert!(find_action(&tree, &Act::PlaySource { source: "artist:UCx".into(), index: -1, shuffle: true }));
+    assert!(find_action(
+        &tree,
+        &Act::PlaySource { source: "artist_radio:UCx".into(), index: -1, shuffle: false }
+    ));
+    assert!(find_action(&tree, &Act::PageSave("artist:UCx".into())));
+    assert!(find_action(&tree, &Act::ToggleArtistDescription));
+    assert!(find_action(
+        &tree,
+        &Act::Go(Page::ArtistItems { id: "VLall-songs".into(), params: None, title: "Top songs".into() })
+    ));
+    assert!(find_action(
+        &tree,
+        &Act::Go(Page::ArtistItems {
+            id: "MPADall-albums".into(),
+            params: Some("p".into()),
+            title: "Albums".into(),
+        })
+    ));
+
+    // Artist items (songs + grid + failed retry)
+    let items: PageValue<ItemsValue> =
+        serde_json::from_slice(&std::fs::read(fixtures.join("artist_items.json")).unwrap()).unwrap();
+    state.artist_items = Some(items.clone());
+    let tree = build_artist_items("VLall-songs", None, &state);
+    assert!(find_action(
+        &tree,
+        &Act::PlaySource { source: "items:VLall-songs|".into(), index: -1, shuffle: false }
+    ));
+    assert!(find_action(
+        &tree,
+        &Act::PlaySource { source: "items:VLall-songs|".into(), index: 0, shuffle: false }
+    ));
+
+    let mut as_grid = items;
+    as_grid.value.as_mut().unwrap().songs = false;
+    state.artist_items = Some(as_grid);
+    let grid_tree = build_artist_items("MPADall-albums", Some("p"), &state);
+    assert!(!find_action(
+        &grid_tree,
+        &Act::PlaySource { source: "items:MPADall-albums|p".into(), index: -1, shuffle: false }
+    ));
+
+    state.artist_items = Some(PageValue { loading: false, failed: true, loading_more: false, value: None });
+    let fail_tree = build_artist_items("VLall-songs", None, &state);
+    assert!(find_action(&fail_tree, &Act::PageRetry("items:VLall-songs|".into())));
+}
