@@ -5,8 +5,9 @@
 //! is the one of the window.
 
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
+use yd_bridge::messages::{PlayerValue, SleepValue, Track};
 use yd_ui::area::{BuildCx, Host};
 use yd_ui::geometry::{Rect, Size};
 use yd_ui::glass::Glass;
@@ -19,6 +20,7 @@ use yd_ui::theme::{Color, Colors};
 use yd_ui::toolkit::Toolkit;
 
 use crate::gallery::{Gallery, PICTURE, draw_custom};
+use crate::shell::{self, Act, Page, State};
 use crate::texts::Texts;
 
 #[derive(Debug, PartialEq)]
@@ -94,6 +96,9 @@ impl Options {
 
 /// Draws one page into `file`. A page this program cannot draw yet: nothing is written.
 pub fn take(options: &Options, page: &str, file: &Path) -> Result<(), String> {
+    if matches!(page, "shell-900" | "shell-1400" | "player-bar-900") {
+        return take_shell(options, page, file);
+    }
     if page != "gallery" {
         return Ok(());
     }
@@ -143,6 +148,72 @@ pub fn take(options: &Options, page: &str, file: &Path) -> Result<(), String> {
                 });
                 answer(&mut pictures);
             }
+        },
+    )
+    .map_err(failed)?;
+    png::save(&picture, file).map_err(failed)
+}
+
+/// The frame of the window with the made-up content of the old window's test pictures.
+fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> {
+    let failed = |error: yd_ui::Error| format!("{page}: {error}");
+    let toolkit = Toolkit::new().map_err(failed)?;
+    let texts = Texts::of(&options.language);
+    toolkit.set_language(texts.language(), texts.region());
+    let right_to_left = texts.right_to_left();
+    let cx = BuildCx {
+        window: options.size,
+        scale: options.scale,
+        colors: options.colors(),
+        right_to_left,
+        software: options.software,
+        animations: false,
+    };
+    let mut state = State::new(texts, cx.colors);
+    if page == "player-bar-900" {
+        let song = |id: &str| Track {
+            id: id.into(),
+            title: format!("Song {id}"),
+            artists: format!("Artist {id}"),
+            thumbnail_url: None,
+            duration_seconds: Some(200),
+            explicit: false,
+            artist_list: Vec::new(),
+            album_id: None,
+            album_name: None,
+            is_video: false,
+        };
+        state.player = Some(PlayerValue {
+            status: "playing".into(),
+            shows_pause: true,
+            track: Some(song("a")),
+            problem: None,
+            volume: 1.0,
+            speed: 1.0,
+            liked: false,
+            disliked: false,
+            downloaded: false,
+            sleep: SleepValue { mode: "off".into(), remaining_ms: None },
+        });
+        state.duration_ms = 200_000;
+    } else {
+        state.page = Page::Library;
+        state.deep = 1;
+    }
+    let mut hosts: [Host<Act>; shell::AREAS] = Default::default();
+    shell::update(&mut hosts, &state, &cx, &mut Measurer { toolkit: &toolkit, right_to_left });
+    let mut pictures = Pictures::new(|| {});
+    let picture = draw_picture(
+        &toolkit,
+        options.size.width,
+        options.size.height,
+        options.scale,
+        options.software,
+        |canvas| {
+            canvas.right_to_left = right_to_left;
+            let glass = !options.software;
+            let now = Instant::now();
+            shell::paint(canvas, &hosts, &state, options.size, glass, false, now, false, &mut pictures, None);
         },
     )
     .map_err(failed)?;

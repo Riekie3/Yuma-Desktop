@@ -645,6 +645,10 @@ impl Shared {
                 }
                 self.emit(WindowEvent::Input(Input::Up { button, at }));
             }
+            // The first side button goes back; it is a whole click when pressed.
+            WM_XBUTTONDOWN if (wparam.0 >> 16) & 0xFFFF == 1 => {
+                self.emit(WindowEvent::Input(Input::Down { button: Button::Back, at: at(), double: false }));
+            }
             WM_CAPTURECHANGED | WM_KILLFOCUS => {
                 let held = self.held.replace(0) != 0;
                 if message == WM_KILLFOCUS {

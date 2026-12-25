@@ -11,6 +11,8 @@ pub enum Button {
     Left,
     Right,
     Middle,
+    /// The side button of a mouse that goes back.
+    Back,
 }
 
 /// The keys held with another one.

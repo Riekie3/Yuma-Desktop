@@ -1,0 +1,1034 @@
+// Yuma Desktop: unofficial desktop port of YumaPlayer.
+// GPL-3.0 License | Contributors: see git history
+// Rebuilt from ui/shell/AppShell.kt and Navigator.kt, and the start work of Main.kt.
+
+//! The program's window: keeps what the brain says, draws the frame and turns clicks and keys
+//! into messages.
+
+use std::fs;
+use std::io::Write as _;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::mpsc::{Receiver, channel};
+use std::sync::{Arc, OnceLock};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use serde_json::{Value, json};
+use yd_bridge::messages::{self, Ask, Command, FromBrain, PageCommand, PlayerCommand, ToBrain, Track};
+use yd_bridge::{BrainFiles, Bridge, FakeBridge, StartOptions, covers, library};
+use yd_ui::area::{BuildCx, Host};
+use yd_ui::canvas::Canvas;
+use yd_ui::geometry::{Point, Rect, Size};
+use yd_ui::input::{Button, Input};
+use yd_ui::interact::Interaction;
+use yd_ui::layout::Placed;
+use yd_ui::node::Node;
+use yd_ui::paint::covers_on_screen;
+use yd_ui::pictures::{Out, Pictures, TRIM_AFTER, Want};
+use yd_ui::text::Measurer;
+use yd_ui::theme::{Color, Colors};
+use yd_ui::toolkit::Toolkit;
+use yd_ui::window::{Waker, Window, WindowCx, WindowEvent, WindowHandler, WindowOptions};
+
+use crate::seed::Seed;
+use crate::shell::{self, Act, Page, State};
+use crate::shortcuts::{self, Shortcuts};
+use crate::texts::Texts;
+
+/// The topics watched, by their number.
+const SETTINGS: u32 = 1;
+const THEME: u32 = 2;
+const NOTICES: u32 = 3;
+const PLAYER: u32 = 4;
+const POSITION: u32 = 5;
+const QUEUE: u32 = 6;
+const SONGS: u32 = 7;
+const PINS: u32 = 8;
+const SEARCH: u32 = 9;
+
+const TICK: u32 = 1;
+const NOTICE_END: u32 = 2;
+const TRIM: u32 = 3;
+const STEP: u32 = 4;
+/// Questions about covers are numbered from here on.
+const COVER_REQS: u32 = 1_000_000;
+
+/// The window's options on the command line.
+#[derive(Default)]
+pub struct Args {
+    pub data: Option<PathBuf>,
+    pub brain: Option<PathBuf>,
+    pub libmpv: Option<PathBuf>,
+    pub fixtures: Option<PathBuf>,
+    pub silent: bool,
+    pub software: bool,
+    /// For checks on a desktop nobody sees: draw all the same.
+    pub even_unseen: bool,
+    pub play: Option<String>,
+    pub steps: Vec<String>,
+}
+
+impl Args {
+    pub fn read(arguments: impl IntoIterator<Item = String>) -> Result<Self, String> {
+        let mut args = Self::default();
+        let mut arguments = arguments.into_iter();
+        while let Some(name) = arguments.next() {
+            let mut value = || arguments.next().ok_or_else(|| format!("{name} needs a value"));
+            let full = |path: String| std::path::absolute(&path).map_err(|e| format!("{path}: {e}"));
+            // Only the data folder can be chosen in a build without the test options.
+            if !cfg!(any(debug_assertions, feature = "dev-tools")) && name != "--data" {
+                return Err(format!("unknown option {name}"));
+            }
+            match name.as_str() {
+                // Full paths: the brain changes the working folder.
+                "--data" => args.data = Some(full(value()?)?),
+                "--brain" => args.brain = Some(full(value()?)?),
+                "--libmpv" => args.libmpv = Some(full(value()?)?),
+                "--fixtures" => args.fixtures = Some(full(value()?)?),
+                "--silent" => args.silent = true,
+                "--software" => args.software = true,
+                "--even-unseen" => args.even_unseen = true,
+                "--play" => args.play = Some(value()?),
+                "--steps" => {
+                    args.steps =
+                        value()?.split(';').map(|s| s.trim().to_owned()).filter(|s| !s.is_empty()).collect();
+                }
+                _ => return Err(format!("unknown option {name}")),
+            }
+        }
+        Ok(args)
+    }
+}
+
+enum Link {
+    None,
+    Real(Bridge),
+    Fake(FakeBridge),
+}
+
+struct App {
+    toolkit: Rc<Toolkit>,
+    state: State,
+    hosts: [Host<Act>; shell::AREAS],
+    ui: Interaction,
+    keys: Shortcuts,
+    pictures: Pictures,
+    seed: Seed,
+    link: Link,
+    launched: Receiver<Result<Bridge, String>>,
+    /// Said before the brain was there.
+    waiting: Vec<ToBrain>,
+    data: PathBuf,
+    log: Option<fs::File>,
+    /// The pages under this one, with where each was scrolled to.
+    back: Vec<(Page, f32)>,
+    scroll_back: Option<f32>,
+    watched_songs: bool,
+    ready: bool,
+    shown_sent: bool,
+    animations: bool,
+    blur: bool,
+    visible: bool,
+    software: bool,
+    pointer: Point,
+    over_buttons: bool,
+    /// The seek bar or the volume bar is held.
+    held: Option<yd_ui::node::CustomId>,
+    position: Option<messages::PositionValue>,
+    window: Size,
+    frames: u64,
+    play: Option<String>,
+    steps: std::collections::VecDeque<String>,
+    started: Instant,
+}
+
+impl App {
+    fn note(&mut self, line: &str) {
+        let ms = self.started.elapsed().as_millis();
+        if let Some(log) = &mut self.log {
+            let _ = writeln!(log, "{ms} {line}");
+        }
+    }
+
+    fn send(&mut self, message: ToBrain) {
+        match &self.link {
+            Link::Real(bridge) => bridge.send(&message),
+            Link::Fake(fake) => fake.send(&message),
+            Link::None => self.waiting.push(message),
+        }
+    }
+
+    fn command(&mut self, command: Command) {
+        self.send(ToBrain::Do(command));
+    }
+
+    fn player(&mut self, command: PlayerCommand) {
+        self.command(Command::Player(command));
+    }
+
+    fn watch(&mut self, watch: messages::Watch) {
+        self.send(ToBrain::Watch(watch));
+    }
+
+    fn watch_position(&mut self) {
+        self.watch(messages::Watch::Player(messages::PlayerWatch::Position { sub: POSITION }));
+    }
+
+    fn start_watching(&mut self) {
+        use messages::{PlayerWatch, Watch};
+        self.watch(Watch::Settings { sub: SETTINGS });
+        self.watch(Watch::Theme { sub: THEME });
+        self.watch(Watch::Notices { sub: NOTICES });
+        self.watch(Watch::Player(PlayerWatch::Player { sub: PLAYER }));
+        self.watch_position();
+        self.watch(Watch::Player(PlayerWatch::Queue { sub: QUEUE }));
+        self.watch(Watch::Library(library::Watch::SpeedDial { sub: PINS }));
+    }
+
+    /// For checks: searches, and plays the songs found (`SEARCH` above).
+    fn search_and_play(&mut self, query: String) {
+        self.play = Some(query.clone());
+        self.watch(messages::Watch::Page(messages::PageWatch::Search { sub: SEARCH }));
+        self.command(Command::Page(PageCommand::SearchSubmit { text: Some(query) }));
+    }
+
+    /// For checks: the middle of the button or row called `name`, as a screen reader knows it.
+    fn centre_of(&self, name: &str) -> Option<Point> {
+        fn find<'a>(node: &'a Node<Act>, placed: &'a Placed, name: &str) -> Option<&'a Placed> {
+            if node.access.name.as_deref() == Some(name) {
+                return Some(placed);
+            }
+            node.children.iter().zip(&placed.children).find_map(|(node, placed)| find(node, placed, name))
+        }
+        let rect = self.hosts.iter().find_map(|host| find(host.tree()?, host.placed()?, name))?.rect;
+        Some(Point { x: rect.x + rect.width / 2.0, y: rect.y + rect.height / 2.0 })
+    }
+
+    fn click(&mut self, cx: &mut WindowCx, at: Point) {
+        self.input(cx, Input::Down { button: Button::Left, at, double: false });
+        self.input(cx, Input::Up { button: Button::Left, at });
+    }
+
+    fn dirty(&mut self, areas: &[usize]) {
+        for &area in areas {
+            self.hosts[area].invalidate();
+        }
+    }
+
+    fn dirty_all(&mut self) {
+        self.dirty(&[shell::SIDEBAR, shell::PAGE, shell::QUEUE, shell::PLAYER_BAR, shell::BUTTONS]);
+    }
+
+    /// Scroll offset of the page's list.
+    fn scrolled(&self) -> f32 {
+        let host = &self.hosts[shell::PAGE];
+        host.find(shell::list_key(&self.state.page))
+            .and_then(|id| host.placed()?.find(id)?.scroll)
+            .map_or(0.0, |scroll| scroll.offset)
+    }
+
+    fn open(&mut self, page: Page) {
+        if page == self.state.page {
+            return;
+        }
+        let offset = self.scrolled();
+        let old = std::mem::replace(&mut self.state.page, page);
+        self.back.push((old, offset));
+        self.scroll_back = Some(0.0);
+        self.page_changed();
+    }
+
+    fn go_back(&mut self) {
+        let Some((page, offset)) = self.back.pop() else { return };
+        self.state.page = page;
+        self.scroll_back = Some(offset);
+        self.page_changed();
+    }
+
+    fn page_changed(&mut self) {
+        self.state.deep = self.back.len();
+        if self.state.page == Page::Library && !std::mem::replace(&mut self.watched_songs, true) {
+            self.watch(messages::Watch::Library(library::Watch::LibrarySongs {
+                sub: SONGS,
+                filter: "LIBRARY".into(),
+                sort: "CREATE_DATE".into(),
+                descending: true,
+            }));
+        }
+        self.dirty(&[shell::SIDEBAR, shell::PAGE]);
+    }
+
+    fn run(&mut self, cx: &mut WindowCx, act: Act) {
+        match act {
+            Act::Go(page) => self.open(page),
+            Act::Back => self.go_back(),
+            Act::Minimise => cx.minimise(),
+            Act::Maximise => cx.toggle_maximise(),
+            Act::Close => cx.close(),
+            Act::PlayPause => self.player(PlayerCommand::PlayPause),
+            Act::Next => self.player(PlayerCommand::Next),
+            Act::Previous => self.player(PlayerCommand::Previous),
+            Act::Shuffle => self.player(PlayerCommand::Shuffle),
+            Act::Repeat => self.player(PlayerCommand::Repeat),
+            Act::Mute => self.player(PlayerCommand::Mute),
+            Act::Like => {
+                if let Some(song) = self.state.track().cloned() {
+                    self.command(Command::Library(library::Command::Like { song: Box::new(song) }));
+                }
+            }
+            Act::Queue => {
+                self.state.queue_open = !self.state.queue_open;
+                self.dirty(&[shell::PAGE, shell::QUEUE, shell::PLAYER_BAR]);
+            }
+            Act::PlayRow(index) => {
+                let tracks = self.state.songs.clone();
+                let index = i32::try_from(index).unwrap_or(0);
+                self.player(PlayerCommand::Play { tracks, index });
+            }
+            Act::QueueSelect(key) => self.player(PlayerCommand::QueueSelect { key }),
+            Act::Notice(n) => {
+                self.command(Command::NoticeAction { n });
+                self.state.notice = None;
+                self.dirty(&[shell::PAGE]);
+            }
+        }
+    }
+
+    fn shortcut(&mut self, cx: &mut WindowCx, command: shortcuts::Command) {
+        use shortcuts::Command as Key;
+        match command {
+            Key::PlayPause => self.run(cx, Act::PlayPause),
+            Key::Back => self.go_back(),
+            Key::Search => self.open(Page::Search),
+            Key::Queue => self.run(cx, Act::Queue),
+            Key::Previous => self.run(cx, Act::Previous),
+            Key::Next => self.run(cx, Act::Next),
+            Key::SeekBy(by) => {
+                let ms = (self.state.elapsed_ms + by).clamp(0, self.state.duration_ms.max(0));
+                self.player(PlayerCommand::Seek { ms });
+            }
+            Key::VolumeBy(by) => {
+                let volume = (self.state.volume() + by).clamp(0.0, 1.0);
+                self.player(PlayerCommand::Volume { volume });
+            }
+            // The full player and the lyrics panel come in phase 5.
+            Key::ClosePlayer | Key::Lyrics => {}
+        }
+    }
+
+    // What the brain says.
+
+    fn theme(&mut self, theme: &messages::ThemeValue) {
+        for (name, value) in &theme.colors {
+            if let Some(color) = Color::parse(value) {
+                self.state.colors.set(name, color);
+            }
+        }
+        self.dirty_all();
+    }
+
+    fn settings(&mut self, settings: &messages::SettingsValue) {
+        let off = |key: &str| settings.values.get(key).and_then(Value::as_bool).unwrap_or(false);
+        self.animations = !off("disableAnimations");
+        self.ui.set_animations(self.animations && yd_win::settings::animations());
+        self.blur = !off("disableBlur");
+        let texts = Texts::of(&settings.language.tag);
+        self.toolkit.set_language(texts.language(), texts.region());
+        self.ui.right_to_left = texts.right_to_left();
+        self.state.texts = texts;
+        self.dirty_all();
+    }
+
+    fn song_changed(&mut self) {
+        let url = self.state.track().and_then(|track| track.thumbnail_url.clone());
+        if let Some(color) = self.seed.cover(url.as_deref(), &mut self.pictures) {
+            self.command(Command::Seed { color });
+        }
+    }
+
+    fn message(&mut self, cx: &mut WindowCx, message: FromBrain) {
+        match message {
+            FromBrain::Ready(event) => {
+                let ready = event.ready;
+                self.note("ready");
+                self.ready = true;
+                self.settings(&ready.settings);
+                self.theme(&ready.theme);
+                let at = usize::try_from(ready.queue.current_index).ok();
+                self.state.last = at.and_then(|at| ready.queue.tracks.get(at)).cloned();
+                self.song_changed();
+                if let Some(query) = self.play.clone() {
+                    self.search_and_play(query);
+                }
+            }
+            FromBrain::Topic(topic) => self.topic(cx, topic.sub, topic.v),
+            FromBrain::Answer(answer) => {
+                let path = answer.v.get("path").and_then(Value::as_str);
+                self.pictures.answered(answer.re, path);
+            }
+            FromBrain::AnswerError(answer) => {
+                self.pictures.answered(answer.re, None);
+            }
+            // Sign-in and tokens come with phase 7.
+            FromBrain::Need(need) => self.command(Command::Reply { req: need.req, v: Value::Null }),
+            FromBrain::Failed(failed) => {
+                self.note(&format!("failed {}", failed.failed.code));
+                cx.close();
+            }
+            FromBrain::Stopped(_) | FromBrain::Storm(_) => {}
+        }
+    }
+
+    fn topic(&mut self, cx: &mut WindowCx, sub: u32, value: Value) {
+        fn read<T: serde::de::DeserializeOwned>(value: Value) -> Option<T> {
+            serde_json::from_value(value).ok()
+        }
+        match sub {
+            SETTINGS => {
+                if let Some(value) = read(value) {
+                    self.settings(&value);
+                }
+            }
+            THEME => {
+                if let Some(value) = read(value) {
+                    self.theme(&value);
+                    self.save();
+                }
+            }
+            NOTICES => {
+                self.state.notice = read(value);
+                self.dirty(&[shell::PAGE]);
+                cx.set_timer(NOTICE_END, Duration::from_secs(5));
+            }
+            PLAYER => {
+                let Some(player) = read::<messages::PlayerValue>(value) else { return };
+                let before = self.state.track().map(|track| track.id.clone());
+                if self.state.player.as_ref().map(|p| &p.status) != Some(&player.status) {
+                    self.note(&format!("status {}", player.status));
+                }
+                if let Some(problem) = &player.problem {
+                    self.note(&format!("problem {problem}"));
+                }
+                self.state.player = Some(player);
+                let changed = before != self.state.track().map(|track| track.id.clone());
+                self.song_changed();
+                if changed {
+                    self.save();
+                    self.dirty(&[shell::PAGE]);
+                }
+                self.dirty(&[shell::PLAYER_BAR]);
+            }
+            POSITION => {
+                self.position = read(value);
+                self.tick(cx);
+                self.dirty(&[shell::PLAYER_BAR]);
+            }
+            QUEUE => {
+                self.state.queue = read(value);
+                self.dirty(&[shell::QUEUE, shell::PLAYER_BAR]);
+            }
+            SONGS => {
+                if let Some(value) = read::<library::SongsValue>(value) {
+                    self.note(&format!("songs {}", value.songs.len()));
+                    self.state.songs = value.songs;
+                    self.dirty(&[shell::PAGE]);
+                }
+            }
+            PINS => {
+                if let Some(value) = read::<library::PinsValue>(value) {
+                    self.state.pins = value
+                        .cards
+                        .into_iter()
+                        .filter(|pin| pin.card.kind == messages::CardKind::Playlist)
+                        .map(|pin| (pin.card.id, pin.card.title))
+                        .collect();
+                    self.dirty(&[shell::SIDEBAR]);
+                }
+            }
+            SEARCH => {
+                let page = read::<messages::PageValue<messages::SearchValue>>(value);
+                let Some(search) = page.and_then(|page| page.value) else { return };
+                if self.play.is_none() || !search.show_results {
+                    return;
+                }
+                let tracks: Vec<Track> = search
+                    .items
+                    .into_iter()
+                    .filter_map(|card| match card.click {
+                        messages::Click::Play { track } => Some(*track),
+                        messages::Click::Open { .. } => None,
+                    })
+                    .collect();
+                if !tracks.is_empty() {
+                    self.play = None;
+                    self.note(&format!("playing {} results", tracks.len()));
+                    self.player(PlayerCommand::Volume { volume: 0.03 });
+                    self.player(PlayerCommand::Play { tracks, index: 0 });
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn take(&mut self, cx: &mut WindowCx) {
+        if let Ok(launched) = self.launched.try_recv() {
+            match launched {
+                Ok(bridge) => {
+                    self.note("java");
+                    self.link = Link::Real(bridge);
+                    for message in std::mem::take(&mut self.waiting) {
+                        self.send(message);
+                    }
+                }
+                Err(error) => {
+                    self.note(&format!("java failed: {error}"));
+                    cx.close();
+                }
+            }
+        }
+        let messages = match &self.link {
+            Link::Real(bridge) => bridge.take(),
+            Link::Fake(fake) => fake.take(),
+            Link::None => Vec::new(),
+        };
+        let any = !messages.is_empty();
+        for message in messages {
+            self.message(cx, message);
+        }
+        for (url, rgb) in self.pictures.take_colours() {
+            if let Some(color) = self.seed.colour(&url, rgb) {
+                self.command(Command::Seed { color });
+            }
+        }
+        if self.pictures.collect() || any {
+            cx.invalidate();
+        }
+    }
+
+    fn send_pictures(&mut self) {
+        for out in self.pictures.take_out() {
+            let message = match out {
+                Out::Ask { req, url, px } => {
+                    let url = url.to_string();
+                    ToBrain::Ask(Ask::Covers(covers::Ask::Cover { req, url, px }))
+                }
+                Out::Cancel { req } => ToBrain::Do(Command::Covers(covers::Command::CoverCancel { req })),
+            };
+            self.send(message);
+        }
+    }
+
+    /// The window's own clock for the seek bar.
+    fn tick(&mut self, cx: &mut WindowCx) {
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64);
+        let Some(position) = self.position else { return };
+        let elapsed = position.at(now);
+        let duration = position.duration_ms.unwrap_or(0);
+        let bar = self.bar_rect("seek");
+        let pixels = |ms: i64, of: i64| bar.map_or(0, |bar| (bar.width as i64 * ms) / of.max(1));
+        let second = elapsed / 1000 != self.state.elapsed_ms / 1000 || duration != self.state.duration_ms;
+        let moved = pixels(elapsed, duration) != pixels(self.state.elapsed_ms, self.state.duration_ms);
+        if second || moved {
+            self.state.elapsed_ms = elapsed;
+            self.state.duration_ms = duration;
+            if second {
+                self.dirty(&[shell::PLAYER_BAR]);
+            }
+            let [.., bar, _] = shell::rects(self.window, self.state.queue_open, self.ui.right_to_left);
+            cx.invalidate_rect(bar);
+        }
+        if position.playing && self.visible {
+            cx.set_timer(TICK, Duration::from_millis(250));
+        } else {
+            cx.kill_timer(TICK);
+        }
+    }
+
+    fn bar_rect(&self, key: &'static str) -> Option<Rect> {
+        let host = &self.hosts[shell::PLAYER_BAR];
+        Some(host.placed()?.find(host.find(key)?)?.rect)
+    }
+
+    /// Where on the held bar the mouse is, 0 to 1.
+    fn part(&self, key: &'static str, at: Point) -> f32 {
+        let Some(bar) = self.bar_rect(key) else { return 0.0 };
+        let part = ((at.x - bar.x - 6.0) / (bar.width - 12.0).max(1.0)).clamp(0.0, 1.0);
+        if self.ui.right_to_left { 1.0 - part } else { part }
+    }
+
+    /// The seek and volume bars take the mouse themselves. True when they did.
+    fn bars(&mut self, cx: &mut WindowCx, input: Input) -> bool {
+        match input {
+            Input::Down { button: Button::Left, at, .. } => {
+                let on = |key| self.bar_rect(key).is_some_and(|rect| rect.contains(at));
+                if on("seek") && self.state.duration_ms > 0 {
+                    self.held = Some(shell::SEEK);
+                } else if on("volume") {
+                    self.held = Some(shell::VOLUME);
+                }
+            }
+            Input::Move(_) | Input::Up { button: Button::Left, .. } => {}
+            Input::Cancel => {
+                self.held = None;
+                self.state.scrub = None;
+                return false;
+            }
+            _ => return false,
+        }
+        let Some(held) = self.held else { return false };
+        let up = matches!(input, Input::Up { .. });
+        if held == shell::SEEK {
+            let part = self.part("seek", self.pointer);
+            self.state.scrub = (!up).then_some(part);
+            if up {
+                let ms = (part as f64 * self.state.duration_ms as f64) as i64;
+                self.player(PlayerCommand::Seek { ms });
+                self.state.elapsed_ms = ms;
+            }
+        } else {
+            let volume = self.part("volume", self.pointer);
+            self.player(PlayerCommand::Volume { volume });
+            if let Some(player) = &mut self.state.player {
+                player.volume = volume;
+            }
+        }
+        if up {
+            self.held = None;
+        }
+        self.dirty(&[shell::PLAYER_BAR]);
+        cx.invalidate();
+        true
+    }
+
+    fn input(&mut self, cx: &mut WindowCx, input: Input) {
+        match input {
+            Input::Move(at) | Input::Down { at, .. } | Input::Up { at, .. } => self.pointer = at,
+            Input::Leave => self.pointer = Point { x: -1.0, y: -1.0 },
+            _ => {}
+        }
+        let [.., buttons] = shell::rects(self.window, self.state.queue_open, self.ui.right_to_left);
+        let over = buttons.contains(self.pointer);
+        if std::mem::replace(&mut self.over_buttons, over) != over {
+            cx.invalidate();
+        }
+        if let Input::Down { button: Button::Back, .. } = input {
+            self.go_back();
+            cx.invalidate();
+            return;
+        }
+        if self.bars(cx, input) {
+            return;
+        }
+        if let Input::Key { key, down, mods, .. } = input {
+            let areas = &mut areas(&mut self.hosts);
+            let context = shortcuts::Context {
+                typing: self.ui.typing(areas),
+                player: self.state.track().is_some(),
+                player_open: false,
+            };
+            if let Some(command) = self.keys.key(key, down, mods, context) {
+                if let Some(command) = command {
+                    self.shortcut(cx, command);
+                    cx.invalidate();
+                }
+                return;
+            }
+        }
+        if input == Input::Cancel {
+            self.keys.cancel();
+        }
+        let answer = self.ui.input(&mut areas(&mut self.hosts), input, Instant::now());
+        for act in answer.actions {
+            self.run(cx, act);
+            cx.invalidate();
+        }
+        if answer.redraw {
+            cx.invalidate();
+        }
+        cx.set_cursor(self.ui.cursor());
+    }
+
+    fn step(&mut self, cx: &mut WindowCx) {
+        cx.kill_timer(STEP);
+        while let Some(step) = self.steps.pop_front() {
+            let (name, value) = step.split_once(':').unwrap_or((step.as_str(), ""));
+            self.note(&format!("step {step} frames {}", self.frames));
+            match name {
+                "wait" => {
+                    let seconds = value.parse().unwrap_or(1);
+                    cx.set_timer(STEP, Duration::from_secs(seconds));
+                    return;
+                }
+                "page" => {
+                    let page = match value {
+                        "search" => Page::Search,
+                        "library" => Page::Library,
+                        "settings" => Page::Settings,
+                        "history" => Page::History,
+                        _ => Page::Home,
+                    };
+                    self.open(page);
+                }
+                "playpause" => self.run(cx, Act::PlayPause),
+                "next" => self.run(cx, Act::Next),
+                "like" => self.run(cx, Act::Like),
+                "queue" => self.run(cx, Act::Queue),
+                "minimise" => cx.minimise(),
+                "close" => cx.close(),
+                // Lets the measuring script know where the run is.
+                "mark" => {}
+                "search" => self.search_and_play(value.to_owned()),
+                // A press and release of the left button, through the same way as the mouse's.
+                "press" => match self.centre_of(value) {
+                    Some(at) => self.click(cx, at),
+                    None => self.note("nothing of that name"),
+                },
+                "seekto" => {
+                    let part = value.parse::<f32>().unwrap_or(0.5);
+                    if let Some(bar) = self.bar_rect("seek") {
+                        let x = bar.x + 6.0 + part * (bar.width - 12.0);
+                        self.click(cx, Point { x, y: bar.y + bar.height / 2.0 });
+                    }
+                }
+                "state" => {
+                    let title = self.state.track().map_or("-", |t| t.title.as_str()).to_owned();
+                    let player = self.state.player.as_ref();
+                    let line = format!(
+                        "state {} {}/{} ms volume {} liked {} rows {} '{title}'",
+                        player.map_or("-", |p| p.status.as_str()),
+                        self.state.elapsed_ms,
+                        self.state.duration_ms,
+                        self.state.volume(),
+                        player.is_some_and(|p| p.liked),
+                        self.state.songs.len(),
+                    );
+                    self.note(&line);
+                }
+                _ => self.note("unknown step"),
+            }
+            cx.invalidate();
+        }
+    }
+
+    // The last picture of the run before.
+
+    fn save(&mut self) {
+        if !self.ready {
+            return;
+        }
+        let colors: serde_json::Map<String, Value> = Colors::NAMES
+            .iter()
+            .filter_map(|name| {
+                let c = self.state.colors.get(name)?;
+                let byte = |part: f32| (part * 255.0).round() as u32;
+                let argb = byte(c.a) << 24 | byte(c.r) << 16 | byte(c.g) << 8 | byte(c.b);
+                Some(((*name).to_owned(), format!("#{argb:08X}").into()))
+            })
+            .collect();
+        let texts = &self.state.texts;
+        let region = texts.region();
+        let language = if region.is_empty() {
+            texts.language().to_owned()
+        } else {
+            format!("{}-{region}", texts.language())
+        };
+        let kept = json!({ "colors": colors, "language": language, "track": self.state.track() });
+        let file = self.data.join("rust-start.json");
+        let new = self.data.join("rust-start.tmp");
+        if fs::write(&new, kept.to_string()).and_then(|()| fs::rename(&new, &file)).is_err() {
+            self.note("rust-start.json not written");
+        }
+    }
+
+    fn close(&mut self) {
+        self.save();
+        if let Link::Real(bridge) = &self.link {
+            let stopped = bridge.stop(Duration::from_secs(3));
+            self.note(if stopped { "stopped" } else { "the brain did not stop in time" });
+        }
+    }
+
+    /// Builds and places what changed, and asks for the covers on screen.
+    fn lay_out(&mut self, cx: &BuildCx) {
+        let rects = shell::rects(cx.window, self.state.queue_open, cx.right_to_left);
+        let toolkit = self.toolkit.clone();
+        let mut text = Measurer { toolkit: &toolkit, right_to_left: cx.right_to_left };
+        shell::update(&mut self.hosts, &self.state, cx, &mut text);
+
+        let list = shell::list_key(&self.state.page);
+        let Some(id) = self.hosts[shell::PAGE].find(list) else { return };
+        if let Some(offset) = self.scroll_back.take() {
+            self.hosts[shell::PAGE].scroll_to(id, offset);
+            self.hosts[shell::PAGE].update(&shell::PageArea(&self.state), cx, rects[shell::PAGE], &mut text);
+        }
+        let Some(scroll) = self.hosts[shell::PAGE].placed().and_then(|p| p.find(id)?.scroll) else { return };
+        let first = ((scroll.offset / shell::ROW) as usize).saturating_sub(4);
+        let rows = (first, (scroll.viewport / shell::ROW) as usize + 9);
+        if rows != self.state.rows {
+            self.state.rows = rows;
+            self.hosts[shell::PAGE].invalidate();
+            self.hosts[shell::PAGE].update(&shell::PageArea(&self.state), cx, rects[shell::PAGE], &mut text);
+        }
+    }
+
+    fn drag_areas(&self, cx: &mut WindowCx) {
+        let rects = shell::rects(self.window, self.state.queue_open, self.ui.right_to_left);
+        let (side, page) = (rects[shell::SIDEBAR], rects[shell::PAGE]);
+        let drag = [
+            Rect::new(side.x, side.y, side.width, 56.0),
+            Rect::new(page.x, page.y, page.width, shell::HEADER),
+        ];
+        let mut holes = vec![rects[shell::BUTTONS]];
+        let host = &self.hosts[shell::PAGE];
+        if let Some(back) = host.find("back").and_then(|id| host.placed()?.find(id)) {
+            holes.push(back.rect);
+        }
+        cx.set_drag_areas(&drag, &holes);
+    }
+}
+
+fn areas(hosts: &mut [Host<Act>; shell::AREAS]) -> Vec<&mut Host<Act>> {
+    hosts.iter_mut().collect()
+}
+
+/// The window's handler around [`App`].
+struct Handler(App);
+
+impl WindowHandler for Handler {
+    fn event(&mut self, cx: &mut WindowCx, event: WindowEvent) {
+        let app = &mut self.0;
+        app.window = cx.size();
+        app.software = cx.software();
+        match event {
+            WindowEvent::Wake => app.take(cx),
+            WindowEvent::Input(input) => app.input(cx, input),
+            WindowEvent::Timer(TICK) => app.tick(cx),
+            WindowEvent::Timer(STEP) => app.step(cx),
+            WindowEvent::Timer(NOTICE_END) => {
+                cx.kill_timer(NOTICE_END);
+                app.state.notice = None;
+                app.dirty(&[shell::PAGE]);
+                cx.invalidate();
+            }
+            WindowEvent::Timer(TRIM) => {
+                cx.kill_timer(TRIM);
+                let keep = app.state.track().and_then(|track| track.thumbnail_url.clone());
+                app.pictures.trim(keep.as_deref());
+            }
+            WindowEvent::Timer(_) => {}
+            WindowEvent::Visible(visible) => {
+                app.visible = visible;
+                app.note(if visible { "visible" } else { "minimised" });
+                if visible {
+                    cx.kill_timer(TRIM);
+                    app.watch_position();
+                    cx.invalidate();
+                } else {
+                    cx.kill_timer(TICK);
+                    app.send(ToBrain::Unwatch(messages::Unwatch { unwatch: POSITION }));
+                    cx.set_timer(TRIM, TRIM_AFTER);
+                }
+            }
+            WindowEvent::SettingsChanged => {
+                app.ui.set_animations(app.animations && yd_win::settings::animations());
+                app.ui.wheel_lines = yd_win::settings::wheel_lines();
+                app.command(Command::SystemTheme);
+            }
+            WindowEvent::DeviceLost => app.pictures.lose_device(),
+            WindowEvent::Closing => app.close(),
+            WindowEvent::Resized(_) | WindowEvent::ScaleChanged(_) => cx.invalidate(),
+        }
+        app.send_pictures();
+        app.drag_areas(cx);
+        // The first frame is up: the brain may start the rest.
+        if app.ready && app.frames > 0 && !std::mem::replace(&mut app.shown_sent, true) {
+            app.command(Command::Shown);
+            app.step(cx);
+        }
+    }
+
+    fn draw(&mut self, canvas: &mut Canvas, now: Instant) {
+        let app = &mut self.0;
+        app.frames += 1;
+        app.window = canvas.size();
+        canvas.right_to_left = app.ui.right_to_left;
+        let cx = BuildCx {
+            window: app.window,
+            scale: canvas.scale(),
+            colors: app.state.colors,
+            right_to_left: app.ui.right_to_left,
+            software: app.software,
+            animations: app.animations,
+        };
+        let moving = app.ui.step(&mut areas(&mut app.hosts), now);
+        app.lay_out(&cx);
+        app.ui.refresh(&mut areas(&mut app.hosts));
+        canvas.set_cursor(app.ui.cursor());
+
+        let mut wants: Vec<Want> = Vec::new();
+        for host in &app.hosts {
+            if let (Some(tree), Some(placed)) = (host.tree(), host.placed()) {
+                covers_on_screen(tree, placed, canvas.visible(), canvas.scale(), &mut wants);
+            }
+        }
+        app.pictures.on_screen(&wants);
+
+        shell::paint(
+            canvas,
+            &app.hosts,
+            &app.state,
+            app.window,
+            app.blur && !app.software,
+            app.over_buttons,
+            now,
+            app.animations,
+            &mut app.pictures,
+            Some(&app.ui),
+        );
+        if moving {
+            canvas.keep_moving();
+        }
+        // Covers asked for while drawing.
+        app.send_pictures();
+    }
+}
+
+/// Where the data of a build that is not the installed app lies.
+fn default_data() -> PathBuf {
+    let base = std::env::var_os("LOCALAPPDATA").map_or_else(std::env::temp_dir, PathBuf::from);
+    base.join("YumaDesktop-RustDev")
+}
+
+/// What the run before left in `rust-start.json`.
+fn kept(data: &Path) -> (Colors, Option<String>, Option<Track>) {
+    let mut colors = Colors::DARK;
+    let value: Value = fs::read(data.join("rust-start.json"))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or_default();
+    for (name, color) in value["colors"].as_object().into_iter().flatten() {
+        if let Some(color) = color.as_str().and_then(Color::parse) {
+            colors.set(name, color);
+        }
+    }
+    let language = value["language"].as_str().map(str::to_owned);
+    let track = serde_json::from_value(value["track"].clone()).ok();
+    (colors, language, track)
+}
+
+/// Opens the window and runs it until it is closed.
+pub fn run(args: Args) -> Result<(), String> {
+    let started = Instant::now();
+    let data = args.data.clone().unwrap_or_else(default_data);
+    fs::create_dir_all(data.join("logs")).map_err(|e| format!("{}: {e}", data.display()))?;
+    let log = fs::File::create(data.join("logs").join("window.log")).ok();
+
+    let toolkit = Rc::new(Toolkit::new().map_err(|e| e.to_string())?);
+    let (colors, language, last) = kept(&data);
+    let texts = language.map_or_else(
+        || Texts::chosen("SYSTEM_DEFAULT", &yd_win::locale::ui_language()),
+        |language| Texts::of(&language),
+    );
+    toolkit.set_language(texts.language(), texts.region());
+
+    let waker: Arc<OnceLock<Waker>> = Arc::default();
+    let wake = {
+        let waker = waker.clone();
+        move || {
+            if let Some(waker) = waker.get() {
+                waker.wake();
+            }
+        }
+    };
+    let (launch, launched) = channel();
+    let mut ui = Interaction::new();
+    ui.right_to_left = texts.right_to_left();
+    ui.wheel_lines = yd_win::settings::wheel_lines();
+    ui.set_animations(yd_win::settings::animations());
+    let mut state = State::new(texts, colors);
+    state.last = last;
+
+    let mut app = App {
+        toolkit: toolkit.clone(),
+        state,
+        hosts: Default::default(),
+        ui,
+        keys: Shortcuts::default(),
+        pictures: Pictures::new(wake.clone()).first_req(COVER_REQS),
+        seed: Seed::default(),
+        link: Link::None,
+        launched,
+        waiting: Vec::new(),
+        data: data.clone(),
+        log,
+        back: Vec::new(),
+        scroll_back: None,
+        watched_songs: false,
+        ready: false,
+        shown_sent: false,
+        animations: true,
+        blur: true,
+        visible: true,
+        software: args.software,
+        pointer: Point { x: -1.0, y: -1.0 },
+        over_buttons: false,
+        held: None,
+        position: None,
+        window: Size { width: 1200.0, height: 780.0 },
+        frames: 0,
+        play: args.play.clone(),
+        steps: args.steps.clone().into(),
+        started,
+    };
+    app.start_watching();
+    let fixtures = args.fixtures.clone();
+    if let Some(fixtures) = &fixtures {
+        app.link = Link::Fake(FakeBridge::new(fixtures, Box::new(wake.clone())));
+        for message in std::mem::take(&mut app.waiting) {
+            app.send(message);
+        }
+    }
+
+    let mut options = WindowOptions::main("Yuma Desktop (Rust)");
+    options.software = args.software;
+    options.even_unseen = args.even_unseen;
+    let window = Window::new(toolkit, options, Handler(app)).map_err(|e| e.to_string())?;
+    let _ = waker.set(window.waker());
+    window.show();
+    let shown = started.elapsed().as_millis();
+    if let Ok(mut log) = fs::OpenOptions::new().append(true).open(data.join("logs").join("window.log")) {
+        let _ = writeln!(log, "{shown} shown");
+    }
+
+    if fixtures.is_none() {
+        // The folders of the build: target\brain beside target\release, libmpv from the old app.
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        let target = exe.parent().and_then(Path::parent).ok_or("the program has no folder")?;
+        let brain = args.brain.clone().unwrap_or_else(|| target.join("brain"));
+        let libmpv = args.libmpv.clone().unwrap_or_else(|| {
+            Path::new(env!("CARGO_MANIFEST_DIR")).join(r"..\..\..\app\resources\windows-x64")
+        });
+        let files = BrainFiles { brain, logs: data.join("logs"), java_options: Vec::new() };
+        let options = StartOptions {
+            data: data.display().to_string(),
+            libmpv: std::path::absolute(libmpv).map_err(|e| e.to_string())?.display().to_string(),
+            version: env!("CARGO_PKG_VERSION").to_owned(),
+            // A silent run is a check: it leaves the media keys alone.
+            window: if args.silent { 0 } else { window.handle() as i64 },
+            silent: args.silent,
+            dev: cfg!(not(feature = "final-identity")),
+        };
+        std::thread::Builder::new()
+            .name("launch".into())
+            .spawn(move || {
+                let bridge = Bridge::launch(&files, &options, Box::new(wake.clone()));
+                let _ = launch.send(bridge.map_err(|error| error.to_string()));
+                wake();
+            })
+            .map_err(|e| e.to_string())?;
+    } else {
+        wake();
+    }
+    window.run();
+    Ok(())
+}

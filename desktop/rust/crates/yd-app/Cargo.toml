@@ -16,7 +16,11 @@ final-identity = []
 dev-tools = []
 
 [dependencies]
+yd-bridge = { path = "../yd-bridge" }
 yd-ui = { path = "../yd-ui" }
+yd-win = { path = "../yd-win" }
+serde = "1"
+serde_json = "1"
 
 [build-dependencies]
 embed-resource = "3"

@@ -95,6 +95,7 @@ impl Shortcuts {
 }
 
 /// Esc that nothing on the page used.
+#[allow(dead_code)] // For the full player (step R5.6).
 pub fn escape(pressed: u16, down: bool, cx: Context) -> Option<Command> {
     (down && pressed == key::ESCAPE && cx.player_open).then_some(Command::ClosePlayer)
 }

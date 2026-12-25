@@ -1,0 +1,762 @@
+// Yuma Desktop: unofficial desktop port of YumaPlayer.
+// GPL-3.0 License | Contributors: see git history
+// Rebuilt from ui/shell/{AppShell,Sidebar,Panel,NowPlayingBar,NoticePopup,WindowFrame}.kt.
+
+//! The frame of the window: sidebar, page, side panel, now-playing bar and the three round
+//! buttons. Plain functions from [`State`] to nodes, and where each part lies.
+
+use std::rc::Rc;
+use std::time::Instant;
+
+use yd_bridge::messages::{NoticeValue, PlayerValue, QueueValue, RepeatMode, Track};
+use yd_ui::area::{Area, BuildCx, Host};
+use yd_ui::canvas::Canvas;
+use yd_ui::geometry::{Point, Rect, Size};
+use yd_ui::icons::IconId;
+use yd_ui::interact::Interaction;
+use yd_ui::layout::MeasureText;
+use yd_ui::node::{Align, CoverSpec, CustomId, Fill, Kind, Length, Node, ROUND, TextSpec};
+use yd_ui::paint::{Live, paint_live};
+use yd_ui::pictures::Pictures;
+use yd_ui::theme::{Color, Colors, TextStyle, text};
+
+use crate::texts::{Text, Texts};
+
+pub const GAP: f32 = 8.0;
+const RADIUS: f32 = 18.0;
+const SIDE: f32 = 232.0;
+const SIDE_SMALL: f32 = 72.0;
+/// Below this width the sidebar shows icons only.
+const COLLAPSE_BELOW: f32 = 1000.0;
+const BAR: f32 = 84.0;
+pub const HEADER: f32 = 72.0;
+const PANEL: f32 = 340.0;
+pub const ROW: f32 = 64.0;
+
+/// The areas, in the order they are drawn (the last is on top).
+pub const SIDEBAR: usize = 0;
+pub const PAGE: usize = 1;
+pub const QUEUE: usize = 2;
+pub const PLAYER_BAR: usize = 3;
+pub const BUTTONS: usize = 4;
+pub const AREAS: usize = 5;
+
+/// The seek bar and the volume bar: drawn from the live values, without a new build.
+pub const SEEK: CustomId = CustomId(1);
+pub const VOLUME: CustomId = CustomId(2);
+/// The three round buttons.
+pub const DOTS: [CustomId; 3] = [CustomId(10), CustomId(11), CustomId(12)];
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Page {
+    Home,
+    Search,
+    Explore,
+    Library,
+    History,
+    Stats,
+    Settings,
+    Playlist { id: String, title: String },
+}
+
+impl Page {
+    pub fn title(&self, texts: &Texts) -> String {
+        let text = match self {
+            Self::Home => Text::Home,
+            Self::Search => Text::Search,
+            Self::Explore => Text::Explore,
+            Self::Library => Text::FilterLibrary,
+            Self::History => Text::History,
+            Self::Stats => Text::Stats,
+            Self::Settings => Text::Settings,
+            Self::Playlist { title, .. } => return title.clone(),
+        };
+        texts.get(text).to_owned()
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Act {
+    Go(Page),
+    Back,
+    Minimise,
+    Maximise,
+    Close,
+    PlayPause,
+    Next,
+    Previous,
+    Shuffle,
+    Repeat,
+    Like,
+    Mute,
+    Queue,
+    /// A row of the library's songs.
+    PlayRow(usize),
+    QueueSelect(i64),
+    Notice(u32),
+}
+
+/// Everything the frame shows.
+pub struct State {
+    pub texts: Texts,
+    pub colors: Colors,
+    pub page: Page,
+    /// How many pages lie under this one.
+    pub deep: usize,
+    pub songs: Vec<Track>,
+    /// The first and the number of rows of `songs` that are built.
+    pub rows: (usize, usize),
+    /// Id and name of the pinned playlists.
+    pub pins: Vec<(String, String)>,
+    pub player: Option<PlayerValue>,
+    pub queue: Option<QueueValue>,
+    /// The last song of the run before, shown until the brain answers.
+    pub last: Option<Track>,
+    pub elapsed_ms: i64,
+    pub duration_ms: i64,
+    /// Where the hand holds the seek bar, 0 to 1.
+    pub scrub: Option<f32>,
+    pub queue_open: bool,
+    pub notice: Option<NoticeValue>,
+}
+
+impl State {
+    pub fn new(texts: Texts, colors: Colors) -> Self {
+        Self {
+            texts,
+            colors,
+            page: Page::Home,
+            deep: 0,
+            songs: Vec::new(),
+            rows: (0, 40),
+            pins: Vec::new(),
+            player: None,
+            queue: None,
+            last: None,
+            elapsed_ms: 0,
+            duration_ms: 0,
+            scrub: None,
+            queue_open: false,
+            notice: None,
+        }
+    }
+
+    /// The song playing, or the last one of the run before.
+    pub fn track(&self) -> Option<&Track> {
+        match &self.player {
+            Some(player) => player.track.as_ref(),
+            None => self.last.as_ref(),
+        }
+    }
+
+    pub fn seek_part(&self) -> f32 {
+        let live = if self.duration_ms > 0 { self.elapsed_ms as f32 / self.duration_ms as f32 } else { 0.0 };
+        self.scrub.unwrap_or(live).clamp(0.0, 1.0)
+    }
+
+    pub fn volume(&self) -> f32 {
+        self.player.as_ref().map_or(1.0, |player| player.volume).clamp(0.0, 1.0)
+    }
+}
+
+/// Where the parts of a window of this size lie, one rect per area.
+pub fn rects(window: Size, queue_open: bool, right_to_left: bool) -> [Rect; AREAS] {
+    let side = if window.width < COLLAPSE_BELOW { SIDE_SMALL } else { SIDE };
+    let top = window.height - BAR - 3.0 * GAP;
+    let panel = if queue_open { PANEL + GAP } else { 0.0 };
+    let mut all = [
+        Rect::new(GAP, GAP, side, top),
+        Rect::new(side + 2.0 * GAP, GAP, window.width - side - 3.0 * GAP - panel, top),
+        Rect::new(window.width - GAP - PANEL, GAP, if queue_open { PANEL } else { 0.0 }, top),
+        Rect::new(GAP, window.height - BAR - GAP, window.width - 2.0 * GAP, BAR),
+        Rect::new(window.width - 80.0, 18.0, 60.0, 20.0),
+    ];
+    // The buttons stay at the right, as Windows' own do in this app.
+    if right_to_left {
+        for rect in &mut all[..BUTTONS] {
+            rect.x = window.width - rect.x - rect.width;
+        }
+    }
+    all
+}
+
+pub fn collapsed(window: Size) -> bool {
+    window.width < COLLAPSE_BELOW
+}
+
+type N = Node<Act>;
+
+fn label(words: impl Into<Rc<str>>, style: TextStyle, color: Color) -> N {
+    Node::text(TextSpec::new(words, style, color))
+}
+
+/// The glass of a part of the window: a tint over the window's glow and a light edge.
+fn panel(colors: &Colors, node: N) -> N {
+    let dark = dark(colors);
+    let white = Color::argb(0xFFFF_FFFF);
+    let surface = colors.surface.with_alpha(if dark { 0.54 } else { 0.55 });
+    let edge: Rc<[(f32, Color)]> = if dark {
+        Rc::from([
+            (0.0, white.with_alpha(0.24)),
+            (0.5, white.with_alpha(0.05)),
+            (1.0, white.with_alpha(0.12)),
+        ])
+    } else {
+        Rc::from([(0.0, white), (0.5, Color::argb(0x1200_0000)), (1.0, white)])
+    };
+    node.background(surface).border(1.0, Fill::Vertical(edge)).radius(RADIUS).clip()
+}
+
+pub fn dark(colors: &Colors) -> bool {
+    let c = colors.surface;
+    0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b < 0.5
+}
+
+/// The window behind the parts: its base colour and three soft lights (`windowGlow`).
+pub fn glow(canvas: &mut Canvas, window: Size, colors: &Colors, glass: bool) {
+    let mix = |a: f32, b: f32| a + (b - a) * 0.55;
+    let surface = colors.surface;
+    let base = if dark(colors) {
+        Color { r: mix(surface.r, 0.0), g: mix(surface.g, 0.0), b: mix(surface.b, 0.0), a: 1.0 }
+    } else {
+        colors.surface_container
+    };
+    canvas.clear(base);
+    // No glow without blur, and none in pure black.
+    if !glass || surface.r + surface.g + surface.b == 0.0 {
+        return;
+    }
+    let strength = if dark(colors) { 1.0 } else { 0.85 };
+    let longest = window.width.max(window.height);
+    for (color, alpha, x, y, reach) in [
+        (colors.primary, 0.68, 0.05, 0.0, 0.55),
+        (colors.tertiary, 0.62, 1.0, 0.25, 0.55),
+        (colors.primary, 0.52, 0.55, 1.1, 0.50),
+    ] {
+        let r = longest * reach;
+        let rect = Rect::new(window.width * x - r, window.height * y - r, 2.0 * r, 2.0 * r);
+        let stops = Rc::from([(0.0, color.with_alpha(alpha * strength)), (1.0, color.with_alpha(0.0))]);
+        canvas.fill(rect, 0.0, &Fill::Radial(stops));
+    }
+}
+
+fn icon_button(icon: IconId, size: f32, color: Color, colors: &Colors, name: &str, act: Act) -> N {
+    Node::stack(vec![Node::icon(icon, size * 0.56, color)])
+        .centre()
+        .size(size, size)
+        .radius(ROUND)
+        .hover(colors.on_surface.with_alpha(0.08))
+        .named(name)
+        .on_click(act)
+}
+
+fn cover(url: Option<&str>, size: f32, colors: &Colors) -> N {
+    Node::new(Kind::Cover(CoverSpec {
+        url: url.map(Rc::from),
+        background: colors.surface_container_highest,
+        icon: colors.text_secondary,
+    }))
+    .size(size, size)
+    .radius(10.0)
+}
+
+pub struct Sidebar<'a>(pub &'a State);
+
+impl Area for Sidebar<'_> {
+    type Action = Act;
+
+    fn build(&self, cx: &BuildCx) -> N {
+        let state = self.0;
+        let colors = &state.colors;
+        let texts = &state.texts;
+        let small = collapsed(cx.window);
+        let item = |page: Page, icon: IconId| {
+            let selected = state.page == page;
+            let color = if selected { colors.primary } else { colors.on_surface_variant };
+            let name = page.title(texts);
+            let mut parts = vec![Node::icon(icon, 22.0, color)];
+            if !small {
+                parts.push(label(name.as_str(), text::TITLE_SMALL, color).width(Length::Fill(1.0)));
+            }
+            let row = Node::row(parts)
+                .gap(14.0)
+                .align_y(Align::Center)
+                .fill_width()
+                .height(Length::Fixed(44.0))
+                .radius(12.0)
+                .named(name)
+                .on_click(Act::Go(page))
+                .press_scale(1.0);
+            let row = if small { row.centre() } else { row.padding_xy(12.0, 0.0) };
+            if selected {
+                row.background(colors.primary.with_alpha(0.14))
+            } else {
+                row.hover(colors.on_surface.with_alpha(0.07))
+            }
+        };
+        let filled = |page: Page, on: IconId, off: IconId| {
+            let icon = if state.page == page { on } else { off };
+            item(page, icon)
+        };
+        // The app's icon is a picture file; a red square with its letter stands for it.
+        let mark = Node::stack(vec![label("Y", text::TITLE_MEDIUM, Color::argb(0xFFFF_FFFF))])
+            .centre()
+            .size(28.0, 28.0)
+            .radius(8.0)
+            .background(Color::argb(0xFFE5_4D5E));
+        let mut brand = vec![mark];
+        if !small {
+            brand.push(Node::text(TextSpec::new("Yuma", text::TITLE_LARGE, colors.on_surface).weight(700)));
+        }
+        let brand =
+            Node::row(brand).gap(10.0).align_y(Align::Center).fill_width().height(Length::Fixed(44.0));
+        let brand = if small { brand.centre() } else { brand.padding_xy(8.0, 0.0) };
+        let mut all = vec![
+            brand,
+            filled(Page::Home, IconId::IcHome, IconId::IcHomeOutline),
+            item(Page::Search, IconId::IcSearch),
+            item(Page::Explore, IconId::ShortcutExplore),
+            filled(Page::Library, IconId::IcLibrary, IconId::IcLibraryOutline),
+            item(Page::History, IconId::History),
+            item(Page::Stats, IconId::TrendingUp),
+            filled(Page::Settings, IconId::IcSettings, IconId::IcSettingsOutline),
+            Node::stack(vec![]).fill_width().height(Length::Fixed(1.0)).background(colors.outline_variant),
+        ];
+        if !small {
+            let secondary = colors.text_secondary;
+            all.push(
+                label(texts.get(Text::DesktopPinnedPlaylists), text::LABEL_MEDIUM, secondary)
+                    .padding_xy(12.0, 4.0),
+            );
+            if state.pins.is_empty() {
+                let words =
+                    TextSpec::new(texts.get(Text::DesktopNoPinnedPlaylists), text::BODY_SMALL, secondary);
+                all.push(Node::text(words.lines(3)).fill_width().padding_xy(12.0, 0.0));
+            }
+        }
+        all.extend(state.pins.iter().map(|(id, title)| {
+            item(Page::Playlist { id: id.clone(), title: title.clone() }, IconId::QueueMusic)
+        }));
+        panel(colors, Node::scroll(all).key("pins").gap(2.0).padding(12.0).fill_width().fill_height())
+    }
+}
+
+/// One song of a list: cover, title, artists.
+fn song_row(track: &Track, colors: &Colors, lit: bool, act: Act) -> N {
+    let title = if lit { colors.primary } else { colors.on_surface };
+    Node::row(vec![
+        cover(track.thumbnail_url.as_deref(), 48.0, colors),
+        Node::column(vec![
+            label(track.title.as_str(), text::BODY_LARGE, title).fill_width(),
+            label(track.artists.as_str(), text::BODY_SMALL, colors.text_secondary).fill_width(),
+        ])
+        .width(Length::Fill(1.0)),
+    ])
+    .gap(12.0)
+    .align_y(Align::Center)
+    .padding_xy(12.0, 0.0)
+    .fill_width()
+    .height(Length::Fixed(ROW))
+    .radius(10.0)
+    .hover(colors.on_surface.with_alpha(0.07))
+    .named(track.title.as_str())
+    .on_click(act)
+    .press_scale(1.0)
+}
+
+pub struct PageArea<'a>(pub &'a State);
+
+impl Area for PageArea<'_> {
+    type Action = Act;
+
+    fn build(&self, _cx: &BuildCx) -> N {
+        let state = self.0;
+        let colors = &state.colors;
+        let mut header = Vec::new();
+        if state.deep > 0 {
+            let name = state.texts.get(Text::BackButtonDesc);
+            header.push(
+                icon_button(IconId::ArrowBack, 40.0, colors.on_surface, colors, name, Act::Back).key("back"),
+            );
+        }
+        let title = state.page.title(&state.texts);
+        header.push(
+            Node::text(TextSpec::new(title, text::HEADLINE_MEDIUM, colors.on_surface).weight(700))
+                .width(Length::Fill(1.0))
+                .edges(8.0, 0.0, 80.0, 0.0),
+        );
+        let header = Node::row(header)
+            .gap(4.0)
+            .align_y(Align::Center)
+            .padding_xy(16.0, 0.0)
+            .fill_width()
+            .height(Length::Fixed(HEADER));
+        let content = if state.page == Page::Library {
+            // Only the rows near the screen are built; blank room stands for the rest.
+            // (Lists of their own are step R3.2.)
+            let (first, count) = state.rows;
+            let first = first.min(state.songs.len());
+            let end = (first + count).min(state.songs.len());
+            let playing = state.track().map(|track| track.id.as_str());
+            let mut rows = vec![Node::gap_box(1.0, first as f32 * ROW)];
+            rows.extend(state.songs[first..end].iter().enumerate().map(|(at, track)| {
+                let lit = playing == Some(track.id.as_str());
+                song_row(track, colors, lit, Act::PlayRow(first + at)).key((first + at) as u64)
+            }));
+            rows.push(Node::gap_box(1.0, (state.songs.len() - end) as f32 * ROW));
+            Node::scroll(rows).key(list_key(&state.page)).padding_xy(12.0, 0.0).fill_width()
+        } else {
+            Node::stack(vec![]).fill_width()
+        };
+        let mut all = vec![header, content.height(Length::Fill(1.0))];
+        if let Some(notice) = &state.notice {
+            all.push(notice_bar(state, notice));
+        }
+        panel(colors, Node::column(all).fill_width().fill_height())
+    }
+}
+
+/// The key of the scrolling part of a page.
+pub fn list_key(page: &Page) -> &'static str {
+    match page {
+        Page::Library => "library-list",
+        _ => "page-list",
+    }
+}
+
+fn notice_bar(state: &State, notice: &NoticeValue) -> N {
+    let colors = &state.colors;
+    let text_of = Text::ALL.iter().find(|text| text.name() == notice.code);
+    let words = match text_of {
+        Some(text) => {
+            let args: Vec<&dyn std::fmt::Display> =
+                notice.args.iter().map(|arg| arg as &dyn std::fmt::Display).collect();
+            state.texts.format(*text, &args)
+        }
+        None => notice.code.clone(),
+    };
+    let mut parts = vec![label(words, text::BODY_MEDIUM, colors.inverse_on_surface).width(Length::Fill(1.0))];
+    if notice.action.as_deref() == Some("undo") {
+        parts.push(
+            label(state.texts.get(Text::Undo), text::LABEL_LARGE, colors.inverse_primary)
+                .padding(8.0)
+                .on_click(Act::Notice(notice.n)),
+        );
+    }
+    let bar = Node::row(parts)
+        .gap(12.0)
+        .align_y(Align::Center)
+        .padding_xy(16.0, 8.0)
+        .width(Length::Fill(1.0))
+        .max_width(480.0)
+        .radius(12.0)
+        .background(colors.inverse_surface);
+    Node::stack(vec![bar]).centre().fill_width().padding(12.0)
+}
+
+pub struct QueueArea<'a>(pub &'a State);
+
+impl Area for QueueArea<'_> {
+    type Action = Act;
+
+    fn build(&self, _cx: &BuildCx) -> N {
+        let state = self.0;
+        let colors = &state.colors;
+        if !state.queue_open {
+            return Node::stack(vec![]);
+        }
+        let head = Node::row(vec![label(state.texts.get(Text::Queue), text::TITLE_LARGE, colors.on_surface)])
+            .align_y(Align::Center)
+            .padding_xy(16.0, 0.0)
+            .fill_width()
+            .height(Length::Fixed(HEADER));
+        let rows = state.queue.as_ref().map_or_else(Vec::new, |queue| {
+            // The songs from the one playing on; the full queue is step R5.3.
+            let from = usize::try_from(queue.current_index).unwrap_or(0);
+            queue
+                .entries
+                .iter()
+                .enumerate()
+                .skip(from)
+                .take(30)
+                .map(|(at, entry)| {
+                    let lit = at == from;
+                    song_row(&entry.track, colors, lit, Act::QueueSelect(entry.key)).key(at as u64)
+                })
+                .collect()
+        });
+        let list = Node::scroll(rows).key("queue-list").fill_width().height(Length::Fill(1.0));
+        panel(colors, Node::column(vec![head, list]).fill_width().fill_height())
+    }
+}
+
+pub fn clock(ms: i64) -> String {
+    let seconds = ms.max(0) / 1000;
+    let (hours, minutes, seconds) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
+    if hours > 0 { format!("{hours}:{minutes:02}:{seconds:02}") } else { format!("{minutes}:{seconds:02}") }
+}
+
+pub struct PlayerBar<'a>(pub &'a State);
+
+impl Area for PlayerBar<'_> {
+    type Action = Act;
+
+    fn build(&self, cx: &BuildCx) -> N {
+        let state = self.0;
+        let colors = &state.colors;
+        let texts = &state.texts;
+        let secondary = colors.text_secondary;
+        let track = state.track();
+        let mut info = vec![cover(track.and_then(|t| t.thumbnail_url.as_deref()), 56.0, colors)];
+        match track {
+            None => info.push(label(texts.get(Text::TogetherPlaybackEmpty), text::BODY_MEDIUM, secondary)),
+            Some(track) => {
+                let problem = state.player.as_ref().and_then(|p| p.problem.as_deref());
+                let under = match problem.map(problem_text) {
+                    Some(text_of) => {
+                        TextSpec::new(texts.get(text_of), text::BODY_SMALL, colors.error).lines(2)
+                    }
+                    None => TextSpec::new(track.artists.as_str(), text::BODY_SMALL, secondary),
+                };
+                info.push(Node::column(vec![
+                    label(track.title.as_str(), text::BODY_LARGE, colors.on_surface),
+                    Node::text(under),
+                ]));
+                let liked = state.player.as_ref().is_some_and(|p| p.liked);
+                let (icon, color) = if liked {
+                    (IconId::Favorite, colors.primary)
+                } else {
+                    (IconId::FavoriteBorder, secondary)
+                };
+                info.push(icon_button(icon, 32.0, color, colors, texts.get(Text::ActionLike), Act::Like));
+            }
+        }
+        let info = Node::row(info).gap(12.0).align_y(Align::Center).width(Length::Fill(1.0));
+
+        let queue = state.queue.as_ref();
+        let shuffled = queue.is_some_and(|q| q.shuffled);
+        let repeat = queue.map_or(RepeatMode::Off, |q| q.repeat);
+        let lit = |on: bool| if on { colors.primary } else { colors.on_surface_variant };
+        let pause = state.player.as_ref().is_some_and(|p| p.shows_pause);
+        let play = Node::stack(vec![Node::icon(
+            if pause { IconId::Pause } else { IconId::Play },
+            24.0,
+            colors.on_primary,
+        )])
+        .centre()
+        .size(40.0, 40.0)
+        .radius(ROUND)
+        .background(colors.primary)
+        .named(texts.get(if pause { Text::WidgetPause } else { Text::Play }))
+        .on_click(Act::PlayPause);
+        let repeat_icon = if repeat == RepeatMode::One { IconId::RepeatOne } else { IconId::Repeat };
+        let transport = Node::row(vec![
+            icon_button(IconId::Shuffle, 36.0, lit(shuffled), colors, texts.get(Text::Shuffle), Act::Shuffle),
+            icon_button(
+                IconId::SkipPrevious,
+                36.0,
+                colors.on_surface,
+                colors,
+                texts.get(Text::WidgetPrevious),
+                Act::Previous,
+            ),
+            play,
+            icon_button(IconId::SkipNext, 36.0, colors.on_surface, colors, texts.get(Text::Next), Act::Next),
+            icon_button(
+                repeat_icon,
+                36.0,
+                lit(repeat != RepeatMode::Off),
+                colors,
+                texts.get(Text::Shuffle),
+                Act::Repeat,
+            ),
+        ])
+        .gap(8.0)
+        .align_y(Align::Center);
+        let time = |ms: i64| label(clock(ms), text::LABEL_SMALL, secondary);
+        let shown =
+            state.scrub.map_or(state.elapsed_ms, |part| (part as f64 * state.duration_ms as f64) as i64);
+        let seek = Node::row(vec![
+            time(shown),
+            Node::new(Kind::Custom(SEEK)).key("seek").width(Length::Fill(1.0)).height(Length::Fixed(16.0)),
+            time(state.duration_ms),
+        ])
+        .gap(8.0)
+        .align_y(Align::Center)
+        .fill_width()
+        .max_width(640.0);
+        let middle = Node::column(vec![transport, seek])
+            .align_x(Align::Center)
+            .gap(2.0)
+            .padding_xy(12.0, 0.0)
+            .width(Length::Fill(1.6));
+
+        let mut right = vec![
+            icon_button(
+                IconId::QueueMusic,
+                36.0,
+                lit(state.queue_open),
+                colors,
+                texts.get(Text::Queue),
+                Act::Queue,
+            ),
+            icon_button(
+                if state.volume() == 0.0 { IconId::VolumeOff } else { IconId::VolumeUp },
+                36.0,
+                colors.on_surface_variant,
+                colors,
+                texts.get(Text::Volume),
+                Act::Mute,
+            ),
+        ];
+        let wide = if collapsed(cx.window) { 56.0 } else { 90.0 };
+        right.push(Node::new(Kind::Custom(VOLUME)).key("volume").size(wide, 16.0));
+        let right = Node::row(right)
+            .gap(4.0)
+            .align_y(Align::Center)
+            .arrange(yd_ui::node::Arrange::End)
+            .width(Length::Fill(1.0));
+
+        let all = Node::row(vec![info, middle, right])
+            .align_y(Align::Center)
+            .padding_xy(14.0, 0.0)
+            .fill_width()
+            .fill_height();
+        panel(colors, all)
+    }
+}
+
+fn problem_text(problem: &str) -> Text {
+    match problem {
+        "bot_check" => Text::DesktopErrorBotCheck,
+        "sign_in_required" => Text::DesktopErrorSignIn,
+        "unavailable" => Text::DesktopErrorUnavailable,
+        "network" => Text::DesktopErrorNetwork,
+        "no_stream" => Text::DesktopErrorNoStream,
+        _ => Text::DesktopErrorPlayer,
+    }
+}
+
+pub struct WindowButtons<'a>(pub &'a State);
+
+impl Area for WindowButtons<'_> {
+    type Action = Act;
+
+    fn build(&self, _cx: &BuildCx) -> N {
+        let texts = &self.0.texts;
+        // In Windows' order: minimise, maximise, close.
+        let dot = |id: CustomId, key: &'static str, name: Text, act: Act| {
+            Node::new(Kind::Custom(id)).key(key).size(20.0, 20.0).named(texts.get(name)).on_click(act)
+        };
+        Node::row(vec![
+            dot(DOTS[0], "min", Text::DesktopWindowMinimize, Act::Minimise),
+            dot(DOTS[1], "max", Text::DesktopWindowMaximize, Act::Maximise),
+            dot(DOTS[2], "close", Text::Close, Act::Close),
+        ])
+    }
+}
+
+/// Draws the seek bar, the volume bar and the round buttons. `over_buttons`: the mouse is over
+/// the three buttons, which then show their signs.
+pub fn draw_custom(canvas: &mut Canvas, id: CustomId, rect: Rect, state: &State, over_buttons: bool) {
+    let colors = &state.colors;
+    if id == SEEK || id == VOLUME {
+        let part = if id == SEEK { state.seek_part() } else { state.volume() };
+        let line = Rect::new(rect.x + 6.0, rect.y + rect.height / 2.0 - 2.0, rect.width - 12.0, 4.0);
+        canvas.fill_round_rect(line, 2.0, colors.primary.with_alpha(0.3));
+        let done = line.width * part;
+        let from = if canvas.right_to_left { line.x + line.width - done } else { line.x };
+        canvas.fill_round_rect(Rect::new(from, line.y, done, line.height), 2.0, colors.primary);
+        let knob = if canvas.right_to_left { line.x + line.width - done } else { line.x + done };
+        canvas.fill_round_rect(Rect::new(knob - 6.0, line.y - 4.0, 12.0, 12.0), 6.0, colors.primary);
+        return;
+    }
+    let Some(which) = DOTS.iter().position(|dot| *dot == id) else { return };
+    let color = Color::argb([0xFFFE_BC2E, 0xFF28_C840, 0xFFFF_5F57][which]);
+    let centre = Point { x: rect.x + rect.width / 2.0, y: rect.y + rect.height / 2.0 };
+    canvas.fill_round_rect(Rect::new(centre.x - 6.0, centre.y - 6.0, 12.0, 12.0), 6.0, color);
+    if !over_buttons {
+        return;
+    }
+    let ink = Color::argb(0xB300_0000);
+    let at = |x: f32, y: f32| Point { x: centre.x + x, y: centre.y + y };
+    let mut line = |from: Point, to: Point| canvas.polyline(&[from, to], 1.4, ink);
+    match which {
+        0 => line(at(-3.0, 0.0), at(3.0, 0.0)),
+        1 => {
+            line(at(-3.0, 0.0), at(3.0, 0.0));
+            line(at(0.0, -3.0), at(0.0, 3.0));
+        }
+        _ => {
+            line(at(-2.5, -2.5), at(2.5, 2.5));
+            line(at(2.5, -2.5), at(-2.5, 2.5));
+        }
+    }
+}
+
+/// Builds and places the parts that changed.
+pub fn update(hosts: &mut [Host<Act>; AREAS], state: &State, cx: &BuildCx, text: &mut dyn MeasureText) {
+    let rects = rects(cx.window, state.queue_open, cx.right_to_left);
+    let [side, page, queue, bar, buttons] = hosts;
+    side.update(&Sidebar(state), cx, rects[SIDEBAR], text);
+    page.update(&PageArea(state), cx, rects[PAGE], text);
+    queue.update(&QueueArea(state), cx, rects[QUEUE], text);
+    bar.update(&PlayerBar(state), cx, rects[PLAYER_BAR], text);
+    buttons.update(&WindowButtons(state), cx, rects[BUTTONS], text);
+}
+
+/// Draws the window: the glow, then the parts. The window and `--shot` both use it.
+#[allow(clippy::too_many_arguments)]
+pub fn paint(
+    canvas: &mut Canvas,
+    hosts: &[Host<Act>; AREAS],
+    state: &State,
+    window: Size,
+    blur: bool,
+    over_buttons: bool,
+    now: Instant,
+    animations: bool,
+    pictures: &mut Pictures,
+    ui: Option<&Interaction>,
+) {
+    glow(canvas, window, &state.colors, blur);
+    for (area, host) in hosts.iter().enumerate() {
+        let (Some(tree), Some(placed)) = (host.tree(), host.placed()) else { continue };
+        let mut live = Live {
+            now,
+            animations,
+            pictures: Some(&mut *pictures),
+            marks: ui.and_then(|ui| ui.marks(area)),
+            ring: state.colors.primary,
+            ..Live::still()
+        };
+        paint_live(canvas, tree, placed, &mut live, &mut |canvas, id, rect| {
+            draw_custom(canvas, id, rect, state, over_buttons);
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_parts_fill_the_window_and_the_sidebar_folds_below_1000() {
+        let wide = rects(Size { width: 1400.0, height: 700.0 }, false, false);
+        assert_eq!((wide[SIDEBAR].width, wide[PAGE].x), (232.0, 248.0));
+        assert_eq!(wide[PAGE].x + wide[PAGE].width, 1392.0);
+        assert_eq!(wide[PLAYER_BAR].y + wide[PLAYER_BAR].height, 692.0);
+        let narrow = rects(Size { width: 900.0, height: 600.0 }, true, false);
+        assert_eq!(narrow[SIDEBAR].width, 72.0);
+        assert_eq!(narrow[PAGE].x + narrow[PAGE].width + GAP, narrow[QUEUE].x);
+        let mirrored = rects(Size { width: 900.0, height: 600.0 }, false, true);
+        assert_eq!(mirrored[SIDEBAR].x + mirrored[SIDEBAR].width, 892.0);
+    }
+
+    #[test]
+    fn times_are_written_as_the_app_writes_them() {
+        assert_eq!(clock(0), "0:00");
+        assert_eq!(clock(200_999), "3:20");
+        assert_eq!(clock(3_725_000), "1:02:05");
+    }
+}
