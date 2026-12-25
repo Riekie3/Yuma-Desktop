@@ -10,9 +10,9 @@ use std::time::{Duration, Instant};
 
 use yd_bridge::library::PlaylistValue as LocalPlaylistValue;
 use yd_bridge::messages::{
-    AlbumValue, ArtistValue, HomeValue, ItemsValue, NoticeValue, PageValue, PlayerValue,
-    PlaylistValue as OnlinePlaylistValue, QueueEntry, QueueValue, RepeatMode, SearchValue, SleepValue,
-    SpotifyValue, Track,
+    AlbumValue, ArtistValue, ExploreValue, HomeValue, ItemsValue, NoticeValue, PageValue, PlayerValue,
+    PlaylistValue as OnlinePlaylistValue, QueueEntry, QueueValue, ReleasesValue, RepeatMode, RowsValue,
+    SearchValue, SleepValue, SpotifyValue, Track,
 };
 use yd_ui::area::{BuildCx, Host};
 use yd_ui::geometry::{Rect, Size};
@@ -127,6 +127,10 @@ pub fn take(options: &Options, page: &str, file: &Path) -> Result<(), String> {
             | "playlist-online-fake"
             | "playlist-spotify-fake"
             | "playlist-own-fake"
+            | "explore-fake"
+            | "charts-fake"
+            | "new-releases-fake"
+            | "browse-fake"
     ) {
         return take_shell(options, page, file);
     }
@@ -498,7 +502,39 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
         animations: false,
     };
     let mut state = State::new(texts, cx.colors);
-    if page == "playlist-online-fake" {
+    if page == "explore-fake" {
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+        let bytes = std::fs::read(fixtures.join("explore.json")).map_err(|e| e.to_string())?;
+        let explore: PageValue<ExploreValue> = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+        state.page = Page::Explore;
+        state.deep = 1;
+        state.explore = Some(explore);
+    } else if page == "charts-fake" {
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+        let bytes = std::fs::read(fixtures.join("charts.json")).map_err(|e| e.to_string())?;
+        let charts: PageValue<RowsValue> = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+        state.page = Page::Charts;
+        state.deep = 1;
+        state.charts = Some(charts);
+    } else if page == "new-releases-fake" {
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+        let bytes = std::fs::read(fixtures.join("new_releases.json")).map_err(|e| e.to_string())?;
+        let releases: PageValue<ReleasesValue> = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+        state.page = Page::NewReleases;
+        state.deep = 1;
+        state.new_releases = Some(releases);
+    } else if page == "browse-fake" {
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+        let bytes = std::fs::read(fixtures.join("browse.json")).map_err(|e| e.to_string())?;
+        let browse: PageValue<RowsValue> = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+        state.page = Page::Browse {
+            id: "FEmusic_moods_and_genres_category".into(),
+            params: Some("p-chill".into()),
+            title: "Chill".into(),
+        };
+        state.deep = 1;
+        state.browse = Some(browse);
+    } else if page == "playlist-online-fake" {
         let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
         let bytes = std::fs::read(fixtures.join("online_playlist.json")).map_err(|e| e.to_string())?;
         let playlist: PageValue<OnlinePlaylistValue> =

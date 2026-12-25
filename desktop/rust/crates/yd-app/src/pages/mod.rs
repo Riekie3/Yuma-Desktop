@@ -8,6 +8,7 @@
 #[cfg(test)]
 mod tests;
 
+pub mod explore;
 pub mod home;
 pub mod items;
 pub mod menus;

@@ -712,3 +712,80 @@ fn online_spotify_and_own_playlists_emit_expected_actions() {
     });
     assert!(has_remove);
 }
+
+#[test]
+fn explore_new_releases_charts_and_browse_emit_expected_actions() {
+    use crate::pages::explore::{ReleaseTab, build_browse, build_charts, build_explore, build_new_releases};
+    use std::path::Path;
+    use yd_bridge::messages::{ExploreValue, PageValue, ReleasesValue, RowsValue};
+
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+    let mut state = State::new(Texts::of("en"), Colors::DARK);
+
+    // Explore
+    let explore: PageValue<ExploreValue> =
+        serde_json::from_slice(&std::fs::read(fixtures.join("explore.json")).unwrap()).unwrap();
+    state.explore = Some(explore);
+    let tree = build_explore(&state, 960.0);
+    assert!(find_action(&tree, &Act::Go(Page::NewReleases)));
+    assert!(find_action(&tree, &Act::Go(Page::Charts)));
+    assert!(find_action(
+        &tree,
+        &Act::Go(Page::Browse {
+            id: "FEmusic_moods_and_genres_category".into(),
+            params: Some("p-chill".into()),
+            title: "Chill".into(),
+        })
+    ));
+
+    // New Releases: All, Albums, Singles tabs present; Eps hidden because fixture has no EPs.
+    let releases: PageValue<ReleasesValue> =
+        serde_json::from_slice(&std::fs::read(fixtures.join("new_releases.json")).unwrap()).unwrap();
+    state.new_releases = Some(releases);
+    let tree = build_new_releases(&state);
+    assert!(find_action(&tree, &Act::SelectReleaseTab(ReleaseTab::All)));
+    assert!(find_action(&tree, &Act::SelectReleaseTab(ReleaseTab::Albums)));
+    assert!(find_action(&tree, &Act::SelectReleaseTab(ReleaseTab::Singles)));
+    assert!(!find_action(&tree, &Act::SelectReleaseTab(ReleaseTab::Eps)));
+    assert!(find_action(&tree, &Act::Go(Page::Album { id: "MPREn1".into(), title: "Fresh album".into() })));
+    state.release_tab = ReleaseTab::Singles;
+    let singles_tree = build_new_releases(&state);
+    assert!(!find_action(
+        &singles_tree,
+        &Act::Go(Page::Album { id: "MPREn1".into(), title: "Fresh album".into() })
+    ));
+    assert!(find_action(
+        &singles_tree,
+        &Act::Go(Page::Album { id: "MPREn2".into(), title: "Fresh single".into() })
+    ));
+
+    // Charts
+    let charts: PageValue<RowsValue> =
+        serde_json::from_slice(&std::fs::read(fixtures.join("charts.json")).unwrap()).unwrap();
+    state.charts = Some(charts);
+    let charts_tree = build_charts(&state, 960.0);
+    assert!(!charts_tree.children.is_empty());
+
+    // Browse (multi-row fixture + single-row songs + failed retry)
+    let browse: PageValue<RowsValue> =
+        serde_json::from_slice(&std::fs::read(fixtures.join("browse.json")).unwrap()).unwrap();
+    state.browse = Some(browse.clone());
+    let browse_tree = build_browse("FEmusic_moods_and_genres_category", Some("p-chill"), &state, 960.0);
+    assert!(find_action(
+        &browse_tree,
+        &Act::Go(Page::OnlinePlaylist { id: "c1".into(), title: "Calm evening".into() })
+    ));
+
+    let mut single_songs = browse;
+    single_songs.value.as_mut().unwrap().rows.remove(0);
+    state.browse = Some(single_songs);
+    let songs_tree = build_browse("FEmusic_moods_and_genres_category", Some("p-chill"), &state, 960.0);
+    assert!(!songs_tree.children.is_empty());
+
+    state.browse = Some(PageValue { loading: false, failed: true, loading_more: false, value: None });
+    let fail_tree = build_browse("FEmusic_moods_and_genres_category", Some("p-chill"), &state, 960.0);
+    assert!(find_action(
+        &fail_tree,
+        &Act::PageRetry("browse:FEmusic_moods_and_genres_category|p-chill".into())
+    ));
+}

@@ -139,7 +139,7 @@ Started at commit `38a52182`.
 - Existing tests changed: none.
 
 
-### R4.5 Playlists: YouTube, Spotify, own (edit, reorder)
+### R4.5 Playlists: YouTube, Spotify, own (edit, reorder) (commit 1e8a4c87)
 - Done when:
   - Pictures compared and noted: ran `compare.ps1 -Only playlist-online-fake,playlist-spotify-fake` and opened both side-by-side PNGs, plus rendered and inspected `shots/new/playlist-own-fake.png`. Both `playlist-online-fake` and `playlist-spotify-fake` match the old Compose screenshots closely in cover size/icon, title/about/note typography, button bar, and row heights/durations. Noted differences: `fixtures/online_playlist.json` has page 1's 5 tracks (Compose screenshot auto-loaded all 3 pages) and Rust shows `Download all`; `fixtures/spotify_playlist.json` uses `Invented Tune` / `Second Invention [E]` vs Compose's `Morning Light` / `Unfindable`. `playlist-own-fake.png` shows Play all / Shuffle / Download all / Pin / Rename / Delete and the drag handle on `Amber River`.
   - Action & reorder tests pass: added `playlist_move_keys_match_brain_before_semantics` (verifying forward, to-end, backward and no-op moves match `LibraryTopics.kt::move` `from`/`before` entry-key semantics) and `online_spotify_and_own_playlists_emit_expected_actions` in `yd-app/src/pages/tests.rs` (tested offline with fixtures only; never against real YouTube).
@@ -155,4 +155,21 @@ Started at commit `38a52182`.
 - Not done or not tested:
   - Playlist tags chips & ManageTagsDialog (scheduled in R4.8).
   - Live drag-to-reorder on screen with a real mouse.
+- Existing tests changed: none.
+
+
+### R4.6 Explore, charts, new releases, moods and genres
+- Done when:
+  - Pictures compared and noted: ran `compare.ps1 -Only explore-fake,charts-fake,new-releases-fake` and opened all three side-by-side PNGs, plus rendered and inspected `shots/new/browse-fake.png`. `explore-fake` and `new-releases-fake` match the old Compose screenshots closely in layout, Filled quick-link buttons, 56 dp coloured-stripe mood tiles, adaptive release tabs (`All`, `Albums`, `Singles` with `EP` hidden), and release cards. `charts-fake` matches the `Trending` 2-column song shelf + `Play all` and `Top music videos` card shelf closely (`fixtures/charts.json` has 2 sections whereas Compose's older screenshot also included a `Top artists` row). `browse-fake.png` cleanly renders `Chill playlists` + `Chill songs`.
+  - Action tests pass: added `explore_new_releases_charts_and_browse_emit_expected_actions` in `yd-app/src/pages/tests.rs` verifying Explore quick links + Mood tile -> Browse navigation, New Releases tab filtering & empty-tab hiding, Charts rendering, Browse multi-row / single-row songs / failed `PageRetry`.
+  - Real program with `--steps` (hidden desktop): ran `page:explore;wait:1;press:New releases;wait:1;press:Singles;press:Back;wait:1;press:Charts;wait:1;press:Back;wait:1;press:Chill;wait:1;state;close` -> every navigation and filter click succeeded cleanly (`wait=0`, 8 frames).
+  - Full `check.ps1`: `ALL GREEN (Rust tests: 254, Kotlin tests: 450)`.
+- Decisions:
+  - Kept Explore's `New releases` and `Charts` buttons outside the `PageWatch::Explore` loading/error view so they remain clickable even while moods load or fail (matching `ExploreScreens.kt`).
+  - Computed Mood tile width responsively from `viewport_width` (`(inner_w + 8) / 208` columns) inside `Node::wrap` to match Compose's `GridCells.Adaptive(200.dp)` without needing a separate `Node::grid` per mood group.
+- Unsure:
+  - `yd-app/src/pages/explore.rs` (`build_browse` single-row grid & `build_new_releases` grid): uses `Node::wrap` inside `Node::scroll`; fine for typical New Releases/Browse counts (tens of items), though not virtualized like `Node::grid`.
+  - `yd-app/src/app.rs` (`App::maybe_load_more` for `Charts`): triggers `PageMore { page: "charts" }` near bottom; not yet tested against live YouTube Music charts continuations.
+- Not done or not tested:
+  - Live YouTube Music Explore/Charts/New Releases/Browse fetch over the network.
 - Existing tests changed: none.

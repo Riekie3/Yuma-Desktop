@@ -36,6 +36,7 @@ use yd_ui::theme::{Color, Colors};
 use yd_ui::toolkit::Toolkit;
 use yd_ui::window::{Waker, Window, WindowCx, WindowEvent, WindowHandler, WindowOptions};
 
+use crate::pages::explore::ReleaseTab;
 use crate::pages::home::{QuickPicksMode, RollState, quick_picks_shelf_key};
 use crate::pages::menus::{self, AllSongsOp, DIALOG_NAME_INPUT, DialogState};
 use crate::pages::online::artist_items_key;
@@ -392,6 +393,21 @@ impl App {
                 self.state.local_playlist = None;
                 Some(messages::Watch::Library(library::Watch::Playlist { sub, id: id.clone() }))
             }
+            Page::Explore => Some(messages::Watch::Page(messages::PageWatch::Explore { sub })),
+            Page::NewReleases => {
+                self.state.release_tab = ReleaseTab::All;
+                Some(messages::Watch::Page(messages::PageWatch::NewReleases { sub }))
+            }
+            Page::Charts => Some(messages::Watch::Page(messages::PageWatch::Charts { sub })),
+            Page::Browse { id, params, title } => {
+                self.state.browse = None;
+                Some(messages::Watch::Page(messages::PageWatch::Browse {
+                    sub,
+                    id: id.clone(),
+                    params: params.clone(),
+                    title: title.clone(),
+                }))
+            }
             _ => None,
         };
         if let Some(watch) = watch {
@@ -661,6 +677,10 @@ impl App {
                 self.state.artist_desc_expanded = !self.state.artist_desc_expanded;
                 self.dirty(&[shell::PAGE]);
             }
+            Act::SelectReleaseTab(tab) => {
+                self.state.release_tab = tab;
+                self.dirty(&[shell::PAGE]);
+            }
             Act::HomeChip(title) => {
                 self.command(Command::Page(PageCommand::HomeChip { title }));
             }
@@ -926,6 +946,30 @@ impl App {
                         *title = playlist.name.clone();
                     }
                     self.state.local_playlist = Some(playlist);
+                    self.dirty(&[shell::PAGE]);
+                }
+            }
+            Page::Explore => {
+                if let Some(page) = read::<messages::PageValue<messages::ExploreValue>>(value) {
+                    self.state.explore = Some(page);
+                    self.dirty(&[shell::PAGE]);
+                }
+            }
+            Page::NewReleases => {
+                if let Some(page) = read::<messages::PageValue<messages::ReleasesValue>>(value) {
+                    self.state.new_releases = Some(page);
+                    self.dirty(&[shell::PAGE]);
+                }
+            }
+            Page::Charts => {
+                if let Some(page) = read::<messages::PageValue<messages::RowsValue>>(value) {
+                    self.state.charts = Some(page);
+                    self.dirty(&[shell::PAGE]);
+                }
+            }
+            Page::Browse { .. } => {
+                if let Some(page) = read::<messages::PageValue<messages::RowsValue>>(value) {
+                    self.state.browse = Some(page);
                     self.dirty(&[shell::PAGE]);
                 }
             }
@@ -1476,6 +1520,15 @@ impl App {
                     let key = format!("playlist:{id}");
                     self.page_more_asked = true;
                     self.command(Command::Page(PageCommand::PageMore { page: key }));
+                }
+            }
+            Page::Charts => {
+                let can_more = self.state.charts.as_ref().is_some_and(|page| {
+                    !page.loading && !page.loading_more && page.value.as_ref().is_some_and(|v| v.has_more)
+                });
+                if can_more {
+                    self.page_more_asked = true;
+                    self.command(Command::Page(PageCommand::PageMore { page: "charts".into() }));
                 }
             }
             _ => {}

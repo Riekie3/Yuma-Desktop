@@ -11,8 +11,9 @@ use std::time::Instant;
 
 use yd_bridge::library::PlaylistValue as LocalPlaylistValue;
 use yd_bridge::messages::{
-    AlbumValue, ArtistValue, Card, HomeValue, ItemsValue, NoticeValue, PageValue, PlayerValue,
-    PlaylistValue as OnlinePlaylistValue, QueueValue, RepeatMode, SearchValue, SpotifyValue, Track,
+    AlbumValue, ArtistValue, Card, ExploreValue, HomeValue, ItemsValue, NoticeValue, PageValue, PlayerValue,
+    PlaylistValue as OnlinePlaylistValue, QueueValue, ReleasesValue, RepeatMode, RowsValue, SearchValue,
+    SpotifyValue, Track,
 };
 use yd_ui::area::{Area, BuildCx, Host};
 use yd_ui::canvas::Canvas;
@@ -28,6 +29,7 @@ use yd_ui::textbox::EditCommand;
 use yd_ui::theme::{Color, Colors, TextStyle, text};
 
 use crate::pages::MarksStore;
+use crate::pages::explore::{ReleaseTab, build_browse, build_charts, build_explore, build_new_releases};
 use crate::pages::home::{QuickPicksMode, RollState, build_home};
 use crate::pages::items::{TRACK_ROW_HEIGHT, TrackRowOptions, dislike_button, like_button, track_row};
 use crate::pages::menus::{AllSongsOp, DialogState, MenuTarget, dialog_overlay};
@@ -197,6 +199,7 @@ pub enum Act {
         shuffle: bool,
     },
     ToggleArtistDescription,
+    SelectReleaseTab(ReleaseTab),
     HomeChip(String),
     HomeRefresh,
     QuickPicksRoll,
@@ -255,6 +258,16 @@ pub struct State {
     pub spotify_playlist: Option<PageValue<SpotifyValue>>,
     /// Active own/library playlist state (`library::Watch::Playlist`).
     pub local_playlist: Option<LocalPlaylistValue>,
+    /// Active explore (moods & genres) state (`PageWatch::Explore`).
+    pub explore: Option<PageValue<ExploreValue>>,
+    /// Active new releases state (`PageWatch::NewReleases`).
+    pub new_releases: Option<PageValue<ReleasesValue>>,
+    /// Selected tab on the New Releases page.
+    pub release_tab: ReleaseTab,
+    /// Active charts state (`PageWatch::Charts`).
+    pub charts: Option<PageValue<RowsValue>>,
+    /// Active browse state (`PageWatch::Browse`).
+    pub browse: Option<PageValue<RowsValue>>,
     /// Current text shown in the search box (updated live on typing or brain revision).
     pub search_input: String,
     /// Last `input_revision` received from the brain.
@@ -300,6 +313,11 @@ impl State {
             online_playlist: None,
             spotify_playlist: None,
             local_playlist: None,
+            explore: None,
+            new_releases: None,
+            release_tab: ReleaseTab::All,
+            charts: None,
+            browse: None,
             search_input: String::new(),
             search_brain_revision: 0,
             search_box_revision: 0,
@@ -611,6 +629,10 @@ impl Area for PageArea<'_> {
             Page::OnlinePlaylist { id, .. } => build_online_playlist(id, state),
             Page::SpotifyPlaylist { id, .. } => build_spotify_playlist(id, state),
             Page::Playlist { id, .. } => build_local_playlist(id, state),
+            Page::Explore => build_explore(state, page_width),
+            Page::NewReleases => build_new_releases(state),
+            Page::Charts => build_charts(state, page_width),
+            Page::Browse { id, params, .. } => build_browse(id, params.as_deref(), state, page_width),
             _ => Node::stack(vec![]).fill_width(),
         };
         let all = vec![header, content.height(Length::Fill(1.0))];
