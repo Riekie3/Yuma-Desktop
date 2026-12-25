@@ -19,6 +19,7 @@ use crate::node::{Fill, Shadow, TextSpec};
 use crate::text::utf16_range;
 use crate::theme::{Color, TextStyle};
 use crate::toolkit::Toolkit;
+use crate::window::Cursor;
 
 pub struct Canvas<'a> {
     toolkit: &'a Toolkit,
@@ -35,6 +36,9 @@ pub struct Canvas<'a> {
     clips: Vec<Rect>,
     /// Made for a layer and kept until it is popped.
     layers: Vec<Layer>,
+    /// What [`Self::pop_scale`] goes back to.
+    transforms: Vec<Matrix3x2>,
+    cursor: Option<Cursor>,
 }
 
 /// What [`Canvas::push_layer`] makes of everything drawn until [`Canvas::pop_layer`].
@@ -84,6 +88,8 @@ impl<'a> Canvas<'a> {
             redrawn: Rect::new(0.0, 0.0, width, height),
             clips: vec![Rect::new(0.0, 0.0, width, height)],
             layers: Vec::new(),
+            transforms: Vec::new(),
+            cursor: None,
         }
     }
 
@@ -457,6 +463,41 @@ impl<'a> Canvas<'a> {
                 }
             }
             self.context.SetTransform(&before);
+        }
+    }
+
+    /// The cursor the mouse should have over what is being drawn: content that moves under a
+    /// still mouse changes it, and Windows only asks when the mouse moves.
+    pub fn set_cursor(&mut self, cursor: Cursor) {
+        self.cursor = Some(cursor);
+    }
+
+    pub(crate) fn wanted_cursor(&self) -> Option<Cursor> {
+        self.cursor
+    }
+
+    /// Everything drawn until [`Self::pop_scale`] is this much smaller or larger about `centre`.
+    pub fn push_scale(&mut self, centre: Point, scale: f32) {
+        let mut before = Matrix3x2::default();
+        // SAFETY: a plain question and setting; `pop_scale` puts it back.
+        unsafe { self.context.GetTransform(&mut before) };
+        let about = Matrix3x2 {
+            m11: scale,
+            m12: 0.0,
+            m21: 0.0,
+            m22: scale,
+            m31: centre.x * (1.0 - scale),
+            m32: centre.y * (1.0 - scale),
+        };
+        // SAFETY: as above.
+        unsafe { self.context.SetTransform(&(about * before)) };
+        self.transforms.push(before);
+    }
+
+    pub fn pop_scale(&mut self) {
+        if let Some(before) = self.transforms.pop() {
+            // SAFETY: as above.
+            unsafe { self.context.SetTransform(&before) };
         }
     }
 

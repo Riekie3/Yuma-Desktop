@@ -3,6 +3,7 @@
 
 //! Drawing, the window, nodes, layout, controls, animation, colours and screen readers.
 
+pub mod anim;
 pub mod area;
 pub mod canvas;
 pub mod decode;
@@ -10,6 +11,8 @@ pub mod geometry;
 pub mod glass;
 pub mod gpu;
 pub mod icons;
+pub mod input;
+pub mod interact;
 pub mod layout;
 pub mod node;
 pub mod paint;

@@ -30,13 +30,17 @@ use windows::Win32::Graphics::Dxgi::*;
 use windows::Win32::Graphics::Gdi::{ScreenToClient, ValidateRect};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::HiDpi::{GetDpiForWindow, GetSystemMetricsForDpi};
-use windows::Win32::UI::Input::KeyboardAndMouse::ReleaseCapture;
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    GetKeyState, ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VIRTUAL_KEY,
+    VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT,
+};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{Error, HSTRING, Interface, PCWSTR, Result};
 
 use crate::canvas::Canvas;
 use crate::geometry::{Point, Rect, Size};
 use crate::gpu::{Gpu, Picture, properties};
+use crate::input::{Button, Input, Mods};
 use crate::toolkit::Toolkit;
 
 /// The class name of the main window, for the second start to find it.
@@ -46,6 +50,11 @@ pub const MAIN_CLASS: &str = "Yuma.Main";
 const WM_APP_WAKE: u32 = WM_APP + 1;
 /// Minimise, maximise or close, asked for by one of the window's own buttons.
 const WM_APP_COMMAND: u32 = WM_APP + 2;
+
+/// Two messages the `windows` crate keeps with things not used here (`WM_MOUSELEAVE`,
+/// `MK_SHIFT`).
+const WM_MOUSELEAVE: u32 = 0x02A3;
+const MK_SHIFT: usize = 0x0004;
 
 /// Draws while Windows runs its own loop (moving, resizing, the window menu).
 const TIMER_MODAL: usize = 1;
@@ -102,6 +111,10 @@ pub enum WindowEvent {
     /// Another thread called [`Waker::wake`]: take what it left.
     Wake,
     Timer(u32),
+    /// The mouse or the keyboard did something.
+    Input(Input),
+    /// A setting of Windows changed: animations or the wheel may be different.
+    SettingsChanged,
     /// The graphics device is gone. Drop everything made with it; a redraw follows.
     DeviceLost,
     /// The window is about to be destroyed.
@@ -373,6 +386,9 @@ struct Shared {
     drag: RefCell<Vec<Rect>>,
     holes: RefCell<Vec<Rect>>,
     cursor: Cell<Cursor>,
+    /// The mouse buttons held down, as bits, and whether Windows will say when the mouse leaves.
+    held: Cell<u8>,
+    tracking: Cell<bool>,
     woken: Arc<AtomicBool>,
 }
 
@@ -488,6 +504,7 @@ impl Shared {
 
         let target = screen.target()?;
         let mut again = false;
+        let mut cursor = None;
         screen.gpu.draw(&self.toolkit, &target, scale, |canvas| {
             let clip = match region {
                 Dirty::Part(rect) => Some(snap(rect)),
@@ -507,6 +524,7 @@ impl Shared {
                 canvas.pop_clip();
             }
             again = canvas.wants_another_frame();
+            cursor = canvas.wanted_cursor();
         })?;
         let picture = keep.then(|| screen.gpu.read(&target, pixels.0, pixels.1)).transpose()?;
         drop(target);
@@ -532,6 +550,13 @@ impl Shared {
             self.dirty.set(Dirty::All);
         }
         self.moving.set(again);
+        // Only while the mouse is over the window.
+        if let Some(cursor) = cursor
+            && self.cursor.replace(cursor) != cursor
+            && self.tracking.get()
+        {
+            set_cursor(cursor);
+        }
         self.wait_until.set(None);
         self.frames.set(self.frames.get() + 1);
         Ok(picture)
@@ -572,6 +597,112 @@ impl Shared {
         self.refresh.set(yd_win::monitors::refresh_rate(self.window.get()));
     }
 
+    /// A place in the client area, as in a mouse message's `lparam`, in DIP.
+    fn dip(&self, x: i32, y: i32) -> Point {
+        let scale = self.scale.get();
+        Point { x: x as f32 / scale, y: y as f32 / scale }
+    }
+
+    /// The mouse and keyboard messages. `None`: not one of them, or Windows has to see it too.
+    fn input(&self, window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> Option<LRESULT> {
+        let at = || self.dip(signed_low(lparam.0), signed_high(lparam.0));
+        match message {
+            WM_MOUSEMOVE => {
+                if !self.tracking.replace(true) {
+                    let mut track = TRACKMOUSEEVENT {
+                        cbSize: size_of::<TRACKMOUSEEVENT>() as u32,
+                        dwFlags: TME_LEAVE,
+                        hwndTrack: window,
+                        dwHoverTime: 0,
+                    };
+                    // SAFETY: asks for one WM_MOUSELEAVE for our own window.
+                    let _ = unsafe { TrackMouseEvent(&mut track) };
+                }
+                self.emit(WindowEvent::Input(Input::Move(at())));
+            }
+            WM_MOUSELEAVE => {
+                self.tracking.set(false);
+                self.emit(WindowEvent::Input(Input::Leave));
+            }
+            WM_LBUTTONDOWN | WM_LBUTTONDBLCLK | WM_RBUTTONDOWN | WM_RBUTTONDBLCLK | WM_MBUTTONDOWN
+            | WM_MBUTTONDBLCLK => {
+                let (button, bit) = button(message);
+                self.held.set(self.held.get() | bit);
+                // The moves and the release come here even from outside the window.
+                // SAFETY: our own window.
+                unsafe { SetCapture(window) };
+                let double = matches!(message, WM_LBUTTONDBLCLK | WM_RBUTTONDBLCLK | WM_MBUTTONDBLCLK);
+                self.emit(WindowEvent::Input(Input::Down { button, at: at(), double }));
+            }
+            WM_LBUTTONUP | WM_RBUTTONUP | WM_MBUTTONUP => {
+                let (button, bit) = button(message);
+                let at = at();
+                self.held.set(self.held.get() & !bit);
+                if self.held.get() == 0 {
+                    // Before the click runs, which may open a dialog.
+                    // SAFETY: fine when the mouse is not ours.
+                    let _ = unsafe { ReleaseCapture() };
+                }
+                self.emit(WindowEvent::Input(Input::Up { button, at }));
+            }
+            WM_CAPTURECHANGED | WM_KILLFOCUS => {
+                let held = self.held.replace(0) != 0;
+                if message == WM_KILLFOCUS {
+                    if held {
+                        // SAFETY: fine when the mouse is not ours.
+                        let _ = unsafe { ReleaseCapture() };
+                    }
+                    self.emit(WindowEvent::Input(Input::Cancel));
+                    return None;
+                }
+                if held {
+                    self.emit(WindowEvent::Input(Input::Cancel));
+                }
+            }
+            WM_MOUSEWHEEL | WM_MOUSEHWHEEL => {
+                // These two carry the place on the screen.
+                let mut point = POINT { x: signed_low(lparam.0), y: signed_high(lparam.0) };
+                // SAFETY: a plain point.
+                let _ = unsafe { ScreenToClient(window, &mut point) };
+                // A notch is 120; a touchpad sends much smaller steps.
+                let turned = signed_high(wparam.0 as isize) as f32 / 120.0;
+                // Forward and left are towards the start; Shift turns the wheel sideways.
+                let (x, y) = if message == WM_MOUSEHWHEEL {
+                    (turned, 0.0)
+                } else if wparam.0 & MK_SHIFT != 0 {
+                    (-turned, 0.0)
+                } else {
+                    (0.0, -turned)
+                };
+                let at = self.dip(point.x, point.y);
+                self.emit(WindowEvent::Input(Input::Wheel { at, x, y }));
+            }
+            WM_KEYDOWN | WM_KEYUP | WM_SYSKEYDOWN | WM_SYSKEYUP => {
+                let down = matches!(message, WM_KEYDOWN | WM_SYSKEYDOWN);
+                let held = |key: VIRTUAL_KEY| {
+                    // SAFETY: the state of the keyboard as of this message.
+                    unsafe { GetKeyState(i32::from(key.0)) < 0 }
+                };
+                let mods = Mods {
+                    ctrl: held(VK_CONTROL),
+                    shift: held(VK_SHIFT),
+                    alt: held(VK_MENU),
+                    win: held(VK_LWIN) || held(VK_RWIN),
+                };
+                let repeat = down && lparam.0 & (1 << 30) != 0;
+                self.emit(WindowEvent::Input(Input::Key { key: wparam.0 as u16, down, repeat, mods }));
+                // Alt+F4 and Alt+Space are Windows' to handle.
+                if matches!(message, WM_SYSKEYDOWN | WM_SYSKEYUP) {
+                    return None;
+                }
+            }
+            // Alt on its own would open the window menu and eat the next key.
+            WM_SYSCOMMAND if wparam.0 & 0xFFF0 == SC_KEYMENU as usize && lparam.0 == 0 => {}
+            _ => return None,
+        }
+        Some(LRESULT(0))
+    }
+
     /// Which part of the window is under a point, given what Windows would say.
     fn hit_test(&self, windows_says: u32, at: Point, maximised: bool) -> u32 {
         let width = self.size().width;
@@ -595,7 +726,14 @@ impl Shared {
     fn message(&self, window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
         // SAFETY: passes on what Windows gave.
         let pass_on = || unsafe { DefWindowProcW(window, message, wparam, lparam) };
+        if let Some(answer) = self.input(window, message, wparam, lparam) {
+            return answer;
+        }
         match message {
+            WM_SETTINGCHANGE => {
+                self.emit(WindowEvent::SettingsChanged);
+                pass_on()
+            }
             // The window is all ours, except for the resize edges at the left, right and bottom.
             WM_NCCALCSIZE if wparam.0 != 0 => {
                 let sizes = lparam.0 as *mut NCCALCSIZE_PARAMS;
@@ -771,6 +909,15 @@ fn high(value: isize) -> u32 {
     (value as u32 >> 16) & 0xFFFF
 }
 
+/// The button of a button message, and its bit.
+fn button(message: u32) -> (Button, u8) {
+    match message {
+        WM_LBUTTONDOWN | WM_LBUTTONDBLCLK | WM_LBUTTONUP => (Button::Left, 1),
+        WM_RBUTTONDOWN | WM_RBUTTONDBLCLK | WM_RBUTTONUP => (Button::Right, 2),
+        _ => (Button::Middle, 4),
+    }
+}
+
 fn signed_low(value: isize) -> i32 {
     i32::from(value as u16 as i16)
 }
@@ -867,6 +1014,8 @@ impl Window {
             drag: RefCell::default(),
             holes: RefCell::default(),
             cursor: Cell::default(),
+            held: Cell::new(0),
+            tracking: Cell::new(false),
             woken: Arc::default(),
         });
         let class = HSTRING::from(options.class);

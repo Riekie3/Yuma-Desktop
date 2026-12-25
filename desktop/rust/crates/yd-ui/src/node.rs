@@ -9,7 +9,7 @@
 use std::rc::Rc;
 
 use crate::icons::IconId;
-use crate::theme::{Color, TextStyle};
+use crate::theme::{Color, TextStyle, motion};
 
 /// What keeps a node's state (scroll place, later hover and caret) from one build to the next.
 /// In lists it is the id of the entry, never the row number.
@@ -197,6 +197,10 @@ pub struct Paint {
     pub opacity: f32,
     /// Fades the left and right ends of the node over this many DIP (0: not).
     pub fade: (f32, f32),
+    /// Over the background while the mouse is on the node or on anything in it.
+    pub hover: Option<Color>,
+    /// The size it shrinks to while pressed (1: not).
+    pub press: f32,
 }
 
 impl Default for Paint {
@@ -211,6 +215,8 @@ impl Default for Paint {
             clip: false,
             opacity: 1.0,
             fade: (0.0, 0.0),
+            hover: None,
+            press: 1.0,
         }
     }
 }
@@ -690,8 +696,33 @@ impl<A> Node<A> {
         self
     }
 
+    /// A click: the hand pointer, and the node shrinks a little while held. For one that
+    /// does not shrink, call [`Self::press_scale`] with 1 afterwards.
     pub fn on_click(mut self, action: A) -> Self {
         self.on.click = Some(action);
+        self.paint.press = motion::PRESS_SCALE;
+        self
+    }
+
+    pub fn press_scale(mut self, scale: f32) -> Self {
+        self.paint.press = scale;
+        self
+    }
+
+    /// A double click; a single one still does its own action first.
+    pub fn on_double(mut self, action: A) -> Self {
+        self.on.double = Some(action);
+        self
+    }
+
+    /// Can be picked up and dropped on another node of the same group.
+    pub fn draggable(mut self, group: &'static str) -> Self {
+        self.on.drag = Some(DragSpec { group });
+        self
+    }
+
+    pub fn hover(mut self, color: Color) -> Self {
+        self.paint.hover = Some(color);
         self
     }
 

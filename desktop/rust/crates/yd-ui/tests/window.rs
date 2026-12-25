@@ -20,12 +20,15 @@ use windows::Win32::System::StationsAndDesktops::{
 };
 use windows::Win32::System::Threading::{GR_GDIOBJECTS, GR_USEROBJECTS, GetCurrentProcess, GetGuiResources};
 use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
+use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetKeyboardState, VK_CONTROL};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 use yd_ui::area::{Area, BuildCx, Host};
 use yd_ui::canvas::Canvas;
 use yd_ui::geometry::{Point, Rect, Size};
 use yd_ui::glass::Glass;
+use yd_ui::input::{Button, Input, Mods};
+use yd_ui::interact::Interaction;
 use yd_ui::node::{CoverSpec, Kind, Node};
 use yd_ui::paint::{Live, covers_on_screen, paint_live};
 use yd_ui::pictures::{BUDGET, Out, Pictures};
@@ -752,5 +755,201 @@ fn glass_shows_what_is_behind_it_in_a_window_too() {
             assert!(left.b > 0.2 && right.r > 0.2, "software {software}: {left:?} {right:?}");
             assert_eq!(state.borrow().1, blurred + 1);
         }
+    });
+}
+
+/// Rows that can be hovered and clicked, in a scroll.
+struct Rows;
+
+impl Area for Rows {
+    type Action = u32;
+
+    fn build(&self, _: &BuildCx) -> Node<u32> {
+        let row = |i: u32| Node::stack(vec![]).size(200.0, 40.0).background(RED).on_click(i);
+        let rows = (0..40).map(|i| row(i).hover(BLUE)).collect();
+        Node::scroll(rows).fill_width().fill_height()
+    }
+}
+
+#[derive(Default)]
+struct Heard {
+    input: Vec<Input>,
+    clicked: Vec<u32>,
+    scrolled: f32,
+    /// Set by the test: ask for a timer, to see that the check for one works.
+    timer: bool,
+}
+
+/// The program's loop in small (see `yd_ui::interact`).
+struct Live2 {
+    host: Host<u32>,
+    ui: Interaction,
+    toolkit: Rc<Toolkit>,
+    heard: Rc<RefCell<Heard>>,
+}
+
+impl WindowHandler for Live2 {
+    fn event(&mut self, cx: &mut WindowCx, event: WindowEvent) {
+        match event {
+            WindowEvent::Input(input) => {
+                let answer = self.ui.input(&mut [&mut self.host], input, Instant::now());
+                let mut heard = self.heard.borrow_mut();
+                heard.input.push(input);
+                heard.clicked.extend(answer.actions);
+                if answer.redraw {
+                    cx.invalidate();
+                }
+                cx.set_cursor(self.ui.cursor());
+            }
+            WindowEvent::SettingsChanged => self.ui.set_animations(yd_win::settings::animations()),
+            WindowEvent::Wake if self.heard.borrow().timer => {
+                cx.set_timer(3, Duration::from_millis(100));
+            }
+            _ => {}
+        }
+    }
+
+    fn draw(&mut self, canvas: &mut Canvas, now: Instant) {
+        let size = canvas.size();
+        let build = BuildCx {
+            window: size,
+            scale: canvas.scale(),
+            colors: Colors::DARK,
+            right_to_left: false,
+            software: false,
+            animations: true,
+        };
+        let moving = self.ui.step(&mut [&mut self.host], now);
+        let mut measurer = Measurer { toolkit: &self.toolkit, right_to_left: false };
+        let area = Rect::new(0.0, 0.0, size.width, size.height);
+        self.host.update(&Rows, &build, area, &mut measurer);
+        self.ui.refresh(&mut [&mut self.host]);
+        canvas.clear(BACKGROUND);
+        let (Some(tree), Some(placed)) = (self.host.tree(), self.host.placed()) else { return };
+        let mut live = Live { marks: self.ui.marks(0), ..Live::still() };
+        paint_live(canvas, tree, placed, &mut live, &mut |_, _, _| {});
+        canvas.set_cursor(self.ui.cursor());
+        self.heard.borrow_mut().scrolled = placed.scroll.map_or(0.0, |scroll| scroll.offset);
+        if moving {
+            canvas.keep_moving();
+        }
+    }
+}
+
+/// True when a timer of this thread has run out since the queue was last emptied.
+fn a_timer_is_waiting() -> bool {
+    // SAFETY: asks about this thread's message queue.
+    let status = unsafe { GetQueueStatus(QS_TIMER) };
+    status >> 16 & QS_TIMER.0 != 0
+}
+
+#[test]
+fn mouse_and_keys_arrive_and_a_quiet_window_draws_nothing() {
+    on_hidden_desktop(|| {
+        let toolkit = Rc::new(Toolkit::new().unwrap());
+        let mut options = WindowOptions::main("Yuma Desktop (test)");
+        options.ends_the_program = false;
+        options.even_unseen = true;
+        let heard: Rc<RefCell<Heard>> = Rc::default();
+        let handler = Live2 {
+            host: Host::new(),
+            ui: Interaction::new(),
+            toolkit: toolkit.clone(),
+            heard: heard.clone(),
+        };
+        let window = Window::new(toolkit, options, handler).unwrap();
+        window.show();
+        window.run_for(Duration::from_millis(300));
+
+        let scale = window.scale();
+        let pixels = |x: f32, y: f32| {
+            let (x, y) = ((x * scale) as i32, (y * scale) as i32);
+            LPARAM(((y as isize) << 16) | (x as isize & 0xFFFF))
+        };
+        let send = |message: u32, wparam: usize, lparam: LPARAM| {
+            // SAFETY: our own window, on this thread: the procedure runs at once.
+            unsafe { SendMessageW(hwnd(&window), message, Some(WPARAM(wparam)), Some(lparam)) }
+        };
+        let taken = || std::mem::take(&mut heard.borrow_mut().input);
+
+        send(WM_MOUSEMOVE, 0, pixels(20.0, 60.0));
+        send(WM_LBUTTONDOWN, 1, pixels(20.0, 60.0));
+        send(WM_LBUTTONUP, 0, pixels(20.0, 60.0));
+        send(WM_LBUTTONDBLCLK, 1, pixels(20.0, 60.0));
+        send(WM_LBUTTONUP, 0, pixels(20.0, 60.0));
+        let at = Point { x: 20.0, y: 60.0 };
+        let button = Button::Left;
+        assert_eq!(
+            taken(),
+            [
+                Input::Move(at),
+                Input::Down { button, at, double: false },
+                Input::Up { button, at },
+                Input::Down { button, at, double: true },
+                Input::Up { button, at },
+            ]
+        );
+        assert_eq!(heard.borrow().clicked, [1, 1], "the second row, twice");
+
+        // The mouse is taken away while a button is down.
+        send(WM_RBUTTONDOWN, 2, pixels(20.0, 60.0));
+        // SAFETY: fine when the mouse is not ours.
+        let _ = unsafe { ReleaseCapture() };
+        assert_eq!(taken().last(), Some(&Input::Cancel));
+
+        // A wheel message carries the place on the screen; one notch towards the user.
+        let mut point = POINT { x: (20.0 * scale) as i32, y: (60.0 * scale) as i32 };
+        // SAFETY: a plain point.
+        let _ = unsafe { ClientToScreen(hwnd(&window), &mut point) };
+        let place = LPARAM(((point.y as isize) << 16) | (point.x as isize & 0xFFFF));
+        let notch = (-120i16 as u16 as usize) << 16;
+        send(WM_MOUSEWHEEL, notch, place);
+        assert!(matches!(taken()[..], [Input::Wheel { x: 0.0, y: 1.0, .. }]));
+        window.run_for(Duration::from_millis(600));
+        assert_eq!(heard.borrow().scrolled, 100.0 * yd_win::settings::wheel_lines().min(30) as f32 / 3.0);
+        // With Shift it turns sideways.
+        taken(); // the mouse "left" meanwhile: the real one is not over the window
+        send(WM_MOUSEWHEEL, notch | 4, place);
+        assert!(matches!(taken()[..], [Input::Wheel { x: 1.0, y: 0.0, .. }]));
+
+        let mut keys = [0u8; 256];
+        keys[VK_CONTROL.0 as usize] = 0x80;
+        // SAFETY: this thread's own table of keys.
+        unsafe { SetKeyboardState(&keys) }.unwrap();
+        send(WM_KEYDOWN, 0x46, LPARAM(0));
+        send(WM_KEYDOWN, 0x46, LPARAM(1 << 30));
+        // SAFETY: as above.
+        unsafe { SetKeyboardState(&[0; 256]) }.unwrap();
+        send(WM_KEYUP, 0x46, LPARAM(0));
+        send(WM_SYSKEYDOWN, 0x25, LPARAM(0));
+        // Alt alone must not open the window's menu.
+        send(WM_SYSCOMMAND, SC_KEYMENU as usize, LPARAM(0));
+        let keyed =
+            |key, down, repeat, ctrl| Input::Key { key, down, repeat, mods: Mods { ctrl, ..Mods::NONE } };
+        let got: Vec<Input> =
+            taken().into_iter().filter(|input| matches!(input, Input::Key { .. })).collect();
+        assert_eq!(
+            got,
+            [
+                keyed(0x46, true, false, true),
+                keyed(0x46, true, true, true),
+                keyed(0x46, false, false, false),
+                keyed(0x25, true, false, false),
+            ]
+        );
+
+        // Everything has come to rest: not one frame more, and no timer.
+        window.run_for(Duration::from_millis(1000));
+        let frames = window.frames();
+        window.run_for(Duration::from_millis(2000));
+        assert_eq!(window.frames(), frames, "quiet");
+        std::thread::sleep(Duration::from_millis(1500));
+        assert!(!a_timer_is_waiting(), "no timer runs");
+        // The check does see one.
+        heard.borrow_mut().timer = true;
+        window.waker().wake();
+        window.run_for(Duration::from_millis(20));
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(a_timer_is_waiting());
     });
 }

@@ -9,8 +9,9 @@ use yd_ui::area::{Area, BuildCx, Host};
 use yd_ui::geometry::{Rect, Size};
 use yd_ui::gpu::{Picture, draw_picture};
 use yd_ui::icons::IconId;
+use yd_ui::interact::Marks;
 use yd_ui::node::{Fill, Length, Node, ROUND, Span, TextSpec};
-use yd_ui::paint::{Segment, paint};
+use yd_ui::paint::{Live, Segment, paint, paint_live};
 use yd_ui::text::Measurer;
 use yd_ui::theme::{Color, Colors, text};
 use yd_ui::toolkit::Toolkit;
@@ -234,4 +235,45 @@ fn the_cards_of_a_stack_know_their_place() {
     assert_eq!(Segment::of(0, 1), Segment::Single);
     assert_eq!([0, 1, 2].map(|i| Segment::of(i, 3)), [Segment::First, Segment::Middle, Segment::Last]);
     assert_eq!(Segment::First.alphas(), (0.20, 0.08));
+}
+
+#[test]
+fn hover_press_and_the_focus_ring_are_painted() {
+    let toolkit = Toolkit::new().expect("a toolkit");
+    let cx = BuildCx {
+        window: Size { width: 100.0, height: 100.0 },
+        scale: 1.0,
+        colors: Colors::DARK,
+        right_to_left: false,
+        software: true,
+        animations: true,
+    };
+    let mut host = Host::new();
+    let area = Rect::new(0.0, 0.0, 100.0, 100.0);
+    let root = Node::column(vec![square(50.0, RED).key("square").hover(BLUE.with_alpha(0.5))]);
+    host.update(&Fixed(root), &cx, area, &mut Measurer { toolkit: &toolkit, right_to_left: false });
+    let id = host.find("square").expect("the square");
+    let painted = |marks: &Marks| {
+        draw_picture(&toolkit, 100.0, 100.0, 1.0, true, |canvas| {
+            canvas.clear(BLACK);
+            let (tree, placed) = (host.tree().expect("a tree"), host.placed().expect("placed"));
+            let ring = Color::argb(0xFF00_FF00);
+            let mut live = Live { marks: Some(marks), ring, ..Live::still() };
+            paint_live(canvas, tree, placed, &mut live, &mut |_, _, _| {});
+            // What follows is not shrunk.
+            canvas.fill_rect(Rect::new(90.0, 90.0, 10.0, 10.0), BLUE);
+        })
+        .expect("a picture")
+    };
+
+    let hovered = painted(&Marks { hover: [id].into(), ..Marks::default() });
+    assert_eq!(at(&hovered, 25, 25), [127, 0, 128]);
+    let ringed = painted(&Marks { ring: Some(id), ..Marks::default() });
+    assert_eq!((at(&ringed, 0, 25), at(&ringed, 25, 25)), ([0, 255, 0], [255, 0, 0]));
+    // Half its size, about its middle.
+    let small = painted(&Marks { scales: [(id, 0.5)].into(), ..Marks::default() });
+    assert_eq!(at(&small, 25, 25), [255, 0, 0]);
+    assert_eq!((at(&small, 6, 25), at(&small, 44, 25)), ([0, 0, 0], [0, 0, 0]));
+    assert_eq!(at(&small, 14, 14), [255, 0, 0]);
+    assert_eq!(at(&small, 95, 95), [0, 0, 255]);
 }

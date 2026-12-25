@@ -11,13 +11,16 @@ use std::rc::Rc;
 use std::time::Instant;
 
 use crate::canvas::{Canvas, LayerSpec};
-use crate::geometry::Rect;
+use crate::geometry::{Point, Rect};
 use crate::glass::{Glass, Panel};
 use crate::icons::IconId;
+use crate::interact::Marks;
 use crate::layout::Placed;
 use crate::node::{Border, CoverSpec, CustomId, Edges, Fill, Kind, Node, Paint};
 use crate::pictures::{Pictures, Want};
 use crate::theme::{Color, Colors, dimens};
+
+const RING_THICKNESS: f32 = 2.0;
 
 /// Draws [`crate::node::Kind::Custom`] parts into their rect.
 pub type DrawCustom<'a> = dyn FnMut(&mut Canvas, CustomId, Rect) + 'a;
@@ -35,6 +38,10 @@ pub struct Live<'a> {
     pub blur: f32,
     /// Changes whenever something behind a panel of glass does.
     pub behind: u64,
+    /// What the mouse and the keyboard are doing with this area's nodes.
+    pub marks: Option<&'a Marks>,
+    /// The colour of the ring round the node the keyboard is on.
+    pub ring: Color,
 }
 
 impl Live<'_> {
@@ -46,6 +53,8 @@ impl Live<'_> {
             glass: None,
             blur: dimens::BLUR_RADIUS_DEFAULT,
             behind: 0,
+            marks: None,
+            ring: Color::argb(0xFFFF_FFFF),
         }
     }
 }
@@ -71,6 +80,13 @@ pub fn paint_live<A>(
     }
     let rect = placed.rect;
     let mut drawn = 1;
+
+    // A pressed node shrinks about its middle.
+    let pressed = live.marks.and_then(|marks| marks.scales.get(&placed.id).copied());
+    if let Some(scale) = pressed {
+        let middle = Point { x: rect.x + rect.width / 2.0, y: rect.y + rect.height / 2.0 };
+        canvas.push_scale(middle, scale);
+    }
 
     let faded = paint.fade.0 > 0.0 || paint.fade.1 > 0.0;
     let grouped = paint.opacity < 1.0 || (faded && rect.width > 0.0);
@@ -108,6 +124,11 @@ pub fn paint_live<A>(
     if let Some(fill) = &paint.overlay {
         canvas.fill(rect, paint.radius, fill);
     }
+    if let Some(color) = paint.hover
+        && live.marks.is_some_and(|marks| marks.hover.contains(&placed.id))
+    {
+        canvas.fill(rect, paint.radius, &Fill::Solid(color));
+    }
 
     // A scroll cuts off what has moved out of it.
     let clip = paint.clip || placed.scroll.is_some();
@@ -133,6 +154,12 @@ pub fn paint_live<A>(
     }
     if grouped {
         canvas.pop_layer();
+    }
+    if live.marks.is_some_and(|marks| marks.ring == Some(placed.id)) {
+        canvas.stroke(rect, paint.radius, RING_THICKNESS, &Fill::Solid(live.ring));
+    }
+    if pressed.is_some() {
+        canvas.pop_scale();
     }
     drawn
 }

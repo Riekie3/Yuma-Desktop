@@ -4,7 +4,21 @@ Branch `rust-rebuild`. Plan: [PLAN-RUST-REBUILD.md](../PLAN-RUST-REBUILD.md). St
 
 ## Handover
 
-**Next: session 7 (R2.5, R2.6).** Sessions 1 to 6 are done, on `rust-rebuild` and pushed. The branch names in the older notes below are history. `YumaRust.exe` opens no window yet (R2.7); it draws pictures with `--shot`.
+**Next: session 8 (R2.7, R2.8, R2.9, then Gate A).** Sessions 1 to 7 are done, on `rust-rebuild` and pushed. The branch names in the older notes below are history. `YumaRust.exe` opens no window yet (R2.7); it draws pictures with `--shot`.
+
+### Handover from session 7
+
+R2.5 and R2.6 are done. Nothing of them is wired into a program yet; R2.7 does that.
+
+- **Where things are** (`yd-ui`): `pictures.rs` (store), `decode.rs` (WIC, WebP), `palette.rs` (cover colour), `glass.rs`, `input.rs`, `interact.rs` (hover, press, click, wheel, drag, focus, cursor), `anim.rs`. `yd-win/settings.rs` (Windows' animation setting and wheel lines). `yd-app`: `seed.rs`, `shortcuts.rs` (both `allow(dead_code)` until used).
+- **Keys** (`WindowEvent::Input`): for `Input::Key` ask `shortcuts.key(..)` **first**, with `typing: ui.typing(areas)`; only when it says `None` give it to `ui.input`; an Esc nobody used goes to `shortcuts::escape`. On `Input::Cancel` call `shortcuts.cancel()` as well as `ui.input`.
+- **Every input:** run `answer.actions`, `cx.invalidate()` if `answer.redraw`, `cx.set_cursor(ui.cursor())`.
+- **In `draw`:** `ui.step(areas, now)`, update the hosts, `ui.refresh(areas)`, `canvas.set_cursor(ui.cursor())`, `covers_on_screen` + `pictures.on_screen`, `paint_live` with `marks: ui.marks(i)` and `ring`, then `canvas.keep_moving()` if `step` said true. Areas are given bottom first.
+- **Settings:** at the start and on `WindowEvent::SettingsChanged`: `ui.set_animations(app setting && yd_win::settings::animations())`, `ui.wheel_lines = yd_win::settings::wheel_lines()`, `ui.right_to_left`; `Live::animations` too.
+- **Pictures:** `Pictures::new(wake).first_req(n)` (numbers apart from the program's own `req`s); send `take_out()` as `cover` / `cover_cancel`, give answers to `answered`, call `collect()` on every wake. Current song's cover: `seed.cover(url)`, then `take_colours()` through `seed.colour`, sent as `seed`. 30 s after `Visible(false)` (`TRIM_AFTER`): `trim(current cover)`. On `DeviceLost`: `pictures.lose_device()`, `glass.lose_device()`.
+- **Glass:** `Live::glass` is `None` with "Disable blur" and when `cx.software()`. `Live::behind` must change whenever anything under a panel changes, else the old blur stays.
+- **Left for later steps:** Tab goes through all areas, also those under a pop-up (R3.4 must stop that); nothing scrolls by itself while something is dragged to an edge (R4.5); text boxes only report that they have the keyboard (R3.1).
+- **Not tried by a person:** a real mouse, wheel, touchpad and keyboard, and how the smooth scrolling feels. Possible once R2.7 opens a window.
 
 ### Handover from session 6
 
@@ -105,7 +119,7 @@ Status: `todo`, `doing`, `done`, `blocked`, `needs-owner-check` (built and teste
 | 6 | R2.3 | ★ Nodes and layout | done | 2026-12-25 | 82 layout tests with numbers (`yd-ui/tests/layout.rs`, letters 10 wide), mirrored trees among them; 396-node page built and placed in 274 µs (middle of 51, release build; limit 1 ms) with real DirectWrite widths, no text laid out twice. Edges on whole pixels at 125 and 150 %. ★ re-read |
 | 6 | R2.4 | Painting | done | 2026-12-25 | `--shot gallery=…` (all shapes, 64 icons, 15 text styles, long texts, 30 languages) drawn and looked at: dark and light at 100 and 150 %, and in Arabic (mirrored). Dots on one and two lines, emoji in colour, Hebrew, Arabic, Thai, Tamil and CJK all show; nothing empty. 16 pixel tests (`yd-ui/tests/paint.rs`), 5 text tests. Not compared with the old app's picture: its gallery shows controls of R3.3. `compare.ps1 -Only home-fake`: "not yet", as before |
 | 7 | R2.5 | Pictures, colour from the cover, glass | done | 2026-12-25 | Theme colour of 20 made-up covers (`fixtures/covers`, `tools/covers.py`): 19 equal the old app's, one is 8 of 255 off (old values written once by a temporary test, not kept). 1,000 covers scrolled through three times in a hidden window (processor drawing): pictures at most 48.0 MB, private memory 66.6 MB after once, 69.3 MB after three times. Glass beside the old gallery's panel (`--shot gallery`): within 5 of 255, looked at. 11 tests in `yd-ui/tests/pictures.rs` (cancel, reused cell, fade, lost device, trim, blur place and reuse), glass also in a real hidden window. Not wired to a program yet: the 30 s trim timer and the `cover` messages come with R2.7 |
-| 7 | R2.6 | ★ Mouse, keyboard, movement | todo | | |
+| 7 | R2.6 | ★ Mouse, keyboard, movement | done | 2026-12-25 | ★ re-read. Made-up events and a made-up clock: 14 tests (`yd-ui/tests/interact.rs`: every item of the step), 3 shortcut tests (every key of `handleShortcut`), 3 movement tests, 1 pixel test (hover, press, ring). Real messages on a hidden desktop: mouse, wheel with and without Shift, keys with Ctrl and Alt, capture taken away; then 0 frames in 2 quiet seconds and no timer (the check was seen to notice one). Not tried with a real mouse or touchpad |
 | 8 | R2.7 | The shell | todo | | |
 | 8 | R2.8 | ★ The first real run | todo | | |
 | 8 | R2.9 | WebView2, first try | todo | | |
@@ -199,6 +213,7 @@ Left out on purpose: `theme-dark`, `theme-light`, `theme-pure-black`, `window-fr
 - **Too little room in a row** (session 6): filling parts shrink first, then the widest texts are cut to one shared width. Compose instead squeezes whatever comes last.
 - **Shadows** (session 6): a box shadow is drawn as faint rings, a text shadow as three faint copies; Compose blurs. Same size and strength by eye only.
 - **Glass** (session 7): Direct2D's Gaussian blur at half size with the spread Android uses for the same radius; the grain is our own tile. A new blur is made only when the whole strip behind the panel was drawn again, else the one before stays. The old app's main window never used `glassPanel` (only its gallery did).
+- **Mouse and keys** (session 7): hover, press and scroll movement are kept by `Interaction`, not in `layout::NodeState`. A wheel notch is 100 DIP at Windows' usual three lines and glides with a 40 ms time constant; not compared by feel with 1.5.0. A click gives no focus ring and Enter does not press what was clicked; Tab goes on from there. `on_click` nodes shrink to 0.96 by themselves (`press_scale(1.0)` for those that must not).
 - **Gallery** (session 6): its sample sentences are typed in `gallery.rs` (a developer's page, never shown to users); its pure black look is made by hand, because the brain works out the real one.
 
 ## Blocked

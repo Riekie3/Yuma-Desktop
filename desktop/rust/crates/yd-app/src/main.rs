@@ -12,6 +12,8 @@ mod gallery;
 // Used by the window from step R2.7 on.
 #[allow(dead_code)]
 mod seed;
+#[allow(dead_code)]
+mod shortcuts;
 #[cfg(any(debug_assertions, feature = "dev-tools"))]
 mod shot;
 // Used in full by the window from step R2.7 on.
