@@ -90,6 +90,16 @@ $steps += @("wait:10", "state", "mark:skips", "wait:$Hold", "queue", "wait:3", "
     "mark:minimised", "wait:$Hold", "close")
 
 if ($Only) { $steps = $Only -split ';' }
+# From the start of the process until the window is shown: five starts, the middle value.
+$times = 1..5 | ForEach-Object {
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    $start = Start-Yuma 'wait:2;close'
+    while (-not (Read-Log | Where-Object { $_ -match ' shown' }) -and $clock.Elapsed.TotalSeconds -lt 30) { Start-Sleep -Milliseconds 20 }
+    $clock.Elapsed.TotalSeconds
+    if (-not $start.WaitForExit(60000)) { $start.Kill() }
+}
+if (-not $Only) { Write-Host ('window shown after {0:N2} s (all: {1})' -f ($times | Sort-Object)[2], (($times | ForEach-Object { '{0:N2}' -f $_ }) -join ', ')) }
+
 $process = Start-Yuma ($steps -join ';')
 $rows = @()
 $seen = @{}
@@ -123,7 +133,17 @@ while (-not $process.HasExited -and (Get-Date) -lt $deadline) {
 }
 $ended = $process.WaitForExit(20000)
 if (-not $ended) { $process.Kill() }
-$rows | Format-Table -AutoSize | Out-String | Write-Host
+# Frames drawn during each held state: from the mark to the step after its wait.
+$lines = @(Read-Log | Where-Object { $_ -match ' step ' })
+foreach ($row in $rows) {
+    for ($i = 0; $i -lt $lines.Count - 2; $i++) {
+        if ($lines[$i] -match " step mark:$($row.State) frames (\d+)") {
+            $from = [int]$Matches[1]
+            if ($lines[$i + 2] -match 'frames (\d+)') { $row | Add-Member FramesPerSecond ('{0:N1}' -f (([int]$Matches[1] - $from) / $Hold)) }
+        }
+    }
+}
+$rows | Format-Table -AutoSize | Out-String -Width 200 | Write-Host
 Write-Host "closed by itself: $ended   exit code: $($process.ExitCode)"
 Write-Host '--- log'
 Read-Log

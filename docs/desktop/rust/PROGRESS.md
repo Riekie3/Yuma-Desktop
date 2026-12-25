@@ -4,7 +4,15 @@ Branch `rust-rebuild`. Plan: [PLAN-RUST-REBUILD.md](../PLAN-RUST-REBUILD.md). St
 
 ## Handover
 
-**Next: session 8 (R2.7, R2.8, R2.9, then Gate A).** Sessions 1 to 7 are done, on `rust-rebuild` and pushed. The branch names in the older notes below are history. `YumaRust.exe` opens no window yet (R2.7); it draws pictures with `--shot`.
+**Next: the Opus review of Gate A** ([GATE-A.md](GATE-A.md)), then the owner's decision. Do not start phase 3 before. Sessions 1 to 8 are done, on `rust-rebuild` and pushed. The branch names in the older notes below are history.
+
+### Handover from session 8
+
+- **Where things are** (`yd-app`): `shell.rs` (the five areas, layout, drawing; `--shot` uses it too), `app.rs` (window handler, brain messages, pages and back stack, keys, `--steps`, `rust-start.json`). Window log: `<data>\logs\window.log`.
+- **Real program unseen:** `tools/measure.ps1 -Out <folder> [-Only 'steps']` (hidden desktop, silent). Steps: `wait:n`, `page:name`, `search:text`, `press:name of a button`, `seekto:0.5`, `queue`, `minimise`, `state`, `mark:name`, `close`.
+- **A page topic is `PageValue<T>`**, not `T`.
+- **Added to `yd-ui`:** `Button::Back` (the mouse's side button).
+- **Left out:** ticks on the window buttons are drawn, the app's icon is not (a red "Y"); Explore, Search and the other pages are empty; playlist pages open empty.
 
 ### Handover from session 7
 
@@ -137,8 +145,8 @@ Status: `todo`, `doing`, `done`, `blocked`, `needs-owner-check` (built and teste
 | 6 | R2.4 | Painting | done | 2026-12-25 | `--shot gallery=…` (all shapes, 64 icons, 15 text styles, long texts, 30 languages) drawn and looked at: dark and light at 100 and 150 %, and in Arabic (mirrored). Dots on one and two lines, emoji in colour, Hebrew, Arabic, Thai, Tamil and CJK all show; nothing empty. 16 pixel tests (`yd-ui/tests/paint.rs`), 5 text tests. Not compared with the old app's picture: its gallery shows controls of R3.3. `compare.ps1 -Only home-fake`: "not yet", as before |
 | 7 | R2.5 | Pictures, colour from the cover, glass | done | 2026-12-25 | Theme colour of 20 made-up covers (`fixtures/covers`, `tools/covers.py`): 19 equal the old app's, one is 8 of 255 off (old values written once by a temporary test, not kept). 1,000 covers scrolled through three times in a hidden window (processor drawing): pictures at most 48.0 MB, private memory 66.6 MB after once, 69.3 MB after three times. Glass beside the old gallery's panel (`--shot gallery`): within 5 of 255, looked at. 11 tests in `yd-ui/tests/pictures.rs` (cancel, reused cell, fade, lost device, trim, blur place and reuse), glass also in a real hidden window. Not wired to a program yet: the 30 s trim timer and the `cover` messages come with R2.7 |
 | 7 | R2.6 | ★ Mouse, keyboard, movement | done | 2026-12-25 | ★ re-read. Made-up events and a made-up clock: 14 tests (`yd-ui/tests/interact.rs`: every item of the step), 3 shortcut tests (every key of `handleShortcut`), 3 movement tests, 1 pixel test (hover, press, ring). Real messages on a hidden desktop: mouse, wheel with and without Shift, keys with Ctrl and Alt, capture taken away; then 0 frames in 2 quiet seconds and no timer (the check was seen to notice one). Not tried with a real mouse or touchpad |
-| 8 | R2.7 | The shell | todo | | |
-| 8 | R2.8 | ★ The first real run | todo | | |
+| 8 | R2.7 | The shell | done | 2026-12-25 | `shell-900`, `shell-1400`, `player-bar-900` compared and looked at: same layout and colours; differences in GATE-A.md. Window shown after 0.30 s (middle of 5, hidden desktop). Back button, Alt+Left, mouse button 4, scroll place kept on the stack: built, **mouse not tried by a person** |
+| 8 | R2.8 | ★ The first real run | needs-owner-check | 2026-12-25 | ★ re-read. Real program, real search, silent, **hidden desktop**: play, pause, resume, seek, next 15 times, like, close (`stopped`, no process left). Numbers below and in GATE-A.md; memory playing and after skips and processor miss the targets. **Owner:** try it on the screen, with sound |
 | 8 | R2.9 | WebView2, first try | needs-owner-check | 2026-12-25 | Hidden window: `accounts.google.com` loaded (200), 3 anonymous cookie names read, browser ended, data folder removed. `check.ps1` green (147 Rust, 448 Kotlin). **Owner:** sign in once (command in "Handover from R2.9"). |
 | | **Gate A** | Opus review | todo | | |
 | 9 | R3.1 | ★ Text boxes | todo | | |
@@ -221,6 +229,7 @@ Left out on purpose: `theme-dark`, `theme-light`, `theme-pure-black`, `window-fr
 | 2026-12-25 | 1.5.0-like release build (Kotlin) | 252 MB | 364 MB | 397 MB | 3 to 7 % / 2.6 % of a core / 0.06 % of the PC | 1.71 s | PERFORMANCE.md |
 | 2026-12-25 | example (test page) | 73 MB | 98 MB | | | | one real song, silent |
 | 2026-12-25 | example with all real services, Home read | 101 MB | 127 MB | | | | one real song, silent |
+| 2026-12-25 | Rust, R2.8, hidden desktop | 90 MB | 184 MB | 239 MB | 5.2 % / 2.6 % of a core / 0.03 % of the PC | 0.30 s | library list 105 MB, paused 182 MB; private bytes 151 / 258 / 313 MB; 3.5 frames/s playing, else 0 |
 
 ## Deviations
 
@@ -232,6 +241,7 @@ Left out on purpose: `theme-dark`, `theme-light`, `theme-pure-black`, `window-fr
 - **Glass** (session 7): Direct2D's Gaussian blur at half size with the spread Android uses for the same radius; the grain is our own tile. A new blur is made only when the whole strip behind the panel was drawn again, else the one before stays. The old app's main window never used `glassPanel` (only its gallery did).
 - **Mouse and keys** (session 7): hover, press and scroll movement are kept by `Interaction`, not in `layout::NodeState`. A wheel notch is 100 DIP at Windows' usual three lines and glides with a 40 ms time constant; not compared by feel with 1.5.0. A click gives no focus ring and Enter does not press what was clicked; Tab goes on from there. `on_click` nodes shrink to 0.96 by themselves (`press_scale(1.0)` for those that must not).
 - **Gallery** (session 6): its sample sentences are typed in `gallery.rs` (a developer's page, never shown to users); its pure black look is made by hand, because the brain works out the real one.
+- **Shell** (session 8): the bar shows its buttons with nothing playing; the library list shows songs only, newest first; the queue panel shows 30 songs from the current one.
 
 ## Blocked
 

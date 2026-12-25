@@ -921,7 +921,10 @@ pub fn run(args: Args) -> Result<(), String> {
     let started = Instant::now();
     let data = args.data.clone().unwrap_or_else(default_data);
     fs::create_dir_all(data.join("logs")).map_err(|e| format!("{}: {e}", data.display()))?;
-    let log = fs::File::create(data.join("logs").join("window.log")).ok();
+    // Emptied, then only added to: two places write into it.
+    let log_file = data.join("logs").join("window.log");
+    let _ = fs::remove_file(&log_file);
+    let log = fs::OpenOptions::new().create(true).append(true).open(&log_file).ok();
 
     let toolkit = Rc::new(Toolkit::new().map_err(|e| e.to_string())?);
     let (colors, language, last) = kept(&data);

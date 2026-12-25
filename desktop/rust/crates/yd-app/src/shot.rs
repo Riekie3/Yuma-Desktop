@@ -7,7 +7,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use yd_bridge::messages::{PlayerValue, SleepValue, Track};
+use yd_bridge::messages::{PlayerValue, QueueEntry, QueueValue, RepeatMode, SleepValue, Track};
 use yd_ui::area::{BuildCx, Host};
 use yd_ui::geometry::{Rect, Size};
 use yd_ui::glass::Glass;
@@ -96,7 +96,7 @@ impl Options {
 
 /// Draws one page into `file`. A page this program cannot draw yet: nothing is written.
 pub fn take(options: &Options, page: &str, file: &Path) -> Result<(), String> {
-    if matches!(page, "shell-900" | "shell-1400" | "player-bar-900") {
+    if matches!(page, "shell-900" | "shell-1400" | "player-bar-900" | "shell-list") {
         return take_shell(options, page, file);
     }
     if page != "gallery" {
@@ -199,6 +199,30 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
     } else {
         state.page = Page::Library;
         state.deep = 1;
+    }
+    // Not in the old pictures: the song list and the queue, with the made-up library.
+    if page == "shell-list" {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/library_songs.json");
+        let read = std::fs::read(path).map_err(|e| e.to_string())?;
+        let songs: yd_bridge::library::SongsValue =
+            serde_json::from_slice(&read).map_err(|e| e.to_string())?;
+        state.songs = songs.songs;
+        state.queue_open = true;
+        state.queue = Some(QueueValue {
+            entries: state
+                .songs
+                .iter()
+                .cloned()
+                .zip(0..)
+                .map(|(track, key)| QueueEntry { key, track })
+                .collect(),
+            current_index: 0,
+            shuffled: true,
+            repeat: RepeatMode::All,
+            has_next: true,
+            has_previous: false,
+        });
+        state.last = state.songs.first().cloned();
     }
     let mut hosts: [Host<Act>; shell::AREAS] = Default::default();
     shell::update(&mut hosts, &state, &cx, &mut Measurer { toolkit: &toolkit, right_to_left });
