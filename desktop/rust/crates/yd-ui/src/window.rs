@@ -500,6 +500,7 @@ impl Shared {
                     (clip.right - clip.left) as f32 / scale,
                     (clip.bottom - clip.top) as f32 / scale,
                 ));
+                canvas.only_redraws(canvas.visible());
             }
             handler.draw(canvas, Instant::now());
             if clip.is_some() {

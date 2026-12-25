@@ -5,13 +5,17 @@
 
 pub mod area;
 pub mod canvas;
+pub mod decode;
 pub mod geometry;
+pub mod glass;
 pub mod gpu;
 pub mod icons;
 pub mod layout;
 pub mod node;
 pub mod paint;
+pub mod palette;
 pub mod path;
+pub mod pictures;
 pub mod png;
 pub mod text;
 pub mod theme;

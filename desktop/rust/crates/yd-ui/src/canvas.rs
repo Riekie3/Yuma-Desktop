@@ -2,7 +2,7 @@
 // GPL-3.0 License | Contributors: see git history
 
 //! What a window or a picture is drawn on. All places and sizes are in DIP. The window and the
-//! test pictures use the same canvas. Glass that blurs comes in step R2.5.
+//! test pictures use the same canvas. Glass that blurs is in `glass.rs`.
 
 use std::mem::ManuallyDrop;
 
@@ -13,6 +13,7 @@ use windows::Win32::Graphics::DirectWrite::*;
 use windows::core::Interface;
 
 use crate::geometry::{Point, Rect, Size};
+use crate::gpu::{Picture, properties};
 use crate::icons::{Cap, IconId, Join};
 use crate::node::{Fill, Shadow, TextSpec};
 use crate::text::utf16_range;
@@ -28,6 +29,8 @@ pub struct Canvas<'a> {
     /// Icons that point somewhere are mirrored in right-to-left languages.
     pub right_to_left: bool,
     again: bool,
+    /// The part of the picture this frame draws afresh; the rest is as it was.
+    redrawn: Rect,
     /// What can still be seen, after each clip and layer.
     clips: Vec<Rect>,
     /// Made for a layer and kept until it is popped.
@@ -78,6 +81,7 @@ impl<'a> Canvas<'a> {
             scale,
             right_to_left: false,
             again: false,
+            redrawn: Rect::new(0.0, 0.0, width, height),
             clips: vec![Rect::new(0.0, 0.0, width, height)],
             layers: Vec::new(),
         }
@@ -101,6 +105,99 @@ impl<'a> Canvas<'a> {
     /// Something is moving: the window draws another frame after this one.
     pub fn keep_moving(&mut self) {
         self.again = true;
+    }
+
+    /// Only `part` is drawn afresh in this frame.
+    pub(crate) fn only_redraws(&mut self, part: Rect) {
+        self.redrawn = part;
+    }
+
+    /// True when all of `rect` is drawn afresh in this frame.
+    pub(crate) fn redrawn(&self, rect: Rect) -> bool {
+        let part = self.redrawn;
+        rect.x >= part.x
+            && rect.y >= part.y
+            && rect.right() <= part.right() + 0.001
+            && rect.bottom() <= part.bottom() + 0.001
+    }
+
+    pub(crate) fn context(&self) -> &ID2D1DeviceContext {
+        self.context
+    }
+
+    /// A bitmap of this device with the pixels of `picture`.
+    pub(crate) fn bitmap_from(&self, picture: &Picture) -> Option<ID2D1Bitmap1> {
+        if picture.pixels.len() != picture.width as usize * picture.height as usize * 4 {
+            return None;
+        }
+        let size = D2D_SIZE_U { width: picture.width, height: picture.height };
+        let look = properties(D2D1_BITMAP_OPTIONS_NONE);
+        // SAFETY: the pixels are `height` rows of `width * 4` bytes, checked above, and are
+        // copied during the call.
+        unsafe {
+            self.context
+                .CreateBitmap(size, Some(picture.pixels.as_ptr().cast()), picture.width * 4, &look)
+                .ok()
+        }
+    }
+
+    /// `bitmap` laid over `place`, seen through the rect with round corners.
+    pub(crate) fn bitmap_in(
+        &mut self,
+        bitmap: &ID2D1Bitmap1,
+        place: Rect,
+        rect: Rect,
+        radius: f32,
+        opacity: f32,
+    ) {
+        // SAFETY: asks a live bitmap.
+        let size = unsafe { bitmap.GetSize() };
+        let lies = Matrix3x2 {
+            m11: place.width / size.width.max(1.0),
+            m12: 0.0,
+            m21: 0.0,
+            m22: place.height / size.height.max(1.0),
+            m31: place.x,
+            m32: place.y,
+        };
+        self.bitmap_brush(bitmap, lies, D2D1_EXTEND_MODE_CLAMP, rect, radius, opacity);
+    }
+
+    /// `bitmap` again and again across the rect.
+    pub(crate) fn tiled(&mut self, bitmap: &ID2D1Bitmap1, rect: Rect, radius: f32, opacity: f32) {
+        let lies = Matrix3x2 { m11: 1.0, m12: 0.0, m21: 0.0, m22: 1.0, m31: rect.x, m32: rect.y };
+        self.bitmap_brush(bitmap, lies, D2D1_EXTEND_MODE_WRAP, rect, radius, opacity);
+    }
+
+    fn bitmap_brush(
+        &mut self,
+        bitmap: &ID2D1Bitmap1,
+        lies: Matrix3x2,
+        extend: D2D1_EXTEND_MODE,
+        rect: Rect,
+        radius: f32,
+        opacity: f32,
+    ) {
+        let how = D2D1_BITMAP_BRUSH_PROPERTIES1 {
+            extendModeX: extend,
+            extendModeY: extend,
+            interpolationMode: D2D1_INTERPOLATION_MODE_LINEAR,
+        };
+        let look = D2D1_BRUSH_PROPERTIES { opacity, transform: lies };
+        // SAFETY: the properties live through the call; bitmap and brush are of this device.
+        let Ok(brush) = (unsafe { self.context.CreateBitmapBrush(bitmap, Some(&how), Some(&look)) }) else {
+            return;
+        };
+        let radius = radius.min(rect.width.min(rect.height) / 2.0).max(0.0);
+        // SAFETY: drawing between BeginDraw and EndDraw with a brush of this context.
+        unsafe {
+            if radius > 0.0 {
+                let round = D2D1_ROUNDED_RECT { rect: d2d_rect(rect), radiusX: radius, radiusY: radius };
+                self.context.FillRoundedRectangle(&round, &brush);
+            } else {
+                self.context.FillRectangle(&d2d_rect(rect), &brush);
+            }
+        }
     }
 
     pub(crate) fn wants_another_frame(&self) -> bool {

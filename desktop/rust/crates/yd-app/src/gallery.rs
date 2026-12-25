@@ -12,11 +12,14 @@ use yd_ui::canvas::Canvas;
 use yd_ui::geometry::{Point, Rect};
 use yd_ui::icons::IconId;
 use yd_ui::node::{Align, CoverSpec, CustomId, Fill, Kind, Length, Node, ROUND, Shadow, Span, TextSpec};
-use yd_ui::paint::{Segment, glass_card};
+use yd_ui::paint::{Segment, glass_card, glass_panel};
+use yd_ui::theme::dimens;
 use yd_ui::theme::{Color, TextStyle, text};
 
 use crate::texts::{CHOICES, Text, Texts};
 
+/// A cover called `gallery:N` shows the made-up picture number N.
+pub const PICTURE: &str = "gallery:";
 /// The wavy line.
 const WAVE: CustomId = CustomId(1);
 const LONG: &str = "A very long song title that cannot possibly fit into one narrow row of the list, \
@@ -60,6 +63,7 @@ impl Area for Gallery {
         let parts = vec![
             heading(cx, self.texts.get(Text::Appearance)),
             shapes(cx),
+            Node::row(vec![behind_glass(cx), pictures(cx)]).gap(24.0).fill_width(),
             icons(cx),
             Node::row(vec![styles(cx).width(Length::Fill(1.0)), long_texts(cx).width(Length::Fill(1.0))])
                 .gap(24.0)
@@ -181,6 +185,63 @@ fn shapes(cx: &BuildCx) -> N {
     ];
     all.extend(glass.map(|card| named(cx, "glass card", card)));
     Node::wrap(all).wrap_gap(20.0, 16.0).fill_width()
+}
+
+/// Four bands of colour with words on them, and two panels over them: glass and flat. As the
+/// old app's "Blurred glass over a picture".
+fn behind_glass(cx: &BuildCx) -> N {
+    let black = Color::argb(0xFF00_0000);
+    let bands = [0xFFE9_1E63, 0xFFFF_C107, 0xFF4C_AF50, 0xFF21_96F3].map(|color| {
+        let words = (0..5)
+            .map(|_| Node::text(TextSpec::new("TEXT BEHIND", text::BODY_LARGE, black).weight(700)))
+            .collect();
+        Node::column(words)
+            .centre()
+            .align_x(Align::Start)
+            .width(Length::Fill(1.0))
+            .fill_height()
+            .background(Color::argb(color))
+    });
+    let words = |words: &'static str| {
+        Node::stack(vec![label(words, text::LABEL_LARGE, cx.colors.on_surface)])
+            .centre()
+            .width(Length::Fill(1.0))
+            .fill_height()
+    };
+    let glass = glass_panel(words("Blur"), cx.colors.surface_container);
+    let flat = words("No blur")
+        .background(cx.colors.surface_container)
+        .border(dimens::GLASS_BORDER_THICKNESS, cx.colors.outline_variant)
+        .radius(dimens::GLASS_CORNER_RADIUS);
+    Node::stack(vec![
+        Node::row(bands.to_vec()).fill_width().fill_height(),
+        Node::row(vec![glass, flat]).padding(16.0).gap(16.0).fill_width().fill_height(),
+    ])
+    .size(520.0, 130.0)
+    .radius(16.0)
+    .clip()
+}
+
+/// Covers with pictures.
+fn pictures(cx: &BuildCx) -> N {
+    let cover = |number: u32, size: f32, radius: f32| {
+        Node::new(Kind::Cover(CoverSpec {
+            url: Some(format!("{PICTURE}{number}").into()),
+            background: cx.colors.surface_container_highest,
+            icon: cx.colors.text_secondary,
+        }))
+        .size(size, size)
+        .radius(radius)
+    };
+    Node::row(vec![
+        cover(17, 130.0, 14.0),
+        cover(18, 96.0, 12.0),
+        cover(3, 48.0, 10.0),
+        cover(20, 72.0, ROUND),
+        // A wide picture: its middle is shown.
+        cover(19, 130.0, 14.0),
+    ])
+    .gap(12.0)
 }
 
 fn icons(cx: &BuildCx) -> N {

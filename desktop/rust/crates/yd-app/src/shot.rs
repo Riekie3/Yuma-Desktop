@@ -5,17 +5,20 @@
 //! is the one of the window.
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use yd_ui::area::{BuildCx, Host};
 use yd_ui::geometry::{Rect, Size};
+use yd_ui::glass::Glass;
 use yd_ui::gpu::draw_picture;
-use yd_ui::paint::paint;
+use yd_ui::paint::{Live, paint_live};
+use yd_ui::pictures::{Out, Pictures};
 use yd_ui::png;
 use yd_ui::text::Measurer;
 use yd_ui::theme::{Color, Colors};
 use yd_ui::toolkit::Toolkit;
 
-use crate::gallery::{Gallery, draw_custom};
+use crate::gallery::{Gallery, PICTURE, draw_custom};
 use crate::texts::Texts;
 
 #[derive(Debug, PartialEq)]
@@ -113,6 +116,9 @@ pub fn take(options: &Options, page: &str, file: &Path) -> Result<(), String> {
     let (Some(tree), Some(placed)) = (host.tree(), host.placed()) else {
         return Err(format!("{page}: nothing to draw"));
     };
+    let mut pictures = Pictures::new(|| {});
+    // The processor draws the flat look.
+    let mut glass = (!options.software).then(Glass::default);
     let picture = draw_picture(
         &toolkit,
         options.size.width,
@@ -121,13 +127,41 @@ pub fn take(options: &Options, page: &str, file: &Path) -> Result<(), String> {
         options.software,
         |canvas| {
             canvas.right_to_left = right_to_left;
-            canvas.clear(cx.colors.background);
             let wave = cx.colors.primary;
-            paint(canvas, tree, placed, &mut |canvas, id, rect| draw_custom(canvas, id, rect, wave));
+            // Twice: drawing asks for the covers, and the second time they are there.
+            for behind in 0..2 {
+                canvas.clear(cx.colors.background);
+                let mut live = Live {
+                    animations: false,
+                    pictures: Some(&mut pictures),
+                    glass: glass.as_mut(),
+                    behind,
+                    ..Live::still()
+                };
+                paint_live(canvas, tree, placed, &mut live, &mut |canvas, id, rect| {
+                    draw_custom(canvas, id, rect, wave);
+                });
+                answer(&mut pictures);
+            }
         },
     )
     .map_err(failed)?;
     png::save(&picture, file).map_err(failed)
+}
+
+/// What the brain would do: a made-up picture for each cover the gallery asks for.
+fn answer(pictures: &mut Pictures) {
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/covers");
+    for out in pictures.take_out() {
+        if let Out::Ask { req, url, .. } = out {
+            let number = url.strip_prefix(PICTURE).and_then(|number| number.parse::<u32>().ok());
+            let path = number.map(|number| fixtures.join(format!("c{number:02}.png")));
+            pictures.answered(req, path.as_deref().and_then(Path::to_str));
+        }
+    }
+    // A cover that does not arrive keeps its placeholder.
+    pictures.wait(Duration::from_secs(5));
+    pictures.collect();
 }
 
 #[cfg(test)]

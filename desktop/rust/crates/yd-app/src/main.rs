@@ -9,6 +9,9 @@
 // The test options: in Debug builds and with `dev-tools` only.
 #[cfg(any(debug_assertions, feature = "dev-tools"))]
 mod gallery;
+// Used by the window from step R2.7 on.
+#[allow(dead_code)]
+mod seed;
 #[cfg(any(debug_assertions, feature = "dev-tools"))]
 mod shot;
 // Used in full by the window from step R2.7 on.

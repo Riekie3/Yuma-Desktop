@@ -5,7 +5,7 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT, WPARAM};
@@ -22,11 +22,17 @@ use windows::Win32::System::Threading::{GR_GDIOBJECTS, GR_USEROBJECTS, GetCurren
 use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
+use yd_ui::area::{Area, BuildCx, Host};
 use yd_ui::canvas::Canvas;
 use yd_ui::geometry::{Point, Rect, Size};
-use yd_ui::theme::{Color, text};
+use yd_ui::glass::Glass;
+use yd_ui::node::{CoverSpec, Kind, Node};
+use yd_ui::paint::{Live, covers_on_screen, paint_live};
+use yd_ui::pictures::{BUDGET, Out, Pictures};
+use yd_ui::text::Measurer;
+use yd_ui::theme::{Color, Colors, text};
 use yd_ui::toolkit::Toolkit;
-use yd_ui::window::{Window, WindowCx, WindowEvent, WindowHandler, WindowOptions};
+use yd_ui::window::{Waker, Window, WindowCx, WindowEvent, WindowHandler, WindowOptions};
 
 const BACKGROUND: Color = Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 };
 const RED: Color = Color { r: 1.0, g: 0.0, b: 0.0, a: 1.0 };
@@ -485,5 +491,266 @@ fn nothing_is_drawn_while_the_window_cannot_be_seen() {
         ask(&window, &log, Do::Redraw);
         window.run_for(Duration::from_millis(2500));
         assert_eq!(window.frames(), frames, "covered: not one frame more");
+    });
+}
+
+const COVERS: usize = 1000;
+const IN_A_ROW: usize = 3;
+const SIDE: f32 = 200.0;
+
+/// A thousand covers, each with an address of its own.
+struct Covers;
+
+impl Area for Covers {
+    type Action = ();
+
+    fn build(&self, _: &BuildCx) -> Node<()> {
+        let cover = |i: usize| {
+            let url = Some(format!("cover {i}").into());
+            let spec = CoverSpec { url, background: BACKGROUND, icon: RED };
+            Node::new(Kind::Cover(spec)).size(SIDE, SIDE)
+        };
+        let rows = (0..COVERS.div_ceil(IN_A_ROW))
+            .map(|row| Node::row((row * IN_A_ROW..COVERS.min((row + 1) * IN_A_ROW)).map(cover).collect()))
+            .collect();
+        Node::scroll(rows).key("shelf").fill_width().fill_height()
+    }
+}
+
+struct Shelf {
+    toolkit: Rc<Toolkit>,
+    host: Host<()>,
+    pictures: Pictures,
+    offset: Rc<RefCell<f32>>,
+    /// The most bytes of pictures seen, and whether everything on screen is there.
+    held: Rc<RefCell<(usize, bool)>>,
+}
+
+impl WindowHandler for Shelf {
+    fn event(&mut self, cx: &mut WindowCx, event: WindowEvent) {
+        match event {
+            WindowEvent::Wake => {
+                self.pictures.collect();
+                cx.invalidate();
+            }
+            WindowEvent::DeviceLost => self.pictures.lose_device(),
+            _ => {}
+        }
+    }
+
+    fn draw(&mut self, canvas: &mut Canvas, now: Instant) {
+        let size = canvas.size();
+        let area = Rect::new(0.0, 0.0, size.width, size.height);
+        let build = BuildCx {
+            window: size,
+            scale: canvas.scale(),
+            colors: Colors::DARK,
+            right_to_left: false,
+            software: true,
+            animations: false,
+        };
+        let mut measurer = Measurer { toolkit: &self.toolkit, right_to_left: false };
+        self.host.update(&Covers, &build, area, &mut measurer);
+        if let Some(id) = self.host.find("shelf") {
+            self.host.scroll_to(id, *self.offset.borrow());
+            self.host.update(&Covers, &build, area, &mut measurer);
+        }
+        let (Some(tree), Some(placed)) = (self.host.tree(), self.host.placed()) else { return };
+        let mut wants = Vec::new();
+        covers_on_screen(tree, placed, area, canvas.scale(), &mut wants);
+        self.pictures.on_screen(&wants);
+        // As the brain would answer: one of the 20 made-up covers.
+        for out in self.pictures.take_out() {
+            if let Out::Ask { req, url, .. } = out {
+                let number: usize = url.trim_start_matches("cover ").parse().unwrap();
+                let path = format!(
+                    "{}/../../fixtures/covers/c{:02}.png",
+                    env!("CARGO_MANIFEST_DIR"),
+                    number % 20 + 1
+                );
+                self.pictures.answered(req, Some(&path));
+            }
+        }
+        canvas.clear(BACKGROUND);
+        let mut live = Live { now, animations: false, pictures: Some(&mut self.pictures), ..Live::still() };
+        paint_live(canvas, tree, placed, &mut live, &mut |_, _, _| {});
+        let mut held = self.held.borrow_mut();
+        held.0 = held.0.max(self.pictures.bytes());
+        held.1 = !wants.is_empty() && wants.iter().all(|want| self.pictures.ready(want));
+    }
+}
+
+#[test]
+fn a_thousand_covers_scrolled_through_stay_within_the_budget() {
+    on_hidden_desktop(|| {
+        let toolkit = Rc::new(Toolkit::new().unwrap());
+        let mut options = WindowOptions::main("Yuma Desktop (test)");
+        // Drawn by the processor: the bitmaps are then in the memory that is measured.
+        options.software = true;
+        options.ends_the_program = false;
+        options.even_unseen = true;
+        let offset = Rc::new(RefCell::new(0.0f32));
+        let held_pictures = Rc::new(RefCell::new((0, false)));
+        let slot: Arc<Mutex<Option<Waker>>> = Arc::default();
+        let theirs = slot.clone();
+        let shelf = Shelf {
+            toolkit: toolkit.clone(),
+            host: Host::new(),
+            pictures: Pictures::new(move || {
+                if let Some(waker) = theirs.lock().unwrap().as_ref() {
+                    waker.wake();
+                }
+            }),
+            offset: offset.clone(),
+            held: held_pictures.clone(),
+        };
+        let window = Window::new(toolkit, options, shelf).unwrap();
+        *slot.lock().unwrap() = Some(window.waker());
+        window.show();
+        window.run_for(Duration::from_millis(300));
+
+        let end = COVERS.div_ceil(IN_A_ROW) as f32 * SIDE - window.size().height;
+        let step = window.size().height * 0.8;
+        let through = || {
+            let mut at = 0.0;
+            loop {
+                *offset.borrow_mut() = at;
+                window.waker().wake();
+                let start = Instant::now();
+                held_pictures.borrow_mut().1 = false;
+                while !held_pictures.borrow().1 && start.elapsed() < Duration::from_secs(5) {
+                    window.run_for(Duration::from_millis(5));
+                }
+                assert!(held_pictures.borrow().1, "the covers at {at} arrived");
+                if at >= end {
+                    break;
+                }
+                at = (at + step).min(end);
+            }
+        };
+        through();
+        let (first_gdi, first_user, first) = held();
+        through();
+        through();
+        let (gdi, user, last) = held();
+        let most = held_pictures.borrow().0;
+        let mb = |bytes: usize| bytes as f64 / (1 << 20) as f64;
+        println!(
+            "1,000 covers: pictures at most {:.1} MB, private {:.1} MB after once, {:.1} MB after three times",
+            mb(most),
+            mb(first),
+            mb(last)
+        );
+        assert!(most <= BUDGET, "{most} bytes of pictures");
+        assert!(mb(last) - mb(first) < 8.0, "{:.1} MB more", mb(last) - mb(first));
+        assert!(gdi <= first_gdi && user <= first_user);
+    });
+}
+
+/// Red and blue halves with a panel of black glass over their middle.
+struct Pane {
+    host: Host<()>,
+    toolkit: Rc<Toolkit>,
+    glass: Glass,
+    /// Red on the right instead, and how often the panel was blurred.
+    swapped: Rc<RefCell<(bool, u64)>>,
+    next: Rc<RefCell<Option<Rect>>>,
+}
+
+struct Panel;
+
+impl Area for Panel {
+    type Action = ();
+
+    fn build(&self, _: &BuildCx) -> Node<()> {
+        let glass = Node::gap_box(200.0, 60.0).glass(Color::argb(0xFF00_0000));
+        Node::column(vec![Node::gap_box(1.0, 100.0), Node::row(vec![Node::gap_box(100.0, 1.0), glass])])
+    }
+}
+
+impl WindowHandler for Pane {
+    fn event(&mut self, cx: &mut WindowCx, event: WindowEvent) {
+        match event {
+            WindowEvent::Wake => match self.next.borrow_mut().take() {
+                Some(part) => cx.invalidate_rect(part),
+                None => cx.invalidate(),
+            },
+            WindowEvent::DeviceLost => self.glass.lose_device(),
+            _ => {}
+        }
+    }
+
+    fn draw(&mut self, canvas: &mut Canvas, _now: Instant) {
+        let size = canvas.size();
+        let cx = BuildCx {
+            window: size,
+            scale: canvas.scale(),
+            colors: Colors::DARK,
+            right_to_left: false,
+            software: false,
+            animations: true,
+        };
+        let mut measurer = Measurer { toolkit: &self.toolkit, right_to_left: false };
+        self.host.update(&Panel, &cx, Rect::new(0.0, 0.0, size.width, size.height), &mut measurer);
+        let swapped = self.swapped.borrow().0;
+        canvas.clear(if swapped { BLUE } else { RED });
+        let right = Rect::new(200.0, 0.0, size.width - 200.0, size.height);
+        canvas.fill_rect(right, if swapped { RED } else { BLUE });
+        let (Some(tree), Some(placed)) = (self.host.tree(), self.host.placed()) else { return };
+        let mut live = Live { glass: Some(&mut self.glass), behind: u64::from(swapped), ..Live::still() };
+        paint_live(canvas, tree, placed, &mut live, &mut |_, _, _| {});
+        self.swapped.borrow_mut().1 = self.glass.blurred;
+    }
+}
+
+#[test]
+fn glass_shows_what_is_behind_it_in_a_window_too() {
+    on_hidden_desktop(|| {
+        for software in [false, true] {
+            let toolkit = Rc::new(Toolkit::new().unwrap());
+            let mut options = WindowOptions::main("Yuma Desktop (test)");
+            options.software = software;
+            options.ends_the_program = false;
+            options.even_unseen = true;
+            let state = Rc::new(RefCell::new((false, 0)));
+            let next: Rc<RefCell<Option<Rect>>> = Rc::default();
+            let pane = Pane {
+                host: Host::new(),
+                toolkit: toolkit.clone(),
+                glass: Glass::default(),
+                swapped: state.clone(),
+                next: next.clone(),
+            };
+            let window = Window::new(toolkit, options, pane).unwrap();
+            window.show();
+            window.run_for(Duration::from_millis(300));
+            // Red and blue at the left and the right of the panel, as they are on screen.
+            let sides = || {
+                let shown = window.shown().expect("the window's picture");
+                let scale = window.scale();
+                let at = |x: f32| shown.pixel((x * scale) as u32, (130.0 * scale) as u32);
+                (at(130.0), at(270.0))
+            };
+            let redraw = |part: Option<Rect>| {
+                *next.borrow_mut() = part;
+                window.waker().wake();
+                window.run_for(Duration::from_millis(300));
+            };
+            let (left, right) = sides();
+            assert!(left.r > 0.2 && left.b < 0.1, "software {software}: {left:?}");
+            assert!(right.b > 0.2 && right.r < 0.1, "software {software}: {right:?}");
+
+            // A part inside the panel is drawn again: the blur of before is used.
+            let blurred = state.borrow().1;
+            redraw(Some(Rect::new(120.0, 120.0, 20.0, 20.0)));
+            assert_eq!(sides(), (left, right), "software {software}");
+            assert_eq!(state.borrow().1, blurred);
+
+            state.borrow_mut().0 = true;
+            redraw(None);
+            let (left, right) = sides();
+            assert!(left.b > 0.2 && right.r > 0.2, "software {software}: {left:?} {right:?}");
+            assert_eq!(state.borrow().1, blurred + 1);
+        }
     });
 }

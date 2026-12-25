@@ -8,19 +8,61 @@
 //! edge over them all.
 
 use std::rc::Rc;
+use std::time::Instant;
 
 use crate::canvas::{Canvas, LayerSpec};
 use crate::geometry::Rect;
+use crate::glass::{Glass, Panel};
 use crate::icons::IconId;
 use crate::layout::Placed;
-use crate::node::{Border, CustomId, Edges, Fill, Kind, Node, Paint};
+use crate::node::{Border, CoverSpec, CustomId, Edges, Fill, Kind, Node, Paint};
+use crate::pictures::{Pictures, Want};
 use crate::theme::{Color, Colors, dimens};
 
 /// Draws [`crate::node::Kind::Custom`] parts into their rect.
 pub type DrawCustom<'a> = dyn FnMut(&mut Canvas, CustomId, Rect) + 'a;
 
+/// What painting uses besides the tree. Without any of it: covers show their placeholder, glass
+/// is flat and nothing moves.
+pub struct Live<'a> {
+    pub now: Instant,
+    /// False with "Disable animations": nothing fades in.
+    pub animations: bool,
+    pub pictures: Option<&'a mut Pictures>,
+    /// Real glass. None with "Disable blur" and when the processor draws.
+    pub glass: Option<&'a mut Glass>,
+    /// The strength of the blur setting, in DIP.
+    pub blur: f32,
+    /// Changes whenever something behind a panel of glass does.
+    pub behind: u64,
+}
+
+impl Live<'_> {
+    pub fn still() -> Self {
+        Self {
+            now: Instant::now(),
+            animations: true,
+            pictures: None,
+            glass: None,
+            blur: dimens::BLUR_RADIUS_DEFAULT,
+            behind: 0,
+        }
+    }
+}
+
 /// Draws the tree as it was placed. Returns how many nodes were drawn.
 pub fn paint<A>(canvas: &mut Canvas, node: &Node<A>, placed: &Placed, custom: &mut DrawCustom) -> usize {
+    paint_live(canvas, node, placed, &mut Live::still(), custom)
+}
+
+/// [`paint`] with pictures and glass.
+pub fn paint_live<A>(
+    canvas: &mut Canvas,
+    node: &Node<A>,
+    placed: &Placed,
+    live: &mut Live,
+    custom: &mut DrawCustom,
+) -> usize {
     let paint = &node.paint;
     // A shadow reaches outside the node.
     let reach = paint.shadow.map_or(0.0, |s| s.blur + s.dx.abs().max(s.dy.abs()));
@@ -52,6 +94,14 @@ pub fn paint<A>(canvas: &mut Canvas, node: &Node<A>, placed: &Placed, custom: &m
     if let Some(shadow) = &paint.shadow {
         canvas.shadow(rect, paint.radius, shadow);
     }
+    if let Some(color) = paint.glass {
+        let panel =
+            Panel { id: placed.id, rect, radius: paint.radius, color, blur: live.blur, behind: live.behind };
+        let blurred = live.glass.as_mut().is_some_and(|glass| glass.draw(canvas, panel));
+        if !blurred {
+            canvas.fill(rect, paint.radius, &Fill::Solid(color));
+        }
+    }
     if let Some(fill) = &paint.background {
         canvas.fill(rect, paint.radius, fill);
     }
@@ -68,9 +118,9 @@ pub fn paint<A>(canvas: &mut Canvas, node: &Node<A>, placed: &Placed, custom: &m
         canvas.push_clip(rect);
     }
 
-    content(canvas, node, inside(rect, node.style.padding, canvas.right_to_left), custom);
+    content(canvas, node, inside(rect, node.style.padding, canvas.right_to_left), live, custom);
     for (child, placed) in node.children.iter().zip(&placed.children) {
-        drawn += self::paint(canvas, child, placed, custom);
+        drawn += paint_live(canvas, child, placed, live, custom);
     }
 
     if round {
@@ -87,26 +137,69 @@ pub fn paint<A>(canvas: &mut Canvas, node: &Node<A>, placed: &Placed, custom: &m
     drawn
 }
 
-fn content<A>(canvas: &mut Canvas, node: &Node<A>, rect: Rect, custom: &mut DrawCustom) {
+fn content<A>(canvas: &mut Canvas, node: &Node<A>, rect: Rect, live: &mut Live, custom: &mut DrawCustom) {
     match &node.kind {
         Kind::Text(spec) => canvas.text_block(spec, rect),
         Kind::Icon(icon, color) => canvas.icon(*icon, rect, *color),
-        Kind::Cover(spec) => cover(canvas, rect, &node.paint, spec.background, spec.icon),
+        Kind::Cover(spec) => cover(canvas, rect, &node.paint, spec, live),
         Kind::Custom(id) => custom(canvas, *id, rect),
         // Lists, text boxes and sliders come with their steps (R3.1 to R3.3).
         _ => {}
     }
 }
 
-/// A cover without its picture: the note on a flat ground, with the thin light edge.
-fn cover(canvas: &mut Canvas, rect: Rect, paint: &Paint, background: Color, icon: Color) {
-    canvas.fill(rect, paint.radius, &Fill::Solid(background));
+/// The note on a flat ground, with the thin light edge, and the picture over it when it is
+/// there.
+fn cover(canvas: &mut Canvas, rect: Rect, paint: &Paint, spec: &CoverSpec, live: &mut Live) {
+    canvas.fill(rect, paint.radius, &Fill::Solid(spec.background));
     let size = if rect.width < 96.0 { 22.0 } else { rect.width / 3.0 };
     let middle =
         Rect::new(rect.x + (rect.width - size) / 2.0, rect.y + (rect.height - size) / 2.0, size, size);
-    canvas.icon(IconId::MusicNote, middle, icon);
+    canvas.icon(IconId::MusicNote, middle, spec.icon);
     let edge = Color::argb(0xFFFF_FFFF).with_alpha(dimens::COVER_BORDER_ALPHA);
-    canvas.stroke(rect, paint.radius, dimens::COVER_BORDER_THICKNESS, &Fill::Solid(edge));
+    let edge = Fill::Solid(edge);
+    canvas.stroke(rect, paint.radius, dimens::COVER_BORDER_THICKNESS, &edge);
+    let Some(want) = want(spec, rect, canvas.scale()) else { return };
+    let Some(pictures) = live.pictures.as_mut() else { return };
+    if let Some((bitmap, solid)) = pictures.bitmap(canvas, &want, live.now, live.animations) {
+        canvas.bitmap_in(&bitmap, rect, rect, paint.radius, solid);
+        // The picture has the edge of its own, over the one of the box.
+        canvas.stroke(rect, paint.radius, dimens::COVER_BORDER_THICKNESS, &edge);
+        if solid < 1.0 {
+            canvas.keep_moving();
+        }
+    }
+}
+
+/// The picture a cover of this rect shows.
+fn want(spec: &CoverSpec, rect: Rect, scale: f32) -> Option<Want> {
+    let url = spec.url.as_ref().filter(|url| !url.trim().is_empty())?;
+    let side = rect.width.max(rect.height);
+    (side >= 1.0).then(|| Want::new(url.clone(), side, scale))
+}
+
+/// The pictures of the covers that can be seen in `clip`, for [`Pictures::on_screen`].
+pub fn covers_on_screen<A>(node: &Node<A>, placed: &Placed, clip: Rect, scale: f32, into: &mut Vec<Want>) {
+    if node.paint.opacity <= 0.0 || !meets(placed.bounds, clip) {
+        return;
+    }
+    if let Kind::Cover(spec) = &node.kind
+        && meets(placed.rect, clip)
+        && let Some(want) = want(spec, inside(placed.rect, node.style.padding, false), scale)
+        && !into.contains(&want)
+    {
+        into.push(want);
+    }
+    let clip = if node.paint.clip || placed.scroll.is_some() { shared(clip, placed.rect) } else { clip };
+    for (child, placed) in node.children.iter().zip(&placed.children) {
+        covers_on_screen(child, placed, clip, scale, into);
+    }
+}
+
+/// The room two rects share.
+fn shared(a: Rect, b: Rect) -> Rect {
+    let (x, y) = (a.x.max(b.x), a.y.max(b.y));
+    Rect::new(x, y, (a.right().min(b.right()) - x).max(0.0), (a.bottom().min(b.bottom()) - y).max(0.0))
 }
 
 /// The rect without the padding.
@@ -158,6 +251,19 @@ impl Segment {
             Segment::Last => (0.08, 0.04),
         }
     }
+}
+
+/// A panel of real glass (`glassPanel`): what is behind it blurred, in round corners, with the
+/// light top and dark bottom edge.
+pub fn glass_panel<A>(node: Node<A>, color: Color) -> Node<A> {
+    let edge: Rc<[(f32, Color)]> = Rc::from([
+        (0.0, Color::argb(0xFFFF_FFFF).with_alpha(0.20)),
+        (1.0, Color::argb(0xFF00_0000).with_alpha(0.08)),
+    ]);
+    node.glass(color)
+        .border(dimens::GLASS_BORDER_THICKNESS, Fill::Vertical(edge))
+        .radius(dimens::GLASS_CORNER_RADIUS)
+        .clip()
 }
 
 /// Glass without blurring (`yumaGlassCard`): a tint, a soft light from above, a light top edge

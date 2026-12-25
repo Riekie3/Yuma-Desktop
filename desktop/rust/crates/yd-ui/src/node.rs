@@ -184,6 +184,9 @@ pub struct Paint {
     pub background: Option<Fill>,
     /// Over the background, under the content.
     pub overlay: Option<Fill>,
+    /// Glass of this colour, under everything else of the node: what is behind it is blurred and
+    /// tinted. Without blur it is a flat panel of the colour.
+    pub glass: Option<Color>,
     /// How round the corners are; [`ROUND`] for a circle or pill.
     pub radius: f32,
     /// Inside the edge, over the content.
@@ -201,6 +204,7 @@ impl Default for Paint {
         Self {
             background: None,
             overlay: None,
+            glass: None,
             radius: 0.0,
             border: None,
             shadow: None,
@@ -648,6 +652,11 @@ impl<A> Node<A> {
 
     pub fn overlay(mut self, fill: impl Into<Fill>) -> Self {
         self.paint.overlay = Some(fill.into());
+        self
+    }
+
+    pub fn glass(mut self, color: Color) -> Self {
+        self.paint.glass = Some(color);
         self
     }
 
