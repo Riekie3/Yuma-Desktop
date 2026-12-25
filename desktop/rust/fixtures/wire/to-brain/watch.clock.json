@@ -1,0 +1,6 @@
+{
+    "watch": "clock",
+    "sub": 2,
+    "everyMs": 20,
+    "count": 10
+}

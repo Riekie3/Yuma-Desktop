@@ -23,7 +23,7 @@ Status: `todo`, `doing`, `done`, `blocked`, `needs-owner-check` (built and teste
 | 1 | R0.2 | Checks | done | 2026-12-25 | `check.ps1`: `ALL GREEN (Rust tests: 0, Kotlin tests: 404)`; seen to fail with a badly formatted Rust file and with a broken Kotlin test. 403 linked tests + `SchemaTest`. Left out: see below. `:brain:networkTest` exists and was not run |
 | 1 | R0.3 | Reference pictures and made-up answers | done | 2026-12-25 | 158 window tests passed; 68 old pictures copied to `shots/old/`. Opened `home-fake`, `album-fake`, `full-player-1400`, `language-arabic` (made-up names, mirrored in Arabic) and looked over all the others in overview sheets. `compare.ps1`: all 68 "not yet"; the side-by-side joining tried once with a stand-in picture. Made-up answers of the brain come with R1.5 |
 | 2 | R1.1 | ★ Start and stop | done | 2026-12-25 | ★ re-read. `BrainStartTest` (5): queue back after a restart, not playing; damaged settings file starts with defaults; stop twice / before "ready" and a second start do no harm; dev build refuses the real data folder; no thread of ours left after stop |
-| 2 | R1.2 | ★ The bridge | todo | | |
+| 2 | R1.2 | ★ The bridge | done | 2026-12-25 | ★ re-read. Scenarios all ok: 8 threads × 125 in order, 2 MB, bad messages logged, `send` 99 of 100 under 6 µs while Java cleans up (worst seen 197 µs, scheduler), `Ünï 日本` install and data folder, stop ~50–160 ms. Wire test reads every example |
 | 2 | R1.3 | Settings, theme, notices | todo | | |
 | 3 | R1.4 | ★ Player and queue | todo | | |
 | 3 | R1.5 | Home, search, online pages | todo | | |

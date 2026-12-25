@@ -111,6 +111,13 @@ tasks.withType<Test>().configureEach {
     testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     testLogging.events("failed")
 }
+
+// One example of every message of the bridge, written by WireFixturesTest and read by Rust.
+tasks.named<Test>("test") {
+    val wire = layout.projectDirectory.dir("../rust/fixtures/wire")
+    systemProperty("yuma.wireFixtures", wire.asFile.absolutePath)
+    outputs.dir(wire)
+}
 tasks.test {
     exclude("**/*NetworkTest*")
 }

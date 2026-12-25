@@ -1,0 +1,2 @@
+# Read by the Rust tests and written by the Kotlin test: the same bytes on every PC.
+fixtures/** text eol=lf

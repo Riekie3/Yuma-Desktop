@@ -4,6 +4,7 @@
  */
 package app.yumadesktop.brain
 
+import app.yumadesktop.brain.topics.Topics
 import app.yumadesktop.platform.AppPaths
 import app.yumadesktop.platform.Log
 import app.yumadesktop.platform.RotatingFileLog
@@ -17,7 +18,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
-import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import java.io.File
@@ -80,6 +80,11 @@ internal class BrainCore(
     var app: App? = null
         private set
 
+    /** What the window watches and asks; there while [app] is. */
+    @Volatile
+    var topics: Topics? = null
+        private set
+
     init {
         scope.launch {
             for (incoming in inbox) {
@@ -107,12 +112,7 @@ internal class BrainCore(
         inbox.trySend(Incoming.Message(utf8))
     }
 
-    private fun <T> send(
-        serializer: KSerializer<T>,
-        value: T,
-    ) = emit(wireJson.encodeToString(serializer, value).encodeToByteArray())
-
-    private fun fail(code: String) = send(FailedEvent.serializer(), FailedEvent(Failure(code)))
+    private fun fail(code: String) = emit.send(FailedEvent.serializer(), FailedEvent(Failure(code)))
 
     private suspend fun open(bytes: ByteArray) {
         if (app != null) {
@@ -144,18 +144,20 @@ internal class BrainCore(
             Log.i(TAG, "Player library: ${playerDll ?: "system search path"} (found: ${playerDll?.isFile})")
             val started = App.start(options, paths, hooks)
             app = started
+            topics = Topics(started, emit, options.dev)
             ready(started)
         } catch (error: Throwable) {
             Log.e(TAG, "The brain could not start", error)
             app?.close()
             app = null
+            topics = null
             fail("START")
         }
     }
 
     private fun ready(app: App) {
         val player = app.koin.get<PlayerController>()
-        send(
+        emit.send(
             ReadyEvent.serializer(),
             ReadyEvent(ReadyValue(needsSetup = app.needsSetup, clock24 = uses24HourClock(), queue = player.savedQueue())),
         )
@@ -163,9 +165,14 @@ internal class BrainCore(
 
     private suspend fun handle(utf8: ByteArray) {
         val message: JsonObject = wireJson.parseToJsonElement(utf8.decodeToString()).jsonObject
+        val running = topics
         when {
             "do" in message -> command(wireJson.decodeFromJsonElement(Command.serializer(), message))
-            else -> Log.w(TAG, "Unknown message with ${message.keys}")
+            running == null -> Log.w(TAG, "A message while nothing runs: ${message.keys}")
+            "watch" in message -> running.watch(wireJson.decodeFromJsonElement(Watch.serializer(), message))
+            "unwatch" in message -> running.unwatch(wireJson.decodeFromJsonElement(Unwatch.serializer(), message).unwatch)
+            "ask" in message -> running.ask(wireJson.decodeFromJsonElement(Ask.serializer(), message))
+            else -> Log.w(TAG, "An unknown message with ${message.keys}")
         }
     }
 
@@ -173,6 +180,7 @@ internal class BrainCore(
         when (command) {
             Command.Stop -> close()
             Command.Shown -> app?.shown() ?: Log.w(TAG, "\"shown\" before a start")
+            else -> topics?.command(command) ?: Log.w(TAG, "A command while nothing runs")
         }
     }
 
@@ -181,9 +189,10 @@ internal class BrainCore(
         app?.let {
             Log.i(TAG, "Brain closing")
             app = null
+            topics = null
             it.close()
             Log.close()
         }
-        send(StoppedEvent.serializer(), StoppedEvent())
+        emit.send(StoppedEvent.serializer(), StoppedEvent())
     }
 }

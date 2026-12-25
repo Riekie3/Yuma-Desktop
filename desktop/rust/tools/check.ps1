@@ -40,7 +40,6 @@ foreach ($step in 'fmt --all --check', 'clippy --workspace --all-targets -- -D w
     if ($LASTEXITCODE -ne 0) { $failed = "cargo $step"; break }
 }
 Pop-Location
-# From step R1.2 the bridge scenarios run here too.
 
 if ($gradle) {
     if (-not $failed) { Write-Host '== gradlew :brain:test :brain:stage' }
@@ -50,6 +49,24 @@ if ($gradle) {
             Where-Object { $_ -notmatch '^w:' } | Select-Object -Last 40 | ForEach-Object { Write-Host $_ }
         $failed = "gradlew :brain:test :brain:stage (whole log: $logs\gradle.log)"
     }
+}
+
+# Both halves together: they need the Java half that Gradle has just laid out.
+if ($gradle -and -not $failed) {
+    Push-Location $rustDir
+    Write-Host '== bridge: the messages again (the Kotlin test may just have changed them), then the scenarios'
+    & cargo test -q -p yd-bridge --test wire | ForEach-Object { Write-Host $_ }
+    if ($LASTEXITCODE -ne 0) {
+        $failed = 'cargo test -p yd-bridge --test wire'
+    } else {
+        $scenarios = $false
+        & cargo run -q -p yd-bridge --example scenarios | ForEach-Object {
+            Write-Host $_
+            if ($_ -eq 'RESULT failed=0') { $scenarios = $true }
+        }
+        if ($LASTEXITCODE -ne 0 -or -not $scenarios) { $failed = 'the bridge scenarios' }
+    }
+    Pop-Location
 }
 
 if ($failed) { Write-Host "FAILED: $failed"; exit 1 }
