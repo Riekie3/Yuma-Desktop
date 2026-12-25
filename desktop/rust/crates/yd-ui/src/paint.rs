@@ -11,12 +11,16 @@ use std::rc::Rc;
 use std::time::Instant;
 
 use crate::canvas::{Canvas, LayerSpec};
+use crate::decode::Fit;
 use crate::geometry::{Point, Rect};
 use crate::glass::{Glass, Panel};
 use crate::icons::IconId;
 use crate::interact::Marks;
 use crate::layout::{self, Placed};
-use crate::node::{Border, CoverSpec, CustomId, Edges, Fill, Kind, Node, Paint, ROUND};
+use crate::node::{
+    Border, CoverSpec, CustomId, Edges, Fill, ImageSpec, Kind, Marquee, Node, Paint, ProgressSpec, ROUND,
+    SliderSpec, TextSpec, WaveSpec,
+};
 use crate::pictures::{Pictures, Want};
 use crate::textbox;
 use crate::theme::{Color, Colors, dimens};
@@ -30,7 +34,9 @@ pub type DrawCustom<'a> = dyn FnMut(&mut Canvas, CustomId, Rect) + 'a;
 /// is flat and nothing moves.
 pub struct Live<'a> {
     pub now: Instant,
-    /// False with "Disable animations": nothing fades in.
+    /// When continuous animations (wave, shimmer, spinner) started; defaults to `now` in still shots.
+    pub since: Instant,
+    /// False with "Disable animations": nothing fades in, shimmers, scrolls or waves.
     pub animations: bool,
     pub pictures: Option<&'a mut Pictures>,
     /// Real glass. None with "Disable blur" and when the processor draws.
@@ -47,8 +53,10 @@ pub struct Live<'a> {
 
 impl Live<'_> {
     pub fn still() -> Self {
+        let now = Instant::now();
         Self {
-            now: Instant::now(),
+            now,
+            since: now,
             animations: true,
             pictures: None,
             glass: None,
@@ -57,6 +65,10 @@ impl Live<'_> {
             marks: None,
             ring: Color::argb(0xFFFF_FFFF),
         }
+    }
+
+    fn elapsed(&self) -> f32 {
+        self.now.saturating_duration_since(self.since).as_secs_f32()
     }
 }
 
@@ -71,6 +83,17 @@ pub fn paint_live<A>(
     node: &Node<A>,
     placed: &Placed,
     live: &mut Live,
+    custom: &mut DrawCustom,
+) -> usize {
+    paint_node(canvas, node, placed, live, None, custom)
+}
+
+fn paint_node<A>(
+    canvas: &mut Canvas,
+    node: &Node<A>,
+    placed: &Placed,
+    live: &mut Live,
+    hovered_since: Option<Instant>,
     custom: &mut DrawCustom,
 ) -> usize {
     let paint = &node.paint;
@@ -108,6 +131,35 @@ pub fn paint_live<A>(
         });
     }
 
+    // ShimmerHost: vertical fade out to transparent + sweeping light band (or 0.25 alpha when still).
+    let shimmer = paint.shimmer && rect.width > 0.0 && rect.height > 0.0;
+    if shimmer {
+        let fade_down = [(0.0, 1.0), (1.0, 0.0)];
+        canvas.push_layer(LayerSpec {
+            rect: placed.bounds,
+            radius: 0.0,
+            opacity: if live.animations { 1.0 } else { 0.25 },
+            mask: Some((false, &fade_down[..])),
+        });
+        if live.animations {
+            // 250 ms rest, then 800 ms sweep across (Shimmer.kt).
+            let cycle = live.elapsed() % 1.05;
+            let progress = ((cycle - 0.25) / 0.80).clamp(0.0, 1.0);
+            let center = 2.0 * progress - 0.5;
+            let low = (center - 0.5).clamp(0.0, 1.0);
+            let mid = center.clamp(0.0, 1.0);
+            let high = (center + 0.5).clamp(0.0, 1.0);
+            let band = [(0.0, 0.25), (low, 0.25), (mid, 0.50), (high, 0.25), (1.0, 0.25)];
+            canvas.push_layer(LayerSpec {
+                rect: placed.bounds,
+                radius: 0.0,
+                opacity: 1.0,
+                mask: Some((true, &band[..])),
+            });
+            canvas.keep_moving();
+        }
+    }
+
     if let Some(shadow) = &paint.shadow {
         canvas.shadow(rect, paint.radius, shadow);
     }
@@ -125,11 +177,16 @@ pub fn paint_live<A>(
     if let Some(fill) = &paint.overlay {
         canvas.fill(rect, paint.radius, fill);
     }
+    let is_hovered = live.marks.is_some_and(|marks| marks.hover.contains(&placed.id));
+    let own_hover = is_hovered.then(|| {
+        live.marks.and_then(|marks| marks.hover_since.get(&placed.id).copied()).unwrap_or(live.since)
+    });
     if let Some(color) = paint.hover
-        && live.marks.is_some_and(|marks| marks.hover.contains(&placed.id))
+        && is_hovered
     {
         canvas.fill(rect, paint.radius, &Fill::Solid(color));
     }
+    let child_hover = own_hover.or(hovered_since);
 
     // A scroll cuts off what has moved out of it.
     let clip = paint.clip || placed.scroll.is_some();
@@ -145,7 +202,15 @@ pub fn paint_live<A>(
         let look = live.marks.and_then(|marks| marks.boxes.get(&placed.id));
         textbox::paint(canvas, spec, rect, trailing, look);
     }
-    content(canvas, node, inside(rect, node.style.padding, canvas.right_to_left), live, custom);
+    content(
+        canvas,
+        node,
+        placed,
+        inside(rect, node.style.padding, canvas.right_to_left),
+        live,
+        child_hover,
+        custom,
+    );
     // A row that is being carried is drawn last, over its neighbours.
     let carried = live.marks.and_then(|marks| marks.carried);
     let (mut over, rest): (Vec<_>, Vec<_>) =
@@ -155,7 +220,7 @@ pub fn paint_live<A>(
         if let Some(down) = shift {
             canvas.push_shift(down);
         }
-        drawn += paint_live(canvas, child, placed, live, custom);
+        drawn += paint_node(canvas, child, placed, live, child_hover, custom);
         if shift.is_some() {
             canvas.pop_shift();
         }
@@ -174,6 +239,12 @@ pub fn paint_live<A>(
     if let Some(Border { width, fill }) = &paint.border {
         canvas.stroke(rect, paint.radius, *width, fill);
     }
+    if shimmer {
+        if live.animations {
+            canvas.pop_layer();
+        }
+        canvas.pop_layer();
+    }
     if grouped {
         canvas.pop_layer();
     }
@@ -186,14 +257,169 @@ pub fn paint_live<A>(
     drawn
 }
 
-fn content<A>(canvas: &mut Canvas, node: &Node<A>, rect: Rect, live: &mut Live, custom: &mut DrawCustom) {
+fn content<A>(
+    canvas: &mut Canvas,
+    node: &Node<A>,
+    placed: &Placed,
+    rect: Rect,
+    live: &mut Live,
+    hovered_since: Option<Instant>,
+    custom: &mut DrawCustom,
+) {
     match &node.kind {
-        Kind::Text(spec) => canvas.text_block(spec, rect),
+        Kind::Text(spec) => draw_text(canvas, spec, rect, live, hovered_since),
         Kind::Icon(icon, color) => canvas.icon(*icon, rect, *color),
         Kind::Cover(spec) => cover(canvas, rect, &node.paint, spec, live),
+        Kind::Image(spec) => image(canvas, rect, &node.paint, spec, live),
+        Kind::Slider(spec) => slider(canvas, rect, placed.id, *spec, live),
+        Kind::Wave(spec) => wave(canvas, rect, *spec, live),
+        Kind::Progress(spec) => progress(canvas, rect, *spec, live),
         Kind::Custom(id) => custom(canvas, *id, rect),
-        // Text boxes are drawn above, list rows are children; sliders come with R3.3.
+        // Text boxes are drawn above, list rows are children.
         _ => {}
+    }
+}
+
+fn draw_text(canvas: &mut Canvas, spec: &TextSpec, rect: Rect, live: &Live, hovered_since: Option<Instant>) {
+    match spec.marquee {
+        Marquee::Off => canvas.text_block(spec, rect),
+        Marquee::Always => {
+            let elapsed = live.elapsed();
+            if canvas.text_marquee(spec, rect, elapsed, live.animations) {
+                canvas.keep_moving();
+            }
+        }
+        Marquee::OnHover => match hovered_since {
+            Some(since) if live.animations => {
+                let elapsed = live.now.saturating_duration_since(since).as_secs_f32();
+                if canvas.text_marquee(spec, rect, elapsed, true) {
+                    canvas.keep_moving();
+                }
+            }
+            _ => canvas.text_block(spec, rect),
+        },
+    }
+}
+
+fn image(canvas: &mut Canvas, rect: Rect, paint: &Paint, spec: &ImageSpec, live: &mut Live) {
+    let Some(pictures) = live.pictures.as_mut() else { return };
+    let px = (rect.width.max(rect.height) * canvas.scale()).round().max(1.0) as u32;
+    let Some(bitmap) = pictures.static_bitmap(canvas, spec.key, spec.bytes, px, spec.fit) else {
+        return;
+    };
+    let place = match spec.fit {
+        Fit::Cover => rect,
+        Fit::Inside => {
+            let side = rect.width.min(rect.height);
+            Rect::new(rect.x + (rect.width - side) / 2.0, rect.y + (rect.height - side) / 2.0, side, side)
+        }
+    };
+    canvas.bitmap_in(&bitmap, place, rect, paint.radius, 1.0);
+}
+
+fn slider(canvas: &mut Canvas, rect: Rect, id: layout::Id, spec: SliderSpec, live: &Live) {
+    let value =
+        live.marks.and_then(|marks| marks.sliders.get(&id).copied()).unwrap_or(spec.value).clamp(0.0, 1.0);
+    let thumb = spec.thumb_diameter();
+    let half = thumb / 2.0;
+    let track_h = 4.0;
+    let track_y = rect.y + (rect.height - track_h) / 2.0;
+    let track_x = rect.x + half;
+    let track_w = (rect.width - thumb).max(0.0);
+    let active_color = if spec.enabled { spec.active } else { spec.disabled_color };
+    let thumb_color = if spec.enabled { spec.thumb } else { spec.disabled_color };
+    let track_color = if spec.enabled { spec.track } else { spec.disabled_color.with_alpha(0.18) };
+
+    canvas.fill(Rect::new(track_x, track_y, track_w, track_h), ROUND, &Fill::Solid(track_color));
+    let active_w = track_w * value;
+    let active_x = if canvas.right_to_left { track_x + track_w - active_w } else { track_x };
+    if active_w > 0.5 {
+        canvas.fill(Rect::new(active_x, track_y, active_w, track_h), ROUND, &Fill::Solid(active_color));
+    }
+    let thumb_x =
+        if canvas.right_to_left { track_x + track_w - active_w - half } else { track_x + active_w - half };
+    let thumb_y = rect.y + (rect.height - thumb) / 2.0;
+    canvas.fill(Rect::new(thumb_x, thumb_y, thumb, thumb), ROUND, &Fill::Solid(thumb_color));
+}
+
+fn wave(canvas: &mut Canvas, rect: Rect, spec: WaveSpec, live: &Live) {
+    if rect.width <= 1.0 {
+        return;
+    }
+    let phase = if spec.animate && live.animations && spec.duration_ms > 0 {
+        canvas.keep_moving();
+        let period = spec.duration_ms as f32 / 1000.0;
+        (live.elapsed() % period) / period * std::f32::consts::TAU
+    } else {
+        0.0
+    };
+    let mid = rect.y + rect.height / 2.0;
+    let samples = ((rect.width / 2.5).ceil() as usize).clamp(16, 400);
+    let points: Vec<Point> = (0..samples)
+        .map(|i| {
+            let part = i as f32 / (samples - 1) as f32;
+            Point {
+                x: rect.x + part * rect.width,
+                y: mid + spec.amplitude * (part * std::f32::consts::TAU * spec.waves + phase).sin(),
+            }
+        })
+        .collect();
+    canvas.polyline(&points, spec.stroke_width, spec.color);
+}
+
+fn progress(canvas: &mut Canvas, rect: Rect, spec: ProgressSpec, live: &Live) {
+    if spec.circular {
+        let side = rect.width.min(rect.height);
+        let radius = (side - spec.stroke) / 2.0;
+        if radius <= 0.5 {
+            return;
+        }
+        let centre = Point { x: rect.x + rect.width / 2.0, y: rect.y + rect.height / 2.0 };
+        let top = -std::f32::consts::FRAC_PI_2;
+        if let Some(value) = spec.value {
+            let v = value.clamp(0.0, 1.0);
+            if spec.track.a > 0.0 {
+                canvas.arc(centre, radius, 0.0, std::f32::consts::TAU, spec.stroke, spec.track);
+            }
+            if v > 0.0 {
+                canvas.arc(centre, radius, top, v * std::f32::consts::TAU, spec.stroke, spec.color);
+            }
+        } else {
+            let angle = if live.animations {
+                canvas.keep_moving();
+                live.elapsed() * 4.2
+            } else {
+                0.0
+            };
+            let sweep = std::f32::consts::TAU * 0.7;
+            canvas.arc(centre, radius, top + angle, sweep, spec.stroke, spec.color);
+        }
+        return;
+    }
+    // Linear progress bar.
+    let height = spec.stroke.max(4.0).min(rect.height);
+    let y = rect.y + (rect.height - height) / 2.0;
+    canvas.fill(Rect::new(rect.x, y, rect.width, height), ROUND, &Fill::Solid(spec.track));
+    if let Some(value) = spec.value {
+        let w = rect.width * value.clamp(0.0, 1.0);
+        let x = if canvas.right_to_left { rect.right() - w } else { rect.x };
+        if w > 0.5 {
+            canvas.fill(Rect::new(x, y, w, height), ROUND, &Fill::Solid(spec.color));
+        }
+    } else {
+        let part = if live.animations {
+            canvas.keep_moving();
+            (live.elapsed() % 1.4) / 1.4
+        } else {
+            0.25
+        };
+        let band = rect.width * 0.35;
+        let x = rect.x + (rect.width + band) * part - band;
+        let left = x.max(rect.x);
+        let right = (x + band).min(rect.right());
+        if right > left {
+            canvas.fill(Rect::new(left, y, right - left, height), ROUND, &Fill::Solid(spec.color));
+        }
     }
 }
 

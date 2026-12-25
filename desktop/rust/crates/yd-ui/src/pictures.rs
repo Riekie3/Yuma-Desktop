@@ -146,6 +146,8 @@ fn work(shared: &Shared, wake: &dyn Fn()) {
 
 pub struct Pictures {
     entries: HashMap<Want, Entry>,
+    /// Static embedded assets (e.g. mascots), keyed by `(name, px)` and dropped on DeviceLost.
+    statics: HashMap<(&'static str, u32), Option<ID2D1Bitmap1>>,
     /// Questions for the colour of a cover, by their number.
     colour_asks: HashMap<u32, Rc<str>>,
     colours: Vec<(Rc<str>, u32)>,
@@ -169,6 +171,7 @@ impl Pictures {
             std::thread::Builder::new().name("pictures".into()).spawn(move || work(&theirs, &wake)).ok();
         Self {
             entries: HashMap::new(),
+            statics: HashMap::new(),
             colour_asks: HashMap::new(),
             colours: Vec::new(),
             out: Vec::new(),
@@ -383,8 +386,30 @@ impl Pictures {
         Some((bitmap.clone(), part.max(0.0)))
     }
 
+    /// Decodes an embedded WebP asset once at `px` and caches its device bitmap.
+    pub(crate) fn static_bitmap(
+        &mut self,
+        canvas: &Canvas,
+        key: &'static str,
+        bytes: &'static [u8],
+        px: u32,
+        fit: Fit,
+    ) -> Option<ID2D1Bitmap1> {
+        let px = px.max(1);
+        if let Some(cached) = self.statics.get(&(key, px)) {
+            return cached.clone();
+        }
+        let bitmap = Decoder::new()
+            .ok()
+            .and_then(|decoder| decoder.decode_webp_bytes(bytes, px, fit))
+            .and_then(|picture| canvas.bitmap_from(&picture));
+        self.statics.insert((key, px), bitmap.clone());
+        bitmap
+    }
+
     /// The graphics device is gone, and with it every bitmap. What is on screen is read again.
     pub fn lose_device(&mut self) {
+        self.statics.clear();
         let ready: Vec<Want> = self
             .entries
             .iter()

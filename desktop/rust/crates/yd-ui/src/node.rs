@@ -8,6 +8,7 @@
 
 use std::rc::Rc;
 
+use crate::decode::Fit;
 use crate::icons::IconId;
 pub use crate::rows::{GridSpec, ListSpec};
 use crate::theme::{Color, Colors, TextStyle, motion};
@@ -204,6 +205,8 @@ pub struct Paint {
     pub press: f32,
     /// The colour of the scroll bar's thumb; none: no bar.
     pub bar: Option<Color>,
+    /// Shimmer loading effect: vertical fade-out and sweeping light band.
+    pub shimmer: bool,
 }
 
 impl Default for Paint {
@@ -221,6 +224,7 @@ impl Default for Paint {
             hover: None,
             press: 1.0,
             bar: None,
+            shimmer: false,
         }
     }
 }
@@ -232,6 +236,15 @@ pub struct Span {
     pub end: usize,
     pub color: Option<Color>,
     pub weight: Option<u16>,
+}
+
+/// When one line of text that does not fit scrolls sideways (`MarqueeText`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Marquee {
+    #[default]
+    Off,
+    Always,
+    OnHover,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -246,6 +259,7 @@ pub struct TextSpec {
     pub shadow: Option<Shadow>,
     /// Written in this language instead of the app's: language and region, as `("zh", "TW")`.
     pub locale: Option<(&'static str, &'static str)>,
+    pub marquee: Marquee,
 }
 
 impl TextSpec {
@@ -259,6 +273,7 @@ impl TextSpec {
             spans: Vec::new(),
             shadow: None,
             locale: None,
+            marquee: Marquee::Off,
         }
     }
 
@@ -274,6 +289,11 @@ impl TextSpec {
 
     pub fn weight(mut self, weight: u16) -> Self {
         self.style.weight = weight;
+        self
+    }
+
+    pub fn marquee(mut self, marquee: Marquee) -> Self {
+        self.marquee = marquee;
         self
     }
 }
@@ -390,6 +410,88 @@ impl std::fmt::Debug for InputSpec {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SliderSpec {
     pub value: f32,
+    /// Keyboard step size (0..=1).
+    pub step: f32,
+    pub enabled: bool,
+    /// Thin track with a small round thumb (`CompactSlider`).
+    pub compact: bool,
+    pub active: Color,
+    pub track: Color,
+    pub thumb: Color,
+    pub disabled_color: Color,
+}
+
+impl SliderSpec {
+    pub fn new(value: f32, colors: &Colors) -> Self {
+        Self {
+            value: value.clamp(0.0, 1.0),
+            step: 0.05,
+            enabled: true,
+            compact: false,
+            active: colors.primary,
+            track: colors.surface_container_highest,
+            thumb: colors.primary,
+            disabled_color: colors.on_surface.with_alpha(0.38),
+        }
+    }
+
+    pub fn compact(mut self) -> Self {
+        self.compact = true;
+        self
+    }
+
+    pub fn enabled(mut self, enabled: bool) -> Self {
+        self.enabled = enabled;
+        self
+    }
+
+    pub fn step(mut self, step: f32) -> Self {
+        self.step = step.max(0.001);
+        self
+    }
+
+    pub fn height(self) -> f32 {
+        if self.compact { 20.0 } else { 36.0 }
+    }
+
+    pub fn thumb_diameter(self) -> f32 {
+        if self.compact { 12.0 } else { 20.0 }
+    }
+}
+
+/// A wavy line (`SineWaveLine`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct WaveSpec {
+    pub color: Color,
+    pub stroke_width: f32,
+    pub amplitude: f32,
+    pub waves: f32,
+    pub animate: bool,
+    pub duration_ms: u32,
+}
+
+/// A progress indicator: linear bar or circular ring, determinate (`Some(0..=1)`) or spinning.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ProgressSpec {
+    pub circular: bool,
+    pub value: Option<f32>,
+    pub color: Color,
+    pub track: Color,
+    pub stroke: f32,
+}
+
+/// A static embedded picture (such as the mascot), decoded on first draw and kept on the device.
+#[derive(Clone, Copy, Debug)]
+pub struct ImageSpec {
+    pub key: &'static str,
+    pub bytes: &'static [u8],
+    pub fit: Fit,
+}
+
+impl PartialEq for ImageSpec {
+    fn eq(&self, other: &Self) -> bool {
+        self.key == other.key && self.fit == other.fit
+    }
 }
 
 /// Something the program draws itself; the number says what.
@@ -404,11 +506,14 @@ pub enum Kind<A> {
     Text(TextSpec),
     Icon(IconId, Color),
     Cover(CoverSpec),
+    Image(ImageSpec),
     Scroll(ScrollSpec),
     List(ListSpec<A>),
     Grid(GridSpec<A>),
     Input(InputSpec),
     Slider(SliderSpec),
+    Wave(WaveSpec),
+    Progress(ProgressSpec),
     Custom(CustomId),
 }
 
@@ -422,11 +527,14 @@ impl<A> Clone for Kind<A> {
             Kind::Text(spec) => Kind::Text(spec.clone()),
             Kind::Icon(icon, color) => Kind::Icon(*icon, *color),
             Kind::Cover(spec) => Kind::Cover(spec.clone()),
+            Kind::Image(spec) => Kind::Image(*spec),
             Kind::Scroll(spec) => Kind::Scroll(*spec),
             Kind::List(spec) => Kind::List(spec.clone()),
             Kind::Grid(spec) => Kind::Grid(spec.clone()),
             Kind::Input(spec) => Kind::Input(spec.clone()),
             Kind::Slider(spec) => Kind::Slider(*spec),
+            Kind::Wave(spec) => Kind::Wave(*spec),
+            Kind::Progress(spec) => Kind::Progress(*spec),
             Kind::Custom(id) => Kind::Custom(*id),
         }
     }
@@ -442,11 +550,14 @@ impl<A> PartialEq for Kind<A> {
             (Kind::Text(a), Kind::Text(b)) => a == b,
             (Kind::Icon(a, x), Kind::Icon(b, y)) => a == b && x == y,
             (Kind::Cover(a), Kind::Cover(b)) => a == b,
+            (Kind::Image(a), Kind::Image(b)) => a == b,
             (Kind::Scroll(a), Kind::Scroll(b)) => a == b,
             (Kind::List(a), Kind::List(b)) => a == b,
             (Kind::Grid(a), Kind::Grid(b)) => a == b,
             (Kind::Input(a), Kind::Input(b)) => a == b,
             (Kind::Slider(a), Kind::Slider(b)) => a == b,
+            (Kind::Wave(a), Kind::Wave(b)) => a == b,
+            (Kind::Progress(a), Kind::Progress(b)) => a == b,
             (Kind::Custom(a), Kind::Custom(b)) => a == b,
             _ => false,
         }
@@ -474,10 +585,43 @@ impl<A> Default for Actions<A> {
     }
 }
 
+/// Semantic role for screen readers (step R3.5).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Role {
+    #[default]
+    Default,
+    Button,
+    Switch,
+    CheckBox,
+    RadioButton,
+    Tab,
+    TabList,
+    Slider,
+    TextInput,
+    Menu,
+    MenuItem,
+    Dialog,
+    Tooltip,
+    Status,
+    ProgressIndicator,
+    Heading,
+    List,
+    ListItem,
+    Grid,
+    Image,
+}
+
 /// What a screen reader says (step R3.5).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Access {
     pub name: Option<Rc<str>>,
+    pub description: Option<Rc<str>>,
+    pub role: Role,
+    pub checked: Option<bool>,
+    pub selected: Option<bool>,
+    pub disabled: bool,
+    pub value: Option<f32>,
+    pub value_text: Option<Rc<str>>,
 }
 
 pub struct Node<A> {
@@ -635,6 +779,31 @@ impl<A> Node<A> {
     /// An icon of `size` x `size`.
     pub fn icon(icon: IconId, size: f32, color: Color) -> Self {
         Self::new(Kind::Icon(icon, color)).size(size, size)
+    }
+
+    pub fn slider(spec: SliderSpec) -> Self {
+        let mut node = Self::new(Kind::Slider(spec));
+        node.access.role = Role::Slider;
+        node.access.value = Some(spec.value);
+        node.access.disabled = !spec.enabled;
+        node
+    }
+
+    pub fn wave(spec: WaveSpec) -> Self {
+        Self::new(Kind::Wave(spec))
+    }
+
+    pub fn progress(spec: ProgressSpec) -> Self {
+        let mut node = Self::new(Kind::Progress(spec));
+        node.access.role = Role::ProgressIndicator;
+        node.access.value = spec.value;
+        node
+    }
+
+    pub fn image(spec: ImageSpec) -> Self {
+        let mut node = Self::new(Kind::Image(spec));
+        node.access.role = Role::Image;
+        node
     }
 
     /// Takes the width that is left in a row.
@@ -806,6 +975,11 @@ impl<A> Node<A> {
         self
     }
 
+    pub fn shimmer(mut self) -> Self {
+        self.paint.shimmer = true;
+        self
+    }
+
     /// A click: the hand pointer, and the node shrinks a little while held. For one that
     /// does not shrink, call [`Self::press_scale`] with 1 afterwards.
     pub fn on_click(mut self, action: A) -> Self {
@@ -843,6 +1017,36 @@ impl<A> Node<A> {
 
     pub fn named(mut self, name: impl Into<Rc<str>>) -> Self {
         self.access.name = Some(name.into());
+        self
+    }
+
+    pub fn description(mut self, description: impl Into<Rc<str>>) -> Self {
+        self.access.description = Some(description.into());
+        self
+    }
+
+    pub fn role(mut self, role: Role) -> Self {
+        self.access.role = role;
+        self
+    }
+
+    pub fn checked(mut self, checked: bool) -> Self {
+        self.access.checked = Some(checked);
+        self
+    }
+
+    pub fn selected(mut self, selected: bool) -> Self {
+        self.access.selected = Some(selected);
+        self
+    }
+
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.access.disabled = disabled;
+        self
+    }
+
+    pub fn value_text(mut self, value: impl Into<Rc<str>>) -> Self {
+        self.access.value_text = Some(value.into());
         self
     }
 }

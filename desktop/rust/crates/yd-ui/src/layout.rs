@@ -268,10 +268,14 @@ impl Layouter<'_> {
                     Kind::Column | Kind::Stack | Kind::Scroll(_) => {
                         (widest(|c| c.min), widest(|c| c.natural))
                     }
-                    // A list and a slider take what there is.
-                    Kind::List(_) | Kind::Grid(_) | Kind::Input(_) | Kind::Slider(_) => (0.0, f32::INFINITY),
+                    // A list, slider, wave and linear progress take what there is.
+                    Kind::List(_) | Kind::Grid(_) | Kind::Input(_) | Kind::Slider(_) | Kind::Wave(_) => {
+                        (0.0, f32::INFINITY)
+                    }
+                    Kind::Progress(spec) if !spec.circular => (0.0, f32::INFINITY),
+                    Kind::Progress(_) => (40.0, 40.0),
                     Kind::Icon(icon, _) => (icon.data().width, icon.data().width),
-                    Kind::Cover(_) | Kind::Custom(_) => (0.0, 0.0),
+                    Kind::Cover(_) | Kind::Image(_) | Kind::Custom(_) => (0.0, 0.0),
                 };
                 match (style.aspect, style.height) {
                     // As wide as the height asks for.
@@ -401,13 +405,19 @@ impl Layouter<'_> {
                     (Vec::new(), self.up(height))
                 }
                 Kind::Icon(icon, _) => (Vec::new(), icon.data().height),
-                Kind::Cover(_) => (Vec::new(), inner),
+                Kind::Cover(_) | Kind::Image(_) => (Vec::new(), inner),
                 Kind::Input(spec) => {
                     let spec = spec.clone();
                     (self.trailing(node, info, &ids, inner, &spec), spec.height())
                 }
+                Kind::Slider(spec) => (Vec::new(), spec.height()),
+                Kind::Wave(spec) => (Vec::new(), (spec.amplitude * 2.0 + spec.stroke_width).max(16.0)),
+                Kind::Progress(spec) => {
+                    let height = if spec.circular { inner.max(16.0) } else { spec.stroke.max(4.0) };
+                    (Vec::new(), height)
+                }
                 // Lists and grids were done above.
-                Kind::List(_) | Kind::Grid(_) | Kind::Slider(_) | Kind::Custom(_) => (Vec::new(), 0.0),
+                Kind::List(_) | Kind::Grid(_) | Kind::Custom(_) => (Vec::new(), 0.0),
             }
         };
 

@@ -25,7 +25,7 @@ use crate::area::Host;
 use crate::geometry::{Point, Rect};
 use crate::input::{Button, Input, Mods, key};
 use crate::layout::{Id, Placed, Scrolled, child_id, child_ids, scroll_bar};
-use crate::node::{Actions, Key, Kind, Node};
+use crate::node::{Actions, Key, Kind, Node, SliderSpec};
 use crate::rows::Lines;
 use crate::textbox::{BoxLook, Boxes, Clipboard, EditCommand};
 use crate::theme::motion;
@@ -94,6 +94,15 @@ pub struct Moved {
     pub to: usize,
 }
 
+/// A slider was moved with the mouse or the keyboard. `finished` is true on mouse up or a key.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Slid {
+    pub target: Target,
+    pub key: Option<Key>,
+    pub value: f32,
+    pub finished: bool,
+}
+
 /// What one input did.
 #[derive(Debug, PartialEq)]
 pub struct Response<A> {
@@ -106,11 +115,20 @@ pub struct Response<A> {
     pub drag: Option<Drag>,
     pub typed: Option<Typed>,
     pub moved: Option<Moved>,
+    pub slid: Option<Slid>,
 }
 
 impl<A> Default for Response<A> {
     fn default() -> Self {
-        Self { actions: Vec::new(), redraw: false, used: false, drag: None, typed: None, moved: None }
+        Self {
+            actions: Vec::new(),
+            redraw: false,
+            used: false,
+            drag: None,
+            typed: None,
+            moved: None,
+            slid: None,
+        }
     }
 }
 
@@ -119,12 +137,16 @@ impl<A> Default for Response<A> {
 pub struct Marks {
     /// The nodes under the mouse that show it.
     pub hover: HashSet<Id>,
+    /// When each hovered node became hovered (for marquee delay).
+    pub hover_since: HashMap<Id, Instant>,
     /// The node the keyboard is on.
     pub ring: Option<Id>,
     /// Nodes that are smaller than usual.
     pub scales: HashMap<Id, f32>,
     /// What the text boxes show.
     pub boxes: HashMap<Id, BoxLook>,
+    /// Sliders currently being dragged, with their live 0..=1 value.
+    pub sliders: HashMap<Id, f32>,
     /// Rows that stand elsewhere than placed, by how far down: one is carried, others make room.
     pub shifts: HashMap<Id, f32>,
     /// The row that is carried; it is drawn over the others.
@@ -137,7 +159,7 @@ struct Rung<A> {
     rect: Rect,
     on: Actions<A>,
     input: bool,
-    slider: bool,
+    slider: Option<SliderSpec>,
     hover: bool,
     press: f32,
     scroll: Option<Scrolled>,
@@ -155,7 +177,10 @@ impl<A: Clone> Rung<A> {
             rect: placed.rect,
             on: node.on.clone(),
             input: matches!(node.kind, Kind::Input(_)),
-            slider: matches!(node.kind, Kind::Slider(_)),
+            slider: match node.kind {
+                Kind::Slider(spec) => Some(spec),
+                _ => None,
+            },
             hover: node.paint.hover.is_some(),
             press: node.paint.press,
             scroll: placed.scroll,
@@ -171,7 +196,7 @@ impl<A: Clone> Rung<A> {
     }
 
     fn focusable(&self) -> bool {
-        self.on.click.is_some() || self.input || self.slider
+        self.on.click.is_some() || self.input || self.slider.is_some_and(|spec| spec.enabled)
     }
 }
 
@@ -223,7 +248,10 @@ fn focusables<A>(node: &Node<A>, id: Id, area: usize, into: &mut Vec<Target>) {
     if node.paint.opacity <= 0.0 {
         return;
     }
-    if node.on.click.is_some() || matches!(node.kind, Kind::Input(_) | Kind::Slider(_)) {
+    if node.on.click.is_some()
+        || matches!(node.kind, Kind::Input(_))
+        || matches!(node.kind, Kind::Slider(spec) if spec.enabled)
+    {
         into.push(Target { area, id });
     }
     let ids = child_ids(id, &node.children, &mut Vec::new());
@@ -260,6 +288,8 @@ struct Press {
     shrinks_to: f32,
     /// In a text box: moving the mouse selects.
     text: bool,
+    /// On a slider: dragging changes the value.
+    slider: Option<SliderSpec>,
     /// On a scroll bar: how far under the thumb's top it was taken.
     bar: Option<f32>,
     /// On a row of a movable list.
@@ -298,6 +328,8 @@ pub struct Interaction {
     edge: Option<Instant>,
     /// The keyboard goes to this item of a list as soon as it is built.
     awaited: Option<(Target, u32)>,
+    /// When each hovered target first became hovered.
+    hover_since: HashMap<Target, Instant>,
 }
 
 impl Default for Interaction {
@@ -319,6 +351,7 @@ impl Default for Interaction {
             room: Animator::default(),
             edge: None,
             awaited: None,
+            hover_since: HashMap::new(),
         }
     }
 }
@@ -537,22 +570,22 @@ impl Interaction {
             Input::Move(at) => {
                 self.pointer = Some(at);
                 self.moved(areas, at, now, &mut answer);
-                answer.redraw |= self.hover(areas);
+                answer.redraw |= self.hover(areas, now);
             }
             Input::Leave => {
                 self.pointer = None;
                 self.over(false, now, &mut answer);
-                answer.redraw |= self.hover(areas);
+                answer.redraw |= self.hover(areas, now);
             }
             Input::Down { button, at, double } => {
                 self.pointer = Some(at);
                 self.down(areas, button, at, double, now, &mut answer);
-                answer.redraw |= self.hover(areas);
+                answer.redraw |= self.hover(areas, now);
             }
             Input::Up { button, at } => {
                 self.pointer = Some(at);
                 self.up(areas, button, at, now, &mut answer);
-                answer.redraw |= self.hover(areas);
+                answer.redraw |= self.hover(areas, now);
             }
             Input::Wheel { at, x, y } => {
                 self.pointer = Some(at);
@@ -632,6 +665,11 @@ impl Interaction {
             self.boxes.press(target, at, double, self.shift);
             answer.redraw = true;
         }
+        let slider = (button == Button::Left).then_some(rung.slider).flatten().filter(|spec| spec.enabled);
+        if let Some(spec) = slider {
+            let value = slider_value(rung.rect, spec, at.x, self.right_to_left);
+            self.set_slider(areas, target, value, false, answer);
+        }
         let shrinks_to = if button == Button::Left { rung.press } else { 1.0 };
         self.press = Some(Press {
             button,
@@ -643,6 +681,7 @@ impl Interaction {
             dragging: false,
             shrinks_to,
             text,
+            slider,
             bar: None,
             carry,
         });
@@ -686,6 +725,15 @@ impl Interaction {
         if press.text {
             self.boxes.drag(from, at);
             (answer.redraw, answer.used) = (true, true);
+            return;
+        }
+        if let Some(spec) = press.slider {
+            if let Some(way) = find(areas, from)
+                && let Some(rung) = way.first()
+            {
+                let value = slider_value(rung.rect, spec, at.x, self.right_to_left);
+                self.set_slider(areas, from, value, false, answer);
+            }
             return;
         }
         if let Some(grab) = press.bar {
@@ -744,6 +792,19 @@ impl Interaction {
         if press.bar.is_some() {
             return;
         }
+        if let Some(spec) = press.slider {
+            let value = find(areas, press.target)
+                .and_then(|way| {
+                    way.first().map(|rung| slider_value(rung.rect, spec, at.x, self.right_to_left))
+                })
+                .or_else(|| self.marks.get(press.target.area)?.sliders.get(&press.target.id).copied())
+                .unwrap_or(spec.value);
+            if let Some(marks) = self.marks.get_mut(press.target.area) {
+                marks.sliders.remove(&press.target.id);
+            }
+            self.emit_slider(areas, press.target, value, true, answer);
+            return;
+        }
         if let Some(carry) = press.carry.filter(|_| press.dragging) {
             self.put_down(areas, carry.list);
             answer.redraw = true;
@@ -785,6 +846,13 @@ impl Interaction {
         answer.redraw |= self.shrink(press.target, 1.0, RELEASE, now);
         if let Some(carry) = press.carry.filter(|_| press.dragging) {
             self.put_down(areas, carry.list);
+            (answer.redraw, answer.used) = (true, true);
+            return;
+        }
+        if press.slider.is_some() {
+            if let Some(marks) = self.marks.get_mut(press.target.area) {
+                marks.sliders.remove(&press.target.id);
+            }
             (answer.redraw, answer.used) = (true, true);
             return;
         }
@@ -866,6 +934,9 @@ impl Interaction {
                 return;
             }
         }
+        if mods.plain() && self.move_slider(areas, pressed, answer) {
+            return;
+        }
         if mods.plain() && self.move_in_list(areas, pressed) {
             (answer.redraw, answer.used) = (true, true);
             return;
@@ -933,6 +1004,7 @@ impl Interaction {
             dragging: false,
             shrinks_to: 1.0,
             text: false,
+            slider: None,
             bar: Some(grab),
             carry: None,
         });
@@ -1021,6 +1093,74 @@ impl Interaction {
             host.scroll_to(carry.list.id, (offset + speed * passed).clamp(0.0, most));
             self.carry(areas, at, now);
         }
+    }
+
+    /// Records a slider's live dragged value and reports it in `answer`.
+    fn set_slider<A: Clone + PartialEq>(
+        &mut self,
+        areas: Areas<A>,
+        target: Target,
+        value: f32,
+        finished: bool,
+        answer: &mut Response<A>,
+    ) {
+        if let Some(marks) = self.marks.get_mut(target.area) {
+            marks.sliders.insert(target.id, value);
+        }
+        self.emit_slider(areas, target, value, finished, answer);
+    }
+
+    fn emit_slider<A: Clone + PartialEq>(
+        &mut self,
+        areas: Areas<A>,
+        target: Target,
+        value: f32,
+        finished: bool,
+        answer: &mut Response<A>,
+    ) {
+        let key = areas
+            .get(target.area)
+            .and_then(|host| node_at(host.tree()?, host.placed()?, target.id))
+            .and_then(|(node, _)| node.key.clone());
+        answer.slid = Some(Slid { target, key, value, finished });
+        (answer.redraw, answer.used) = (true, true);
+    }
+
+    /// Arrows, Home, End and page keys adjust a focused slider.
+    fn move_slider<A: Clone + PartialEq>(
+        &mut self,
+        areas: Areas<A>,
+        pressed: u16,
+        answer: &mut Response<A>,
+    ) -> bool {
+        let Some(focus) = self.focus else { return false };
+        let Some(way) = find(areas, focus) else { return false };
+        let Some(spec) = way.first().and_then(|rung| rung.slider).filter(|spec| spec.enabled) else {
+            return false;
+        };
+        let current = self
+            .marks
+            .get(focus.area)
+            .and_then(|marks| marks.sliders.get(&focus.id).copied())
+            .unwrap_or(spec.value);
+        let dir = if self.right_to_left { -1.0 } else { 1.0 };
+        let big = (spec.step * 2.0).max(0.1);
+        let next = match pressed {
+            key::LEFT => current - spec.step * dir,
+            key::RIGHT => current + spec.step * dir,
+            key::DOWN => current - spec.step,
+            key::UP => current + spec.step,
+            key::PAGE_DOWN => current - big,
+            key::PAGE_UP => current + big,
+            key::HOME => 0.0,
+            key::END => 1.0,
+            _ => return false,
+        }
+        .clamp(0.0, 1.0);
+        self.ring = true;
+        self.show_ring();
+        self.emit_slider(areas, focus, next, true, answer);
+        true
     }
 
     /// Arrows, Home, End and the page keys move the keyboard from row to row of its list.
@@ -1143,7 +1283,7 @@ impl Interaction {
     }
 
     /// Works out what is under the mouse again. True when something looks different.
-    fn hover<A: Clone + PartialEq>(&mut self, areas: Areas<A>) -> bool {
+    fn hover<A: Clone + PartialEq>(&mut self, areas: Areas<A>, now: Instant) -> bool {
         let found = self.pointer.and_then(|at| hit(areas, at));
         let dragged = self.press.as_ref().filter(|press| press.dragging).and_then(|press| press.group);
         self.cursor = match (&found, dragged) {
@@ -1161,6 +1301,7 @@ impl Interaction {
                 .unwrap_or_default(),
             (None, None) => Cursor::Arrow,
         };
+        let mut live_hover = HashSet::new();
         let mut changed = false;
         for (area, marks) in self.marks.iter_mut().enumerate() {
             let hover: HashSet<Id> = match &found {
@@ -1171,7 +1312,15 @@ impl Interaction {
             };
             changed |= marks.hover != hover;
             marks.hover = hover;
+            marks.hover_since.clear();
+            for &id in &marks.hover {
+                let target = Target { area, id };
+                let since = *self.hover_since.entry(target).or_insert(now);
+                live_hover.insert(target);
+                marks.hover_since.insert(id, since);
+            }
         }
+        self.hover_since.retain(|target, _| live_hover.contains(target));
         changed
     }
 
@@ -1203,7 +1352,7 @@ impl Interaction {
         if let Some(at) = self.pointer {
             self.carry(areas, at, Instant::now());
         }
-        self.hover(areas) || changed
+        self.hover(areas, Instant::now()) || changed
     }
 
     /// Moves what is on its way to where it is at `now`. True while something still moves.
@@ -1275,4 +1424,12 @@ fn drop_target<A: Clone + PartialEq>(areas: Areas<A>, at: Point, group: &str) ->
     let (area, way) = hit(areas, at)?;
     let rung = way.into_iter().find(|rung| rung.on.drag.is_some_and(|drag| drag.group == group))?;
     Some(Target { area, id: rung.id })
+}
+
+/// Converts a pointer X coordinate inside a slider's rect into a clamped 0..=1 value.
+fn slider_value(rect: Rect, spec: SliderSpec, x: f32, right_to_left: bool) -> f32 {
+    let half = spec.thumb_diameter() / 2.0;
+    let width = (rect.width - 2.0 * half).max(1.0);
+    let raw = ((x - (rect.x + half)) / width).clamp(0.0, 1.0);
+    if right_to_left { 1.0 - raw } else { raw }
 }

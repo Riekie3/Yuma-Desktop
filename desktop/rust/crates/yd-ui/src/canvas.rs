@@ -223,7 +223,7 @@ impl<'a> Canvas<'a> {
         }
     }
 
-    pub(crate) fn wants_another_frame(&self) -> bool {
+    pub fn wants_another_frame(&self) -> bool {
         self.again
     }
 
@@ -357,6 +357,29 @@ impl<'a> Canvas<'a> {
         let stops = self.stop_collection(stops.iter().copied())?;
         // SAFETY: the properties and the stops live through the call.
         unsafe { self.target().CreateLinearGradientBrush(&ends, None, &stops) }.ok()?.cast().ok()
+    }
+
+    /// An arc of a circle with round ends, angles in radians (0 = right, clockwise).
+    pub fn arc(
+        &mut self,
+        centre: Point,
+        radius: f32,
+        start_angle: f32,
+        sweep_angle: f32,
+        width: f32,
+        color: Color,
+    ) {
+        if radius <= 0.0 || sweep_angle.abs() < 1e-4 {
+            return;
+        }
+        let steps = ((sweep_angle.abs() * radius / 3.0).ceil() as usize).clamp(8, 72);
+        let points: Vec<Point> = (0..=steps)
+            .map(|i| {
+                let angle = start_angle + sweep_angle * (i as f32 / steps as f32);
+                Point { x: centre.x + radius * angle.cos(), y: centre.y + radius * angle.sin() }
+            })
+            .collect();
+        self.polyline(&points, width, color);
     }
 
     /// Lines from point to point, with round ends and corners.
@@ -535,6 +558,52 @@ impl<'a> Canvas<'a> {
             // SAFETY: as above.
             unsafe { self.context.SetTransform(&before) };
         }
+    }
+
+    /// One line of text that scrolls sideways with faded ends when it overflows `rect.width`.
+    /// Returns true if the text overflowed (so the caller can keep animating).
+    pub fn text_marquee(&mut self, spec: &TextSpec, rect: Rect, elapsed_secs: f32, animate: bool) -> bool {
+        if !animate || rect.width <= 1.0 {
+            self.text_block(spec, rect);
+            return false;
+        }
+        let Ok(full) = self.toolkit.shape(spec, None, self.right_to_left) else {
+            self.text_block(spec, rect);
+            return false;
+        };
+        if full.width <= rect.width + 0.5 {
+            self.text_block(spec, rect);
+            return false;
+        }
+        // Matches MarqueeText.kt: 600 ms delay, 32 dp gap, 30 dp/s velocity, 4 dp / 24 dp faded ends.
+        let spacing = 32.0;
+        let cycle = full.width + spacing;
+        let offset = ((elapsed_secs - 0.6).max(0.0) * 30.0) % cycle;
+        let (left_fade, right_fade) = if self.right_to_left { (24.0, 4.0) } else { (4.0, 24.0) };
+        let fits_fade = rect.width > left_fade + right_fade;
+        let stops = [
+            (0.0, 0.0),
+            ((left_fade / rect.width).clamp(0.0, 0.5), 1.0),
+            (1.0 - (right_fade / rect.width).clamp(0.0, 0.5), 1.0),
+            (1.0, 0.0),
+        ];
+        self.push_layer(LayerSpec {
+            rect,
+            radius: 0.0,
+            opacity: 1.0,
+            mask: fits_fade.then_some((true, &stops[..])),
+        });
+        let dir = if self.right_to_left { 1.0 } else { -1.0 };
+        let first_x = if self.right_to_left { rect.right() - full.width + offset } else { rect.x - offset };
+        let second_x = first_x - dir * cycle;
+        let base = Point { x: first_x, y: rect.y };
+        let repeat = Point { x: second_x, y: rect.y };
+        self.layout(&full.layout, base, spec.color);
+        if second_x < rect.right() && second_x + full.width > rect.x {
+            self.layout(&full.layout, repeat, spec.color);
+        }
+        self.pop_layer();
+        true
     }
 
     /// One line of text at the top of `rect`, ending in "…" when it does not fit.

@@ -9,12 +9,22 @@ use std::rc::Rc;
 
 use yd_ui::area::{Area, BuildCx};
 use yd_ui::canvas::Canvas;
+use yd_ui::controls::{
+    ButtonKind, IconButton, IconButtonKind, ListItem, YumaMood, badge_dot, badge_pill, button,
+    button_placeholder, checkbox_row, chip_row, chips_row, circular_progress, compact_slider, cover_box,
+    explicit_badge, filter_chip, grid_item_placeholder, hint, linear_progress, list_item_placeholder,
+    marquee_text, navigation_title, picker_row, radio_row, settings_group, settings_group_row,
+    settings_section, shimmer_host, sine_wave_line, slider, switch, tabs, text_placeholder, toggle_row,
+    transparent_icon_shadow, yds_grid_item, yuma_empty_state, yuma_mascot,
+};
 use yd_ui::geometry::{Point, Rect};
+use yd_ui::gpu::Picture;
 use yd_ui::icons::IconId;
 use yd_ui::node::{
-    Align, CoverSpec, CustomId, Fill, InputSpec, Kind, Length, Node, ROUND, Shadow, Span, TextSpec,
+    Align, CoverSpec, CustomId, Fill, InputSpec, Kind, Length, Marquee, Node, ROUND, Shadow, Span, TextSpec,
 };
 use yd_ui::paint::{Segment, glass_card, glass_panel};
+use yd_ui::palette;
 use yd_ui::theme::dimens;
 use yd_ui::theme::{Color, TextStyle, text};
 
@@ -105,6 +115,316 @@ impl Area for Inputs {
     }
 }
 
+/// Every YDS component on one page, rebuilt from `YdsGallery.kt` for side-by-side comparison
+/// (`--shot yds-gallery-dark`, `yds-gallery-light`, `yds-gallery-lightweight`).
+pub struct YdsGallery {
+    pub blur: bool,
+}
+
+impl Area for YdsGallery {
+    type Action = ();
+
+    fn build(&self, cx: &BuildCx) -> N {
+        let colors = &cx.colors;
+        let white = Color::argb(0xFFFF_FFFF);
+        let glass_cards: Vec<N> = ["First", "Middle", "Last"]
+            .iter()
+            .enumerate()
+            .map(|(index, &name)| {
+                glass_card(
+                    Node::stack(vec![label(name, text::BODY_LARGE, colors.on_surface)])
+                        .width(Length::Fixed(180.0))
+                        .padding(12.0),
+                    colors,
+                    Segment::of(index, 3),
+                )
+            })
+            .collect();
+        let mut glass_col = vec![label("Glass cards", text::LABEL_LARGE, colors.on_surface)];
+        glass_col.extend(glass_cards);
+
+        let left = Node::column(vec![
+            navigation_title(
+                "Section title",
+                Some("Label".into()),
+                Some("Subtitle".into()),
+                None,
+                Some(()),
+                colors,
+            ),
+            chips_row(vec![
+                filter_chip("Chill", false, None, true, true, Some(()), colors),
+                filter_chip("Focus", true, None, true, true, Some(()), colors),
+                filter_chip("Workout", false, None, true, true, Some(()), colors),
+                filter_chip("Party", false, Some(IconId::Favorite), true, true, Some(()), colors),
+            ]),
+            ListItem::new("A song in a list", cover_box(None, dimens::LIST_THUMBNAIL_SIZE, 10.0, colors))
+                .subtitle("Artist · 3:45")
+                .trailing(vec![Node::icon(IconId::Favorite, 24.0, colors.text_secondary)])
+                .build(colors),
+            ListItem::new(
+                "The song that is playing, with a very long title that does not fit on one line at all",
+                cover_box(None, dimens::LIST_THUMBNAIL_SIZE, 10.0, colors),
+            )
+            .subtitle("Artist")
+            .active(true)
+            .build(colors),
+            Node::row(vec![
+                yds_grid_item(
+                    "Album card",
+                    Some("2026".into()),
+                    dimens::GRID_THUMBNAIL_HEIGHT,
+                    cover_box(
+                        None,
+                        dimens::GRID_THUMBNAIL_HEIGHT,
+                        dimens::GRID_THUMBNAIL_CORNER_RADIUS,
+                        colors,
+                    ),
+                    Some(()),
+                    colors,
+                ),
+                yds_grid_item(
+                    "Artist card",
+                    Some("Artist".into()),
+                    dimens::GRID_THUMBNAIL_HEIGHT,
+                    cover_box(None, dimens::GRID_THUMBNAIL_HEIGHT, ROUND, colors),
+                    Some(()),
+                    colors,
+                ),
+                Node::column(glass_col).gap(8.0).edges(16.0, 0.0, 0.0, 0.0),
+            ]),
+            settings_group(
+                Some("Settings group".into()),
+                vec![
+                    settings_group_row(
+                        "Speed",
+                        Some(IconId::Speed),
+                        Some("A description".into()),
+                        None,
+                        Some(()),
+                        colors,
+                    ),
+                    settings_group_row(
+                        "Library",
+                        Some(IconId::LibraryMusic),
+                        None,
+                        Some(switch(true, true, None, None, colors)),
+                        None,
+                        colors,
+                    ),
+                ],
+                colors,
+            ),
+            marquee_text(
+                "Marquee text that scrolls sideways while the mouse is over its row, because it is too long",
+                text::BODY_LARGE,
+                colors.on_surface,
+                Marquee::Always,
+            )
+            .fill_width(),
+            label("Sine wave line", text::LABEL_LARGE, colors.on_surface),
+            sine_wave_line(colors.primary, true),
+        ])
+        .width(Length::Fixed(600.0))
+        .gap(12.0);
+
+        let cover = stripes(&[0x1565C0, 0x1565C0, 0xFFA000], 120);
+        let theme = palette::theme_color(&cover);
+        let grad = palette::gradient(&cover, palette::DEFAULT);
+        let mut swatches = Vec::with_capacity(1 + grad.len());
+        swatches.push(theme);
+        swatches.extend_from_slice(&grad);
+        let edge = white.with_alpha(dimens::COVER_BORDER_ALPHA);
+        let swatch_row = Node::row(
+            swatches
+                .iter()
+                .map(|&rgb| {
+                    Node::stack(vec![])
+                        .size(40.0, 40.0)
+                        .background(Color::opaque(rgb))
+                        .border(dimens::COVER_BORDER_THICKNESS, edge)
+                        .radius(8.0)
+                })
+                .collect(),
+        )
+        .gap(6.0);
+        let grad_stops: Vec<(f32, Color)> = grad
+            .iter()
+            .enumerate()
+            .map(|(i, &rgb)| {
+                let pos = if grad.len() <= 1 { 0.0 } else { i as f32 / (grad.len() - 1) as f32 };
+                (pos, Color::opaque(rgb))
+            })
+            .collect();
+        let grad_bar =
+            Node::stack(vec![transparent_icon_shadow(Node::icon(IconId::Play, 56.0, white), 80.0, 0.35)])
+                .centre()
+                .fill_width()
+                .height(Length::Fixed(70.0))
+                .background(Fill::Horizontal(Rc::from(grad_stops)))
+                .radius(16.0);
+
+        let shimmer = shimmer_host(vec![
+            Node::row(vec![
+                list_item_placeholder(colors).width(Length::Fixed(300.0)),
+                Node::stack(vec![button_placeholder(120.0, colors)]).padding(16.0),
+            ]),
+            Node::row(vec![
+                grid_item_placeholder(colors),
+                grid_item_placeholder(colors),
+                Node::column(vec![
+                    text_placeholder(12.0, 0.56, colors),
+                    text_placeholder(12.0, 0.36, colors),
+                    text_placeholder(12.0, 0.68, colors),
+                    text_placeholder(12.0, 0.44, colors),
+                ])
+                .width(Length::Fixed(160.0)),
+            ]),
+        ]);
+
+        let mascots = Node::row(
+            YumaMood::ALL
+                .into_iter()
+                .map(|mood| {
+                    Node::column(vec![
+                        yuma_mascot(mood, 90.0),
+                        label(mood.name(), text::LABEL_SMALL, colors.text_secondary),
+                    ])
+                    .align_x(Align::Center)
+                })
+                .collect(),
+        )
+        .gap(4.0);
+
+        let right = Node::column(vec![
+            label(
+                "Blurred glass over a picture (left) and with blur off (right)",
+                text::LABEL_LARGE,
+                colors.on_surface,
+            ),
+            behind_glass(cx, self.blur),
+            label("Colours read from a cover", text::LABEL_LARGE, colors.on_surface),
+            swatch_row,
+            grad_bar,
+            label("Loading shimmer", text::LABEL_LARGE, colors.on_surface),
+            shimmer,
+            Node::gap_box(0.0, 4.0),
+            mascots,
+            yuma_empty_state(
+                "Nothing here yet",
+                YumaMood::Shrug,
+                Some("An empty page".into()),
+                Some(button(ButtonKind::Filled, "Action", None, true, Some(()), colors)),
+                colors,
+            ),
+        ])
+        .width(Length::Fixed(520.0))
+        .gap(12.0);
+
+        Node::row(vec![left, right]).padding(16.0).gap(24.0).background(colors.surface)
+    }
+}
+
+/// Upright stripes of these `0x00RRGGBB` colours, matching `YdsGallery.kt`'s `stripes`.
+fn stripes(colors: &[u32], side: u32) -> Picture {
+    let pixels = (0..side * side)
+        .flat_map(|i| {
+            let rgb = colors[((i % side) as usize * colors.len()) / side as usize];
+            [rgb as u8, (rgb >> 8) as u8, (rgb >> 16) as u8, 255]
+        })
+        .collect();
+    Picture { width: side, height: side, pixels }
+}
+
+/// Every control built in R3.3, all interactive and named (used on `Gallery` and by R3.5).
+pub fn controls_showcase(cx: &BuildCx) -> N {
+    let colors = &cx.colors;
+    let buttons = Node::wrap(vec![
+        button(ButtonKind::Filled, "Filled", Some(IconId::Play), true, Some(()), colors),
+        button(ButtonKind::Tonal, "Tonal", Some(IconId::Shuffle), true, Some(()), colors),
+        button(ButtonKind::Outlined, "Outlined", Some(IconId::Add), true, Some(()), colors),
+        button(ButtonKind::Text, "Text", None, true, Some(()), colors),
+        button(ButtonKind::Filled, "Disabled", None, false, Some(()), colors),
+        IconButton::new(IconId::Favorite, "Like").kind(IconButtonKind::Standard).on_click(()).build(colors),
+        IconButton::new(IconId::Play, "Play").kind(IconButtonKind::Filled).on_click(()).build(colors),
+        IconButton::new(IconId::QueueMusic, "Queue").kind(IconButtonKind::Tonal).on_click(()).build(colors),
+        IconButton::new(IconId::Link, "Copy link").kind(IconButtonKind::Outlined).on_click(()).build(colors),
+    ])
+    .wrap_gap(10.0, 10.0)
+    .fill_width();
+
+    let tab_bar = tabs(
+        [
+            ("Songs".into(), Some(IconId::MusicNote), true, ()),
+            ("Albums".into(), Some(IconId::Album), false, ()),
+            ("Artists".into(), Some(IconId::Person), false, ()),
+        ],
+        colors,
+    );
+
+    let toggles = Node::column(vec![
+        settings_section("Settings controls", colors),
+        toggle_row(true, "Dynamic theme", Some("Match colours to the cover".into()), true, Some(()), colors),
+        toggle_row(false, "Disable animations", None, true, Some(()), colors),
+        checkbox_row(true, "Tagged playlist", Some("Include in sync".into()), true, Some(()), colors),
+        checkbox_row(false, "Auto download", None, true, Some(()), colors),
+        radio_row(true, "High quality", Some("Best audio available".into()), true, Some(()), colors),
+        radio_row(false, "Low quality", Some("Uses less bandwidth".into()), true, Some(()), colors),
+        chip_row(
+            "Theme",
+            Some("Choose appearance".into()),
+            vec![
+                filter_chip("Dark", true, None, false, true, Some(()), colors),
+                filter_chip("Light", false, None, false, true, Some(()), colors),
+                filter_chip("System", false, None, false, true, Some(()), colors),
+            ],
+            colors,
+        ),
+        picker_row("Language", Some("Restart not needed".into()), "English", true, Some(()), colors),
+        hint("All controls work with mouse, keyboard and screen readers.", colors),
+    ])
+    .gap(4.0)
+    .width(Length::Fixed(480.0));
+
+    let sliders_and_progress = Node::column(vec![
+        label("Sliders", text::LABEL_LARGE, colors.primary),
+        slider(0.65, true, "Blur strength", colors).key("gallery-slider"),
+        compact_slider(0.4, true, "Volume", colors).key("gallery-compact-slider"),
+        slider(0.5, false, "Disabled slider", colors).key("gallery-disabled-slider"),
+        label("Progress and badges", text::LABEL_LARGE, colors.primary),
+        linear_progress(Some(0.6), colors),
+        linear_progress(None, colors),
+        Node::row(vec![
+            circular_progress(Some(0.75), 28.0, 3.0, colors),
+            circular_progress(None, 28.0, 3.0, colors),
+            badge_pill("IMPORTANT", colors.primary, colors.on_primary),
+            badge_dot(colors.primary),
+            explicit_badge(colors),
+        ])
+        .gap(12.0)
+        .align_y(Align::Center),
+        marquee_text(
+            "A moving title that scrolls smoothly when it is wider than its row",
+            text::BODY_MEDIUM,
+            colors.on_surface,
+            Marquee::Always,
+        )
+        .width(Length::Fixed(260.0)),
+        sine_wave_line(colors.primary, false),
+    ])
+    .gap(10.0)
+    .width(Length::Fixed(480.0));
+
+    Node::column(vec![
+        heading(cx, "Controls"),
+        buttons,
+        tab_bar,
+        Node::row(vec![toggles, sliders_and_progress]).gap(24.0).fill_width(),
+    ])
+    .gap(12.0)
+    .fill_width()
+}
+
 impl Area for Gallery {
     type Action = ();
 
@@ -112,7 +432,8 @@ impl Area for Gallery {
         let parts = vec![
             heading(cx, self.texts.get(Text::Appearance)),
             shapes(cx),
-            Node::row(vec![behind_glass(cx), pictures(cx)]).gap(24.0).fill_width(),
+            controls_showcase(cx),
+            Node::row(vec![behind_glass(cx, true), pictures(cx)]).gap(24.0).fill_width(),
             icons(cx),
             Node::row(vec![styles(cx).width(Length::Fill(1.0)), long_texts(cx).width(Length::Fill(1.0))])
                 .gap(24.0)
@@ -238,7 +559,7 @@ fn shapes(cx: &BuildCx) -> N {
 
 /// Four bands of colour with words on them, and two panels over them: glass and flat. As the
 /// old app's "Blurred glass over a picture".
-fn behind_glass(cx: &BuildCx) -> N {
+fn behind_glass(cx: &BuildCx, blur: bool) -> N {
     let black = Color::argb(0xFF00_0000);
     let bands = [0xFFE9_1E63, 0xFFFF_C107, 0xFF4C_AF50, 0xFF21_96F3].map(|color| {
         let words = (0..5)
@@ -257,11 +578,15 @@ fn behind_glass(cx: &BuildCx) -> N {
             .width(Length::Fill(1.0))
             .fill_height()
     };
-    let glass = glass_panel(words("Blur"), cx.colors.surface_container);
-    let flat = words("No blur")
-        .background(cx.colors.surface_container)
-        .border(dimens::GLASS_BORDER_THICKNESS, cx.colors.outline_variant)
-        .radius(dimens::GLASS_CORNER_RADIUS);
+    let flat_panel = |title: &'static str| {
+        words(title)
+            .background(cx.colors.surface_container)
+            .border(dimens::GLASS_BORDER_THICKNESS, cx.colors.outline_variant)
+            .radius(dimens::GLASS_CORNER_RADIUS)
+    };
+    let glass =
+        if blur { glass_panel(words("Blur"), cx.colors.surface_container) } else { flat_panel("Blur") };
+    let flat = flat_panel("No blur");
     Node::stack(vec![
         Node::row(bands.to_vec()).fill_width().fill_height(),
         Node::row(vec![glass, flat]).padding(16.0).gap(16.0).fill_width().fill_height(),

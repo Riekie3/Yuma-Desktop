@@ -6,6 +6,7 @@
 pub mod anim;
 pub mod area;
 pub mod canvas;
+pub mod controls;
 pub mod decode;
 pub mod edit;
 pub mod geometry;

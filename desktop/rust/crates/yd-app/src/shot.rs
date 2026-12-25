@@ -22,7 +22,7 @@ use yd_ui::text::Measurer;
 use yd_ui::theme::{Color, Colors};
 use yd_ui::toolkit::Toolkit;
 
-use crate::gallery::{FOCUSED_BOX, Gallery, Inputs, PICTURE, draw_custom};
+use crate::gallery::{FOCUSED_BOX, Gallery, Inputs, PICTURE, YdsGallery, draw_custom};
 use crate::shell::{self, Act, Page, State};
 use crate::texts::Texts;
 
@@ -105,6 +105,9 @@ pub fn take(options: &Options, page: &str, file: &Path) -> Result<(), String> {
     if page == "inputs" {
         return take_inputs(options, page, file);
     }
+    if matches!(page, "yds-gallery-dark" | "yds-gallery-light" | "yds-gallery-lightweight") {
+        return take_yds_gallery(options, page, file);
+    }
     if page != "gallery" {
         return Ok(());
     }
@@ -154,6 +157,57 @@ pub fn take(options: &Options, page: &str, file: &Path) -> Result<(), String> {
                 });
                 answer(&mut pictures);
             }
+        },
+    )
+    .map_err(failed)?;
+    png::save(&picture, file).map_err(failed)
+}
+
+/// `YdsGallery` of the old tests (`yds-gallery-dark`, `yds-gallery-light`, `yds-gallery-lightweight`).
+fn take_yds_gallery(options: &Options, page: &str, file: &Path) -> Result<(), String> {
+    let failed = |error: yd_ui::Error| format!("{page}: {error}");
+    let toolkit = Toolkit::new().map_err(failed)?;
+    let texts = Texts::of(&options.language);
+    toolkit.set_language(texts.language(), texts.region());
+    let right_to_left = texts.right_to_left();
+    let lightweight = page == "yds-gallery-lightweight";
+    let cx = BuildCx {
+        window: options.size,
+        scale: options.scale,
+        colors: options.colors(),
+        right_to_left,
+        software: options.software,
+        animations: !lightweight,
+    };
+    let area = Rect::new(0.0, 0.0, options.size.width, options.size.height);
+    let mut host = Host::new();
+    host.update(
+        &YdsGallery { blur: !lightweight && !options.software },
+        &cx,
+        area,
+        &mut Measurer { toolkit: &toolkit, right_to_left },
+    );
+    let (Some(tree), Some(placed)) = (host.tree(), host.placed()) else {
+        return Err(format!("{page}: nothing to draw"));
+    };
+    let mut pictures = Pictures::new(|| {});
+    let mut glass = (!lightweight && !options.software).then(Glass::default);
+    let picture = draw_picture(
+        &toolkit,
+        options.size.width,
+        options.size.height,
+        options.scale,
+        options.software,
+        |canvas| {
+            canvas.right_to_left = right_to_left;
+            canvas.clear(cx.colors.surface);
+            let mut live = Live {
+                animations: !lightweight,
+                pictures: Some(&mut pictures),
+                glass: glass.as_mut(),
+                ..Live::still()
+            };
+            paint_live(canvas, tree, placed, &mut live, &mut |_, _, _| {});
         },
     )
     .map_err(failed)?;

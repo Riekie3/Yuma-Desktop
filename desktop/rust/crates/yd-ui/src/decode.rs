@@ -6,7 +6,7 @@
 //! lets the JPEG decoder work at a fraction of the size.
 
 use std::fs::File;
-use std::io::{BufReader, Read, Seek};
+use std::io::{BufRead, BufReader, Cursor, Read, Seek};
 use std::path::Path;
 
 use windows::Win32::Foundation::{GENERIC_READ, RPC_E_CHANGED_MODE};
@@ -72,8 +72,14 @@ impl Decoder {
         self.shrink(&source, px.max(1), fit).ok()
     }
 
-    fn webp(&self, file: BufReader<File>) -> Option<IWICBitmapSource> {
-        let mut decoder = image_webp::WebPDecoder::new(file).ok()?;
+    /// Decodes a WebP picture from bytes already in memory.
+    pub fn decode_webp_bytes(&self, bytes: &[u8], px: u32, fit: Fit) -> Option<Picture> {
+        let source = self.webp(Cursor::new(bytes))?;
+        self.shrink(&source, px.max(1), fit).ok()
+    }
+
+    fn webp<R: BufRead + Seek>(&self, reader: R) -> Option<IWICBitmapSource> {
+        let mut decoder = image_webp::WebPDecoder::new(reader).ok()?;
         let (width, height) = decoder.dimensions();
         if u64::from(width) * u64::from(height) > MOST_WEBP_PIXELS {
             return None;
