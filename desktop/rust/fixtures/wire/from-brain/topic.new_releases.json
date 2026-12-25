@@ -1,0 +1,54 @@
+{
+    "sub": 28,
+    "v": {
+        "loading": false,
+        "failed": false,
+        "loadingMore": true,
+        "value": {
+            "albums": [
+                {
+                    "type": "single",
+                    "card": {
+                        "id": "abc123def45",
+                        "kind": "song",
+                        "title": "A Made-up Song 🎵",
+                        "line": [
+                            {
+                                "type": "text",
+                                "text": "The Invented Band, 架空の歌手"
+                            }
+                        ],
+                        "picture": null,
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "play",
+                            "track": {
+                                "id": "abc123def45",
+                                "title": "A Made-up Song 🎵",
+                                "artists": "The Invented Band, 架空の歌手",
+                                "thumbnailUrl": "https://example.invalid/cover.jpg",
+                                "durationSeconds": 225,
+                                "explicit": true,
+                                "artistList": [
+                                    {
+                                        "id": "UCmadeup",
+                                        "name": "The Invented Band"
+                                    },
+                                    {
+                                        "id": null,
+                                        "name": "架空の歌手"
+                                    }
+                                ],
+                                "albumId": "MPREmadeup",
+                                "albumName": "فرضي",
+                                "isVideo": false
+                            }
+                        }
+                    }
+                }
+            ]
+        }
+    }
+}

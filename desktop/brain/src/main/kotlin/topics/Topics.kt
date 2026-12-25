@@ -7,12 +7,18 @@ package app.yumadesktop.brain.topics
 import app.yumadesktop.brain.AnswerErrorEvent
 import app.yumadesktop.brain.AnswerEvent
 import app.yumadesktop.brain.App
+import app.yumadesktop.brain.AllSongs
 import app.yumadesktop.brain.Ask
 import app.yumadesktop.brain.ClockValue
 import app.yumadesktop.brain.Command
 import app.yumadesktop.brain.EchoValue
 import app.yumadesktop.brain.NeedEvent
 import app.yumadesktop.brain.NoticeValue
+import app.yumadesktop.brain.PageCommand
+import app.yumadesktop.brain.PageWatch
+import app.yumadesktop.brain.SongsValue
+import app.yumadesktop.brain.PlayerCommand
+import app.yumadesktop.brain.PlayerWatch
 import app.yumadesktop.brain.SettingsValue
 import app.yumadesktop.brain.Storm
 import app.yumadesktop.brain.StormEvent
@@ -68,6 +74,8 @@ internal class Topics(
     val collectors = AtomicInteger()
 
     private val notices = NoticeBook()
+    private val playerTopics = PlayerTopics(app)
+    private val pageTopics = PageTopics(app)
     private val echo = MutableStateFlow("")
     private val needs = ConcurrentHashMap<Int, CompletableDeferred<JsonElement>>()
     private val nextNeed = AtomicInteger()
@@ -88,6 +96,8 @@ internal class Topics(
                 is Watch.Settings -> app.settings.data.map { json(SettingsValue.serializer(), settingsValue(it)) }
                 is Watch.Theme -> app.theme.map { json(ThemeValue.serializer(), it) }
                 is Watch.Notices -> return
+                is PlayerWatch -> playerTopics.values(watch)
+                is PageWatch -> pageTopics.values(watch)
             }
         watching[watch.sub] =
             app.scope.launch {
@@ -128,6 +138,7 @@ internal class Topics(
                     when (ask) {
                         is Ask.Echo -> json(EchoValue.serializer(), EchoValue(ask.text))
                         is Ask.TestFail -> error("Asked to fail")
+                        is AllSongs -> json(SongsValue.serializer(), SongsValue(pageTopics.allSongs(ask.page)))
                     }
                 out.send(AnswerEvent.serializer(), AnswerEvent(ask.req, answer))
             } catch (error: CancellationException) {
@@ -166,6 +177,8 @@ internal class Topics(
         }
         when (command) {
             Command.Stop, Command.Shown -> Unit // handled by the brain itself
+            is PlayerCommand -> playerTopics.command(command)
+            is PageCommand -> pageTopics.command(command)
             is Command.Reply -> needs[command.req]?.complete(command.v) // a late reply is dropped
             is Command.Echo -> echo.value = command.text
             is Command.Set -> set(command.key, command.value)

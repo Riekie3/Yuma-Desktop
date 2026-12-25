@@ -1,0 +1,28 @@
+{
+    "loading": false,
+    "failed": false,
+    "loadingMore": false,
+    "value": {
+        "items": [
+            {
+                "id": "first.md",
+                "title": "A made-up announcement",
+                "description": "Nothing happened.",
+                "pictures": [],
+                "important": true,
+                "author": "Nobody",
+                "timestamp": 1790000000
+            },
+            {
+                "id": "second.md",
+                "title": "An older one",
+                "description": "Still nothing.",
+                "pictures": [],
+                "important": false,
+                "author": "Nobody",
+                "timestamp": 1780000000
+            }
+        ],
+        "unread": true
+    }
+}

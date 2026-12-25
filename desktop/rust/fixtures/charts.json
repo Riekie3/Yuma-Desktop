@@ -1,0 +1,422 @@
+{
+    "loading": false,
+    "failed": false,
+    "loadingMore": false,
+    "value": {
+        "rows": [
+            {
+                "title": {
+                    "type": "text",
+                    "text": "Trending"
+                },
+                "label": null,
+                "picture": null,
+                "round": false,
+                "asSongs": true,
+                "items": [
+                    {
+                        "id": "t0",
+                        "kind": "song",
+                        "title": "Trend 1",
+                        "line": [
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "play",
+                            "track": {
+                                "id": "t0",
+                                "title": "Trend 1",
+                                "artists": "Artist",
+                                "thumbnailUrl": "",
+                                "durationSeconds": 200,
+                                "explicit": false,
+                                "artistList": [
+                                    {
+                                        "id": "UCArtist",
+                                        "name": "Artist"
+                                    }
+                                ],
+                                "albumId": null,
+                                "albumName": null,
+                                "isVideo": false
+                            }
+                        }
+                    },
+                    {
+                        "id": "t1",
+                        "kind": "song",
+                        "title": "Trend 2",
+                        "line": [
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "play",
+                            "track": {
+                                "id": "t1",
+                                "title": "Trend 2",
+                                "artists": "Artist",
+                                "thumbnailUrl": "",
+                                "durationSeconds": 200,
+                                "explicit": false,
+                                "artistList": [
+                                    {
+                                        "id": "UCArtist",
+                                        "name": "Artist"
+                                    }
+                                ],
+                                "albumId": null,
+                                "albumName": null,
+                                "isVideo": false
+                            }
+                        }
+                    },
+                    {
+                        "id": "t2",
+                        "kind": "song",
+                        "title": "Trend 3",
+                        "line": [
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "play",
+                            "track": {
+                                "id": "t2",
+                                "title": "Trend 3",
+                                "artists": "Artist",
+                                "thumbnailUrl": "",
+                                "durationSeconds": 200,
+                                "explicit": false,
+                                "artistList": [
+                                    {
+                                        "id": "UCArtist",
+                                        "name": "Artist"
+                                    }
+                                ],
+                                "albumId": null,
+                                "albumName": null,
+                                "isVideo": false
+                            }
+                        }
+                    },
+                    {
+                        "id": "t3",
+                        "kind": "song",
+                        "title": "Trend 4",
+                        "line": [
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "play",
+                            "track": {
+                                "id": "t3",
+                                "title": "Trend 4",
+                                "artists": "Artist",
+                                "thumbnailUrl": "",
+                                "durationSeconds": 200,
+                                "explicit": false,
+                                "artistList": [
+                                    {
+                                        "id": "UCArtist",
+                                        "name": "Artist"
+                                    }
+                                ],
+                                "albumId": null,
+                                "albumName": null,
+                                "isVideo": false
+                            }
+                        }
+                    },
+                    {
+                        "id": "t4",
+                        "kind": "song",
+                        "title": "Trend 5",
+                        "line": [
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "play",
+                            "track": {
+                                "id": "t4",
+                                "title": "Trend 5",
+                                "artists": "Artist",
+                                "thumbnailUrl": "",
+                                "durationSeconds": 200,
+                                "explicit": false,
+                                "artistList": [
+                                    {
+                                        "id": "UCArtist",
+                                        "name": "Artist"
+                                    }
+                                ],
+                                "albumId": null,
+                                "albumName": null,
+                                "isVideo": false
+                            }
+                        }
+                    },
+                    {
+                        "id": "t5",
+                        "kind": "song",
+                        "title": "Trend 6",
+                        "line": [
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "play",
+                            "track": {
+                                "id": "t5",
+                                "title": "Trend 6",
+                                "artists": "Artist",
+                                "thumbnailUrl": "",
+                                "durationSeconds": 200,
+                                "explicit": false,
+                                "artistList": [
+                                    {
+                                        "id": "UCArtist",
+                                        "name": "Artist"
+                                    }
+                                ],
+                                "albumId": null,
+                                "albumName": null,
+                                "isVideo": false
+                            }
+                        }
+                    },
+                    {
+                        "id": "t6",
+                        "kind": "song",
+                        "title": "Trend 7",
+                        "line": [
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "play",
+                            "track": {
+                                "id": "t6",
+                                "title": "Trend 7",
+                                "artists": "Artist",
+                                "thumbnailUrl": "",
+                                "durationSeconds": 200,
+                                "explicit": false,
+                                "artistList": [
+                                    {
+                                        "id": "UCArtist",
+                                        "name": "Artist"
+                                    }
+                                ],
+                                "albumId": null,
+                                "albumName": null,
+                                "isVideo": false
+                            }
+                        }
+                    },
+                    {
+                        "id": "t7",
+                        "kind": "song",
+                        "title": "Trend 8",
+                        "line": [
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "play",
+                            "track": {
+                                "id": "t7",
+                                "title": "Trend 8",
+                                "artists": "Artist",
+                                "thumbnailUrl": "",
+                                "durationSeconds": 200,
+                                "explicit": false,
+                                "artistList": [
+                                    {
+                                        "id": "UCArtist",
+                                        "name": "Artist"
+                                    }
+                                ],
+                                "albumId": null,
+                                "albumName": null,
+                                "isVideo": false
+                            }
+                        }
+                    }
+                ],
+                "more": null
+            },
+            {
+                "title": {
+                    "type": "word",
+                    "key": "top_music_videos",
+                    "args": []
+                },
+                "label": null,
+                "picture": null,
+                "round": false,
+                "asSongs": false,
+                "items": [
+                    {
+                        "id": "v0",
+                        "kind": "song",
+                        "title": "Video 1",
+                        "line": [
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "play",
+                            "track": {
+                                "id": "v0",
+                                "title": "Video 1",
+                                "artists": "Artist",
+                                "thumbnailUrl": "",
+                                "durationSeconds": 200,
+                                "explicit": false,
+                                "artistList": [
+                                    {
+                                        "id": "UCArtist",
+                                        "name": "Artist"
+                                    }
+                                ],
+                                "albumId": null,
+                                "albumName": null,
+                                "isVideo": false
+                            }
+                        }
+                    },
+                    {
+                        "id": "v1",
+                        "kind": "song",
+                        "title": "Video 2",
+                        "line": [
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "play",
+                            "track": {
+                                "id": "v1",
+                                "title": "Video 2",
+                                "artists": "Artist",
+                                "thumbnailUrl": "",
+                                "durationSeconds": 200,
+                                "explicit": false,
+                                "artistList": [
+                                    {
+                                        "id": "UCArtist",
+                                        "name": "Artist"
+                                    }
+                                ],
+                                "albumId": null,
+                                "albumName": null,
+                                "isVideo": false
+                            }
+                        }
+                    },
+                    {
+                        "id": "v2",
+                        "kind": "song",
+                        "title": "Video 3",
+                        "line": [
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "play",
+                            "track": {
+                                "id": "v2",
+                                "title": "Video 3",
+                                "artists": "Artist",
+                                "thumbnailUrl": "",
+                                "durationSeconds": 200,
+                                "explicit": false,
+                                "artistList": [
+                                    {
+                                        "id": "UCArtist",
+                                        "name": "Artist"
+                                    }
+                                ],
+                                "albumId": null,
+                                "albumName": null,
+                                "isVideo": false
+                            }
+                        }
+                    }
+                ],
+                "more": null
+            }
+        ],
+        "hasMore": true
+    }
+}

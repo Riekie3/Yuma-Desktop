@@ -80,7 +80,7 @@ class WireFixturesTest {
             Command.SystemTheme,
             Command.NoticeAction(4),
             Command.TestNotice("A Made-up Song"),
-        )
+        ) + playerCommands(track) + pageCommands
 
     /** The settings of a new install on an English PC (the language depends on the PC). */
     private val settings = settingsValue(emptyPreferences()).copy(language = LanguageValue("SYSTEM_DEFAULT", "en-US", false))
@@ -93,9 +93,9 @@ class WireFixturesTest {
             Watch.Settings(3),
             Watch.Theme(4),
             Watch.Notices(5),
-        )
+        ) + playerWatches + pageWatches
 
-    private val asks = listOf(Ask.Echo(12, "hello"), Ask.TestFail(13))
+    private val asks = listOf(Ask.Echo(12, "hello"), Ask.TestFail(13), AllSongs(14, "album:MPREmadeup"))
 
     private fun examples() {
         for (command in commands) example("to-brain/do.${name(Command.serializer(), command)}", Command.serializer(), command)
@@ -123,6 +123,15 @@ class WireFixturesTest {
         topic("settings", 3, SettingsValue.serializer(), settings)
         topic("theme", 4, ThemeValue.serializer(), theme)
         topic("notices", 5, NoticeValue.serializer(), NoticeValue(4, "disliked_track", emptyList(), "undo"))
+        for (watch in playerWatches) {
+            val name = name(Watch.serializer(), watch)
+            topic(name, watch.sub, JsonElement.serializer(), playerTopicValues(track).getValue(name))
+        }
+        for (watch in pageWatches) {
+            val name = name(Watch.serializer(), watch)
+            topic(name, watch.sub, JsonElement.serializer(), pageTopicValues(track).getValue(name))
+        }
+        example("from-brain/answer.all_songs", AnswerEvent.serializer(), AnswerEvent(14, json(SongsValue.serializer(), SongsValue(listOf(track)))))
         example("from-brain/answer.echo", AnswerEvent.serializer(), AnswerEvent(12, json(EchoValue.serializer(), EchoValue("hello"))))
         example("from-brain/answer.error", AnswerErrorEvent.serializer(), AnswerErrorEvent(13, "UNKNOWN"))
         example("from-brain/need", NeedEvent.serializer(), NeedEvent("echo", 3, json(EchoValue.serializer(), EchoValue("please"))))

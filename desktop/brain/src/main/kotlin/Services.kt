@@ -9,6 +9,7 @@ package app.yumadesktop.brain
 import app.yumadesktop.account.AccountStore
 import app.yumadesktop.account.BrowserRuntime
 import app.yumadesktop.account.SignInController
+import app.yumadesktop.brain.topics.SpotifyReader
 import app.yumadesktop.brain.topics.themeValue
 import app.yumadesktop.data.db.MusicDatabase
 import app.yumadesktop.download.DownloadEngine
@@ -145,6 +146,12 @@ internal class Hooks(
     val streams: StreamSource? = null,
     val engine: (() -> PlayerEngine)? = null,
     val systemDark: () -> Boolean = ::windowsIsDark,
+    val onlineApi: OnlineApi? = null,
+    val searchSource: SearchSource? = null,
+    val newsApi: NewsApi? = null,
+    val spotifySongs: SpotifyReader? = null,
+    /** Looks for a Spotify song on YouTube Music. */
+    val spotifySearch: (suspend (String) -> List<SongItem>)? = null,
 )
 
 /**
@@ -219,7 +226,7 @@ internal class App private constructor(
         koin.get<BlockedArtistEvictor>() // keeps blocked artists out of the queue
         koin.get<DislikeSkipper>() // passes over disliked songs
         koin.get<EndlessQueue>() // adds similar songs when the queue is nearly over
-        koin.get<LyricsPreloader>() // fetches the next songs' lyrics once music plays
+        if (hooks.online) koin.get<LyricsPreloader>() // fetches the next songs' lyrics once music plays
         awaitSavedQueue(player)
     }
 
@@ -317,7 +324,7 @@ private fun brainModules(
     listOf(
         platformModule(paths),
         youTubeModule(),
-        searchModule(),
+        searchModule(hooks),
         playerModule(options, hooks, restoring),
         streamModule(),
         sponsorBlockModule(),
@@ -325,7 +332,7 @@ private fun brainModules(
         scrobbleModule(),
         updateModule(options.version),
         libraryModule(),
-        onlineModule(),
+        onlineModule(hooks),
     )
 
 private fun platformModule(paths: AppPaths) =
@@ -372,9 +379,9 @@ private fun youTubeModule() =
         } withOptions { onClose { it?.close() } }
     }
 
-private fun searchModule() =
+private fun searchModule(hooks: Hooks) =
     module {
-        single<SearchSource> { YouTubeSearchSource(get()) }
+        single<SearchSource> { hooks.searchSource ?: YouTubeSearchSource(get()) }
         single { SearchHistory(get()) }
         single { SearchController(get(), get()) }
     }
@@ -427,7 +434,7 @@ private fun playerModule(
             EndlessQueue(
                 player = get(),
                 similar = { songId ->
-                    youTube.prepare()
+                    if (hooks.onlineApi == null) youTube.prepare()
                     val found = api.queue(WatchEndpoint(videoId = songId))
                     library.currentFilter().apply(found).map { it.toTrack() }
                 },
@@ -469,9 +476,9 @@ private fun libraryModule() =
     }
 
 /** The pages read from YouTube Music. Nothing is fetched until a page is opened. */
-private fun onlineModule() =
+private fun onlineModule(hooks: Hooks) =
     module {
-        single<OnlineApi> { YouTubeOnlineApi(get()) }
+        single<OnlineApi> { hooks.onlineApi ?: YouTubeOnlineApi(get()) }
         single {
             val youTube = get<YouTubeSession>()
             val settings = get<SettingsStore>()
@@ -484,6 +491,7 @@ private fun onlineModule() =
         single {
             val youTube = get<YouTubeSession>()
             SpotifyMatcher(get()) { query ->
+                hooks.spotifySearch?.let { return@SpotifyMatcher it(query) }
                 youTube.prepare()
                 YouTube
                     .search(query, SearchFilter.FILTER_SONG)
@@ -505,7 +513,11 @@ private fun onlineModule() =
             )
         } withOptions { onClose { it?.close() } }
         // The announcements; nothing is asked until the sidebar or the page wants them.
-        single<NewsApi> { GitHubNewsApi(get<AppNetwork>().calls) }
+        single<NewsApi> { hooks.newsApi ?: GitHubNewsApi(get<AppNetwork>().calls) }
+        single<SpotifyReader> {
+            val spotify = get<SpotifySession>()
+            hooks.spotifySongs ?: SpotifyReader { id -> spotify.playlistTracks(id).getOrThrow() }
+        }
         single { NewsController(get(), get()) } withOptions { onClose { it?.close() } }
         single {
             val youTube = get<YouTubeSession>()

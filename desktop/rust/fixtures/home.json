@@ -1,0 +1,989 @@
+{
+    "loading": false,
+    "failed": false,
+    "loadingMore": false,
+    "value": {
+        "chips": [
+            {
+                "title": "Relax",
+                "selected": false
+            }
+        ],
+        "quickPicks": [
+            {
+                "id": "h1",
+                "kind": "song",
+                "title": "Heard song 1",
+                "line": [
+                    {
+                        "type": "text",
+                        "text": "Made-up Singer"
+                    }
+                ],
+                "picture": null,
+                "explicit": false,
+                "liked": false,
+                "downloaded": false,
+                "click": {
+                    "type": "play",
+                    "track": {
+                        "id": "h1",
+                        "title": "Heard song 1",
+                        "artists": "Made-up Singer",
+                        "thumbnailUrl": null,
+                        "durationSeconds": 200,
+                        "explicit": false,
+                        "artistList": [
+                            {
+                                "id": "UCMade-up Singer",
+                                "name": "Made-up Singer"
+                            }
+                        ],
+                        "albumId": null,
+                        "albumName": null,
+                        "isVideo": false
+                    }
+                }
+            },
+            {
+                "id": "h2",
+                "kind": "song",
+                "title": "Heard song 2",
+                "line": [
+                    {
+                        "type": "text",
+                        "text": "Made-up Singer"
+                    }
+                ],
+                "picture": null,
+                "explicit": false,
+                "liked": false,
+                "downloaded": false,
+                "click": {
+                    "type": "play",
+                    "track": {
+                        "id": "h2",
+                        "title": "Heard song 2",
+                        "artists": "Made-up Singer",
+                        "thumbnailUrl": null,
+                        "durationSeconds": 200,
+                        "explicit": false,
+                        "artistList": [
+                            {
+                                "id": "UCMade-up Singer",
+                                "name": "Made-up Singer"
+                            }
+                        ],
+                        "albumId": null,
+                        "albumName": null,
+                        "isVideo": false
+                    }
+                }
+            },
+            {
+                "id": "h3",
+                "kind": "song",
+                "title": "Heard song 3",
+                "line": [
+                    {
+                        "type": "text",
+                        "text": "Made-up Singer"
+                    }
+                ],
+                "picture": null,
+                "explicit": false,
+                "liked": false,
+                "downloaded": false,
+                "click": {
+                    "type": "play",
+                    "track": {
+                        "id": "h3",
+                        "title": "Heard song 3",
+                        "artists": "Made-up Singer",
+                        "thumbnailUrl": null,
+                        "durationSeconds": 200,
+                        "explicit": false,
+                        "artistList": [
+                            {
+                                "id": "UCMade-up Singer",
+                                "name": "Made-up Singer"
+                            }
+                        ],
+                        "albumId": null,
+                        "albumName": null,
+                        "isVideo": false
+                    }
+                }
+            },
+            {
+                "id": "h4",
+                "kind": "song",
+                "title": "Heard song 4",
+                "line": [
+                    {
+                        "type": "text",
+                        "text": "Made-up Singer"
+                    }
+                ],
+                "picture": null,
+                "explicit": false,
+                "liked": false,
+                "downloaded": false,
+                "click": {
+                    "type": "play",
+                    "track": {
+                        "id": "h4",
+                        "title": "Heard song 4",
+                        "artists": "Made-up Singer",
+                        "thumbnailUrl": null,
+                        "durationSeconds": 200,
+                        "explicit": false,
+                        "artistList": [
+                            {
+                                "id": "UCMade-up Singer",
+                                "name": "Made-up Singer"
+                            }
+                        ],
+                        "albumId": null,
+                        "albumName": null,
+                        "isVideo": false
+                    }
+                }
+            },
+            {
+                "id": "h5",
+                "kind": "song",
+                "title": "Heard song 5",
+                "line": [
+                    {
+                        "type": "text",
+                        "text": "Made-up Singer"
+                    }
+                ],
+                "picture": null,
+                "explicit": false,
+                "liked": false,
+                "downloaded": false,
+                "click": {
+                    "type": "play",
+                    "track": {
+                        "id": "h5",
+                        "title": "Heard song 5",
+                        "artists": "Made-up Singer",
+                        "thumbnailUrl": null,
+                        "durationSeconds": 200,
+                        "explicit": false,
+                        "artistList": [
+                            {
+                                "id": "UCMade-up Singer",
+                                "name": "Made-up Singer"
+                            }
+                        ],
+                        "albumId": null,
+                        "albumName": null,
+                        "isVideo": false
+                    }
+                }
+            },
+            {
+                "id": "h6",
+                "kind": "song",
+                "title": "Heard song 6",
+                "line": [
+                    {
+                        "type": "text",
+                        "text": "Made-up Singer"
+                    }
+                ],
+                "picture": null,
+                "explicit": false,
+                "liked": false,
+                "downloaded": false,
+                "click": {
+                    "type": "play",
+                    "track": {
+                        "id": "h6",
+                        "title": "Heard song 6",
+                        "artists": "Made-up Singer",
+                        "thumbnailUrl": null,
+                        "durationSeconds": 200,
+                        "explicit": false,
+                        "artistList": [
+                            {
+                                "id": "UCMade-up Singer",
+                                "name": "Made-up Singer"
+                            }
+                        ],
+                        "albumId": null,
+                        "albumName": null,
+                        "isVideo": false
+                    }
+                }
+            }
+        ],
+        "keepListening": [
+            {
+                "id": "h6",
+                "kind": "song",
+                "title": "Heard song 6",
+                "line": [
+                    {
+                        "type": "text",
+                        "text": "Made-up Singer"
+                    }
+                ],
+                "picture": null,
+                "explicit": false,
+                "liked": false,
+                "downloaded": false,
+                "click": {
+                    "type": "play",
+                    "track": {
+                        "id": "h6",
+                        "title": "Heard song 6",
+                        "artists": "Made-up Singer",
+                        "thumbnailUrl": null,
+                        "durationSeconds": 200,
+                        "explicit": false,
+                        "artistList": [
+                            {
+                                "id": "UCMade-up Singer",
+                                "name": "Made-up Singer"
+                            }
+                        ],
+                        "albumId": null,
+                        "albumName": null,
+                        "isVideo": false
+                    }
+                }
+            }
+        ],
+        "accountPlaylists": [
+            {
+                "id": "mine",
+                "kind": "playlist",
+                "title": "My mix",
+                "line": [
+                    {
+                        "type": "text",
+                        "text": "Someone"
+                    },
+                    {
+                        "type": "text",
+                        "text": "12 songs"
+                    }
+                ],
+                "picture": "",
+                "explicit": false,
+                "liked": false,
+                "downloaded": false,
+                "click": {
+                    "type": "open",
+                    "page": "online_playlist",
+                    "id": "mine"
+                }
+            }
+        ],
+        "forgotten": [],
+        "similar": [
+            {
+                "title": {
+                    "type": "text",
+                    "text": "Made-up Singer"
+                },
+                "label": null,
+                "picture": null,
+                "round": true,
+                "asSongs": false,
+                "items": [
+                    {
+                        "id": "MPREone",
+                        "kind": "album",
+                        "title": "First Light",
+                        "line": [
+                            {
+                                "type": "word",
+                                "key": "sort_by_album",
+                                "args": []
+                            },
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            },
+                            {
+                                "type": "text",
+                                "text": "2024"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "open",
+                            "page": "album",
+                            "id": "MPREone"
+                        }
+                    },
+                    {
+                        "id": "MPREtwo",
+                        "kind": "album",
+                        "title": "Second Wind",
+                        "line": [
+                            {
+                                "type": "word",
+                                "key": "sort_by_album",
+                                "args": []
+                            },
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            },
+                            {
+                                "type": "text",
+                                "text": "2024"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "open",
+                            "page": "album",
+                            "id": "MPREtwo"
+                        }
+                    },
+                    {
+                        "id": "top0",
+                        "kind": "song",
+                        "title": "Hit 1",
+                        "line": [
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "play",
+                            "track": {
+                                "id": "top0",
+                                "title": "Hit 1",
+                                "artists": "Artist",
+                                "thumbnailUrl": "",
+                                "durationSeconds": 200,
+                                "explicit": false,
+                                "artistList": [
+                                    {
+                                        "id": "UCArtist",
+                                        "name": "Artist"
+                                    }
+                                ],
+                                "albumId": null,
+                                "albumName": null,
+                                "isVideo": false
+                            }
+                        }
+                    },
+                    {
+                        "id": "top1",
+                        "kind": "song",
+                        "title": "Hit 2",
+                        "line": [
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "play",
+                            "track": {
+                                "id": "top1",
+                                "title": "Hit 2",
+                                "artists": "Artist",
+                                "thumbnailUrl": "",
+                                "durationSeconds": 200,
+                                "explicit": false,
+                                "artistList": [
+                                    {
+                                        "id": "UCArtist",
+                                        "name": "Artist"
+                                    }
+                                ],
+                                "albumId": null,
+                                "albumName": null,
+                                "isVideo": false
+                            }
+                        }
+                    },
+                    {
+                        "id": "top2",
+                        "kind": "song",
+                        "title": "Hit 3",
+                        "line": [
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "play",
+                            "track": {
+                                "id": "top2",
+                                "title": "Hit 3",
+                                "artists": "Artist",
+                                "thumbnailUrl": "",
+                                "durationSeconds": 200,
+                                "explicit": false,
+                                "artistList": [
+                                    {
+                                        "id": "UCArtist",
+                                        "name": "Artist"
+                                    }
+                                ],
+                                "albumId": null,
+                                "albumName": null,
+                                "isVideo": false
+                            }
+                        }
+                    },
+                    {
+                        "id": "top3",
+                        "kind": "song",
+                        "title": "Hit 4",
+                        "line": [
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "play",
+                            "track": {
+                                "id": "top3",
+                                "title": "Hit 4",
+                                "artists": "Artist",
+                                "thumbnailUrl": "",
+                                "durationSeconds": 200,
+                                "explicit": false,
+                                "artistList": [
+                                    {
+                                        "id": "UCArtist",
+                                        "name": "Artist"
+                                    }
+                                ],
+                                "albumId": null,
+                                "albumName": null,
+                                "isVideo": false
+                            }
+                        }
+                    },
+                    {
+                        "id": "top4",
+                        "kind": "song",
+                        "title": "Hit 5",
+                        "line": [
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "play",
+                            "track": {
+                                "id": "top4",
+                                "title": "Hit 5",
+                                "artists": "Artist",
+                                "thumbnailUrl": "",
+                                "durationSeconds": 200,
+                                "explicit": false,
+                                "artistList": [
+                                    {
+                                        "id": "UCArtist",
+                                        "name": "Artist"
+                                    }
+                                ],
+                                "albumId": null,
+                                "albumName": null,
+                                "isVideo": false
+                            }
+                        }
+                    },
+                    {
+                        "id": "top5",
+                        "kind": "song",
+                        "title": "Hit 6",
+                        "line": [
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "play",
+                            "track": {
+                                "id": "top5",
+                                "title": "Hit 6",
+                                "artists": "Artist",
+                                "thumbnailUrl": "",
+                                "durationSeconds": 200,
+                                "explicit": false,
+                                "artistList": [
+                                    {
+                                        "id": "UCArtist",
+                                        "name": "Artist"
+                                    }
+                                ],
+                                "albumId": null,
+                                "albumName": null,
+                                "isVideo": false
+                            }
+                        }
+                    },
+                    {
+                        "id": "top6",
+                        "kind": "song",
+                        "title": "Hit 7",
+                        "line": [
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "play",
+                            "track": {
+                                "id": "top6",
+                                "title": "Hit 7",
+                                "artists": "Artist",
+                                "thumbnailUrl": "",
+                                "durationSeconds": 200,
+                                "explicit": false,
+                                "artistList": [
+                                    {
+                                        "id": "UCArtist",
+                                        "name": "Artist"
+                                    }
+                                ],
+                                "albumId": null,
+                                "albumName": null,
+                                "isVideo": false
+                            }
+                        }
+                    }
+                ],
+                "more": null
+            }
+        ],
+        "sections": [
+            {
+                "title": {
+                    "type": "text",
+                    "text": "Fresh songs"
+                },
+                "label": null,
+                "picture": null,
+                "round": true,
+                "asSongs": true,
+                "items": [
+                    {
+                        "id": "f0",
+                        "kind": "song",
+                        "title": "Fresh 0",
+                        "line": [
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "play",
+                            "track": {
+                                "id": "f0",
+                                "title": "Fresh 0",
+                                "artists": "Artist",
+                                "thumbnailUrl": "",
+                                "durationSeconds": 200,
+                                "explicit": false,
+                                "artistList": [
+                                    {
+                                        "id": "UCArtist",
+                                        "name": "Artist"
+                                    }
+                                ],
+                                "albumId": null,
+                                "albumName": null,
+                                "isVideo": false
+                            }
+                        }
+                    },
+                    {
+                        "id": "f1",
+                        "kind": "song",
+                        "title": "Fresh 1",
+                        "line": [
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "play",
+                            "track": {
+                                "id": "f1",
+                                "title": "Fresh 1",
+                                "artists": "Artist",
+                                "thumbnailUrl": "",
+                                "durationSeconds": 200,
+                                "explicit": false,
+                                "artistList": [
+                                    {
+                                        "id": "UCArtist",
+                                        "name": "Artist"
+                                    }
+                                ],
+                                "albumId": null,
+                                "albumName": null,
+                                "isVideo": false
+                            }
+                        }
+                    },
+                    {
+                        "id": "f2",
+                        "kind": "song",
+                        "title": "Fresh 2",
+                        "line": [
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "play",
+                            "track": {
+                                "id": "f2",
+                                "title": "Fresh 2",
+                                "artists": "Artist",
+                                "thumbnailUrl": "",
+                                "durationSeconds": 200,
+                                "explicit": false,
+                                "artistList": [
+                                    {
+                                        "id": "UCArtist",
+                                        "name": "Artist"
+                                    }
+                                ],
+                                "albumId": null,
+                                "albumName": null,
+                                "isVideo": false
+                            }
+                        }
+                    },
+                    {
+                        "id": "f3",
+                        "kind": "song",
+                        "title": "Fresh 3",
+                        "line": [
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "play",
+                            "track": {
+                                "id": "f3",
+                                "title": "Fresh 3",
+                                "artists": "Artist",
+                                "thumbnailUrl": "",
+                                "durationSeconds": 200,
+                                "explicit": false,
+                                "artistList": [
+                                    {
+                                        "id": "UCArtist",
+                                        "name": "Artist"
+                                    }
+                                ],
+                                "albumId": null,
+                                "albumName": null,
+                                "isVideo": false
+                            }
+                        }
+                    },
+                    {
+                        "id": "f4",
+                        "kind": "song",
+                        "title": "Fresh 4",
+                        "line": [
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "play",
+                            "track": {
+                                "id": "f4",
+                                "title": "Fresh 4",
+                                "artists": "Artist",
+                                "thumbnailUrl": "",
+                                "durationSeconds": 200,
+                                "explicit": false,
+                                "artistList": [
+                                    {
+                                        "id": "UCArtist",
+                                        "name": "Artist"
+                                    }
+                                ],
+                                "albumId": null,
+                                "albumName": null,
+                                "isVideo": false
+                            }
+                        }
+                    },
+                    {
+                        "id": "f5",
+                        "kind": "song",
+                        "title": "Fresh 5",
+                        "line": [
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "play",
+                            "track": {
+                                "id": "f5",
+                                "title": "Fresh 5",
+                                "artists": "Artist",
+                                "thumbnailUrl": "",
+                                "durationSeconds": 200,
+                                "explicit": false,
+                                "artistList": [
+                                    {
+                                        "id": "UCArtist",
+                                        "name": "Artist"
+                                    }
+                                ],
+                                "albumId": null,
+                                "albumName": null,
+                                "isVideo": false
+                            }
+                        }
+                    },
+                    {
+                        "id": "f6",
+                        "kind": "song",
+                        "title": "Fresh 6",
+                        "line": [
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "play",
+                            "track": {
+                                "id": "f6",
+                                "title": "Fresh 6",
+                                "artists": "Artist",
+                                "thumbnailUrl": "",
+                                "durationSeconds": 200,
+                                "explicit": false,
+                                "artistList": [
+                                    {
+                                        "id": "UCArtist",
+                                        "name": "Artist"
+                                    }
+                                ],
+                                "albumId": null,
+                                "albumName": null,
+                                "isVideo": false
+                            }
+                        }
+                    },
+                    {
+                        "id": "f7",
+                        "kind": "song",
+                        "title": "Fresh 7",
+                        "line": [
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "play",
+                            "track": {
+                                "id": "f7",
+                                "title": "Fresh 7",
+                                "artists": "Artist",
+                                "thumbnailUrl": "",
+                                "durationSeconds": 200,
+                                "explicit": false,
+                                "artistList": [
+                                    {
+                                        "id": "UCArtist",
+                                        "name": "Artist"
+                                    }
+                                ],
+                                "albumId": null,
+                                "albumName": null,
+                                "isVideo": false
+                            }
+                        }
+                    }
+                ],
+                "more": null
+            },
+            {
+                "title": {
+                    "type": "text",
+                    "text": "Albums for you"
+                },
+                "label": null,
+                "picture": null,
+                "round": true,
+                "asSongs": false,
+                "items": [
+                    {
+                        "id": "MPREa1",
+                        "kind": "album",
+                        "title": "Blue Hours",
+                        "line": [
+                            {
+                                "type": "word",
+                                "key": "sort_by_album",
+                                "args": []
+                            },
+                            {
+                                "type": "text",
+                                "text": "Artist"
+                            },
+                            {
+                                "type": "text",
+                                "text": "2024"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "open",
+                            "page": "album",
+                            "id": "MPREa1"
+                        }
+                    },
+                    {
+                        "id": "UCx",
+                        "kind": "artist",
+                        "title": "The Examples",
+                        "line": [],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "open",
+                            "page": "artist",
+                            "id": "UCx"
+                        }
+                    },
+                    {
+                        "id": "p1",
+                        "kind": "playlist",
+                        "title": "Mix one",
+                        "line": [
+                            {
+                                "type": "text",
+                                "text": "Someone"
+                            },
+                            {
+                                "type": "text",
+                                "text": "12 songs"
+                            }
+                        ],
+                        "picture": "",
+                        "explicit": false,
+                        "liked": false,
+                        "downloaded": false,
+                        "click": {
+                            "type": "open",
+                            "page": "online_playlist",
+                            "id": "p1"
+                        }
+                    }
+                ],
+                "more": {
+                    "page": "browse",
+                    "id": "FEmusic_more",
+                    "params": "more-params",
+                    "title": "Albums for you"
+                }
+            }
+        ],
+        "hasMore": true
+    }
+}

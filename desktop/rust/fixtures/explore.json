@@ -1,0 +1,55 @@
+{
+    "loading": false,
+    "failed": false,
+    "loadingMore": false,
+    "value": {
+        "groups": [
+            {
+                "title": {
+                    "type": "text",
+                    "text": "Moods & moments"
+                },
+                "moods": [
+                    {
+                        "title": "Chill",
+                        "color": "#FF4CAF50",
+                        "target": {
+                            "page": "browse",
+                            "id": "FEmusic_moods_and_genres_category",
+                            "params": "p-chill",
+                            "title": "Chill"
+                        }
+                    },
+                    {
+                        "title": "Focus",
+                        "color": "#FF4CAF50",
+                        "target": {
+                            "page": "browse",
+                            "id": "FEmusic_moods_and_genres_category",
+                            "params": "p-focus",
+                            "title": "Focus"
+                        }
+                    }
+                ]
+            },
+            {
+                "title": {
+                    "type": "text",
+                    "text": "Genres"
+                },
+                "moods": [
+                    {
+                        "title": "Jazz",
+                        "color": "#FF4CAF50",
+                        "target": {
+                            "page": "browse",
+                            "id": "FEmusic_moods_and_genres_category",
+                            "params": "p-jazz",
+                            "title": "Jazz"
+                        }
+                    }
+                ]
+            }
+        ]
+    }
+}

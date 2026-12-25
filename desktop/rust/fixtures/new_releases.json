@@ -1,0 +1,105 @@
+{
+    "loading": false,
+    "failed": false,
+    "loadingMore": false,
+    "value": {
+        "albums": [
+            {
+                "type": "album",
+                "card": {
+                    "id": "MPREn1",
+                    "kind": "album",
+                    "title": "Fresh album",
+                    "line": [
+                        {
+                            "type": "word",
+                            "key": "sort_by_album",
+                            "args": []
+                        },
+                        {
+                            "type": "text",
+                            "text": "Artist"
+                        },
+                        {
+                            "type": "text",
+                            "text": "2024"
+                        }
+                    ],
+                    "picture": "",
+                    "explicit": false,
+                    "liked": false,
+                    "downloaded": false,
+                    "click": {
+                        "type": "open",
+                        "page": "album",
+                        "id": "MPREn1"
+                    }
+                }
+            },
+            {
+                "type": "single",
+                "card": {
+                    "id": "MPREn2",
+                    "kind": "album",
+                    "title": "Fresh single",
+                    "line": [
+                        {
+                            "type": "word",
+                            "key": "desktop_release_single",
+                            "args": []
+                        },
+                        {
+                            "type": "text",
+                            "text": "Artist"
+                        },
+                        {
+                            "type": "text",
+                            "text": "2024"
+                        }
+                    ],
+                    "picture": "",
+                    "explicit": false,
+                    "liked": false,
+                    "downloaded": false,
+                    "click": {
+                        "type": "open",
+                        "page": "album",
+                        "id": "MPREn2"
+                    }
+                }
+            },
+            {
+                "type": "single",
+                "card": {
+                    "id": "MPREn3",
+                    "kind": "album",
+                    "title": "Other single",
+                    "line": [
+                        {
+                            "type": "word",
+                            "key": "desktop_release_single",
+                            "args": []
+                        },
+                        {
+                            "type": "text",
+                            "text": "Artist"
+                        },
+                        {
+                            "type": "text",
+                            "text": "2024"
+                        }
+                    ],
+                    "picture": "",
+                    "explicit": false,
+                    "liked": false,
+                    "downloaded": false,
+                    "click": {
+                        "type": "open",
+                        "page": "album",
+                        "id": "MPREn3"
+                    }
+                }
+            }
+        ]
+    }
+}

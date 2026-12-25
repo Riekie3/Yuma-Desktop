@@ -1,0 +1,160 @@
+{
+    "loading": false,
+    "failed": false,
+    "loadingMore": false,
+    "value": {
+        "input": "made up",
+        "inputRevision": 1,
+        "query": "made up",
+        "tab": "songs",
+        "showResults": true,
+        "suggestions": [],
+        "recent": [
+            "made up"
+        ],
+        "items": [
+            {
+                "id": "made up-SONGS-1",
+                "kind": "song",
+                "title": "made up songs 1",
+                "line": [
+                    {
+                        "type": "text",
+                        "text": "Test artist"
+                    }
+                ],
+                "picture": "",
+                "explicit": false,
+                "liked": false,
+                "downloaded": false,
+                "click": {
+                    "type": "play",
+                    "track": {
+                        "id": "made up-SONGS-1",
+                        "title": "made up songs 1",
+                        "artists": "Test artist",
+                        "thumbnailUrl": "",
+                        "durationSeconds": 200,
+                        "explicit": false,
+                        "artistList": [
+                            {
+                                "id": null,
+                                "name": "Test artist"
+                            }
+                        ],
+                        "albumId": null,
+                        "albumName": null,
+                        "isVideo": false
+                    }
+                }
+            },
+            {
+                "id": "made up-SONGS-2",
+                "kind": "song",
+                "title": "made up songs 2",
+                "line": [
+                    {
+                        "type": "text",
+                        "text": "Test artist"
+                    }
+                ],
+                "picture": "",
+                "explicit": false,
+                "liked": false,
+                "downloaded": false,
+                "click": {
+                    "type": "play",
+                    "track": {
+                        "id": "made up-SONGS-2",
+                        "title": "made up songs 2",
+                        "artists": "Test artist",
+                        "thumbnailUrl": "",
+                        "durationSeconds": 200,
+                        "explicit": false,
+                        "artistList": [
+                            {
+                                "id": null,
+                                "name": "Test artist"
+                            }
+                        ],
+                        "albumId": null,
+                        "albumName": null,
+                        "isVideo": false
+                    }
+                }
+            },
+            {
+                "id": "made up-SONGS-3",
+                "kind": "song",
+                "title": "made up songs 3",
+                "line": [
+                    {
+                        "type": "text",
+                        "text": "Test artist"
+                    }
+                ],
+                "picture": "",
+                "explicit": false,
+                "liked": false,
+                "downloaded": false,
+                "click": {
+                    "type": "play",
+                    "track": {
+                        "id": "made up-SONGS-3",
+                        "title": "made up songs 3",
+                        "artists": "Test artist",
+                        "thumbnailUrl": "",
+                        "durationSeconds": 200,
+                        "explicit": false,
+                        "artistList": [
+                            {
+                                "id": null,
+                                "name": "Test artist"
+                            }
+                        ],
+                        "albumId": null,
+                        "albumName": null,
+                        "isVideo": false
+                    }
+                }
+            },
+            {
+                "id": "made up-SONGS-4",
+                "kind": "song",
+                "title": "made up songs 4",
+                "line": [
+                    {
+                        "type": "text",
+                        "text": "Test artist"
+                    }
+                ],
+                "picture": "",
+                "explicit": false,
+                "liked": false,
+                "downloaded": false,
+                "click": {
+                    "type": "play",
+                    "track": {
+                        "id": "made up-SONGS-4",
+                        "title": "made up songs 4",
+                        "artists": "Test artist",
+                        "thumbnailUrl": "",
+                        "durationSeconds": 200,
+                        "explicit": false,
+                        "artistList": [
+                            {
+                                "id": null,
+                                "name": "Test artist"
+                            }
+                        ],
+                        "albumId": null,
+                        "albumName": null,
+                        "isVideo": false
+                    }
+                }
+            }
+        ],
+        "moreFailed": false,
+        "hasMore": true
+    }
+}

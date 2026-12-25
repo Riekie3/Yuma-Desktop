@@ -1,0 +1,31 @@
+{
+    "sub": 27,
+    "v": {
+        "loading": false,
+        "failed": false,
+        "loadingMore": true,
+        "value": {
+            "groups": [
+                {
+                    "title": {
+                        "type": "word",
+                        "key": "desktop_moods",
+                        "args": []
+                    },
+                    "moods": [
+                        {
+                            "title": "Relax",
+                            "color": "#FF336699",
+                            "target": {
+                                "page": "browse",
+                                "id": "FEmusic_madeup",
+                                "params": null,
+                                "title": "Relax"
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    }
+}

@@ -1,0 +1,21 @@
+{
+    "sub": 26,
+    "v": {
+        "loading": false,
+        "failed": false,
+        "loadingMore": true,
+        "value": {
+            "songs": [
+                {
+                    "id": "one",
+                    "title": "A Song",
+                    "artists": "A Band",
+                    "picture": null,
+                    "explicit": false,
+                    "durationMs": 200000
+                }
+            ],
+            "nothingFound": false
+        }
+    }
+}
