@@ -15,8 +15,12 @@ kotlin {
 
 sourceSets.main {
     kotlin.srcDir("../app/src/main/kotlin")
+    // Of the window's files only the theme: it is plain reckoning with colours.
+    val linkedFromUi = listOf("ColorScheme", "YumaColors", "ThemeSettings").map { "app/yumadesktop/ui/theme/$it.kt" }
+    kotlin.exclude {
+        !it.isDirectory && it.relativePath.pathString.startsWith("app/yumadesktop/ui/") && it.relativePath.pathString !in linkedFromUi
+    }
     kotlin.exclude(
-        "app/yumadesktop/ui/**",
         "app/yumadesktop/Main.kt",
         "app/yumadesktop/Smoke*.kt",
         "app/yumadesktop/Perf*.kt",
@@ -110,6 +114,17 @@ tasks.withType<Test>().configureEach {
     inputs.dir(layout.projectDirectory.dir("../app/schemas"))
     testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     testLogging.events("failed")
+}
+
+// One example of every message of the bridge, written by WireFixturesTest and read by Rust.
+tasks.named<Test>("test") {
+    val wire = layout.projectDirectory.dir("../rust/fixtures/wire")
+    systemProperty("yuma.wireFixtures", wire.asFile.absolutePath)
+    outputs.dir(wire)
+    // SettingsDefaultsTest reads the app's source files.
+    val appSources = layout.projectDirectory.dir("../app/src/main")
+    systemProperty("yuma.appSources", appSources.asFile.absolutePath)
+    inputs.dir(appSources)
 }
 tasks.test {
     exclude("**/*NetworkTest*")

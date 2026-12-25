@@ -6,3 +6,10 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+jni-sys = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+windows = { version = "0.101", features = ["Win32_Foundation", "Win32_System_LibraryLoader"] }
+
+[dev-dependencies]
+tempfile = "3"

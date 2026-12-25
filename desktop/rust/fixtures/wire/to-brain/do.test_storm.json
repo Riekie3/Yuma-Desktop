@@ -1,0 +1,5 @@
+{
+    "do": "test_storm",
+    "threads": 8,
+    "count": 125
+}

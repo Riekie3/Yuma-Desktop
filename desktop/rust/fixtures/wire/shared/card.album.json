@@ -1,0 +1,32 @@
+{
+    "id": "MPREmadeup",
+    "kind": "album",
+    "title": "A Made-up Album",
+    "line": [
+        {
+            "type": "word",
+            "key": "sort_by_album",
+            "args": []
+        },
+        {
+            "type": "word",
+            "key": "desktop_song_count",
+            "args": [
+                "12"
+            ]
+        },
+        {
+            "type": "text",
+            "text": "2024"
+        }
+    ],
+    "picture": null,
+    "explicit": false,
+    "liked": false,
+    "downloaded": true,
+    "click": {
+        "type": "open",
+        "page": "album",
+        "id": "MPREmadeup"
+    }
+}
