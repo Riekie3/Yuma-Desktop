@@ -853,8 +853,12 @@ impl Shared {
                 self.read_refresh_rate();
                 pass_on()
             }
-            WM_DISPLAYCHANGE => {
+            // Also what a reset of the graphics driver (Win+Ctrl+Shift+B) brings. Nothing else would
+            // tell a window that stands still that its device, and with it its picture, is gone:
+            // drawing finds out.
+            WM_DISPLAYCHANGE | WM_DWMCOMPOSITIONCHANGED => {
                 self.read_refresh_rate();
+                self.dirty.set(Dirty::All);
                 pass_on()
             }
             WM_TIMER => {

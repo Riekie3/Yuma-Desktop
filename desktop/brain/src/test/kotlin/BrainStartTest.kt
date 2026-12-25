@@ -104,6 +104,20 @@ class BrainStartTest {
     }
 
     @Test
+    fun aMessageThatCannotBeReadIsNotQuotedInTheLog() {
+        val data = temp.newFolder("quoted")
+        Harness(data).use { harness ->
+            harness.start()
+            harness.call("""{"do":"signin_cookie","service":"youtube","cookie":"SAPISID=hush-1" oops""")
+            harness.call("""{"do":"signin_cookie","service":"youtube","cookie":{"SAPISID":"hush-2"}}""")
+            harness.call("""{"do":"set","key":"proxyPassword","value":"hush-3","more":}""")
+        }
+        val log = File(data, "logs").walk().filter { it.isFile }.joinToString("") { it.readText() }
+        assertTrue("the failures are in the log", "A message failed" in log)
+        assertFalse("a secret is in the log", "hush" in log)
+    }
+
+    @Test
     fun noThreadOfOursLivesOnAfterStop() {
         val data = temp.newFolder("threads")
 

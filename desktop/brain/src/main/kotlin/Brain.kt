@@ -20,6 +20,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import java.io.File
@@ -99,8 +100,11 @@ internal class BrainCore(
                 } catch (error: CancellationException) {
                     Log.w(TAG, "A message was cancelled")
                 } catch (error: Throwable) {
-                    // The text can hold an address: only the part before any "?" is kept.
-                    Log.w(TAG, "A message failed: ${error.javaClass.simpleName}: ${error.message?.substringBefore('?')?.take(200)}")
+                    // A message that could not be read is quoted in the error, and it may hold a
+                    // cookie or a password: then only the kind of error is kept. Any other text can
+                    // hold an address: only the part before any "?" is kept.
+                    val why = if (error is SerializationException) "" else ": " + error.message?.substringBefore('?')?.take(200)
+                    Log.w(TAG, "A message failed: ${error.javaClass.simpleName}$why")
                 }
             }
         }
@@ -197,13 +201,17 @@ internal class BrainCore(
 
     /** Harmless when nothing runs, so closing twice or before "ready" does no harm. */
     private suspend fun close() {
-        app?.let {
-            Log.i(TAG, "Brain closing")
-            app = null
-            topics = null
-            it.close()
-            Log.close()
+        try {
+            app?.let {
+                Log.i(TAG, "Brain closing")
+                app = null
+                topics = null
+                it.close()
+                Log.close()
+            }
+        } finally {
+            // Whatever went wrong above: the window waits for this.
+            emit.send(StoppedEvent.serializer(), StoppedEvent())
         }
-        emit.send(StoppedEvent.serializer(), StoppedEvent())
     }
 }
