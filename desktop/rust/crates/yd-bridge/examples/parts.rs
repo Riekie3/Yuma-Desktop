@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
 use yd_bridge::messages::{Command, FromBrain, ToBrain, Track};
-use yd_bridge::{BrainFiles, Bridge, StartOptions, library};
+use yd_bridge::{BrainFiles, Bridge, StartOptions, library, services};
 
 static FAILED: AtomicU32 = AtomicU32::new(0);
 
@@ -35,6 +35,7 @@ fn main() {
             match *phase {
                 "new" => dead_proxy(&mut session),
                 "library" => library_phase(&mut session),
+                "services" => services_phase(&mut session),
                 _ => panic!("no such phase"),
             }
             check(session.bridge.stop(Duration::from_secs(3)), "stop is answered within 3 s");
@@ -57,6 +58,7 @@ fn all() {
     let seeded = Process::new("python").arg(seed).arg(&data).status();
     check(seeded.is_ok_and(|s| s.success()), "the database is filled with 5,000 made-up songs");
     child("library", &data);
+    child("services", &data);
     println!("RESULT failed={}", FAILED.load(Ordering::SeqCst));
     std::process::exit(i32::from(FAILED.load(Ordering::SeqCst) > 0));
 }
@@ -84,6 +86,7 @@ fn child(phase: &str, data: &Path) {
 }
 
 struct Session {
+    data: PathBuf,
     bridge: Bridge,
     wakes: Receiver<()>,
     waiting: VecDeque<FromBrain>,
@@ -113,7 +116,7 @@ impl Session {
         };
         let bridge =
             Bridge::launch(&files, &options, Box::new(wake)).unwrap_or_else(|error| panic!("{error}"));
-        let mut session = Self { bridge, wakes, waiting: VecDeque::new() };
+        let mut session = Self { data: data.to_path_buf(), bridge, wakes, waiting: VecDeque::new() };
         let ready = session.until(|m| matches!(m, FromBrain::Ready(_)).then_some(()));
         check(ready.is_some(), "the brain is ready");
         session
@@ -346,4 +349,58 @@ fn library_phase(session: &mut Session) {
     session.library(Do::HistoryClear);
     check(session.value(43, |v| len(v, "plays") == 0).is_some(), "clear the history");
     println!("     memory at the end: {} MB", memory());
+}
+
+/// Every service topic answers with no internet, and a pasted cookie never comes back.
+fn services_phase(session: &mut Session) {
+    use services::{Ask, Command as Do, Watch as See};
+    let song = Box::new(Track {
+        id: "seed0000001".into(),
+        title: "Amber River".into(),
+        artists: "Paper Lantern".into(),
+        thumbnail_url: None,
+        duration_seconds: Some(200),
+        explicit: false,
+        artist_list: vec![],
+        album_id: None,
+        album_name: None,
+        is_video: false,
+    });
+    let topics = [
+        See::Accounts { sub: 1 },
+        See::SignIn { sub: 2 },
+        See::Sync { sub: 3 },
+        See::Spotify { sub: 4 },
+        See::Scrobble { sub: 5 },
+        See::PlaylistCopy { sub: 6 },
+        See::Update { sub: 7 },
+        See::Storage { sub: 8 },
+        See::Lyrics { sub: 9, song },
+    ];
+    for topic in topics {
+        let sub = topic.sub();
+        session.bridge.send(&ToBrain::Watch(yd_bridge::messages::Watch::Services(topic)));
+        check(session.value(sub, |_| true).is_some(), &format!("service topic {sub} answers"));
+    }
+    let secret = "made-up-secret-value";
+    session.send(Command::Services(Do::SignInCookie { service: "youtube".into(), cookie: secret.into() }));
+    check(session.value(2, |v| v["state"] == "failed").is_some(), "a useless cookie is refused");
+    session.send(Command::Services(Do::LastFmKeys { key: secret.into(), secret: secret.into() }));
+    let keys = session.value(5, |v| v["lastFmKeys"] == true);
+    check(keys.is_some_and(|v| !v.to_string().contains(secret)), "Last.fm keys are saved and not sent back");
+    for (req, ask, error) in [
+        (20, Ask::LastFmFinish { req: 20 }, Some("FAILED")),
+        (21, Ask::UpdateCheck { req: 21 }, None),
+        (22, Ask::TranslatorLanguages { req: 22 }, None),
+    ] {
+        session.bridge.send(&ToBrain::Ask(yd_bridge::messages::Ask::Services(ask)));
+        let got = session.until(|m| match m {
+            FromBrain::Answer(a) if a.re == req => Some(None),
+            FromBrain::AnswerError(a) if a.re == req => Some(Some(a.error.clone())),
+            _ => None,
+        });
+        check(got.is_some_and(|g| g.as_deref() == error), &format!("question {req} is answered"));
+    }
+    let log = std::fs::read_to_string(session.data.join(r"logs\yuma.log")).unwrap_or_default();
+    check(!log.is_empty() && !log.contains(secret), "no secret in the log");
 }

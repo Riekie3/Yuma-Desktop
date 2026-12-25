@@ -10,6 +10,7 @@ use serde_json::Value;
 use std::path::{Path, PathBuf};
 use yd_bridge::ToBrain;
 use yd_bridge::library::*;
+use yd_bridge::services::*;
 
 fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures")
@@ -36,7 +37,7 @@ fn every_request_is_read_in_full() {
         assert_eq!(serde_json::to_value(&message).unwrap(), read(&path), "{path:?}");
         count += 1;
     }
-    assert!(count >= 41, "only {count} requests");
+    assert!(count >= 75, "only {count} requests");
 }
 
 #[test]
@@ -57,4 +58,17 @@ fn every_library_value_is_read_in_full() {
     typed::<DownloadsValue>("downloads");
     typed::<HistoryValue>("history");
     typed::<StatsValue>("stats");
+}
+
+#[test]
+fn every_service_value_is_read_in_full() {
+    typed::<LyricsValue>("lyrics");
+    typed::<AccountsValue>("accounts");
+    typed::<SignInValue>("signin");
+    typed::<SyncValue>("sync");
+    typed::<SpotifyValue>("spotify");
+    typed::<ScrobbleValue>("scrobble");
+    typed::<CopyValue>("playlist_copy");
+    typed::<UpdateValue>("update");
+    typed::<StorageValue>("storage");
 }

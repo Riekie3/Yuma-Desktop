@@ -1,0 +1,35 @@
+{
+    "id": "seed0000001",
+    "state": "found",
+    "synced": true,
+    "translating": "done",
+    "lines": [
+        {
+            "time": 1000,
+            "text": "Invented first line",
+            "duration": 4000,
+            "instrumental": false,
+            "agent": "v1",
+            "words": [
+                {
+                    "text": "Invented",
+                    "start": 1.0,
+                    "end": 1.5,
+                    "background": false
+                }
+            ],
+            "translation": "Line of another tongue",
+            "romanized": "made up"
+        },
+        {
+            "time": 5000,
+            "text": "Invented second line",
+            "duration": 0,
+            "instrumental": false,
+            "agent": null,
+            "words": null,
+            "translation": null,
+            "romanized": null
+        }
+    ]
+}

@@ -1,0 +1,18 @@
+{
+    "state": "signed_in",
+    "id": "made-up",
+    "accounts": [
+        {
+            "id": "made-up",
+            "name": "Made-up Listener",
+            "email": "a@example.invalid",
+            "handle": "@madeup",
+            "picture": null,
+            "active": true,
+            "sync": true,
+            "playlists": [
+                "PLmade"
+            ]
+        }
+    ]
+}

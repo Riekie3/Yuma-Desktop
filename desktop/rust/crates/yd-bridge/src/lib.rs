@@ -13,6 +13,7 @@ mod inbox;
 mod jvm;
 pub mod library;
 pub mod messages;
+pub mod services;
 
 use std::path::PathBuf;
 use std::sync::Arc;

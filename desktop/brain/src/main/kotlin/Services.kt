@@ -145,6 +145,8 @@ internal class Hooks(
     val streams: StreamSource? = null,
     val engine: (() -> PlayerEngine)? = null,
     val systemDark: () -> Boolean = ::windowsIsDark,
+    /** Pretend services that take the place of the real ones. */
+    val overrides: Module? = null,
 )
 
 /**
@@ -326,7 +328,7 @@ private fun brainModules(
         updateModule(options.version),
         libraryModule(),
         onlineModule(),
-    )
+    ) + listOfNotNull(hooks.overrides)
 
 private fun platformModule(paths: AppPaths) =
     module {

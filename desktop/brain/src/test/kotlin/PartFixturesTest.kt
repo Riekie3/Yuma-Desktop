@@ -59,6 +59,7 @@ class PartFixturesTest {
         }
         PartExamples.commands.forEach { request("do", Command.serializer(), it) }
         PartExamples.watches.forEach { request("watch", Watch.serializer(), it) }
+        PartExamples.asks.forEach { request("ask", Ask.serializer(), it) }
         File(fixtures, "wire4").listFiles()?.filter { it.name !in made }?.forEach { it.delete() }
 
         PartExamples.values.forEach { (topic, text) -> write(File(fixtures, "$topic.json"), text(pretty) + "\n") }
@@ -90,8 +91,19 @@ internal object PartExamples {
     private val artist = card(CardKind.ARTIST, CardPage.LIBRARY_ARTIST, "UCseed1", "Paper Lantern")
     private val playlist = card(CardKind.PLAYLIST, CardPage.PLAYLIST, "LPseed1", "Glass Meadow Mix")
 
+    val asks: List<Ask> =
+        listOf(
+            AskSpotifyPlaylists(20), AskLastFmStart(21), AskLastFmFinish(22), AskListenBrainz(23, "made-up-token"),
+            AskUpdateCheck(24), AskTranslatorLanguages(25),
+        )
+
     val commands: List<Command> =
         listOf(
+            LyricsSearchAgain(song), Translate(true), SignInCookie("youtube", "SAPISID=made-up"), SignInCancel,
+            SwitchAccount("made-up"), SignOut, RemoveAccount("made-up"), SpotifySignOut, SyncNow, SyncStop,
+            SyncEnabled("made-up", true), SyncPlaylists("made-up", listOf("PLmade")), LastFmKeys("made-up-key", "made-up-secret"),
+            LastFmSignOut, ListenBrainzSignOut, CopyStart("p1", "Road Trip", null, "local", "Road Trip"), CopyRetry,
+            CopyDismiss, UpdateDismiss,
             Like(song), Dislike(song), SaveAlbum("MPREseed1"), SaveArtist("UCseed1"),
             BlockArtist("UCseed1", "Paper Lantern", true), PlaylistCreate("Glass Meadow Mix", listOf(song)),
             PlaylistRename("LPseed1", "Northern Orchard"), PlaylistDelete("LPseed1"), PlaylistUnsave("LPseed1"),
@@ -112,6 +124,8 @@ internal object PartExamples {
             WatchLibraryAlbum(6, "MPREseed1"), WatchLibraryArtist(7, "UCseed1"), WatchPlaylist(8, "LPseed1"),
             WatchEditablePlaylists(9), WatchTags(10), WatchSpeedDial(11), WatchBlockedArtists(12), WatchSongMarks(13),
             WatchDownloads(14), WatchHistory(15), WatchStats(16, StatOption.YEARS, 0),
+            WatchLyrics(17, song), WatchAccounts(18), WatchSignIn(19), WatchSync(20), WatchSpotify(21), WatchScrobble(22),
+            WatchPlaylistCopy(23), WatchUpdate(24), WatchStorage(25),
         )
 
     private fun <T> value(
@@ -124,6 +138,37 @@ internal object PartExamples {
 
     val values: List<Pair<String, (Json) -> String>> =
         listOf(
+            value(
+                "lyrics",
+                LyricsValue.serializer(),
+                LyricsValue(
+                    "seed0000001", "found", true, "done",
+                    listOf(
+                        LyricsLine(1000, "Invented first line", 4000, false, "v1", listOf(LyricsWord("Invented", 1.0, 1.5, false)), "Line of another tongue", "made up"),
+                        LyricsLine(5000, "Invented second line", 0, false, null, null, null, null),
+                    ),
+                ),
+            ),
+            value(
+                "accounts",
+                AccountsValue.serializer(),
+                AccountsValue("signed_in", "made-up", listOf(AccountRow("made-up", "Made-up Listener", "a@example.invalid", "@madeup", null, true, true, listOf("PLmade")))),
+            ),
+            value("signin", SignInValue.serializer(), SignInValue("failed", "youtube", "NO_LOGIN_COOKIE", 0, 0)),
+            value(
+                "sync",
+                SyncValue.serializer(),
+                SyncValue("done", null, mapOf("LIKED_SONGS" to 3), listOf("ALBUMS"), 1, listOf(SyncPlaylistRow("PLmade", "Glass Meadow Mix"))),
+            ),
+            value("spotify", SpotifyValue.serializer(), SpotifyValue("signed_in", "Made-up Listener", null)),
+            value("scrobble", ScrobbleValue.serializer(), ScrobbleValue(true, "made_up", null)),
+            value(
+                "playlist_copy",
+                CopyValue.serializer(),
+                CopyValue("success", null, 0, 2, "LPseed1", "Road Trip", 1, listOf(CopyFailureRow("Quiet Engine", "Paper Lantern", "NO_MATCH"))),
+            ),
+            value("update", UpdateValue.serializer(), UpdateValue(Release("9.0.0", "https://example.invalid/release"))),
+            value("storage", StorageValue.serializer(), StorageValue("C:\\made-up", 1_200_000, 268_435_456, 3_000_000, 90_000_000_000)),
             value("library_songs", SongsValue.serializer(), SongsValue(null, listOf(song))),
             value("library_albums", CardsValue.serializer(), CardsValue(listOf(album))),
             value("library_artists", CardsValue.serializer(), CardsValue(listOf(artist))),

@@ -98,6 +98,8 @@ pub enum Command {
     // Messages of other parts; these have to stay last.
     #[serde(untagged)]
     Library(crate::library::Command),
+    #[serde(untagged)]
+    Services(crate::services::Command),
 }
 
 /// `{"watch":"…","sub":7}`: tell me now and whenever this changes.
@@ -125,6 +127,8 @@ pub enum Watch {
     },
     #[serde(untagged)]
     Library(crate::library::Watch),
+    #[serde(untagged)]
+    Services(crate::services::Watch),
 }
 
 impl Watch {
@@ -136,6 +140,7 @@ impl Watch {
             | Self::Theme { sub }
             | Self::Notices { sub } => *sub,
             Self::Library(watch) => watch.sub(),
+            Self::Services(watch) => watch.sub(),
         }
     }
 }
@@ -150,14 +155,22 @@ pub struct Unwatch {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "ask", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Ask {
-    Echo { req: u32, text: String },
-    TestFail { req: u32 },
+    Echo {
+        req: u32,
+        text: String,
+    },
+    TestFail {
+        req: u32,
+    },
+    #[serde(untagged)]
+    Services(crate::services::Ask),
 }
 
 impl Ask {
     pub fn req(&self) -> u32 {
         match self {
             Self::Echo { req, .. } | Self::TestFail { req } => *req,
+            Self::Services(ask) => ask.req(),
         }
     }
 }

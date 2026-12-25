@@ -1,0 +1,16 @@
+{
+    "state": "success",
+    "stage": null,
+    "completed": 0,
+    "total": 2,
+    "playlistId": "LPseed1",
+    "name": "Road Trip",
+    "added": 1,
+    "failed": [
+        {
+            "title": "Quiet Engine",
+            "artist": "Paper Lantern",
+            "reason": "NO_MATCH"
+        }
+    ]
+}

@@ -8,6 +8,10 @@ import app.yumadesktop.brain.AnswerErrorEvent
 import app.yumadesktop.brain.AnswerEvent
 import app.yumadesktop.brain.App
 import app.yumadesktop.brain.Ask
+import app.yumadesktop.brain.AskFailed
+import app.yumadesktop.brain.ServiceAsk
+import app.yumadesktop.brain.ServiceCommand
+import app.yumadesktop.brain.ServiceWatch
 import app.yumadesktop.brain.ClockValue
 import app.yumadesktop.brain.Command
 import app.yumadesktop.brain.EchoValue
@@ -71,6 +75,7 @@ internal class Topics(
 
     private val notices = NoticeBook()
     private val library = LibraryTopics(app, out, collectors)
+    private val services = ServiceTopics(app, out, collectors)
     private val echo = MutableStateFlow("")
     private val needs = ConcurrentHashMap<Int, CompletableDeferred<JsonElement>>()
     private val nextNeed = AtomicInteger()
@@ -80,6 +85,10 @@ internal class Topics(
         if (watch is Watch.Notices) return watchNotices(watch.sub)
         if (watch is LibraryWatch) {
             watching[watch.sub] = library.watch(watch)
+            return
+        }
+        if (watch is ServiceWatch) {
+            watching[watch.sub] = services.watch(watch)
             return
         }
         val values: Flow<JsonElement> =
@@ -94,7 +103,7 @@ internal class Topics(
                     }
                 is Watch.Settings -> app.settings.data.map { json(SettingsValue.serializer(), settingsValue(it)) }
                 is Watch.Theme -> app.theme.map { json(ThemeValue.serializer(), it) }
-                is Watch.Notices, is LibraryWatch -> return
+                is Watch.Notices, is LibraryWatch, is ServiceWatch -> return
             }
         watching[watch.sub] =
             app.scope.launch {
@@ -135,10 +144,13 @@ internal class Topics(
                     when (ask) {
                         is Ask.Echo -> json(EchoValue.serializer(), EchoValue(ask.text))
                         is Ask.TestFail -> error("Asked to fail")
+                        is ServiceAsk -> services.ask(ask)
                     }
                 out.send(AnswerEvent.serializer(), AnswerEvent(ask.req, answer))
             } catch (error: CancellationException) {
                 throw error
+            } catch (error: AskFailed) {
+                out.send(AnswerErrorEvent.serializer(), AnswerErrorEvent(ask.req, error.code))
             } catch (error: Exception) {
                 Log.w(TAG, "A question failed: ${error.javaClass.simpleName}")
                 out.send(AnswerErrorEvent.serializer(), AnswerErrorEvent(ask.req, "UNKNOWN"))
@@ -177,6 +189,7 @@ internal class Topics(
             is Command.Echo -> echo.value = command.text
             is Command.Set -> set(command.key, command.value)
             is LibraryCommand -> library.command(command)
+            is ServiceCommand -> services.command(command)
             is Command.Seed -> {
                 val color = command.color?.let { parseColor(it) }
                 if (command.color != null && color == null) Log.w(TAG, "\"seed\" was not a colour")
