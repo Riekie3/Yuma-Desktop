@@ -1907,3 +1907,53 @@ fn shelf_left_arrow_is_disabled_at_start_and_enables_after_scroll() {
     assert!(find_named(tree, "Scroll left").unwrap().on.click.is_some());
     assert!(find_named(tree, "Scroll right").unwrap().on.click.is_none());
 }
+
+#[test]
+fn library_chips_spacing_borders_and_collection_covers_match_150() {
+    use crate::pages::library::{LibraryEntry, LibraryTab, build_library, collection_row, tag_chip};
+    use yd_bridge::library::TagValue;
+    use yd_ui::controls::filter_chip;
+    use yd_ui::icons::IconId;
+    use yd_ui::node::{Border, Fill, Kind, Length};
+
+    let colors = Colors::DARK;
+
+    // 1. Outlined FilterChip and TagChip use dim `outline_variant`, not bright `outline`.
+    let chip = filter_chip::<Act>("Songs", false, None, false, true, None, &colors);
+    assert_eq!(chip.paint.border, Some(Border { width: 1.0, fill: Fill::Solid(colors.outline_variant) }));
+    let tag = TagValue { id: "t1".into(), name: "Chill".into(), color: "#FF6B6B".into() };
+    let tchip = tag_chip(&tag, false, Act::ToggleTagFilter("t1".into()), &colors);
+    assert_eq!(tchip.paint.border, Some(Border { width: 1.0, fill: Fill::Solid(colors.outline_variant) }));
+
+    // 2. Library tab row and Playlists source chip row use 48 dp height (Material3 FilterChip target).
+    let mut state = State::new(Texts::of("en"), colors);
+    state.page = Page::Library;
+    state.library_prefs.tab = LibraryTab::Playlists;
+    let lib = build_library(&state);
+    assert_eq!(lib.children[0].style.height, Length::Fixed(48.0), "Library tab row should be 48 dp");
+    let playlists_col = &lib.children[2];
+    assert_eq!(
+        playlists_col.children[0].style.height,
+        Length::Fixed(48.0),
+        "Playlists source chip row should be 48 dp"
+    );
+
+    // 3. CollectionRow small cover has no cover border edge (matches CollectionRow.kt).
+    let row = collection_row(
+        &LibraryEntry {
+            key: "k1".into(),
+            title: "Liked songs".into(),
+            detail: "Songs: 1".into(),
+            picture: None,
+            icon: IconId::Favorite,
+            round: false,
+            on_click: None,
+            on_menu: None,
+        },
+        None,
+        &colors,
+    );
+    let cover =
+        row.children.iter().find(|n| matches!(n.kind, Kind::Cover(_))).expect("cover in CollectionRow");
+    assert!(!cover.paint.cover_border, "CollectionRow 48dp cover should not draw an edge");
+}

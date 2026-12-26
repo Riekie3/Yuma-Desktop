@@ -237,7 +237,7 @@ pub fn filter_chip<A>(
     } else if pill {
         (Some(colors.surface_container_high), colors.on_surface_variant, None)
     } else {
-        (None, colors.on_surface_variant, Some(colors.outline))
+        (None, colors.on_surface_variant, Some(colors.outline_variant))
     };
     let mut parts = Vec::with_capacity(2);
     if let Some(icon) = leading {

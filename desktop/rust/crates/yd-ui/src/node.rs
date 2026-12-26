@@ -215,6 +215,8 @@ pub struct Paint {
     pub show_on_hover: bool,
     /// Placeholder icon drawn inside a `Cover` while its picture is absent or loading.
     pub cover_icon: Option<IconId>,
+    /// Draws the thin YDS edge around a `Cover` (`Cover.kt::coverBorder`); false for `CollectionRow`.
+    pub cover_border: bool,
 }
 
 impl Default for Paint {
@@ -235,6 +237,7 @@ impl Default for Paint {
             shimmer: false,
             show_on_hover: false,
             cover_icon: None,
+            cover_border: true,
         }
     }
 }
@@ -1016,6 +1019,11 @@ impl<A> Node<A> {
     /// Sets the placeholder icon of a `Cover` node (defaults to `IconId::MusicNote`).
     pub fn cover_icon(mut self, icon: IconId) -> Self {
         self.paint.cover_icon = Some(icon);
+        self
+    }
+
+    pub fn cover_border(mut self, show: bool) -> Self {
+        self.paint.cover_border = show;
         self
     }
 

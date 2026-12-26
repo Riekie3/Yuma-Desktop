@@ -393,7 +393,7 @@ Started at commit `38a52182`.
 - Existing tests changed: none.
 
 
-### F8 Dim shelf left/right scroll arrows at ends (and hide when shelf fits)
+### F8 Dim shelf left/right scroll arrows at ends (and hide when shelf fits) (commit f06b6f90)
 - Done when:
   - Compared against `ui/items/Shelves.kt`: `ShelfHeader` shows arrows only when `canScrollBackward || canScrollForward`, and disables/dims each arrow (`alpha = 0.4f` / `IconButton::enabled(false)` at `0.38`) when scrolled to that end.
   - Added `State::shelf_scroll: HashMap<String, (bool, bool)>` in `shell.rs` and `sync_shelf_scroll` in `pages/items.rs`, called after layout in `app.rs` and `shot.rs`.
@@ -404,4 +404,19 @@ Started at commit `38a52182`.
 - Decisions: defaulted unseen shelf keys to `(false, true)` on first build before `sync_shelf_scroll` runs, then reconciled with actual laid-out `Scrolled` geometry.
 - Unsure: none.
 - Not done or not tested: clicking shelf arrows in the live window on screen.
+- Existing tests changed: none.
+
+
+### F9 Library chip spacing, outline borders, and CollectionRow cover edge
+- Done when:
+  - Compared against `ui/library/{LibraryScreen,PlaylistsTab,CollectionRow,Tags}.kt` and Material3 `FilterChip`:
+    1. Material3 `FilterChip` has a 48 dp touch-target height (32 dp visual chip centered with 8 dp top/bottom spacing); set both the Library tabs row (`build_library`) and Playlists source chip row (`build_playlists_tab`) to `Length::Fixed(48.0)` (matching `Controls`, which was already 48 dp).
+    2. Material3 unselected outlined `FilterChip` uses `outlineVariant` rather than bright `outline`; updated `yd-ui/src/controls.rs::filter_chip` and `pages/library.rs::tag_chip` to use `colors.outline_variant`.
+    3. `CollectionRow.kt` draws a 48×48 `Box` without `.coverBorder(shape)` (unlike `TrackRow`/`SongArtwork` and grid cards); added `Paint::cover_border: bool` (default `true`) in `yd-ui/src/node.rs`, checked it in `yd-ui/src/paint.rs::cover`, and set `.cover_border(false)` on `pages/library.rs::collection_row`.
+  - Regenerated and inspected `compare.ps1 -Only library-playlists`: chip row vertical positions align pixel-for-pixel with 1.5.0, chip borders match Compose's dim `outlineVariant`, and 48×48 collection covers no longer have a light border edge.
+  - Failing-before-fix test verified RED before fix (`left: Border { fill: outline } right: Border { fill: outline_variant }`) and GREEN after: `pages::tests::library_chips_spacing_borders_and_collection_covers_match_150`.
+  - Full `check.ps1`: `ALL GREEN (Rust tests: 274, Kotlin tests: 454)`.
+- Decisions: kept `cover_border` defaulting to `true` so `Cover` / `SongArtwork` / grid cards retain the YDS border, and opted out only in `CollectionRow`.
+- Unsure: none.
+- Not done or not tested: clicking/hovering Library chips in the live window on screen.
 - Existing tests changed: none.

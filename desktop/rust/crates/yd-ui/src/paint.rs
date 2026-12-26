@@ -438,13 +438,17 @@ fn cover(canvas: &mut Canvas, rect: Rect, paint: &Paint, spec: &CoverSpec, live:
     canvas.icon(paint.cover_icon.unwrap_or(IconId::MusicNote), middle, spec.icon);
     let edge = Color::argb(0xFFFF_FFFF).with_alpha(dimens::COVER_BORDER_ALPHA);
     let edge = Fill::Solid(edge);
-    canvas.stroke(rect, paint.radius, dimens::COVER_BORDER_THICKNESS, &edge);
+    if paint.cover_border {
+        canvas.stroke(rect, paint.radius, dimens::COVER_BORDER_THICKNESS, &edge);
+    }
     let Some(want) = want(spec, rect, canvas.scale()) else { return };
     let Some(pictures) = live.pictures.as_mut() else { return };
     if let Some((bitmap, solid)) = pictures.bitmap(canvas, &want, live.now, live.animations) {
         canvas.bitmap_in(&bitmap, rect, rect, paint.radius, solid);
         // The picture has the edge of its own, over the one of the box.
-        canvas.stroke(rect, paint.radius, dimens::COVER_BORDER_THICKNESS, &edge);
+        if paint.cover_border {
+            canvas.stroke(rect, paint.radius, dimens::COVER_BORDER_THICKNESS, &edge);
+        }
         if solid < 1.0 {
             canvas.keep_moving();
         }

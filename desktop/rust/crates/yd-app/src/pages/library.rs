@@ -109,7 +109,7 @@ pub fn tag_chip(tag: &TagValue, selected: bool, on_click: Act, colors: &Colors) 
     let (bg, fg, border) = if selected {
         (Some(colors.secondary_container), colors.on_secondary_container, None)
     } else {
-        (None, colors.on_surface_variant, Some(colors.outline))
+        (None, colors.on_surface_variant, Some(colors.outline_variant))
     };
     let mut chip = Node::row(vec![
         tag_dot(&tag.color, colors),
@@ -588,7 +588,7 @@ pub fn build_library(state: &State) -> Node<Act> {
     };
 
     Node::column(vec![
-        Node::row(tabs).gap(8.0).align_y(Align::Center).fill_width(),
+        Node::row(tabs).gap(8.0).align_y(Align::Center).fill_width().height(Length::Fixed(48.0)),
         Node::gap_box(0.0, 4.0),
         body.height(Length::Fill(1.0)),
     ])
@@ -1100,7 +1100,10 @@ fn build_playlists_tab(state: &State) -> Node<Act> {
         state.chosen_tags.iter().filter(|id| state.tags.tags.iter().any(|t| &t.id == *id)).collect()
     };
 
-    let mut col = vec![Node::row(source_chips).gap(8.0).align_y(Align::Center).fill_width(), bar];
+    let mut col = vec![
+        Node::row(source_chips).gap(8.0).align_y(Align::Center).fill_width().height(Length::Fixed(48.0)),
+        bar,
+    ];
 
     if source != PlaylistSource::Spotify {
         let mut tag_row = Vec::new();
@@ -1418,7 +1421,8 @@ pub fn library_entries(
 pub fn collection_row(entry: &LibraryEntry, trailing: Option<Node<Act>>, colors: &Colors) -> Node<Act> {
     let secondary = colors.text_secondary;
     let corner = if entry.round { ROUND } else { 4.0 };
-    let cover = cover_box_with_icon(entry.picture.as_deref().map(Rc::from), 48.0, corner, entry.icon, colors);
+    let cover = cover_box_with_icon(entry.picture.as_deref().map(Rc::from), 48.0, corner, entry.icon, colors)
+        .cover_border(false);
     let mut parts = vec![
         cover,
         Node::gap_box(14.0, 0.0),
