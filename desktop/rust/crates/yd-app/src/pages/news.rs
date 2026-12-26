@@ -58,22 +58,20 @@ pub fn search_news<'a>(items: &'a [NewsItemValue], query: &str) -> Vec<&'a NewsI
         .collect()
 }
 
-/// Formats a Unix timestamp (seconds) as a medium date (`"21 Sept 2026"` style).
-pub fn format_news_date(seconds: i64) -> String {
+/// Formats a Unix timestamp (seconds) as a localized medium date in the machine's local timezone
+/// and the app's active language (`NewsScreens.kt::newsDate`).
+pub fn format_news_date(seconds: i64, texts: &Texts) -> String {
+    let (y, m, d) = yd_win::locale::unix_to_local_ymd(seconds);
+    let locale_tag = if texts.region().is_empty() {
+        texts.language().to_owned()
+    } else {
+        format!("{}-{}", texts.language(), texts.region())
+    };
+    if let Some(formatted) = yd_win::locale::format_medium_date(y, m, d, &locale_tag) {
+        return formatted;
+    }
     const MONTHS: [&str; 12] =
-        ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", "Oct", "Nov", "Dec"];
-    let days = seconds.div_euclid(86_400);
-    // Civil date from days since 1970-01-01 (Howard Hinnant's algorithm).
-    let z = days + 719_468;
-    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
-    let doe = (z - era * 146_097) as u64;
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let y = yoe as i64 + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    let y = if m <= 2 { y + 1 } else { y };
+        ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     let month = MONTHS.get((m as usize).saturating_sub(1)).copied().unwrap_or("Jan");
     format!("{d} {month} {y}")
 }
@@ -423,7 +421,7 @@ fn news_card(item: &NewsItemValue, width: f32, texts: &Texts, colors: &Colors) -
 }
 
 fn byline_node(item: &NewsItemValue, texts: &Texts, colors: &Colors) -> Node<Act> {
-    let date = format_news_date(item.timestamp);
+    let date = format_news_date(item.timestamp, texts);
     let line = texts.format(Text::NewsAuthorOnDate, &[&item.author, &date]);
     Node::text(TextSpec::new(line, text::LABEL_MEDIUM, colors.on_surface_variant)).fill_width()
 }

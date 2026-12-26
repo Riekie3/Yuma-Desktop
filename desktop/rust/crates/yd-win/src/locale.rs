@@ -8,6 +8,7 @@ use windows::Win32::Globalization::{
     DATE_LONGDATE, ENUM_DATE_FORMATS_FLAGS, GetDateFormatEx, GetUserPreferredUILanguages, MUI_LANGUAGE_NAME,
 };
 use windows::Win32::System::SystemInformation::GetLocalTime;
+use windows::Win32::System::Time::SystemTimeToTzSpecificLocalTime;
 use windows::core::{HSTRING, PCWSTR, PWSTR};
 
 /// The first language of the Windows display ("en-US", "zh-Hans-CN"); Java's default locale
@@ -37,6 +38,46 @@ pub fn local_today() -> (u16, u16, u16) {
     // SAFETY: `GetLocalTime` writes a valid `SYSTEMTIME` struct with no preconditions.
     let now = unsafe { GetLocalTime() };
     (now.wYear, now.wMonth, now.wDay)
+}
+
+/// Converts a Unix timestamp (seconds since 1970-01-01T00:00:00Z) into a local `(year, month, day)`
+/// using Windows' current timezone rules (including DST for that date).
+pub fn unix_to_local_ymd(seconds: i64) -> (u16, u16, u16) {
+    let days = seconds.div_euclid(86_400);
+    let rem = seconds.rem_euclid(86_400) as u32;
+    let (uy, um, ud) = civil_from_days(days);
+    let utc = SYSTEMTIME {
+        wYear: uy,
+        wMonth: um,
+        wDay: ud,
+        wHour: (rem / 3600) as u16,
+        wMinute: ((rem % 3600) / 60) as u16,
+        wSecond: (rem % 60) as u16,
+        ..Default::default()
+    };
+    let mut local = SYSTEMTIME::default();
+    // SAFETY: `utc` is initialized and `local` is valid writable output storage; `None` selects
+    // the current system timezone.
+    if unsafe { SystemTimeToTzSpecificLocalTime(None, &utc, &mut local) }.is_ok() {
+        (local.wYear, local.wMonth, local.wDay)
+    } else {
+        (uy, um, ud)
+    }
+}
+
+fn civil_from_days(days: i64) -> (u16, u16, u16) {
+    // Civil date from days since 1970-01-01 (Howard Hinnant's algorithm).
+    let z = days + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = (z - era * 146_097) as u64;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe as i64 + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = if m <= 2 { y + 1 } else { y };
+    (y.clamp(1601, 9999) as u16, m as u16, d as u16)
 }
 
 fn windows_locale_tag(locale_tag: &str) -> &str {
@@ -96,6 +137,16 @@ pub fn short_month(month: u16, locale_tag: &str) -> Option<String> {
         return None;
     }
     format_date_pattern(2026, month, 1, "MMM", locale_tag)
+}
+
+/// Formats a calendar date in medium localized style for `locale_tag` (e.g. `"15 Nov 2023"`,
+/// `"15 Nov. 2023"`, `"2023年11月15日"`).
+pub fn format_medium_date(year: u16, month: u16, day: u16, locale_tag: &str) -> Option<String> {
+    let lang = locale_tag.split('-').next().unwrap_or(locale_tag);
+    if matches!(lang, "ja" | "zh" | "ko") {
+        return format_long_date(year, month, day, locale_tag);
+    }
+    format_date_pattern(year, month, day, "d MMM yyyy", locale_tag)
 }
 
 #[cfg(test)]

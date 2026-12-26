@@ -1474,7 +1474,7 @@ fn news_markdown_parser_links_search_and_pages_behave_safely() {
     );
 
     // Date formatting & client-side search (title + author).
-    let date = format_news_date(1_760_000_000);
+    let date = format_news_date(1_760_000_000, &Texts::of("en"));
     assert!(!date.is_empty());
 
     let items = vec![
@@ -1678,5 +1678,77 @@ fn stats_span_names_localize_months_for_all_30_languages() {
         let week = span_name(StatOption::Weeks, 0, (2026, 12, 27), &texts);
         assert_ne!(month, "Dec", "month stayed English for {code}: {month}");
         assert!(!week.contains("Dec"), "week stayed English for {code}: {week}");
+    }
+}
+
+#[test]
+fn news_dates_use_local_timezone_and_app_language() {
+    use crate::pages::news::build_news;
+    use yd_bridge::messages::{NewsItemValue, NewsValue, PageValue};
+
+    fn collect_texts<A>(node: &yd_ui::node::Node<A>, out: &mut Vec<String>) {
+        if let yd_ui::node::Kind::Text(spec) = &node.kind {
+            out.push(spec.text.to_string());
+        }
+        for c in &node.children {
+            collect_texts(c, out);
+        }
+    }
+
+    // 1_798_372_800 = 2026-12-27T12:00:00Z (December 27 in every timezone).
+    // 1_700_000_000 = 2023-11-14T22:13:20Z (Nov 15 in UTC+2..+14, Nov 14 in UTC-12..+1).
+    let items = vec![
+        NewsItemValue {
+            id: "d1".into(),
+            title: "Dec Note".into(),
+            author: "Maker".into(),
+            timestamp: 1_798_372_800,
+            description: String::new(),
+            important: false,
+            pictures: vec![],
+        },
+        NewsItemValue {
+            id: "d2".into(),
+            title: "Older Note".into(),
+            author: "Someone".into(),
+            timestamp: 1_700_000_000,
+            description: String::new(),
+            important: false,
+            pictures: vec![],
+        },
+    ];
+
+    // German UI must localize December (not English "Dec").
+    let mut state = State::new(Texts::of("de"), Colors::DARK);
+    state.page = Page::News;
+    state.news = Some(PageValue {
+        loading: false,
+        loading_more: false,
+        failed: false,
+        value: Some(NewsValue { items: items.clone(), unread: false }),
+    });
+    let mut de_texts = Vec::new();
+    collect_texts(&build_news(&state, 960.0), &mut de_texts);
+    let de_byline = de_texts.iter().find(|t| t.contains("Maker")).expect("Maker byline");
+    assert!(!de_byline.contains("Dec"), "German news date stayed English: {de_byline}");
+
+    // Local timezone day for 1_700_000_000 matches Windows local timezone (15 Nov 2023 on UTC+8).
+    let (ly, _, ld) = yd_win::locale::unix_to_local_ymd(1_700_000_000);
+    let mut en_state = State::new(Texts::of("en"), Colors::DARK);
+    en_state.page = Page::News;
+    en_state.news = state.news.clone();
+    let mut en_texts = Vec::new();
+    collect_texts(&build_news(&en_state, 960.0), &mut en_texts);
+    let older_byline = en_texts.iter().find(|t| t.contains("Someone")).expect("Someone byline");
+    assert!(
+        older_byline.contains(&ld.to_string()) && older_byline.contains(&ly.to_string()),
+        "expected local date day={ld} year={ly} in {older_byline}"
+    );
+    // All 30 app languages format cleanly without falling back.
+    for (code, _) in crate::texts::CHOICES {
+        assert!(
+            yd_win::locale::format_medium_date(2026, 12, 27, code).is_some(),
+            "medium date failed for {code}"
+        );
     }
 }

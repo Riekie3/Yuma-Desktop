@@ -340,7 +340,7 @@ Started at commit `38a52182`.
 - Existing tests changed: updated `Card` / `MenuTarget::Card` literals in `shot.rs` and `pages/tests.rs` for the new `saved` field.
 
 
-### F4 Localized month names in Stats for all 30 languages
+### F4 Localized month names in Stats for all 30 languages (commit c21a8605)
 - Done when:
   - Compared against `ui/stats/StatsScreen.kt::datesName`: uses localized abbreviated month names (`"MMM"` / `"d MMM"`).
   - Added `format_date_pattern` and `short_month` to `yd-win/src/locale.rs` using Windows `GetDateFormatEx` (mapping `"arz"` -> `"ar-EG"` and `"jv"` -> `"jv-Latn-ID"` so Windows resolves all 30 app languages).
@@ -351,3 +351,17 @@ Started at commit `38a52182`.
 - Unsure: none.
 - Not done or not tested: viewing Stats in non-English languages in the live window on screen.
 - Existing tests changed: none.
+
+
+### F5 Local timezone and localized News dates
+- Done when:
+  - Compared against `ui/news/NewsScreens.kt::newsDate`: converts Unix seconds using the machine's local timezone (`ZoneId.systemDefault()`) and formats as a localized medium date in the app's language.
+  - Added `"Win32_System_Time"` to `yd-win/Cargo.toml` and `unix_to_local_ymd` (`SystemTimeToTzSpecificLocalTime`) + `format_medium_date` (`GetDateFormatEx`) to `yd-win/src/locale.rs`.
+  - Updated `yd-app/src/pages/news.rs::format_news_date` to use local timezone and app language.
+  - Regenerated and inspected `compare.ps1 -Only news-list-fake`: `Older note` now shows `Someone · 15 Nov 2023` matching Compose on UTC+8.
+  - Failing-before-fix test verified RED before fix (`German news date stayed English: Maker · 27 Dec 2026`) and GREEN after: `pages::tests::news_dates_use_local_timezone_and_app_language` (verifying German localization, local timezone day for `1_700_000_000`, and all 30 app languages).
+  - Full `check.ps1`: `ALL GREEN (Rust tests: 270, Kotlin tests: 453)`.
+- Decisions: used `DATE_LONGDATE` for CJK (`ja`, `zh`, `ko`) and `"d MMM yyyy"` for other locales in `format_medium_date`.
+- Unsure: none.
+- Not done or not tested: viewing News dates across DST transitions or non-English locales on screen.
+- Existing tests changed: updated `format_news_date` call in `pages::tests::news_markdown_parser_links_search_and_pages_behave_safely` to pass `&Texts`.
