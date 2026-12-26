@@ -42,6 +42,7 @@ use crate::pages::library::{
     AutoPlaylistKind, DEFAULT_TAG_COLORS, LibraryTab, PlaylistSource, SpotifyListsState, sort_menu_entries,
 };
 use crate::pages::menus::{self, AllSongsOp, DIALOG_NAME_INPUT, DIALOG_TAG_INPUT, DialogState};
+use crate::pages::news::NEWS_SEARCH_BOX;
 use crate::pages::online::artist_items_key;
 use crate::pages::playlists::{PLAYLIST_LIST_KEY, apply_playlist_move};
 use crate::pages::search::SEARCH_BOX;
@@ -66,6 +67,7 @@ const TAGS: u32 = 12;
 const ACCOUNTS: u32 = 13;
 const SYNC: u32 = 14;
 const SPOTIFY: u32 = 15;
+const NEWS: u32 = 16;
 /// Dynamic per-page subscriptions start here and never reuse a number (Gate A #1).
 const FIRST_PAGE_SUB: u32 = 100;
 
@@ -288,6 +290,14 @@ impl App {
     }
 
     fn on_typed(&mut self, cx: &mut WindowCx, typed: yd_ui::interact::Typed) {
+        if typed.key == Some(Key::from(NEWS_SEARCH_BOX)) {
+            let text = typed.text.to_string();
+            if text != self.state.news_query {
+                self.state.news_query = text;
+                self.dirty(&[shell::PAGE]);
+            }
+            return;
+        }
         if typed.key == Some(Key::from(SEARCH_BOX)) {
             let text = typed.text.to_string();
             let changed = text != self.state.search_input;
@@ -342,6 +352,7 @@ impl App {
         self.watch(Watch::Services(services::Watch::Accounts { sub: ACCOUNTS }));
         self.watch(Watch::Services(services::Watch::Sync { sub: SYNC }));
         self.watch(Watch::Services(services::Watch::Spotify { sub: SPOTIFY }));
+        self.watch(Watch::Page(messages::PageWatch::News { sub: NEWS }));
     }
 
     fn maybe_load_spotify_playlists(&mut self) {
@@ -481,6 +492,9 @@ impl App {
                 let index = (i32::from(now_y) - self.state.stats_ui.selected_year).max(0) as u32;
                 Some(messages::Watch::Library(library::Watch::Stats { sub, option: "YEARS".into(), index }))
             }
+            Page::NewsArticle { id, .. } => {
+                Some(messages::Watch::Page(messages::PageWatch::NewsArticle { sub, id: id.clone() }))
+            }
             Page::Home => Some(messages::Watch::Page(messages::PageWatch::Home { sub })),
             Page::Search => Some(messages::Watch::Page(messages::PageWatch::Search { sub })),
             Page::Album { id, .. } => {
@@ -548,6 +562,7 @@ impl App {
             Page::AutoPlaylist(_) | Page::DownloadedSongs => self.state.auto_songs = None,
             Page::History => self.state.history = None,
             Page::Stats | Page::YearInMusic => self.state.stats = None,
+            Page::NewsArticle { .. } => self.state.news_article = None,
             Page::Album { .. } => self.state.album = None,
             Page::Artist { .. } => {
                 self.state.artist = None;
@@ -640,6 +655,15 @@ impl App {
             && !self.state.search.as_ref().is_some_and(|p| p.value.as_ref().is_some_and(|v| v.show_results))
         {
             self.focus_search_box = true;
+        }
+        if self.state.page == Page::News
+            && let Some(feed) = &self.state.news
+        {
+            if feed.failed {
+                self.command(Command::Page(PageCommand::PageRetry { page: "news".into() }));
+            } else if feed.value.as_ref().is_some_and(|v| v.unread) {
+                self.command(Command::Page(PageCommand::NewsRead));
+            }
         }
         self.watch_page();
         self.dirty(&[shell::SIDEBAR, shell::PAGE]);
@@ -780,6 +804,9 @@ impl App {
                 self.state.stats_ui.selected_year = year;
                 self.watch_page();
                 self.dirty(&[shell::PAGE]);
+            }
+            Act::OpenLink(url) => {
+                let _ = yd_win::shell::open_https(&url);
             }
             Act::ConfirmRemoveDownloads(ids) => {
                 if !ids.is_empty() {
@@ -1342,6 +1369,12 @@ impl App {
                     self.dirty(&[shell::PAGE]);
                 }
             }
+            Page::NewsArticle { .. } => {
+                if let Some(value) = read::<messages::PageValue<messages::ArticleValue>>(value) {
+                    self.state.news_article = Some(value);
+                    self.dirty(&[shell::PAGE]);
+                }
+            }
             Page::Home => {
                 if let Some(value) = read::<messages::PageValue<messages::HomeValue>>(value) {
                     self.state.home = Some(value);
@@ -1584,6 +1617,16 @@ impl App {
                     }
                     self.maybe_load_spotify_playlists();
                     self.dirty(&[shell::PAGE]);
+                }
+            }
+            NEWS => {
+                if let Some(value) = read::<messages::PageValue<messages::NewsValue>>(value) {
+                    let unread = value.value.as_ref().is_some_and(|v| v.unread);
+                    self.state.news = Some(value);
+                    if self.state.page == Page::News && unread {
+                        self.command(Command::Page(PageCommand::NewsRead));
+                    }
+                    self.dirty(&[shell::SIDEBAR, shell::PAGE]);
                 }
             }
             SEARCH => {
@@ -2080,6 +2123,10 @@ impl App {
                         "history" => Page::History,
                         "stats" => Page::Stats,
                         "year" => Page::YearInMusic,
+                        "news" => Page::News,
+                        "news_article" => {
+                            Page::NewsArticle { id: "first.md".into(), title: "Announcement".into() }
+                        }
                         "explore" => Page::Explore,
                         "charts" => Page::Charts,
                         "releases" => Page::NewReleases,

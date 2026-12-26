@@ -247,7 +247,7 @@ Started at commit `38a52182`.
 - Existing tests changed: none.
 
 
-### R4.11 Stats and Year in Music
+### R4.11 Stats and Year in Music (commit 3fd4b06f)
 - Done when:
   - Pictures compared and noted: ran `compare.ps1 -Only stats-top,stats-lists,year-top,year-songs` and opened all 4 side-by-side PNGs. Caught and fixed a layout bug on the first render where the span chips stacked vertically inside `Node::scroll(...).sideways()`; after wrapping in `Node::row(...)`, regenerated and verified all 4 shots match Compose closely across chips, summary cards, Favourite Artist/Song highlights, 24-hour/7-day bar charts, ranked Top Songs, Top Artists proportional bars, and all Year in Music gradient recap cards (noted: `Intro` and `Top track` use horizontal gradients rather than Compose's 45-degree diagonal `Brush.linearGradient`; outlined chip borders slightly brighter).
   - Action & helper tests pass: added `stats_and_year_in_music_emit_expected_actions_and_format_helpers` in `yd-app/src/pages/tests.rs`.
@@ -262,3 +262,22 @@ Started at commit `38a52182`.
 - Not done or not tested:
   - Hovering over hour/day chart bars with a real mouse to inspect live tooltips on screen.
 - Existing tests changed: `yd-app/src/shot.rs::tests::a_page_that_cannot_be_drawn_yet_writes_nothing` switched from `"year-top"` (now implemented) to `"settings-player"` (Phase 6, still unimplemented).
+
+
+### R4.12 News, with its small Markdown reader
+- Done when:
+  - Pictures compared and noted: ran `compare.ps1 -Only news-list-fake,news-article-fake,news-badge` and opened all 3 side-by-side PNGs. Caught and fixed a layout bug on the first render of `news-article-fake` where an inline link's underline `fill_width()` forced the link onto a new line with a 760 px underline; replaced it with native DirectWrite `TextSpec::underline()` (`IDWriteTextLayout::SetUnderline`), regenerated `news-article-fake.png`, and verified `• A link` now sits on one line matching Compose pixel-for-pixel. `news-list-fake` and `news-badge` (including the 8x8 unread dot on the Sidebar `News` icon) match Compose closely (noted: `Older note`'s timestamp `1700000000` formats as `14 Nov 2023` in UTC vs `15 Nov 2023` in Compose's local UTC+8 timezone).
+  - Security / Markdown tests pass: added `yd_win::shell::tests::only_https_urls_are_accepted` and `pages::tests::news_markdown_parser_links_search_and_pages_behave_safely` verifying headings, lists, code fences, rules, HTTPS-only pictures & links (rejecting `http://`, `file://`, `javascript:`), HTML kept as literal text, client-side search, and `Act::OpenLink`.
+  - `names.ps1`: `ALL UIA NAMES OK` (100 shell UIA nodes, 0 unnamed clickable controls).
+  - Real program with `--steps` (hidden desktop, real brain): `page:news` -> `page:news_article` -> `press:Back` -> `state` -> `close` clean.
+  - Full `check.ps1`: `ALL GREEN (Rust tests: 266, Kotlin tests: 450)`.
+- Decisions:
+  - Added `TextSpec::underline()` in `yd-ui/src/{node,text}.rs` via `IDWriteTextLayout::SetUnderline` so inline Markdown links wrap cleanly inside `Node::wrap` with native crisp underlines.
+  - Subscribed globally to `PageWatch::News` (`NEWS = 16`) on `Ready` so the Sidebar unread dot appears on startup before the user opens News, and sent `Command::NewsRead` whenever navigating to `Page::News`.
+  - Restricted `open_https` (`yd-win/src/shell.rs`) and `news.rs` strictly to `https://` URLs with no ASCII control characters or whitespace.
+- Unsure:
+  - `yd-app/src/pages/news.rs` (`format_news_date`): converts Unix seconds in UTC rather than local timezone (`ZoneId.systemDefault()`), so announcements posted near midnight UTC can show a date off by 1 day from local time (visible as `14 Nov 2023` vs `15 Nov 2023` on `news-list-fake.png`).
+  - `yd-app/src/pages/news.rs` (`inline_text` when a line has links): uses `Node::wrap` over per-span text nodes; long plain-text runs before a link will wrap as whole blocks rather than flowing inline across the line break with the link.
+- Not done or not tested:
+  - Clicking a real `https://` link in the running app to launch the user's default browser (`ShellExecuteW`).
+- Existing tests changed: none.

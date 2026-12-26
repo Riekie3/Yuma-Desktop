@@ -48,6 +48,7 @@ struct Wanted {
     locale: Option<(&'static str, &'static str)>,
     /// The parts in another weight: they change the width.
     weights: Vec<(usize, usize, u16)>,
+    underline: bool,
 }
 
 #[derive(Default)]
@@ -193,6 +194,7 @@ impl Toolkit {
                 .iter()
                 .filter_map(|span| Some((span.start, span.end, span.weight?)))
                 .collect(),
+            underline: spec.underline,
         };
         if let Some(found) = self.kept.borrow_mut().get(&wanted) {
             return Ok(found);
@@ -268,6 +270,10 @@ impl Toolkit {
                     let range = utf16_range(&spec.text, span.start, span.end);
                     layout.SetFontWeight(DWRITE_FONT_WEIGHT(i32::from(weight)), range)?;
                 }
+            }
+            if spec.underline {
+                let all = DWRITE_TEXT_RANGE { startPosition: 0, length: utf16.len() as u32 };
+                layout.SetUnderline(true, all)?;
             }
             let mut metrics = DWRITE_TEXT_METRICS::default();
             layout.GetMetrics(&mut metrics)?;

@@ -270,6 +270,7 @@ pub struct TextSpec {
     /// Written in this language instead of the app's: language and region, as `("zh", "TW")`.
     pub locale: Option<(&'static str, &'static str)>,
     pub marquee: Marquee,
+    pub underline: bool,
 }
 
 impl TextSpec {
@@ -284,6 +285,7 @@ impl TextSpec {
             shadow: None,
             locale: None,
             marquee: Marquee::Off,
+            underline: false,
         }
     }
 
@@ -304,6 +306,11 @@ impl TextSpec {
 
     pub fn marquee(mut self, marquee: Marquee) -> Self {
         self.marquee = marquee;
+        self
+    }
+
+    pub fn underline(mut self) -> Self {
+        self.underline = true;
         self
     }
 }

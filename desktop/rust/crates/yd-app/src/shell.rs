@@ -13,9 +13,9 @@ use yd_bridge::library::{
     DownloadsValue, HistoryValue, PlaylistCard, PlaylistValue as LocalPlaylistValue, StatsValue, TagsValue,
 };
 use yd_bridge::messages::{
-    AlbumValue, ArtistValue, Card, CardPage, ExploreValue, HomeValue, ItemsValue, NoticeValue, PageValue,
-    PlayerValue, PlaylistValue as OnlinePlaylistValue, QueueValue, ReleasesValue, RepeatMode, RowsValue,
-    SearchValue, SpotifyValue, Track,
+    AlbumValue, ArticleValue, ArtistValue, Card, CardPage, ExploreValue, HomeValue, ItemsValue, NewsValue,
+    NoticeValue, PageValue, PlayerValue, PlaylistValue as OnlinePlaylistValue, QueueValue, ReleasesValue,
+    RepeatMode, RowsValue, SearchValue, SpotifyValue, Track,
 };
 use yd_bridge::services::{AccountsValue, SpotifyValue as SpotifyAccountValue, SyncValue};
 use yd_ui::area::{Area, BuildCx, Host};
@@ -41,6 +41,7 @@ use crate::pages::library::{
     build_library,
 };
 use crate::pages::menus::{AllSongsOp, DialogState, MenuTarget, dialog_overlay};
+use crate::pages::news::{build_news, build_news_article};
 use crate::pages::online::{build_album, build_artist, build_artist_items};
 use crate::pages::playlists::{
     PLAYLIST_LIST_KEY, build_local_playlist, build_online_playlist, build_spotify_playlist,
@@ -84,6 +85,8 @@ pub enum Page {
     History,
     Stats,
     YearInMusic,
+    News,
+    NewsArticle { id: String, title: String },
     Settings,
     Album { id: String, title: String },
     Artist { id: String, title: String },
@@ -110,6 +113,7 @@ impl Page {
             Self::History => Text::History,
             Self::Stats => Text::Stats,
             Self::YearInMusic => Text::YearInMusic,
+            Self::News => Text::News,
             Self::Settings => Text::Settings,
             Self::NewReleases => Text::NewReleases,
             Self::Charts => Text::Charts,
@@ -123,7 +127,8 @@ impl Page {
             | Self::Browse { title, .. }
             | Self::Playlist { title, .. }
             | Self::LibraryAlbum { title, .. }
-            | Self::LibraryArtist { title, .. } => return title.clone(),
+            | Self::LibraryArtist { title, .. }
+            | Self::NewsArticle { title, .. } => return title.clone(),
         };
         texts.get(text).to_owned()
     }
@@ -180,6 +185,7 @@ pub enum Act {
         blocked: bool,
     },
     CopyLink(String),
+    OpenLink(String),
     OpenMenu(MenuTarget),
     OpenAddToPlaylist(Vec<Track>),
     SwitchToCreatePlaylist,
@@ -317,6 +323,12 @@ pub struct State {
     pub stats_ui: StatsUiState,
     /// Windows 24-hour clock preference from `Ready::clock24`.
     pub clock24: bool,
+    /// Developer news announcements feed (`PageWatch::News`).
+    pub news: Option<PageValue<NewsValue>>,
+    /// Active news article markdown (`PageWatch::NewsArticle`).
+    pub news_article: Option<PageValue<ArticleValue>>,
+    /// Current filter text in the News search box.
+    pub news_query: String,
     /// Id and name of the pinned playlists.
     pub pins: Vec<(String, String)>,
     /// All speed dial pins as `(kind, id)`, e.g. `("SONG", "abc")`.
@@ -407,6 +419,9 @@ impl State {
             stats: None,
             stats_ui: StatsUiState::default(),
             clock24: false,
+            news: None,
+            news_article: None,
+            news_query: String::new(),
             pins: Vec::new(),
             pinned: HashSet::new(),
             marks: MarksStore::default(),
@@ -575,11 +590,23 @@ impl Area for Sidebar<'_> {
         let colors = &state.colors;
         let texts = &state.texts;
         let small = collapsed(cx.window);
-        let item = |page: Page, icon: IconId| {
-            let selected = state.page == page || (page == Page::Stats && state.page == Page::YearInMusic);
+        let news_unread = state.news.as_ref().and_then(|feed| feed.value.as_ref()).is_some_and(|v| v.unread);
+        let item_with_badge = |page: Page, icon: IconId, badge: bool| {
+            let selected = state.page == page
+                || (page == Page::Stats && state.page == Page::YearInMusic)
+                || (page == Page::News && matches!(state.page, Page::NewsArticle { .. }));
             let color = if selected { colors.primary } else { colors.on_surface_variant };
-            let name = page.title(texts);
-            let mut parts = vec![Node::icon(icon, 22.0, color)];
+            let name =
+                if page == Page::News { texts.get(Text::DesktopNews).to_owned() } else { page.title(texts) };
+            let icon_node = if badge {
+                let dot = Node::stack(vec![]).size(8.0, 8.0).radius(ROUND).background(colors.primary);
+                Node::stack(vec![Node::icon(icon, 22.0, color), dot.self_align(Align::End, Align::Start)])
+                    .size(24.0, 24.0)
+                    .centre()
+            } else {
+                Node::icon(icon, 22.0, color)
+            };
+            let mut parts = vec![icon_node];
             if !small {
                 parts.push(label(name.as_str(), text::TITLE_SMALL, color).width(Length::Fill(1.0)));
             }
@@ -599,6 +626,7 @@ impl Area for Sidebar<'_> {
                 row.hover(colors.on_surface.with_alpha(0.07))
             }
         };
+        let item = |page: Page, icon: IconId| item_with_badge(page, icon, false);
         let filled = |page: Page, on: IconId, off: IconId| {
             let icon = if state.page == page { on } else { off };
             item(page, icon)
@@ -624,6 +652,7 @@ impl Area for Sidebar<'_> {
             filled(Page::Library, IconId::IcLibrary, IconId::IcLibraryOutline),
             item(Page::History, IconId::History),
             item(Page::Stats, IconId::TrendingUp),
+            item_with_badge(Page::News, IconId::Newspaper, news_unread),
             filled(Page::Settings, IconId::IcSettings, IconId::IcSettingsOutline),
             Node::stack(vec![]).fill_width().height(Length::Fixed(1.0)).background(colors.outline_variant),
         ];
@@ -713,6 +742,8 @@ impl Area for PageArea<'_> {
             Page::History => build_history(state),
             Page::Stats => build_stats(state, page_width),
             Page::YearInMusic => build_year_in_music(state, page_width),
+            Page::News => build_news(state, page_width),
+            Page::NewsArticle { id, .. } => build_news_article(id, state, page_width),
             Page::Search => build_search(state),
             Page::Home => build_home(state, page_width),
             Page::Album { id, .. } => build_album(id, state, page_width),

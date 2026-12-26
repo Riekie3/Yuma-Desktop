@@ -8,4 +8,5 @@ pub mod ime;
 pub mod locale;
 pub mod monitors;
 pub mod settings;
+pub mod shell;
 pub mod webview;

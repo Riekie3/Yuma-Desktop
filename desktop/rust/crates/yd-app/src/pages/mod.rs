@@ -14,6 +14,7 @@ pub mod home;
 pub mod items;
 pub mod library;
 pub mod menus;
+pub mod news;
 pub mod online;
 pub mod playlists;
 pub mod search;

@@ -1415,3 +1415,109 @@ fn stats_and_year_in_music_emit_expected_actions_and_format_helpers() {
     let top5: Vec<Track> = stats.songs.iter().take(5).map(|s| s.song.clone()).collect();
     assert!(find_action(&ytree, &Act::PlayTracks { tracks: top5, index: 0 }));
 }
+
+#[test]
+fn news_markdown_parser_links_search_and_pages_behave_safely() {
+    use crate::pages::news::{
+        InlineSpan, MarkdownBlock, build_news, build_news_article, format_news_date, inline_spans,
+        markdown_blocks, search_news,
+    };
+    use yd_bridge::messages::{ArticleValue, NewsItemValue, NewsValue, PageValue};
+
+    // Block parsing: headings, bullets, numbered lists, fenced code, rule, pictures, paragraphs.
+    let md = "# Welcome\n\nIntro paragraph.\n\n- First bullet\n* Second bullet\n1. Step one\n\n---\n\n```rust\nlet x = 1;\n```\n\n![Banner](https://example.com/banner.png)\n![Local](file:///C:/secret.png)\n";
+    let blocks = markdown_blocks(md);
+    assert!(blocks.contains(&MarkdownBlock::Heading { level: 1, text: "Welcome".into() }));
+    assert!(blocks.contains(&MarkdownBlock::Paragraph("Intro paragraph.".into())));
+    assert!(
+        blocks.contains(&MarkdownBlock::ListItem { mark: "\u{2022}".into(), text: "First bullet".into() })
+    );
+    assert!(
+        blocks.contains(&MarkdownBlock::ListItem { mark: "\u{2022}".into(), text: "Second bullet".into() })
+    );
+    assert!(blocks.contains(&MarkdownBlock::ListItem { mark: "1.".into(), text: "Step one".into() }));
+    assert!(blocks.contains(&MarkdownBlock::Rule));
+    assert!(blocks.contains(&MarkdownBlock::Code("let x = 1;".into())));
+    assert!(blocks.contains(&MarkdownBlock::Picture {
+        url: "https://example.com/banner.png".into(),
+        description: "Banner".into(),
+    }));
+    // Non-https picture URL is not emitted as a Picture.
+    assert!(
+        !blocks.iter().any(|b| matches!(b, MarkdownBlock::Picture { url, .. } if url.starts_with("file:")))
+    );
+
+    // Inline parsing: https links allowed; http, file, javascript rejected; HTML stays literal text.
+    let spans = inline_spans(
+        "Read [safe](https://example.com/ok), [http](http://example.com), [js](javascript:alert(1)), [file](file:///C:/a), and **bold** *italic* `code` <script>alert(1)</script>.",
+    );
+    assert!(spans.contains(&InlineSpan::Link { label: "safe".into(), url: "https://example.com/ok".into() }));
+    assert!(!spans.iter().any(|s| matches!(s, InlineSpan::Link { url, .. } if !url.starts_with("https://"))));
+    assert!(spans.contains(&InlineSpan::Bold("bold".into())));
+    assert!(spans.contains(&InlineSpan::Italic("italic".into())));
+    assert!(spans.contains(&InlineSpan::Code("code".into())));
+    assert!(
+        spans.iter().any(|s| matches!(s, InlineSpan::Plain(t) if t.contains("<script>alert(1)</script>")))
+    );
+
+    // Date formatting & client-side search (title + author).
+    let date = format_news_date(1_760_000_000);
+    assert!(!date.is_empty());
+
+    let items = vec![
+        NewsItemValue {
+            id: "a1".into(),
+            title: "Rust Rebuild Release".into(),
+            author: "Yuma Team".into(),
+            timestamp: 1_760_000_000,
+            description: "Fast and light.".into(),
+            important: true,
+            pictures: vec!["https://example.com/cover.png".into()],
+        },
+        NewsItemValue {
+            id: "a2".into(),
+            title: "Summer Mixes".into(),
+            author: "Rie".into(),
+            timestamp: 1_759_000_000,
+            description: "Fresh playlists.".into(),
+            important: false,
+            pictures: vec![],
+        },
+    ];
+    assert_eq!(search_news(&items, "").len(), 2);
+    assert_eq!(search_news(&items, "rust").len(), 1);
+    assert_eq!(search_news(&items, "rie").len(), 1);
+    assert_eq!(search_news(&items, "missing").len(), 0);
+
+    // News list & article views emit expected navigation, retry, and safe OpenLink actions.
+    let mut state = State::new(Texts::of("en"), Colors::DARK);
+    state.page = Page::News;
+    state.news = Some(PageValue { loading: false, loading_more: false, failed: true, value: None });
+    let failed_tree = build_news(&state, 960.0);
+    assert!(find_action(&failed_tree, &Act::PageRetry("news".into())));
+
+    state.news = Some(PageValue {
+        loading: false,
+        loading_more: false,
+        failed: false,
+        value: Some(NewsValue { items: items.clone(), unread: true }),
+    });
+    let list_tree = build_news(&state, 960.0);
+    assert!(find_action(
+        &list_tree,
+        &Act::Go(Page::NewsArticle { id: "a1".into(), title: "Rust Rebuild Release".into() })
+    ));
+
+    state.page = Page::NewsArticle { id: "a1".into(), title: "Rust Rebuild Release".into() };
+    state.news_article = Some(PageValue {
+        loading: false,
+        loading_more: false,
+        failed: false,
+        value: Some(ArticleValue {
+            text: "# Notes\n\nSee [docs](https://example.com/docs) and [bad](javascript:alert(1)).".into(),
+        }),
+    });
+    let article_tree = build_news_article("a1", &state, 960.0);
+    assert!(find_action(&article_tree, &Act::OpenLink("https://example.com/docs".into())));
+    assert!(!find_action(&article_tree, &Act::OpenLink("javascript:alert(1)".into())));
+}

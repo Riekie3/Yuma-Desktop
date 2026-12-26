@@ -145,6 +145,9 @@ pub fn take(options: &Options, page: &str, file: &Path) -> Result<(), String> {
             | "stats-lists"
             | "year-top"
             | "year-songs"
+            | "news-list-fake"
+            | "news-article-fake"
+            | "news-badge"
     ) {
         return take_shell(options, page, file);
     }
@@ -517,7 +520,52 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
     };
     let mut state = State::new(texts, cx.colors);
     let mut scroll_offset: Option<f32> = None;
-    if matches!(page, "stats-top" | "stats-lists" | "year-top" | "year-songs") {
+    if matches!(page, "news-list-fake" | "news-article-fake" | "news-badge") {
+        let items = vec![
+            yd_bridge::messages::NewsItemValue {
+                id: "new.md".into(),
+                title: "Fresh update".into(),
+                description: "What changed".into(),
+                pictures: Vec::new(),
+                important: true,
+                author: "Maker".into(),
+                timestamp: 1_790_000_000,
+            },
+            yd_bridge::messages::NewsItemValue {
+                id: "old.md".into(),
+                title: "Older note".into(),
+                description: String::new(),
+                pictures: Vec::new(),
+                important: false,
+                author: "Someone".into(),
+                timestamp: 1_700_000_000,
+            },
+        ];
+        state.news = Some(PageValue {
+            loading: false,
+            failed: false,
+            loading_more: false,
+            value: Some(yd_bridge::messages::NewsValue { items, unread: page == "news-badge" }),
+        });
+        if page == "news-list-fake" {
+            state.page = Page::News;
+            state.deep = 1;
+        } else if page == "news-article-fake" {
+            state.page = Page::NewsArticle { id: "new.md".into(), title: "Fresh update".into() };
+            state.deep = 1;
+            state.news_article = Some(PageValue {
+                loading: false,
+                failed: false,
+                loading_more: false,
+                value: Some(yd_bridge::messages::ArticleValue {
+                    text: "# Heading of new.md\n\nSome **bold** words.\n\n- First point\n- A [link](https://example.invalid)".into(),
+                }),
+            });
+        } else {
+            state.page = Page::Home;
+            state.deep = 0;
+        }
+    } else if matches!(page, "stats-top" | "stats-lists" | "year-top" | "year-songs") {
         let mk_track = |id: &str, title: &str, artist: &str| Track {
             id: id.into(),
             title: title.into(),
