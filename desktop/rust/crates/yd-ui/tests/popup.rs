@@ -353,3 +353,51 @@ fn textbox_right_click_requests_edit_menu_and_tooltip_waits_for_delay() {
     let notice = notice_node("Track disliked", Some("Undo".into()), Some(Act::Undo), &Colors::DARK);
     assert_eq!(notice.access.name.as_deref(), Some("Track disliked"));
 }
+
+#[test]
+fn menu_hover_opens_switches_and_closes_submenus() {
+    let mut overlays: Overlays<Act, ()> = Overlays::default();
+    let _ = overlays.open_menu(
+        Rect::new(40.0, 40.0, 0.0, 0.0),
+        Side::Point,
+        vec![
+            MenuEntry::item("Play next", Act::MenuItem(1)),
+            MenuEntry::submenu("Playlist A", vec![MenuEntry::item("Sub A1", Act::SubItem(1))]),
+            MenuEntry::submenu("Playlist B", vec![MenuEntry::item("Sub B1", Act::SubItem(2))]),
+            MenuEntry::item("Copy link", Act::MenuItem(2)),
+        ],
+    );
+
+    let root = &overlays.menu.levels()[0];
+    let size = root.estimated_size();
+    let origin = place(root.anchor, size, WIN, root.side, false);
+    let center = |r: Rect| Point { x: r.x + r.width / 2.0, y: r.y + r.height / 2.0 };
+    let row0 = center(root.row_rect(origin, size.width, 0));
+    let row1 = center(root.row_rect(origin, size.width, 1));
+    let row2 = center(root.row_rect(origin, size.width, 2));
+
+    // Hovering submenu row 1 opens its submenu without needing a click.
+    assert!(overlays.hover_menu(row1, WIN, false));
+    assert_eq!(overlays.menu.depth(), 2);
+    assert_eq!(overlays.menu.levels()[0].highlighted, Some(1));
+    assert_eq!(overlays.menu.levels()[1].parent_row, Some(1));
+
+    // Moving pointer into the opened submenu keeps it open and highlights its row.
+    let sub = &overlays.menu.levels()[1];
+    let sub_size = sub.estimated_size();
+    let sub_origin = place(sub.anchor, sub_size, WIN, sub.side, false);
+    let sub_row0 = center(sub.row_rect(sub_origin, sub_size.width, 0));
+    assert!(overlays.hover_menu(sub_row0, WIN, false));
+    assert_eq!(overlays.menu.depth(), 2);
+    assert_eq!(overlays.menu.levels()[1].highlighted, Some(0));
+
+    // Hovering sibling submenu row 2 switches the submenu to row 2.
+    assert!(overlays.hover_menu(row2, WIN, false));
+    assert_eq!(overlays.menu.depth(), 2);
+    assert_eq!(overlays.menu.levels()[1].parent_row, Some(2));
+
+    // Hovering non-submenu row 0 closes the open submenu.
+    assert!(overlays.hover_menu(row0, WIN, false));
+    assert_eq!(overlays.menu.depth(), 1);
+    assert_eq!(overlays.menu.levels()[0].highlighted, Some(0));
+}

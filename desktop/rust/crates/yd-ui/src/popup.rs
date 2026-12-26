@@ -402,6 +402,54 @@ impl<A: Clone> MenuStack<A> {
         Some(id)
     }
 
+    /// Updates hover highlight and opens/closes submenus as the pointer moves over open menus.
+    /// Returns true if any highlight or submenu changed.
+    pub fn hover_point(&mut self, ids: &mut PopupIds, point: Point, bounds: Rect, rtl: bool) -> bool {
+        if self.levels.is_empty() {
+            return false;
+        }
+        // Check from topmost submenu down to root so overlapping borders prefer the child level.
+        for level in (0..self.levels.len()).rev() {
+            let size = self.levels[level].estimated_size();
+            let origin = place(self.levels[level].anchor, size, bounds, self.levels[level].side, rtl);
+            let panel = Rect::new(origin.x, origin.y, size.width, size.height);
+            if !panel.contains(point) {
+                continue;
+            }
+            let row = (0..self.levels[level].entries.len())
+                .find(|&i| self.levels[level].row_rect(origin, size.width, i).contains(point));
+            let Some(row) = row else {
+                return false;
+            };
+            if !self.levels[level].entries[row].is_usable() {
+                return false;
+            }
+            if self.levels[level].entries[row].has_submenu() {
+                let already_open = self.levels.get(level + 1).and_then(|child| child.parent_row) == Some(row);
+                if already_open {
+                    let changed = self.levels[level].highlighted != Some(row);
+                    self.levels[level].highlighted = Some(row);
+                    return changed;
+                }
+                return self.open_submenu(ids, level, row, bounds, rtl).is_some();
+            }
+            let truncated = self.levels.len() > level + 1;
+            self.levels.truncate(level + 1);
+            let changed = self.levels[level].highlighted != Some(row);
+            self.levels[level].highlighted = Some(row);
+            return truncated || changed;
+        }
+        // Pointer moved outside all panels: clear highlight on the leaf level (leaving parent
+        // submenu highlight intact if a submenu is open).
+        if let Some(top) = self.levels.last_mut()
+            && top.highlighted.is_some()
+        {
+            top.highlighted = None;
+            return true;
+        }
+        false
+    }
+
     /// Closes the menu with `id` (and any submenus above it). Returns false if `id` is stale.
     pub fn close(&mut self, id: PopupId) -> bool {
         let Some(pos) = self.levels.iter().position(|menu| menu.id == id) else { return false };
@@ -610,7 +658,9 @@ impl<A: Clone> MenuStack<A> {
                             row = row.background(colors.on_surface.with_alpha(0.10));
                         }
                         if *enabled {
-                            row = row.hover(colors.on_surface.with_alpha(0.10));
+                            if menu.highlighted != Some(index) {
+                                row = row.hover(colors.on_surface.with_alpha(0.10));
+                            }
                             if !submenu.is_empty() {
                                 row = row.on_click(on_submenu(level, index)).press_scale(1.0);
                             } else if let Some(act) = action.clone() {
@@ -835,6 +885,10 @@ impl<A: Clone, D> Overlays<A, D> {
 
     pub fn open_submenu(&mut self, level: usize, row: usize, bounds: Rect, rtl: bool) -> Option<PopupId> {
         self.menu.open_submenu(&mut self.ids, level, row, bounds, rtl)
+    }
+
+    pub fn hover_menu(&mut self, point: Point, bounds: Rect, rtl: bool) -> bool {
+        self.menu.hover_point(&mut self.ids, point, bounds, rtl)
     }
 
     pub fn close_menu(&mut self, id: PopupId) -> bool {

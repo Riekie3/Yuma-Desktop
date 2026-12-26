@@ -1855,6 +1855,13 @@ impl App {
                     cx.invalidate();
                     return;
                 }
+                Input::Move(at) => {
+                    let bounds = Rect::new(0.0, 0.0, self.window.width, self.window.height);
+                    if self.state.overlays.hover_menu(at, bounds, self.ui.right_to_left) {
+                        self.dirty(&[shell::POPUPS]);
+                        cx.invalidate();
+                    }
+                }
                 _ => {}
             }
         }

@@ -407,7 +407,7 @@ Started at commit `38a52182`.
 - Existing tests changed: none.
 
 
-### F9 Library chip spacing, outline borders, and CollectionRow cover edge
+### F9 Library chip spacing, outline borders, and CollectionRow cover edge (commit 150d97d4)
 - Done when:
   - Compared against `ui/library/{LibraryScreen,PlaylistsTab,CollectionRow,Tags}.kt` and Material3 `FilterChip`:
     1. Material3 `FilterChip` has a 48 dp touch-target height (32 dp visual chip centered with 8 dp top/bottom spacing); set both the Library tabs row (`build_library`) and Playlists source chip row (`build_playlists_tab`) to `Length::Fixed(48.0)` (matching `Controls`, which was already 48 dp).
@@ -419,4 +419,16 @@ Started at commit `38a52182`.
 - Decisions: kept `cover_border` defaulting to `true` so `Cover` / `SongArtwork` / grid cards retain the YDS border, and opted out only in `CollectionRow`.
 - Unsure: none.
 - Not done or not tested: clicking/hovering Library chips in the live window on screen.
+- Existing tests changed: none.
+
+
+### F10 Submenu hover opening/closing and comparison against 1.5.0 menus
+- Done when:
+  - Checked all 1.5.0 Kotlin menus (`ui/items/Menus.kt`, `ui/library/{SongControls,PinMenu,SortControl}.kt`, `ui/shell/PlayerMenus.kt`, `ui/settings/SettingsRows.kt`): every menu in 1.5.0 is a flat `ContextMenuArea` or `DropdownMenu` with no submenus (our `pages/menus.rs` already matches this).
+  - For `yd-ui`'s reusable `MenuStack` / `Overlays` submenu primitive (`yd-ui/src/popup.rs`) and `yd-app/src/app.rs`, added `MenuStack::hover_point` and `Overlays::hover_menu`, wired on `Input::Move` while a menu is open: hovering a submenu row opens its submenu without a click, moving into the opened submenu keeps it open, hovering a sibling submenu switches to it, and hovering a sibling regular item closes any open submenu. Also prevented double hover tinting when a row is both highlighted and hovered.
+  - Failing-before-fix test verified RED before fix (`assertion failed: overlays.hover_menu(row1, WIN, false)`) and GREEN after: `yd-ui/tests/popup.rs::menu_hover_opens_switches_and_closes_submenus`.
+  - Full `check.ps1`: `ALL GREEN (Rust tests: 275, Kotlin tests: 454)`.
+- Decisions: kept click and Right/Left/Enter/Escape keyboard navigation working alongside hover-open submenus; pointer moving outside all menu panels clears highlight on the leaf level only so crossing the gap into a submenu does not prematurely close it.
+- Unsure: none.
+- Not done or not tested: live mouse hover over menus on screen.
 - Existing tests changed: none.
