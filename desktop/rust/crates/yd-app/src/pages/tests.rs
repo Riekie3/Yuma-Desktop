@@ -1108,3 +1108,199 @@ fn playlists_tab_tags_pins_and_manage_tags_dialog_emit_expected_actions() {
     assert!(find_action(&dlg_tree, &Act::TagSelectColor(DEFAULT_TAG_COLORS[1].into())));
     assert!(find_action(&dlg_tree, &Act::TagSave));
 }
+
+#[test]
+fn downloads_page_emits_queue_and_downloaded_actions() {
+    use crate::pages::library::{LibraryTab, build_downloads_list, build_library};
+    use std::rc::Rc;
+    use yd_bridge::library::{DownloadRow, DownloadsValue, MarkState};
+
+    let mut state = State::new(Texts::of("en"), Colors::DARK);
+    state.page = Page::Library;
+    state.library_prefs.tab = LibraryTab::Downloaded;
+
+    // 1. Empty state
+    state.auto_songs = Some(Rc::new(Vec::new()));
+    state.downloads = Some(DownloadsValue { rows: Vec::new(), stopped: None });
+    let empty = build_library(&state);
+    assert!(!empty.children.is_empty());
+
+    // 2. Active queue + downloaded songs (running, paused, failed)
+    state.downloads = Some(DownloadsValue {
+        rows: vec![
+            DownloadRow {
+                song: sample_track("r1"),
+                mark: MarkState::Running,
+                percent: Some(42),
+                problem: None,
+            },
+            DownloadRow { song: sample_track("p1"), mark: MarkState::Paused, percent: None, problem: None },
+            DownloadRow {
+                song: sample_track("f1"),
+                mark: MarkState::Failed,
+                percent: None,
+                problem: Some("UNAVAILABLE".into()),
+            },
+        ],
+        stopped: None,
+    });
+    state.auto_songs = Some(Rc::new(vec![sample_track("d1"), sample_track("d2")]));
+    let node = build_downloads_list(&state, "library-list");
+    // List builds rows lazily; build every row via its Kind::List closure to inspect actions.
+    let yd_ui::node::Kind::List(spec) = &node.kind else { panic!("expected List") };
+    let mut found_pause_all = false;
+    let mut found_pause_r1 = false;
+    let mut found_resume_p1 = false;
+    let mut found_retry_f1 = false;
+    let mut found_remove_f1 = false;
+    let mut found_play_d1 = false;
+    for i in 0..spec.count {
+        let row = (spec.row)(i);
+        found_pause_all |= find_action(&row, &Act::DownloadPauseAll);
+        found_pause_r1 |= find_action(&row, &Act::DownloadPause(vec!["r1".into()]));
+        found_resume_p1 |= find_action(&row, &Act::DownloadResume(vec!["p1".into()]));
+        found_retry_f1 |= find_action(&row, &Act::DownloadResume(vec!["f1".into()]));
+        found_remove_f1 |= find_action(&row, &Act::DownloadRemove(vec!["f1".into()]));
+        found_play_d1 |= find_action(
+            &row,
+            &Act::PlayTracks { tracks: vec![sample_track("d1"), sample_track("d2")], index: 0 },
+        );
+    }
+    assert!(
+        found_pause_all
+            && found_pause_r1
+            && found_resume_p1
+            && found_retry_f1
+            && found_remove_f1
+            && found_play_d1
+    );
+
+    // 3. Stopped queue switches Pause all -> Resume all and hides individual Pause buttons
+    state.downloads.as_mut().unwrap().stopped = Some("BY_USER".into());
+    let stopped = build_downloads_list(&state, "library-list");
+    let yd_ui::node::Kind::List(spec) = &stopped.kind else { panic!("expected List") };
+    let mut found_resume_all = false;
+    let mut found_pause_while_stopped = false;
+    for i in 0..spec.count {
+        let row = (spec.row)(i);
+        found_resume_all |= find_action(&row, &Act::DownloadResumeAll);
+        found_pause_while_stopped |= find_action(&row, &Act::DownloadPause(vec!["r1".into()]));
+    }
+    assert!(found_resume_all);
+    assert!(!found_pause_while_stopped);
+}
+
+#[test]
+fn downloads_scroll_while_downloading_with_real_covers() {
+    use crate::pages::library::LibraryTab;
+    use std::path::Path;
+    use std::rc::Rc;
+    use std::time::{Duration, Instant};
+    use yd_bridge::library::{DownloadRow, DownloadsValue, MarkState};
+    use yd_ui::area::{BuildCx, Host};
+    use yd_ui::geometry::Size;
+    use yd_ui::gpu::draw_picture;
+    use yd_ui::paint::{Live, covers_on_screen, paint_live};
+    use yd_ui::pictures::{Out, Pictures};
+    use yd_ui::text::Measurer;
+    use yd_ui::toolkit::Toolkit;
+
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+    let downloaded: Vec<Track> = (0..1_000)
+        .map(|i| {
+            let mut t = sample_track(&format!("dl-{i:04}"));
+            t.thumbnail_url = Some(format!("cover:c{:02}", (i % 20) + 1));
+            t
+        })
+        .collect();
+    let mut state = State::new(Texts::of("en"), Colors::DARK);
+    state.page = Page::Library;
+    state.library_prefs.tab = LibraryTab::Downloaded;
+    state.auto_songs = Some(Rc::new(downloaded));
+    state.downloads = Some(DownloadsValue {
+        rows: (0..4)
+            .map(|i| {
+                let mut t = sample_track(&format!("q-{i}"));
+                t.thumbnail_url = Some(format!("cover:c{:02}", (i % 20) + 1));
+                DownloadRow {
+                    song: t,
+                    mark: if i < 2 { MarkState::Running } else { MarkState::Waiting },
+                    percent: if i < 2 { Some(10) } else { None },
+                    problem: None,
+                }
+            })
+            .collect(),
+        stopped: None,
+    });
+
+    let toolkit = Toolkit::new().expect("toolkit");
+    let cx = BuildCx {
+        window: Size { width: 1200.0, height: 900.0 },
+        scale: 1.0,
+        colors: Colors::DARK,
+        right_to_left: false,
+        software: true,
+        animations: false,
+    };
+    let page_rect = crate::shell::rects(cx.window, false, false)[crate::shell::PAGE];
+    let mut hosts: [Host<Act>; crate::shell::AREAS] = Default::default();
+    let mut text = Measurer { toolkit: &toolkit, right_to_left: false };
+    crate::shell::update(&mut hosts, &state, &cx, &mut text);
+    let list_id =
+        hosts[crate::shell::PAGE].find(crate::shell::list_key(&Page::Library)).expect("downloads list");
+
+    let mut pictures = Pictures::new(|| {});
+    let answer = |pictures: &mut Pictures| {
+        for out in pictures.take_out() {
+            if let Out::Ask { req, url, .. } = out {
+                let path = url
+                    .strip_prefix("cover:")
+                    .map(|name| fixtures.join("covers").join(format!("{name}.png")));
+                pictures.answered(req, path.as_deref().and_then(Path::to_str));
+            }
+        }
+        pictures.wait(Duration::from_secs(5));
+        pictures.collect();
+    };
+
+    let mut frame_ms = Vec::new();
+    let _ = draw_picture(&toolkit, cx.window.width, cx.window.height, 1.0, true, |canvas| {
+        for step in 0..30 {
+            // Simulate live progress updates arriving while scrolling (R4.9 trap).
+            if let Some(dl) = &mut state.downloads {
+                for row in dl.rows.iter_mut().take(2) {
+                    row.percent = Some(((step * 3) % 100) as u32);
+                }
+            }
+            hosts[crate::shell::PAGE].invalidate();
+            hosts[crate::shell::PAGE].scroll_to(list_id, step as f32 * 150.0);
+            crate::shell::update(&mut hosts, &state, &cx, &mut text);
+            let mut wants = Vec::new();
+            if let (Some(tree), Some(placed)) =
+                (hosts[crate::shell::PAGE].tree(), hosts[crate::shell::PAGE].placed())
+            {
+                covers_on_screen(tree, placed, page_rect, 1.0, &mut wants);
+            }
+            pictures.on_screen(&wants);
+            answer(&mut pictures);
+            let t0 = Instant::now();
+            canvas.clear(cx.colors.surface);
+            if let (Some(tree), Some(placed)) =
+                (hosts[crate::shell::PAGE].tree(), hosts[crate::shell::PAGE].placed())
+            {
+                let mut live = Live { animations: false, pictures: Some(&mut pictures), ..Live::still() };
+                paint_live(canvas, tree, placed, &mut live, &mut |_, _, _| {});
+            }
+            frame_ms.push(t0.elapsed().as_secs_f64() * 1000.0);
+        }
+    })
+    .expect("draw downloads scroll");
+    let over_17 = frame_ms.iter().filter(|&&ms| ms > 17.5).count();
+    frame_ms.sort_by(|a, b| a.total_cmp(b));
+    let median = frame_ms[frame_ms.len() / 2];
+    let p95 = frame_ms[(frame_ms.len() * 95) / 100];
+    let max = frame_ms[frame_ms.len() - 1];
+    eprintln!(
+        "downloads scroll while downloading (30 frames, 1000 tracks, software WARP, real covers): median={median:.2} ms, p95={p95:.2} ms, max={max:.2} ms, over_17.5ms={over_17}/30"
+    );
+}

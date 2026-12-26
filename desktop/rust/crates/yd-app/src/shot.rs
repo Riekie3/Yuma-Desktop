@@ -139,6 +139,7 @@ pub fn take(options: &Options, page: &str, file: &Path) -> Result<(), String> {
             | "library-playlists"
             | "library-playlists-grid"
             | "manage-tags-dialog"
+            | "downloads-page"
     ) {
         return take_shell(options, page, file);
     }
@@ -510,7 +511,50 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
         animations: false,
     };
     let mut state = State::new(texts, cx.colors);
-    if matches!(page, "library-playlists" | "library-playlists-grid" | "manage-tags-dialog") {
+    if page == "downloads-page" {
+        let mk = |id: &str, title: &str| Track {
+            id: id.into(),
+            title: title.into(),
+            artists: "Paper Lantern".into(),
+            thumbnail_url: None,
+            duration_seconds: Some(200),
+            explicit: false,
+            artist_list: Vec::new(),
+            album_id: None,
+            album_name: Some("Quiet Harbour".into()),
+            is_video: false,
+        };
+        state.page = Page::Library;
+        state.deep = 1;
+        state.library_prefs.tab = crate::pages::library::LibraryTab::Downloaded;
+        state.downloads = Some(yd_bridge::library::DownloadsValue {
+            rows: vec![
+                yd_bridge::library::DownloadRow {
+                    song: mk("songCharlie", "Charlie"),
+                    mark: yd_bridge::library::MarkState::Running,
+                    percent: Some(50),
+                    problem: None,
+                },
+                yd_bridge::library::DownloadRow {
+                    song: mk("songDelta", "Delta"),
+                    mark: yd_bridge::library::MarkState::Running,
+                    percent: Some(50),
+                    problem: None,
+                },
+                yd_bridge::library::DownloadRow {
+                    song: mk("songEcho", "Echo"),
+                    mark: yd_bridge::library::MarkState::Failed,
+                    percent: None,
+                    problem: Some("UNAVAILABLE".into()),
+                },
+            ],
+            stopped: None,
+        });
+        let done = vec![mk("songAlpha", "Alpha"), mk("songBravo", "Bravo")];
+        state.marks.downloaded.insert("songAlpha".into());
+        state.marks.downloaded.insert("songBravo".into());
+        state.auto_songs = Some(Rc::new(done));
+    } else if matches!(page, "library-playlists" | "library-playlists-grid" | "manage-tags-dialog") {
         let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
         let pl_bytes = std::fs::read(fixtures.join("library_playlists.json")).map_err(|e| e.to_string())?;
         let playlists: yd_bridge::library::PlaylistsValue =

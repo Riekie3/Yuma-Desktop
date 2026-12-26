@@ -195,7 +195,7 @@ Started at commit `38a52182`.
 - Existing tests changed: none.
 
 
-### R4.8 Playlists tab, tags, speed dial, pins, dialogs
+### R4.8 Playlists tab, tags, speed dial, pins, dialogs (commit ac654807)
 - Done when:
   - Pictures compared and noted: ran `compare.ps1 -Only library-playlists,library-playlists-grid` and opened both side-by-side PNGs plus `shots/new/manage-tags-dialog.png`. Both `library-playlists` and `library-playlists-grid` match Compose closely in tabs, source chips, `+ Create playlist`, sort/view controls, coloured-dot tag chip + `Manage Tags`, auto-playlist rows/cards, local playlist rows/cards, `Spotify` section header, and Spotify rows/cards (noted: fixture uses `Evening` tag and `Glass Meadow Mix` vs Compose's `Chill`, `Cloud mix`, `Road`; outlined chip borders are slightly brighter). `manage-tags-dialog.png` renders the modal card, checkbox + dot + tag row + Edit/Delete icons, `Tag Name` input, 14 colour swatches with selection ring, `Add Tag` and `Close`.
   - Action tests pass: added `playlists_tab_tags_pins_and_manage_tags_dialog_emit_expected_actions` in `yd-app/src/pages/tests.rs`.
@@ -210,4 +210,22 @@ Started at commit `38a52182`.
   - `yd-app/src/pages/library.rs` (`auto-top` row): `top_count` is `Option<usize>` so we avoid watching a separate `AutoPlaylist(TOP)` query just for the subtitle count on the Playlists tab; live app leaves the subtitle blank on `My top` until opened.
 - Not done or not tested:
   - Live Spotify sign-in + playlist fetch over the network.
+- Existing tests changed: none.
+
+
+### R4.9 Downloads
+- Done when:
+  - Pictures checked and noted: no download screenshots exist in `tools/shots.csv` or `shots/old/` (`DownloadsPageUiTest` wrote to `build/reports/screens/downloads-page.png`); rendered and visually inspected `shots/new/downloads-page.png` (1200x900 dark): `Download queue (3)` + `Pause all`, running rows with `Downloading, 50%` + circular arc + Pause/Remove, failed row with red `Not available on YouTube Music` + error badge + Retry/Remove, `Downloaded songs` + `Date added` + Play/Shuffle/Remove downloads + `Songs: 2` + downloaded song rows with offline badges and durations.
+  - Action tests pass: added `downloads_page_emits_queue_and_downloaded_actions` in `yd-app/src/pages/tests.rs`.
+  - Scrolling while downloading measured (R4.9 trap): added `downloads_scroll_while_downloading_with_real_covers` (30 frames, 1,000 downloaded tracks with real covers, live percent ticks every frame, software WARP): median 1.96 ms, p95 3.20 ms, max 9.33 ms, 0/30 frames over 17.5 ms.
+  - Real program with `--steps` (hidden desktop, real brain + 5,000 seeded songs): opened Library -> Downloaded tab -> `page:downloaded` -> `state` -> `close` cleanly.
+  - Full `check.ps1`: `ALL GREEN (Rust tests: 261, Kotlin tests: 450)`.
+- Decisions:
+  - Combined queue header, queue rows, gap, downloaded header and downloaded song rows into a single variable-height virtualized `Node::list` (`.lengths(...)`) so progress updates never force layout of off-screen downloaded songs.
+  - Added a dedicated `App::downloads_sub` watched only when visible on the Downloaded tab or `AutoPlaylist(Downloaded)` / `DownloadedSongs` page and unwatched on leave/minimise.
+  - Matched `DownloadsScreen.kt`'s 3-option download sort menu (`CREATE_DATE`, `NAME`, `ARTIST`).
+- Unsure:
+  - `yd-app/src/pages/library.rs` (`build_downloads_list`): `QueueHeader` height is estimated as `68.0` when `stopped` is set and `44.0` otherwise; if a translated queue-stop message wraps onto 2+ lines at narrow window widths, it could clip slightly.
+- Not done or not tested:
+  - Live downloading audio bytes over the network from YouTube Music.
 - Existing tests changed: none.

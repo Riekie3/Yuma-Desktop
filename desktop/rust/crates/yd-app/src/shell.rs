@@ -9,7 +9,7 @@ use std::collections::HashSet;
 use std::rc::Rc;
 use std::time::Instant;
 
-use yd_bridge::library::{PlaylistCard, PlaylistValue as LocalPlaylistValue, TagsValue};
+use yd_bridge::library::{DownloadsValue, PlaylistCard, PlaylistValue as LocalPlaylistValue, TagsValue};
 use yd_bridge::messages::{
     AlbumValue, ArtistValue, Card, CardPage, ExploreValue, HomeValue, ItemsValue, NoticeValue, PageValue,
     PlayerValue, PlaylistValue as OnlinePlaylistValue, QueueValue, ReleasesValue, RepeatMode, RowsValue,
@@ -150,8 +150,11 @@ pub enum Act {
     ToggleLike(Box<Track>),
     ToggleDislike(Box<Track>),
     DownloadTracks(Vec<Track>),
+    DownloadPause(Vec<String>),
     DownloadResume(Vec<String>),
     DownloadRemove(Vec<String>),
+    DownloadPauseAll,
+    DownloadResumeAll,
     ConfirmRemoveDownloads(Vec<String>),
     Pin {
         kind: String,
@@ -291,6 +294,8 @@ pub struct State {
     pub collection_songs: Option<Rc<Vec<Track>>>,
     /// Songs of an open auto playlist or Downloaded tab (`AutoPlaylist`).
     pub auto_songs: Option<Rc<Vec<Track>>>,
+    /// Live downloads queue (`library::Watch::Downloads`).
+    pub downloads: Option<DownloadsValue>,
     /// Id and name of the pinned playlists.
     pub pins: Vec<(String, String)>,
     /// All speed dial pins as `(kind, id)`, e.g. `("SONG", "abc")`.
@@ -376,6 +381,7 @@ impl State {
             top_count: None,
             collection_songs: None,
             auto_songs: None,
+            downloads: None,
             pins: Vec::new(),
             pinned: HashSet::new(),
             marks: MarksStore::default(),

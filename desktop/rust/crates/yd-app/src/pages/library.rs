@@ -8,7 +8,7 @@
 
 use std::rc::Rc;
 
-use yd_bridge::library::TagValue;
+use yd_bridge::library::{DownloadRow, MarkState, TagValue};
 use yd_bridge::messages::{Card, CardKind, Track};
 use yd_bridge::services::SpotifyList;
 use yd_ui::controls::{
@@ -19,12 +19,12 @@ use yd_ui::node::{Align, Key, Length, Node, ROUND, Role, TextSpec};
 use yd_ui::popup::MenuEntry;
 use yd_ui::theme::{Color, Colors, dimens, text};
 
-use crate::pages::format_line;
 use crate::pages::items::{
-    TRACK_ROW_HEIGHT, TrackRowOptions, card_click_action, card_menu_target, download_all_buttons, empty_list,
-    track_row,
+    TRACK_ROW_HEIGHT, TrackRowOptions, card_click_action, card_cover, card_menu_target, download_all_buttons,
+    empty_list, mark_icon, track_row,
 };
 use crate::pages::menus::MenuTarget;
+use crate::pages::{DownloadMark, format_line};
 use crate::shell::{Act, Page, State};
 use crate::texts::{Text, Texts};
 
@@ -372,11 +372,16 @@ impl SortTarget {
 
     pub fn options(self) -> &'static [(&'static str, Text)] {
         match self {
-            Self::Songs | Self::Downloads => &[
+            Self::Songs => &[
                 ("CREATE_DATE", Text::SortByCreateDate),
                 ("NAME", Text::SortByName),
                 ("ARTIST", Text::SortByArtist),
                 ("PLAY_TIME", Text::SortByPlayTime),
+            ],
+            Self::Downloads => &[
+                ("CREATE_DATE", Text::SortByCreateDate),
+                ("NAME", Text::SortByName),
+                ("ARTIST", Text::SortByArtist),
             ],
             Self::Albums | Self::Artists => &[
                 ("CREATE_DATE", Text::SortByCreateDate),
@@ -762,21 +767,252 @@ fn build_artists_tab(state: &State) -> Node<Act> {
 }
 
 fn build_downloaded_tab(state: &State) -> Node<Act> {
+    build_downloads_list(state, "library-list")
+}
+
+fn queue_stop_text(code: &str) -> Text {
+    match code {
+        "BOT_CHECK" => Text::DesktopDownloadsStoppedBot,
+        "SIGN_IN_REQUIRED" => Text::DesktopDownloadsStoppedSignIn,
+        "RATE_LIMITED" => Text::DesktopDownloadsStoppedRate,
+        "NETWORK" => Text::DesktopDownloadsStoppedNetwork,
+        "DISK_FULL" => Text::DesktopDownloadsStoppedDisk,
+        _ => Text::DesktopDownloadsStoppedUser,
+    }
+}
+
+fn download_problem_text(problem: Option<&str>) -> Text {
+    match problem {
+        Some("UNAVAILABLE") => Text::DesktopProblemUnavailable,
+        Some("SIGN_IN_REQUIRED") => Text::DesktopProblemSignIn,
+        Some("NO_STREAM") => Text::DesktopProblemNoStream,
+        Some("SERVER") => Text::DesktopProblemServer,
+        _ => Text::DesktopProblemDamaged,
+    }
+}
+
+/// Active download queue + downloaded songs list (`DownloadsScreen.kt::DownloadsList`).
+/// Uses one virtualized `Node::list` with per-item heights so scrolling stays smooth while
+/// download progress updates arrive.
+pub fn build_downloads_list(state: &State, list_key: &'static str) -> Node<Act> {
+    let colors = &state.colors;
+    let texts = &state.texts;
+    let Some(tracks) = &state.auto_songs else {
+        return Node::stack(vec![]).fill_width().fill_height();
+    };
+    let queue_rows: &[DownloadRow] = state.downloads.as_ref().map(|d| d.rows.as_slice()).unwrap_or(&[]);
+    let stopped = state.downloads.as_ref().and_then(|d| d.stopped.clone());
+
+    if tracks.is_empty() && queue_rows.is_empty() {
+        let msg = format!("{}\n{}", texts.get(Text::NoDownloads), texts.get(Text::DesktopDownloadsEmptyHint));
+        return empty_list(IconId::Download, &msg, colors);
+    }
+
+    #[derive(Clone)]
+    enum Entry {
+        QueueHeader,
+        QueueItem(usize),
+        QueueGap,
+        DownloadedHeader,
+        Track(usize),
+    }
+
+    let mut entries = Vec::with_capacity(queue_rows.len() + tracks.len() + 3);
+    let mut lengths = Vec::with_capacity(queue_rows.len() + tracks.len() + 3);
+
+    if !queue_rows.is_empty() {
+        entries.push(Entry::QueueHeader);
+        lengths.push(if stopped.is_some() { 68.0 } else { 44.0 });
+        for i in 0..queue_rows.len() {
+            entries.push(Entry::QueueItem(i));
+            lengths.push(TRACK_ROW_HEIGHT);
+        }
+        entries.push(Entry::QueueGap);
+        lengths.push(16.0);
+    }
+    if !tracks.is_empty() {
+        entries.push(Entry::DownloadedHeader);
+        lengths.push(96.0);
+        for i in 0..tracks.len() {
+            entries.push(Entry::Track(i));
+            lengths.push(TRACK_ROW_HEIGHT);
+        }
+    }
+
+    let entries = Rc::new(entries);
+    let queue = Rc::new(queue_rows.to_vec());
+    let tracks_rc = tracks.clone();
+    let keys_entries = entries.clone();
+    let keys_queue = queue.clone();
+    let keys_tracks = tracks_rc.clone();
+    let playing = state.track().map(|t| t.id.clone());
+    let snapshot = State {
+        marks: state.marks.clone(),
+        texts: state.texts.clone(),
+        colors: *colors,
+        library_prefs: state.library_prefs.clone(),
+        ..State::new(state.texts.clone(), *colors)
+    };
+    let bar = bar_color(colors);
+    let access_name = texts.get(Text::DownloadedSongs);
+
+    Node::list(
+        entries.len(),
+        TRACK_ROW_HEIGHT,
+        move |at| match keys_entries[at] {
+            Entry::QueueHeader => Key::from("queue-header"),
+            Entry::QueueItem(i) => Key::from(format!("queue-{}", keys_queue[i].song.id)),
+            Entry::QueueGap => Key::from("queue-gap"),
+            Entry::DownloadedHeader => Key::from("downloaded-header"),
+            Entry::Track(i) => Key::from(keys_tracks[i].id.clone()),
+        },
+        move |at| match entries[at] {
+            Entry::QueueHeader => {
+                queue_header(stopped.as_deref(), queue.len(), &snapshot.texts, &snapshot.colors)
+            }
+            Entry::QueueItem(i) => {
+                queue_line(&queue[i], stopped.is_some(), &snapshot.texts, &snapshot.colors)
+            }
+            Entry::QueueGap => Node::gap_box(0.0, 16.0),
+            Entry::DownloadedHeader => downloaded_header(&tracks_rc, &snapshot),
+            Entry::Track(i) => {
+                let track = &tracks_rc[i];
+                let lit = playing.as_deref() == Some(track.id.as_str());
+                track_row(
+                    track,
+                    TrackRowOptions {
+                        playing: lit,
+                        on_click: Some(Act::PlayTracks { tracks: (*tracks_rc).clone(), index: i }),
+                        ..TrackRowOptions::default()
+                    },
+                    &snapshot,
+                )
+            }
+        },
+    )
+    .lengths(move |at| lengths[at])
+    .key(list_key)
+    .named(access_name)
+    .scroll_bar(bar)
+    .fill_width()
+}
+
+fn queue_header(stopped: Option<&str>, count: usize, texts: &Texts, colors: &Colors) -> Node<Act> {
+    let title = texts.format(Text::DesktopDownloadsInProgress, &[&count]);
+    let (btn_label, btn_act) = if stopped.is_none() {
+        (texts.get(Text::DesktopPauseAll), Act::DownloadPauseAll)
+    } else {
+        (texts.get(Text::DesktopResumeAll), Act::DownloadResumeAll)
+    };
+    let top = Node::row(vec![
+        Node::text(TextSpec::new(title, text::TITLE_MEDIUM, colors.on_surface)).width(Length::Fill(1.0)),
+        button(ButtonKind::Text, btn_label, None, true, Some(btn_act), colors),
+    ])
+    .align_y(Align::Center)
+    .fill_width();
+
+    let mut rows = vec![top];
+    if let Some(code) = stopped {
+        let color = if code == "BY_USER" { colors.text_secondary } else { colors.error };
+        rows.push(
+            Node::text(TextSpec::new(texts.get(queue_stop_text(code)), text::BODY_SMALL, color)).fill_width(),
+        );
+    }
+    Node::column(rows).edges(0.0, 4.0, 0.0, 0.0).fill_width()
+}
+
+fn queue_line(item: &DownloadRow, queue_stopped: bool, texts: &Texts, colors: &Colors) -> Node<Act> {
+    let track = &item.song;
+    let status = match item.mark {
+        MarkState::Waiting => texts.get(Text::DesktopDownloadWaiting).to_owned(),
+        MarkState::Paused => texts.get(Text::DesktopDownloadPaused).to_owned(),
+        MarkState::Running => {
+            let p = item.percent.unwrap_or(0);
+            texts.format(Text::DesktopDownloadRunning, &[&p])
+        }
+        MarkState::Failed => texts.get(download_problem_text(item.problem.as_deref())).to_owned(),
+    };
+    let sub = [track.artists.as_str(), status.as_str()]
+        .into_iter()
+        .filter(|s| !s.trim().is_empty())
+        .collect::<Vec<_>>()
+        .join(" • ");
+    let sub_color = if item.mark == MarkState::Failed { colors.error } else { colors.text_secondary };
+
+    let dl_mark = match item.mark {
+        MarkState::Waiting => DownloadMark::Waiting,
+        MarkState::Running => DownloadMark::Running(item.percent),
+        MarkState::Paused => DownloadMark::Paused,
+        MarkState::Failed => DownloadMark::Failed,
+    };
+    let badge = Node::stack(vec![mark_icon(dl_mark, 16.0, texts, colors)]).centre().size(24.0, 24.0);
+
+    let mut parts = vec![
+        card_cover(CardKind::Song, track.thumbnail_url.as_deref(), 40.0, 6.0, colors),
+        Node::gap_box(12.0, 0.0),
+        Node::column(vec![
+            Node::text(TextSpec::new(track.title.as_str(), text::BODY_MEDIUM, colors.on_surface))
+                .fill_width(),
+            Node::text(TextSpec::new(sub, text::BODY_SMALL, sub_color)).fill_width(),
+        ])
+        .width(Length::Fill(1.0)),
+        badge,
+    ];
+
+    let ids = vec![track.id.clone()];
+    match item.mark {
+        MarkState::Failed => {
+            parts.push(
+                IconButton::new(IconId::Sync, texts.get(Text::Retry))
+                    .on_click(Act::DownloadResume(ids.clone()))
+                    .build(colors),
+            );
+        }
+        MarkState::Paused => {
+            parts.push(
+                IconButton::new(IconId::Play, texts.get(Text::ResumeDownload))
+                    .on_click(Act::DownloadResume(ids.clone()))
+                    .build(colors),
+            );
+        }
+        MarkState::Waiting | MarkState::Running => {
+            if !queue_stopped {
+                parts.push(
+                    IconButton::new(IconId::Pause, texts.get(Text::PauseDownload))
+                        .on_click(Act::DownloadPause(ids.clone()))
+                        .build(colors),
+                );
+            }
+        }
+    }
+    parts.push(
+        IconButton::new(IconId::Close, texts.get(Text::RemoveDownload))
+            .on_click(Act::DownloadRemove(ids))
+            .build(colors),
+    );
+
+    Node::row(parts)
+        .align_y(Align::Center)
+        .fill_width()
+        .height(Length::Fixed(TRACK_ROW_HEIGHT))
+        .padding_xy(8.0, 0.0)
+        .named(track.title.as_str())
+        .role(Role::ListItem)
+}
+
+fn downloaded_header(tracks: &[Track], state: &State) -> Node<Act> {
     let colors = &state.colors;
     let texts = &state.texts;
     let prefs = &state.library_prefs;
-    let bar = controls_bar(
-        Vec::new(),
+    let top = controls_bar(
+        vec![Node::text(TextSpec::new(
+            texts.get(Text::DownloadedSongs),
+            text::TITLE_MEDIUM,
+            colors.on_surface,
+        ))],
         vec![sort_control(SortTarget::Downloads, &prefs.download_sort, prefs.download_desc, texts, colors)],
     );
-    let body = match &state.auto_songs {
-        None => Node::stack(vec![]).fill_width(),
-        Some(tracks) if tracks.is_empty() => {
-            empty_list(IconId::Offline, texts.get(Text::DesktopNoLibrarySongs), colors)
-        }
-        Some(tracks) => song_list(tracks.clone(), "library-list", state, None),
-    };
-    Node::column(vec![bar, body.height(Length::Fill(1.0))]).fill_width().fill_height()
+    Node::column(vec![top, play_buttons(tracks, Vec::new(), state)]).fill_width()
 }
 
 enum PlaylistLine {
@@ -1344,9 +1580,10 @@ pub fn build_collection(state: &State) -> Node<Act> {
 pub fn build_auto_playlist(kind: AutoPlaylistKind, state: &State) -> Node<Act> {
     match kind {
         AutoPlaylistKind::Disliked => build_disliked_list(state),
-        AutoPlaylistKind::Downloaded => {
-            Node::column(vec![build_downloaded_tab(state)]).padding_xy(16.0, 0.0).fill_width().fill_height()
-        }
+        AutoPlaylistKind::Downloaded => Node::column(vec![build_downloads_list(state, "page-list")])
+            .padding_xy(16.0, 0.0)
+            .fill_width()
+            .fill_height(),
         AutoPlaylistKind::Liked | AutoPlaylistKind::Top => {
             let colors = &state.colors;
             let texts = &state.texts;

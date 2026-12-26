@@ -158,6 +158,8 @@ struct App {
     next_sub: u32,
     /// Active page subscription: `(sub, page, normalized_watch_with_sub_0)`.
     page_sub: Option<(u32, Page, messages::Watch)>,
+    /// Secondary subscription for the live downloads queue while viewing Downloads.
+    downloads_sub: Option<u32>,
     page_more_asked: bool,
     focus_search_box: bool,
     next_req: u32,
@@ -518,7 +520,10 @@ impl App {
             self.forget_sub(old_sub);
             self.send(ToBrain::Unwatch(messages::Unwatch { unwatch: old_sub }));
         }
-        let Some((page, norm)) = wanted else { return };
+        let Some((page, norm)) = wanted else {
+            self.watch_downloads();
+            return;
+        };
         match &page {
             Page::Library => match self.state.library_prefs.tab {
                 LibraryTab::Songs => self.state.library_songs_loaded = false,
@@ -558,7 +563,24 @@ impl App {
         self.page_sub = Some((sub, page, norm));
         self.page_more_asked = false;
         self.watch(watch);
+        self.watch_downloads();
         self.maybe_load_spotify_playlists();
+    }
+
+    fn watch_downloads(&mut self) {
+        let need = self.visible
+            && (matches!(
+                self.state.page,
+                Page::AutoPlaylist(AutoPlaylistKind::Downloaded) | Page::DownloadedSongs
+            ) || (self.state.page == Page::Library
+                && self.state.library_prefs.tab == LibraryTab::Downloaded));
+        if need && self.downloads_sub.is_none() {
+            let sub = self.fresh_sub();
+            self.downloads_sub = Some(sub);
+            self.watch(messages::Watch::Library(library::Watch::Downloads { sub }));
+        } else if !need && let Some(old_sub) = self.downloads_sub.take() {
+            self.send(ToBrain::Unwatch(messages::Unwatch { unwatch: old_sub }));
+        }
     }
 
     fn dirty_all(&mut self) {
@@ -677,6 +699,11 @@ impl App {
                     self.command(Command::Library(library::Command::Download { songs }));
                 }
             }
+            Act::DownloadPause(ids) => {
+                if !ids.is_empty() {
+                    self.command(Command::Library(library::Command::DownloadPause { ids }));
+                }
+            }
             Act::DownloadResume(ids) => {
                 if !ids.is_empty() {
                     self.command(Command::Library(library::Command::DownloadResume { ids }));
@@ -687,6 +714,12 @@ impl App {
                 if !ids.is_empty() {
                     self.command(Command::Library(library::Command::DownloadRemove { ids }));
                 }
+            }
+            Act::DownloadPauseAll => {
+                self.command(Command::Library(library::Command::DownloadPauseAll));
+            }
+            Act::DownloadResumeAll => {
+                self.command(Command::Library(library::Command::DownloadResumeAll));
             }
             Act::ConfirmRemoveDownloads(ids) => {
                 if !ids.is_empty() {
@@ -1394,6 +1427,12 @@ impl App {
             }
             sub if self.page_sub.as_ref().is_some_and(|(s, _, _)| *s == sub) => {
                 self.page_topic(value);
+            }
+            sub if self.downloads_sub == Some(sub) => {
+                if let Some(value) = read::<library::DownloadsValue>(value) {
+                    self.state.downloads = Some(value);
+                    self.dirty(&[shell::PAGE]);
+                }
             }
             PINS => {
                 if let Some(value) = read::<library::PinsValue>(value) {
@@ -2398,6 +2437,7 @@ pub fn run(args: Args) -> Result<(), String> {
         scroll_back: None,
         next_sub: FIRST_PAGE_SUB,
         page_sub: None,
+        downloads_sub: None,
         page_more_asked: false,
         focus_search_box: false,
         next_req: 1,
