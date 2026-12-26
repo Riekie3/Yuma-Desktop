@@ -547,6 +547,7 @@ pub struct Card {
     pub picture: Option<String>,
     pub explicit: bool,
     pub liked: bool,
+    pub saved: bool,
     pub downloaded: bool,
     pub click: Click,
 }

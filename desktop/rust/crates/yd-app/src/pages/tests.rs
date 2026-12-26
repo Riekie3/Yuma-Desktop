@@ -66,6 +66,7 @@ fn sample_song_card(id: &str) -> Card {
         picture: None,
         explicit: track.explicit,
         liked: false,
+        saved: false,
         downloaded: false,
         click: Click::Play { track: Box::new(track) },
     }
@@ -159,6 +160,7 @@ fn track_and_card_links_distinguish_local_and_online_pages() {
         picture: None,
         explicit: false,
         liked: false,
+        saved: false,
         downloaded: false,
         click: Click::Open { page: CardPage::Album, id: "MPRE9".into() },
     };
@@ -207,6 +209,7 @@ fn collection_menu_and_download_all_buttons_emit_all_songs_actions() {
             id: "MPRE5".into(),
             title: "Night Tides".into(),
             picture: None,
+            saved: false,
         },
         &state,
     );
@@ -919,6 +922,7 @@ fn library_scroll_with_real_covers() {
             picture: Some(format!("cover:c{:02}", (i % 20) + 1)),
             explicit: false,
             liked: false,
+            saved: false,
             downloaded: false,
             click: Click::Open { page: CardPage::LibraryAlbum, id: format!("MPRE{i:04}") },
         })
@@ -1545,6 +1549,7 @@ fn synced_editable_youtube_playlist_belongs_to_youtube_and_shows_source_label() 
         picture: None,
         explicit: false,
         liked: false,
+        saved: false,
         downloaded: false,
         click: Click::Open { page: CardPage::Playlist, id: id.into() },
     };
@@ -1593,4 +1598,58 @@ fn synced_editable_youtube_playlist_belongs_to_youtube_and_shows_source_label() 
         texts.iter().any(|t| t.contains("YouTube Music") && t.contains("Songs: 5")),
         "expected 'Songs: 5 • YouTube Music' detail: {texts:?}"
     );
+}
+
+#[test]
+fn saved_album_and_artist_menus_show_remove_and_unsubscribe() {
+    let state = State::new(Texts::of("en"), Colors::DARK);
+    let labels = |target: MenuTarget| -> Vec<String> {
+        build_menu(&target, &state)
+            .into_iter()
+            .filter_map(|e| match e {
+                MenuEntry::Item { label, .. } => Some(label.to_string()),
+                _ => None,
+            })
+            .collect()
+    };
+
+    let unsaved_album = labels(MenuTarget::Card {
+        page: CardPage::LibraryAlbum,
+        id: "MPRE1".into(),
+        title: "A".into(),
+        picture: None,
+        saved: false,
+    });
+    assert!(unsaved_album.contains(&"Add to library".to_owned()), "{unsaved_album:?}");
+    assert!(!unsaved_album.contains(&"Remove from library".to_owned()));
+
+    let saved_album = labels(MenuTarget::Card {
+        page: CardPage::LibraryAlbum,
+        id: "MPRE1".into(),
+        title: "A".into(),
+        picture: None,
+        saved: true,
+    });
+    assert!(saved_album.contains(&"Remove from library".to_owned()), "{saved_album:?}");
+    assert!(!saved_album.contains(&"Add to library".to_owned()));
+
+    let unsaved_artist = labels(MenuTarget::Card {
+        page: CardPage::LibraryArtist,
+        id: "UC1".into(),
+        title: "B".into(),
+        picture: None,
+        saved: false,
+    });
+    assert!(unsaved_artist.contains(&"Subscribe".to_owned()), "{unsaved_artist:?}");
+    assert!(!unsaved_artist.contains(&"Unsubscribe".to_owned()));
+
+    let saved_artist = labels(MenuTarget::Card {
+        page: CardPage::LibraryArtist,
+        id: "UC1".into(),
+        title: "B".into(),
+        picture: None,
+        saved: true,
+    });
+    assert!(saved_artist.contains(&"Unsubscribe".to_owned()), "{saved_artist:?}");
+    assert!(!saved_artist.contains(&"Subscribe".to_owned()));
 }

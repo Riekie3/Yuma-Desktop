@@ -146,6 +146,8 @@ internal class PageTopics(
             library.contentFilter.filterNotNull(),
             library.likes.likedIds,
             app.koin.get<DownloadStore>().downloadedIds.onStart { emit(emptySet()) },
+            library.bookmarks.savedAlbumIds.onStart { emit(emptySet()) },
+            library.bookmarks.subscribedArtistIds.onStart { emit(emptySet()) },
             ::Marks,
         )
     }

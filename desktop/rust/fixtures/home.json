@@ -23,6 +23,7 @@
                 "picture": null,
                 "explicit": false,
                 "liked": false,
+                "saved": false,
                 "downloaded": false,
                 "click": {
                     "type": "play",
@@ -58,6 +59,7 @@
                 "picture": null,
                 "explicit": false,
                 "liked": false,
+                "saved": false,
                 "downloaded": false,
                 "click": {
                     "type": "play",
@@ -93,6 +95,7 @@
                 "picture": null,
                 "explicit": false,
                 "liked": false,
+                "saved": false,
                 "downloaded": false,
                 "click": {
                     "type": "play",
@@ -128,6 +131,7 @@
                 "picture": null,
                 "explicit": false,
                 "liked": false,
+                "saved": false,
                 "downloaded": false,
                 "click": {
                     "type": "play",
@@ -163,6 +167,7 @@
                 "picture": null,
                 "explicit": false,
                 "liked": false,
+                "saved": false,
                 "downloaded": false,
                 "click": {
                     "type": "play",
@@ -198,6 +203,7 @@
                 "picture": null,
                 "explicit": false,
                 "liked": false,
+                "saved": false,
                 "downloaded": false,
                 "click": {
                     "type": "play",
@@ -235,6 +241,7 @@
                 "picture": null,
                 "explicit": false,
                 "liked": false,
+                "saved": false,
                 "downloaded": false,
                 "click": {
                     "type": "play",
@@ -276,6 +283,7 @@
                 "picture": "",
                 "explicit": false,
                 "liked": false,
+                "saved": false,
                 "downloaded": false,
                 "click": {
                     "type": "open",
@@ -318,6 +326,7 @@
                         "picture": "",
                         "explicit": false,
                         "liked": false,
+                        "saved": false,
                         "downloaded": false,
                         "click": {
                             "type": "open",
@@ -347,6 +356,7 @@
                         "picture": "",
                         "explicit": false,
                         "liked": false,
+                        "saved": false,
                         "downloaded": false,
                         "click": {
                             "type": "open",
@@ -367,6 +377,7 @@
                         "picture": "",
                         "explicit": false,
                         "liked": false,
+                        "saved": false,
                         "downloaded": false,
                         "click": {
                             "type": "play",
@@ -402,6 +413,7 @@
                         "picture": "",
                         "explicit": false,
                         "liked": false,
+                        "saved": false,
                         "downloaded": false,
                         "click": {
                             "type": "play",
@@ -437,6 +449,7 @@
                         "picture": "",
                         "explicit": false,
                         "liked": false,
+                        "saved": false,
                         "downloaded": false,
                         "click": {
                             "type": "play",
@@ -472,6 +485,7 @@
                         "picture": "",
                         "explicit": false,
                         "liked": false,
+                        "saved": false,
                         "downloaded": false,
                         "click": {
                             "type": "play",
@@ -507,6 +521,7 @@
                         "picture": "",
                         "explicit": false,
                         "liked": false,
+                        "saved": false,
                         "downloaded": false,
                         "click": {
                             "type": "play",
@@ -542,6 +557,7 @@
                         "picture": "",
                         "explicit": false,
                         "liked": false,
+                        "saved": false,
                         "downloaded": false,
                         "click": {
                             "type": "play",
@@ -577,6 +593,7 @@
                         "picture": "",
                         "explicit": false,
                         "liked": false,
+                        "saved": false,
                         "downloaded": false,
                         "click": {
                             "type": "play",
@@ -627,6 +644,7 @@
                         "picture": "",
                         "explicit": false,
                         "liked": false,
+                        "saved": false,
                         "downloaded": false,
                         "click": {
                             "type": "play",
@@ -662,6 +680,7 @@
                         "picture": "",
                         "explicit": false,
                         "liked": false,
+                        "saved": false,
                         "downloaded": false,
                         "click": {
                             "type": "play",
@@ -697,6 +716,7 @@
                         "picture": "",
                         "explicit": false,
                         "liked": false,
+                        "saved": false,
                         "downloaded": false,
                         "click": {
                             "type": "play",
@@ -732,6 +752,7 @@
                         "picture": "",
                         "explicit": false,
                         "liked": false,
+                        "saved": false,
                         "downloaded": false,
                         "click": {
                             "type": "play",
@@ -767,6 +788,7 @@
                         "picture": "",
                         "explicit": false,
                         "liked": false,
+                        "saved": false,
                         "downloaded": false,
                         "click": {
                             "type": "play",
@@ -802,6 +824,7 @@
                         "picture": "",
                         "explicit": false,
                         "liked": false,
+                        "saved": false,
                         "downloaded": false,
                         "click": {
                             "type": "play",
@@ -837,6 +860,7 @@
                         "picture": "",
                         "explicit": false,
                         "liked": false,
+                        "saved": false,
                         "downloaded": false,
                         "click": {
                             "type": "play",
@@ -872,6 +896,7 @@
                         "picture": "",
                         "explicit": false,
                         "liked": false,
+                        "saved": false,
                         "downloaded": false,
                         "click": {
                             "type": "play",
@@ -929,6 +954,7 @@
                         "picture": "",
                         "explicit": false,
                         "liked": false,
+                        "saved": false,
                         "downloaded": false,
                         "click": {
                             "type": "open",
@@ -944,6 +970,7 @@
                         "picture": "",
                         "explicit": false,
                         "liked": false,
+                        "saved": false,
                         "downloaded": false,
                         "click": {
                             "type": "open",
@@ -968,6 +995,7 @@
                         "picture": "",
                         "explicit": false,
                         "liked": false,
+                        "saved": false,
                         "downloaded": false,
                         "click": {
                             "type": "open",

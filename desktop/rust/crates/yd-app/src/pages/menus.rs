@@ -39,7 +39,7 @@ pub enum ExtraMenuAction {
 #[derive(Clone, Debug, PartialEq)]
 pub enum MenuTarget {
     Song { track: Box<Track>, extra: Vec<ExtraMenuAction> },
-    Card { page: CardPage, id: String, title: String, picture: Option<String> },
+    Card { page: CardPage, id: String, title: String, picture: Option<String>, saved: bool },
     SpotifySong { id: String },
     SpotifyPlaylist { id: String },
 }
@@ -88,8 +88,8 @@ pub enum DialogState {
 pub fn build_menu(target: &MenuTarget, state: &State) -> Vec<MenuEntry<Act>> {
     match target {
         MenuTarget::Song { track, extra } => song_menu(track, extra, state),
-        MenuTarget::Card { page, id, title, picture } => {
-            card_menu(*page, id, title, picture.as_deref(), state)
+        MenuTarget::Card { page, id, title, picture, saved } => {
+            card_menu(*page, id, title, picture.as_deref(), *saved, state)
         }
         MenuTarget::SpotifySong { id } => vec![MenuEntry::item(
             state.texts.get(Text::CopyLink),
@@ -176,6 +176,7 @@ fn card_menu(
     id: &str,
     title: &str,
     _picture: Option<&str>,
+    saved: bool,
     state: &State,
 ) -> Vec<MenuEntry<Act>> {
     let texts = &state.texts;
@@ -206,7 +207,8 @@ fn card_menu(
             ));
         }
         CardPage::LibraryAlbum => {
-            entries.push(MenuEntry::item(texts.get(Text::AddToLibrary), Act::SaveAlbum(id.to_owned())));
+            let label = if saved { Text::RemoveFromLibrary } else { Text::AddToLibrary };
+            entries.push(MenuEntry::item(texts.get(label), Act::SaveAlbum(id.to_owned())));
             if id.starts_with("MPRE") {
                 entries.push(MenuEntry::item(
                     texts.get(Text::CopyLink),
@@ -216,7 +218,8 @@ fn card_menu(
             add_pin_choice(&mut entries, "album", id, None, state);
         }
         CardPage::LibraryArtist => {
-            entries.push(MenuEntry::item(texts.get(Text::Subscribe), Act::SaveArtist(id.to_owned())));
+            let label = if saved { Text::DesktopUnsubscribe } else { Text::Subscribe };
+            entries.push(MenuEntry::item(texts.get(label), Act::SaveArtist(id.to_owned())));
             if !id.starts_with("LA") {
                 entries.push(MenuEntry::item(
                     texts.get(Text::CopyLink),

@@ -85,7 +85,7 @@ internal object PartExamples {
         page: CardPage,
         id: String,
         title: String,
-    ) = Card(id, kind, title, listOf(LinePart.Word("desktop_song_count", listOf("12"))), null, false, false, false, Click.Open(page, id))
+    ) = Card(id, kind, title, listOf(LinePart.Word("desktop_song_count", listOf("12"))), null, false, false, false, false, Click.Open(page, id))
 
     private val album = card(CardKind.ALBUM, CardPage.LIBRARY_ALBUM, "MPREseed1", "Quiet Harbour")
     private val artist = card(CardKind.ARTIST, CardPage.LIBRARY_ARTIST, "UCseed1", "Paper Lantern")

@@ -312,7 +312,7 @@ Started at commit `38a52182`.
 - Existing tests changed: none.
 
 
-### F2 History row localized time of day
+### F2 History row localized time of day (commit b6804a30)
 - Done when:
   - Compared against `ui/history/HistoryScreen.kt`: `TimeOfDay = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)`, rendered as `labelSmall`, `textSecondary`, `padding(start = 12.dp)` in `TrackRow`'s trailing slot.
   - Added `time: String` to `LibraryWire.kt::PlayRow`, `PartFixturesTest.kt`, `fixtures/history.json`, and `yd-bridge/src/library.rs::PlayRow`.
@@ -324,3 +324,17 @@ Started at commit `38a52182`.
 - Unsure: none.
 - Not done or not tested: viewing History in the live window on screen.
 - Existing tests changed: `pages::tests::history_page_groups_days_deduplicates_play_queue_and_emits_remove_and_clear` extended to populate `PlayRow.time` and assert it is rendered.
+
+
+### F3 Saved state on album and artist card menus
+- Done when:
+  - Compared against `ui/items/Menus.kt` (`LibraryAlbumMenu`, `AlbumMenu`, `LocalItemMenu`, `OnlineAlbumMenu`, `OnlineArtistMenu`): saved albums show `Remove from library` instead of `Add to library`, and subscribed artists show `Unsubscribe` instead of `Subscribe`.
+  - Added `saved: Boolean` to `Wire.kt::Card`, `yd-bridge/src/messages.rs::Card`, and regenerated all fixtures via `PartFixturesTest`, `PageScenarioTest`, and `WireFixturesTest`.
+  - Populated `saved` on album and artist cards in `LibraryTopics.kt` (`WatchLibraryAlbums`, `WatchLibraryArtists`, `WatchSpeedDial`, `WatchStats`) and `Cards.kt` + `Pages.kt` (`Marks` now carries `savedAlbums` and `subscribedArtists`).
+  - Wired `MenuTarget::Card::saved` in `pages/items.rs` and `pages/menus.rs::card_menu` to toggle labels between `Add to library`/`Remove from library` and `Subscribe`/`Unsubscribe`.
+  - Failing-before-fix tests verified RED before fix and GREEN after: `LibraryTopicsTest.libraryAlbumAndArtistCardsCarrySavedState` (Kotlin) and `pages::tests::saved_album_and_artist_menus_show_remove_and_unsubscribe` (Rust).
+  - Full `check.ps1`: `ALL GREEN (Rust tests: 268, Kotlin tests: 453)`.
+- Decisions: added a dedicated `saved: bool` field on `Card` rather than overloading `liked` (which is for songs).
+- Unsure: none.
+- Not done or not tested: right-clicking saved albums/artists in the live window on screen.
+- Existing tests changed: updated `Card` / `MenuTarget::Card` literals in `shot.rs` and `pages/tests.rs` for the new `saved` field.

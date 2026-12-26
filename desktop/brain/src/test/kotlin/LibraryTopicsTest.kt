@@ -4,8 +4,11 @@
  */
 package app.yumadesktop.brain
 
+import app.yumadesktop.data.db.entities.AlbumEntity
+import app.yumadesktop.data.db.entities.ArtistEntity
 import app.yumadesktop.data.db.entities.Event
 import app.yumadesktop.data.db.entities.PlaylistEntity
+import app.yumadesktop.data.db.entities.SongArtistMap
 import app.yumadesktop.data.db.entities.SongEntity
 import app.yumadesktop.library.Library
 import app.yumadesktop.player.waitFor
@@ -152,6 +155,34 @@ class LibraryTopicsTest {
                     .jsonObject
             val enTime = enPlay["time"]!!.jsonPrimitive.content
             assertEquals(true, enTime.contains("2:30") && enTime.contains("PM"))
+        }
+    }
+
+    @Test
+    fun libraryAlbumAndArtistCardsCarrySavedState() {
+        Harness(temp.newFolder("data-f3")).use { harness ->
+            harness.start()
+            val db = harness.core.app!!.koin.get<Library>().database
+            val now = LocalDateTime.now()
+            runBlocking {
+                db.insert(AlbumEntity(id = "MPREsaved", title = "Saved Album", songCount = 1, duration = 120, bookmarkedAt = now))
+                db.insert(AlbumEntity(id = "MPREunsaved", title = "Unsaved Album", songCount = 1, duration = 120, bookmarkedAt = null))
+                db.insert(ArtistEntity(id = "UCsaved", name = "Saved Artist", bookmarkedAt = now))
+                db.insert(ArtistEntity(id = "UCunsaved", name = "Unsaved Artist", bookmarkedAt = null))
+                db.insert(SongEntity(id = "s-a1", title = "Song 1", duration = 120, albumId = "MPREsaved", albumName = "Saved Album", inLibrary = now))
+                db.insert(SongEntity(id = "s-a2", title = "Song 2", duration = 120, albumId = "MPREunsaved", albumName = "Unsaved Album", inLibrary = now))
+                db.insert(SongArtistMap(songId = "s-a1", artistId = "UCsaved", position = 0))
+                db.insert(SongArtistMap(songId = "s-a2", artistId = "UCunsaved", position = 0))
+            }
+            harness.call("""{"watch":"library_albums","sub":12,"filter":"LIBRARY","sort":"NAME","descending":false}""")
+            val albums = harness.value(12) { it.list("cards").size == 2 }.list("cards").associate { it.jsonObject.text("id") to it.jsonObject }
+            assertEquals("true", albums["MPREsaved"]!!["saved"]?.jsonPrimitive?.content)
+            assertEquals("false", albums["MPREunsaved"]!!["saved"]?.jsonPrimitive?.content)
+
+            harness.call("""{"watch":"library_artists","sub":13,"filter":"LIBRARY","sort":"NAME","descending":false}""")
+            val artists = harness.value(13) { it.list("cards").size == 2 }.list("cards").associate { it.jsonObject.text("id") to it.jsonObject }
+            assertEquals("true", artists["UCsaved"]!!["saved"]?.jsonPrimitive?.content)
+            assertEquals("false", artists["UCunsaved"]!!["saved"]?.jsonPrimitive?.content)
         }
     }
 }

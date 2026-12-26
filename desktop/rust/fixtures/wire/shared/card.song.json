@@ -15,6 +15,7 @@
     "picture": "https://example.invalid/cover.jpg",
     "explicit": true,
     "liked": true,
+    "saved": false,
     "downloaded": false,
     "click": {
         "type": "play",

@@ -427,6 +427,7 @@ data class Card(
     val picture: String?,
     val explicit: Boolean,
     val liked: Boolean,
+    val saved: Boolean = false,
     val downloaded: Boolean,
     val click: Click,
 )

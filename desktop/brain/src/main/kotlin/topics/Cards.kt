@@ -27,11 +27,13 @@ import re.muwmix.yuma.innertube.models.PlaylistItem
 import re.muwmix.yuma.innertube.models.SongItem
 import re.muwmix.yuma.innertube.models.YTItem
 
-/** What the cards of one value are made with: the filter, and the songs to mark. */
+/** What the cards of one value are made with: the filter, and the songs/albums/artists to mark. */
 internal data class Marks(
     val filter: ContentFilter,
     val liked: Set<String>,
     val downloaded: Set<String>,
+    val savedAlbums: Set<String> = emptySet(),
+    val subscribedArtists: Set<String> = emptySet(),
 ) {
     fun cards(items: List<YTItem>): List<Card> = filter.apply(items).map(::card)
 
@@ -48,6 +50,7 @@ internal data class Marks(
                     item.thumbnail,
                     CardPage.ALBUM,
                     item.explicit,
+                    saved = item.browseId in savedAlbums,
                 )
             is ArtistItem ->
                 open(
@@ -57,6 +60,7 @@ internal data class Marks(
                     texts(item.subscriberCountText ?: item.monthlyListenerCountText),
                     item.thumbnail,
                     CardPage.ARTIST,
+                    saved = item.id in subscribedArtists,
                 )
             is PlaylistItem ->
                 open(
@@ -91,9 +95,25 @@ internal data class Marks(
         when (item) {
             is Song -> song(item.toTrack())
             is Album ->
-                open(item.id, CardKind.ALBUM, item.title, texts(item.artists.joinToString { it.name }), item.thumbnailUrl, CardPage.LIBRARY_ALBUM)
+                open(
+                    item.id,
+                    CardKind.ALBUM,
+                    item.title,
+                    texts(item.artists.joinToString { it.name }),
+                    item.thumbnailUrl,
+                    CardPage.LIBRARY_ALBUM,
+                    saved = item.album.bookmarkedAt != null,
+                )
             is Artist ->
-                open(item.id, CardKind.ARTIST, item.title, listOf(songCount(item.songCount)), item.thumbnailUrl, CardPage.LIBRARY_ARTIST)
+                open(
+                    item.id,
+                    CardKind.ARTIST,
+                    item.title,
+                    listOf(songCount(item.songCount)),
+                    item.thumbnailUrl,
+                    CardPage.LIBRARY_ARTIST,
+                    saved = item.artist.bookmarkedAt != null,
+                )
             is Playlist ->
                 open(item.id, CardKind.PLAYLIST, item.title, listOf(songCount(item.songCount)), item.thumbnailUrl, CardPage.PLAYLIST)
         }
@@ -106,7 +126,8 @@ internal data class Marks(
         picture: String?,
         page: CardPage,
         explicit: Boolean = false,
-    ) = Card(id, kind, title, line, picture, explicit, liked = false, downloaded = false, click = Click.Open(page, id))
+        saved: Boolean = false,
+    ) = Card(id, kind, title, line, picture, explicit, liked = false, saved = saved, downloaded = false, click = Click.Open(page, id))
 
     private fun songCount(count: Int) = LinePart.Word("desktop_song_count", listOf(count.toString()))
 }

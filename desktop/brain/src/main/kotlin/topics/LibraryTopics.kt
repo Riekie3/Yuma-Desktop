@@ -122,8 +122,11 @@ internal class LibraryTopics(
                 songs(flowOf(null), library.browse.songs(watch.filter, watch.sort, watch.descending).tracks())
             is WatchLibraryAlbums ->
                 cards(
-                    library.browse.albums(watch.sort, watch.descending, watch.filter).map { albums ->
-                        albums.map { albumCard(it.id, it.title, it.thumbnailUrl, it.songCount) }
+                    combine(
+                        library.browse.albums(watch.sort, watch.descending, watch.filter),
+                        library.bookmarks.savedAlbumIds.onStart { emit(emptySet()) },
+                    ) { albums, saved ->
+                        albums.map { albumCard(it.id, it.title, it.thumbnailUrl, it.songCount, it.id in saved) }
                     },
                 )
             is WatchLibraryArtists ->
@@ -183,7 +186,15 @@ internal class LibraryTopics(
                 )
             is WatchTags -> send(TagsValue.serializer(), tags())
             is WatchSpeedDial ->
-                send(PinsValue.serializer(), library.speedDial.items.map { items -> PinsValue(items.map(::pinCard)) })
+                send(
+                    PinsValue.serializer(),
+                    combine(
+                        library.speedDial.items,
+                        library.bookmarks.savedAlbumIds.onStart { emit(emptySet()) },
+                    ) { items, saved ->
+                        PinsValue(items.map { pinCard(it, saved) })
+                    },
+                )
             is WatchBlockedArtists ->
                 cards(
                     library.artistBlocks.blocked.map { list ->
@@ -395,14 +406,20 @@ internal class LibraryTopics(
                             artists.map {
                                 RankedCard(artistCard(it), it.songCount, listenedTime(it.timeListened?.toLong() ?: 0))
                             },
-                        albums =
-                            stats.albums.take(LONG_LIST).map {
-                                RankedCard(
-                                    albumCard(it.album.id, it.album.title, it.album.thumbnailUrl, it.album.songCount),
-                                    it.songCountListened ?: 0,
-                                    listenedTime(it.timeListened ?: 0),
-                                )
-                            },
+                                albums =
+                                    stats.albums.take(LONG_LIST).map {
+                                        RankedCard(
+                                            albumCard(
+                                                it.album.id,
+                                                it.album.title,
+                                                it.album.thumbnailUrl,
+                                                it.album.songCount,
+                                                it.album.bookmarkedAt != null,
+                                            ),
+                                            it.songCountListened ?: 0,
+                                            listenedTime(it.timeListened ?: 0),
+                                        )
+                                    },
                         byHour = stats.byHour,
                         byDay = stats.byDay,
                         byHourText = stats.byHour.map(::listenedTime),
@@ -413,7 +430,10 @@ internal class LibraryTopics(
         return app.stream(out, collectors, watch.sub, StatsValue.serializer(), values)
     }
 
-    private fun pinCard(item: SpeedDialItem): PinCard =
+    private fun pinCard(
+        item: SpeedDialItem,
+        savedAlbums: Set<String>,
+    ): PinCard =
         PinCard(
             item.pin.type.value,
             when (item) {
@@ -422,7 +442,13 @@ internal class LibraryTopics(
                     card(track.id, CardKind.SONG, track.title, listOf(LinePart.Text(track.artists)), track.thumbnailUrl, Click.Play(track))
                 }
                 is SpeedDialItem.OfAlbum ->
-                    albumCard(item.album.id, item.album.title, item.album.thumbnailUrl, item.album.songCount)
+                    albumCard(
+                        item.album.id,
+                        item.album.title,
+                        item.album.thumbnailUrl,
+                        item.album.songCount,
+                        item.album.id in savedAlbums,
+                    )
                 is SpeedDialItem.OfArtist -> artistCard(item.artist)
                 is SpeedDialItem.OfPlaylist ->
                     item.playlist.let { playlistCard(it.id, it.title, it.thumbnails.firstOrNull(), it.songCount) }
@@ -434,7 +460,8 @@ internal class LibraryTopics(
         title: String,
         picture: String?,
         songs: Int,
-    ) = card(id, CardKind.ALBUM, title, count(songs), picture, Click.Open(CardPage.LIBRARY_ALBUM, id))
+        saved: Boolean = false,
+    ) = card(id, CardKind.ALBUM, title, count(songs), picture, Click.Open(CardPage.LIBRARY_ALBUM, id), saved = saved)
 
     private fun artistCard(artist: Artist) =
         card(
@@ -444,6 +471,7 @@ internal class LibraryTopics(
             count(artist.songCount),
             artist.artist.thumbnailUrl,
             Click.Open(CardPage.LIBRARY_ARTIST, artist.id),
+            saved = artist.artist.bookmarkedAt != null,
         )
 
     private fun playlistCard(
@@ -463,7 +491,8 @@ internal class LibraryTopics(
         line: List<LinePart>,
         picture: String?,
         click: Click,
-    ) = Card(id, kind, title, line, picture, explicit = false, liked = false, downloaded = false, click = click)
+        saved: Boolean = false,
+    ) = Card(id, kind, title, line, picture, explicit = false, liked = false, saved = saved, downloaded = false, click = click)
 
     private fun DownloadItem.state(): MarkState =
         when (status) {

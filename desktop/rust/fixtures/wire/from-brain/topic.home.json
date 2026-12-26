@@ -25,6 +25,7 @@
                     "picture": null,
                     "explicit": false,
                     "liked": false,
+                    "saved": false,
                     "downloaded": false,
                     "click": {
                         "type": "play",
@@ -79,6 +80,7 @@
                             "picture": null,
                             "explicit": false,
                             "liked": false,
+                            "saved": false,
                             "downloaded": false,
                             "click": {
                                 "type": "play",
@@ -138,6 +140,7 @@
                             "picture": null,
                             "explicit": false,
                             "liked": false,
+                            "saved": false,
                             "downloaded": false,
                             "click": {
                                 "type": "play",

@@ -675,6 +675,7 @@ impl Area for Sidebar<'_> {
                     id: id.clone(),
                     title: title.clone(),
                     picture: None,
+                    saved: false,
                 }),
             )
         }));

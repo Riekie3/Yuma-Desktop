@@ -257,6 +257,7 @@ pub fn card_menu_target(card: &Card) -> MenuTarget {
             id: id.clone(),
             title: card.title.clone(),
             picture: card.picture.clone(),
+            saved: card.saved,
         },
     }
 }

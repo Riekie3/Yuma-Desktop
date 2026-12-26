@@ -23,6 +23,7 @@
     "picture": null,
     "explicit": false,
     "liked": false,
+    "saved": false,
     "downloaded": true,
     "click": {
         "type": "open",
