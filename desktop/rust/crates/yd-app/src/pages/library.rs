@@ -8,8 +8,12 @@
 
 use std::rc::Rc;
 
+use yd_bridge::library::TagValue;
 use yd_bridge::messages::{Card, CardKind, Track};
-use yd_ui::controls::{ButtonKind, GridItem, IconButton, button, cover_box_with_icon, filter_chip};
+use yd_bridge::services::SpotifyList;
+use yd_ui::controls::{
+    ButtonKind, GridItem, IconButton, button, circular_progress, cover_box_with_icon, filter_chip,
+};
 use yd_ui::icons::IconId;
 use yd_ui::node::{Align, Key, Length, Node, ROUND, Role, TextSpec};
 use yd_ui::popup::MenuEntry;
@@ -20,8 +24,115 @@ use crate::pages::items::{
     TRACK_ROW_HEIGHT, TrackRowOptions, card_click_action, card_menu_target, download_all_buttons, empty_list,
     track_row,
 };
+use crate::pages::menus::MenuTarget;
 use crate::shell::{Act, Page, State};
 use crate::texts::{Text, Texts};
+
+/// Special Spotify playlist id for the user's liked songs (`SpotifyWeb.kt::SPOTIFY_LIKED_ID`).
+pub const SPOTIFY_LIKED_ID: &str = "spotify:liked";
+
+/// Default tag swatch colours (`TagEntity.kt::DEFAULT_COLORS`).
+pub const DEFAULT_TAG_COLORS: [&str; 14] = [
+    "#FF6B6B", "#4ECDC4", "#45B7D1", "#FFA07A", "#98D8C8", "#F7DC6F", "#BB8FCE", "#85C1E2", "#F8B739",
+    "#52B788", "#E63946", "#457B9D", "#F4A261", "#2A9D8F",
+];
+
+/// Source filter on the Playlists tab (`PlaylistsTab.kt::PlaylistSource`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PlaylistSource {
+    #[default]
+    All,
+    Device,
+    YouTube,
+    Spotify,
+}
+
+impl PlaylistSource {
+    pub const ALL: [Self; 4] = [Self::All, Self::Device, Self::YouTube, Self::Spotify];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::All => "ALL",
+            Self::Device => "DEVICE",
+            Self::YouTube => "YOUTUBE",
+            Self::Spotify => "SPOTIFY",
+        }
+    }
+
+    pub fn from_setting(value: &str) -> Self {
+        match value {
+            "DEVICE" => Self::Device,
+            "YOUTUBE" => Self::YouTube,
+            "SPOTIFY" => Self::Spotify,
+            _ => Self::All,
+        }
+    }
+
+    pub fn label(self) -> Text {
+        match self {
+            Self::All => Text::FilterAll,
+            Self::Device => Text::DesktopSourceThisPc,
+            Self::YouTube => Text::DesktopSourceYtm,
+            Self::Spotify => Text::SpotifyIntegration,
+        }
+    }
+}
+
+/// Loading state of the signed-in user's Spotify playlists (`Ask::SpotifyPlaylists`).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum SpotifyListsState {
+    #[default]
+    Idle,
+    Loading,
+    Failed,
+    Ready(Vec<SpotifyList>),
+}
+
+/// Parses a `#RRGGBB` or `#AARRGGBB` tag hex colour (`Tags.kt::tagColor`).
+pub fn tag_color(hex: &str, fallback: Color) -> Color {
+    let digits = hex.strip_prefix('#').unwrap_or(hex);
+    let Ok(value) = u32::from_str_radix(digits, 16) else { return fallback };
+    match digits.len() {
+        6 => Color::argb(0xFF00_0000 | value),
+        8 => Color::argb(value),
+        _ => fallback,
+    }
+}
+
+/// 10 dp circular colour dot for a tag (`Tags.kt::TagDot`).
+pub fn tag_dot(hex: &str, colors: &Colors) -> Node<Act> {
+    Node::stack(vec![]).size(10.0, 10.0).radius(ROUND).background(tag_color(hex, colors.text_secondary))
+}
+
+/// Tag chip with leading coloured dot (`Tags.kt::TagChip`).
+pub fn tag_chip(tag: &TagValue, selected: bool, on_click: Act, colors: &Colors) -> Node<Act> {
+    let (bg, fg, border) = if selected {
+        (Some(colors.secondary_container), colors.on_secondary_container, None)
+    } else {
+        (None, colors.on_surface_variant, Some(colors.outline))
+    };
+    let mut chip = Node::row(vec![
+        tag_dot(&tag.color, colors),
+        Node::text(TextSpec::new(tag.name.as_str(), text::LABEL_LARGE, fg)),
+    ])
+    .gap(8.0)
+    .align_y(Align::Center)
+    .height(Length::Fixed(32.0))
+    .padding_xy(12.0, 0.0)
+    .radius(8.0)
+    .hover(colors.on_surface.with_alpha(0.08))
+    .named(tag.name.as_str())
+    .role(Role::Button)
+    .selected(selected)
+    .on_click(on_click);
+    if let Some(bg) = bg {
+        chip = chip.background(bg);
+    }
+    if let Some(border) = border {
+        chip = chip.border(1.0, border);
+    }
+    chip
+}
 
 /// Height of one album, artist or playlist row in list view (`CollectionRow.kt`).
 pub const COLLECTION_ROW_HEIGHT: f32 = 64.0;
@@ -234,6 +345,7 @@ pub enum SortTarget {
     Songs,
     Albums,
     Artists,
+    Playlists,
     Downloads,
 }
 
@@ -243,6 +355,7 @@ impl SortTarget {
             Self::Songs => "songSortType",
             Self::Albums => "albumSortType",
             Self::Artists => "artistSortType",
+            Self::Playlists => "playlistSortType",
             Self::Downloads => "downloadSortType",
         }
     }
@@ -252,6 +365,7 @@ impl SortTarget {
             Self::Songs => "songSortDescending",
             Self::Albums => "albumSortDescending",
             Self::Artists => "artistSortDescending",
+            Self::Playlists => "playlistSortDescending",
             Self::Downloads => "downloadSortDescending",
         }
     }
@@ -269,6 +383,12 @@ impl SortTarget {
                 ("NAME", Text::SortByName),
                 ("SONG_COUNT", Text::DesktopSortSongCount),
                 ("PLAY_TIME", Text::SortByPlayTime),
+            ],
+            Self::Playlists => &[
+                ("CREATE_DATE", Text::SortByCreateDate),
+                ("NAME", Text::SortByName),
+                ("SONG_COUNT", Text::DesktopSortSongCount),
+                ("LAST_UPDATED", Text::SortByLastUpdated),
             ],
         }
     }
@@ -289,6 +409,10 @@ pub struct LibraryPrefs {
     pub artist_sort: String,
     pub artist_desc: bool,
     pub artist_view: LibraryViewType,
+    pub playlist_source: PlaylistSource,
+    pub playlist_sort: String,
+    pub playlist_desc: bool,
+    pub playlist_view: LibraryViewType,
     pub download_sort: String,
     pub download_desc: bool,
     pub top_period: TopPeriod,
@@ -312,6 +436,10 @@ impl Default for LibraryPrefs {
             artist_sort: "CREATE_DATE".into(),
             artist_desc: true,
             artist_view: LibraryViewType::List,
+            playlist_source: PlaylistSource::All,
+            playlist_sort: "CREATE_DATE".into(),
+            playlist_desc: true,
+            playlist_view: LibraryViewType::List,
             download_sort: "CREATE_DATE".into(),
             download_desc: true,
             top_period: TopPeriod::AllTime,
@@ -360,6 +488,18 @@ impl LibraryPrefs {
         if let Some(v) = str_of("artistViewType") {
             self.artist_view = LibraryViewType::from_setting(v);
         }
+        if let Some(v) = str_of("desktopPlaylistSource") {
+            self.playlist_source = PlaylistSource::from_setting(v);
+        }
+        if let Some(v) = str_of("playlistSortType") {
+            self.playlist_sort = v.to_owned();
+        }
+        if let Some(v) = bool_of("playlistSortDescending") {
+            self.playlist_desc = v;
+        }
+        if let Some(v) = str_of("playlistViewType") {
+            self.playlist_view = LibraryViewType::from_setting(v);
+        }
         if let Some(v) = str_of("downloadSortType") {
             self.download_sort = v.to_owned();
         }
@@ -376,6 +516,7 @@ impl LibraryPrefs {
             SortTarget::Songs => (&self.song_sort, self.song_desc),
             SortTarget::Albums => (&self.album_sort, self.album_desc),
             SortTarget::Artists => (&self.artist_sort, self.artist_desc),
+            SortTarget::Playlists => (&self.playlist_sort, self.playlist_desc),
             SortTarget::Downloads => (&self.download_sort, self.download_desc),
         }
     }
@@ -438,8 +579,7 @@ pub fn build_library(state: &State) -> Node<Act> {
         LibraryTab::Albums => build_albums_tab(state),
         LibraryTab::Artists => build_artists_tab(state),
         LibraryTab::Downloaded => build_downloaded_tab(state),
-        // Playlists tab is built in R4.8.
-        LibraryTab::Playlists => Node::stack(vec![]).fill_width().height(Length::Fill(1.0)),
+        LibraryTab::Playlists => build_playlists_tab(state),
     };
 
     Node::column(vec![
@@ -637,6 +777,353 @@ fn build_downloaded_tab(state: &State) -> Node<Act> {
         Some(tracks) => song_list(tracks.clone(), "library-list", state, None),
     };
     Node::column(vec![bar, body.height(Length::Fill(1.0))]).fill_width().fill_height()
+}
+
+enum PlaylistLine {
+    Title(String),
+    Entry(Box<LibraryEntry>),
+}
+
+/// Playlists tab: auto playlists, device/YouTube playlists, Spotify playlists, tags & sync
+/// (`PlaylistsTab.kt`).
+fn build_playlists_tab(state: &State) -> Node<Act> {
+    let colors = &state.colors;
+    let texts = &state.texts;
+    let prefs = &state.library_prefs;
+    let source = prefs.playlist_source;
+    let view = prefs.playlist_view;
+
+    let source_chips: Vec<Node<Act>> = PlaylistSource::ALL
+        .into_iter()
+        .map(|choice| {
+            filter_chip(
+                texts.get(choice.label()),
+                source == choice,
+                None,
+                false,
+                true,
+                Some(Act::SetSettingString {
+                    key: "desktopPlaylistSource".into(),
+                    value: choice.as_str().into(),
+                }),
+                colors,
+            )
+        })
+        .collect();
+
+    let mut left_controls = Vec::new();
+    if source != PlaylistSource::Spotify {
+        left_controls.push(button(
+            ButtonKind::Filled,
+            texts.get(Text::CreatePlaylist),
+            Some(IconId::Add),
+            true,
+            Some(Act::OpenCreatePlaylist),
+            colors,
+        ));
+    }
+    let yt_signed_in = state.accounts.as_ref().is_some_and(|a| a.accounts.iter().any(|r| r.active));
+    if source == PlaylistSource::YouTube && yt_signed_in {
+        let running = state.sync.as_ref().is_some_and(|s| s.state == "running");
+        let icon = (!running).then_some(IconId::Sync);
+        let mut sync_btn = button(
+            ButtonKind::Outlined,
+            texts.get(Text::DesktopSyncNow),
+            icon,
+            !running,
+            (!running).then_some(Act::SyncNow),
+            colors,
+        );
+        if running {
+            sync_btn = Node::row(vec![
+                circular_progress(None, 16.0, 2.0, colors),
+                Node::gap_box(6.0, 0.0),
+                sync_btn,
+            ])
+            .align_y(Align::Center);
+        }
+        left_controls.push(sync_btn);
+    }
+
+    let mut right_controls = Vec::new();
+    if source != PlaylistSource::Spotify {
+        right_controls.push(sort_control(
+            SortTarget::Playlists,
+            &prefs.playlist_sort,
+            prefs.playlist_desc,
+            texts,
+            colors,
+        ));
+    }
+    right_controls.push(view_button("playlistViewType", view, texts, colors));
+    let bar = controls_bar(left_controls, right_controls);
+
+    let filtering: Vec<&String> = if source == PlaylistSource::Spotify {
+        Vec::new()
+    } else {
+        state.chosen_tags.iter().filter(|id| state.tags.tags.iter().any(|t| &t.id == *id)).collect()
+    };
+
+    let mut col = vec![Node::row(source_chips).gap(8.0).align_y(Align::Center).fill_width(), bar];
+
+    if source != PlaylistSource::Spotify {
+        let mut tag_row = Vec::new();
+        for tag in &state.tags.tags {
+            let selected = filtering.contains(&&tag.id);
+            tag_row.push(tag_chip(tag, selected, Act::ToggleTagFilter(tag.id.clone()), colors));
+        }
+        let manage = button(
+            ButtonKind::Text,
+            texts.get(Text::ManageTags),
+            None,
+            true,
+            Some(Act::OpenManageTags(None)),
+            colors,
+        );
+        let tags_line = Node::row(vec![Node::row(tag_row).gap(8.0).align_y(Align::Center), manage])
+            .gap(8.0)
+            .align_y(Align::Center)
+            .fill_width()
+            .height(Length::Fixed(40.0));
+        col.push(tags_line);
+    }
+
+    let spotify_signed_in = state.spotify.as_ref().is_some_and(|s| s.state == "signed_in");
+    let show_spotify =
+        source == PlaylistSource::Spotify || (source == PlaylistSource::All && filtering.is_empty());
+
+    let mut lines: Vec<PlaylistLine> = Vec::new();
+    if source == PlaylistSource::All && filtering.is_empty() {
+        let liked_count = state.marks.liked.len();
+        let disliked_count = state.marks.disliked.len();
+        let top_detail =
+            state.top_count.map(|n| texts.format(Text::DesktopSongCount, &[&n])).unwrap_or_default();
+        lines.push(PlaylistLine::Entry(Box::new(LibraryEntry {
+            key: "auto-liked".into(),
+            title: texts.get(Text::LikedSongs).to_owned(),
+            detail: texts.format(Text::DesktopSongCount, &[&liked_count]),
+            picture: None,
+            icon: IconId::Favorite,
+            round: false,
+            on_click: Some(Act::Go(Page::AutoPlaylist(AutoPlaylistKind::Liked))),
+            on_menu: None,
+        })));
+        lines.push(PlaylistLine::Entry(Box::new(LibraryEntry {
+            key: "auto-top".into(),
+            title: texts.get(Text::MyTop).to_owned(),
+            detail: top_detail,
+            picture: None,
+            icon: IconId::TrendingUp,
+            round: false,
+            on_click: Some(Act::Go(Page::AutoPlaylist(AutoPlaylistKind::Top))),
+            on_menu: None,
+        })));
+        lines.push(PlaylistLine::Entry(Box::new(LibraryEntry {
+            key: "auto-disliked".into(),
+            title: texts.get(Text::DislikedSongs).to_owned(),
+            detail: texts.format(Text::DesktopSongCount, &[&disliked_count]),
+            picture: None,
+            icon: IconId::ThumbDown,
+            round: false,
+            on_click: Some(Act::Go(Page::AutoPlaylist(AutoPlaylistKind::Disliked))),
+            on_menu: None,
+        })));
+    }
+
+    if source != PlaylistSource::Spotify
+        && let Some(cards) = &state.library_playlists
+    {
+        let editable_ids: std::collections::HashSet<&str> =
+            state.editable_playlists.iter().map(|c| c.id.as_str()).collect();
+        let yt_suffix = texts.get(Text::DesktopSourceYtm);
+        for item in cards {
+            let card = &item.card;
+            let is_editable = editable_ids.is_empty() || editable_ids.contains(card.id.as_str());
+            let include = match source {
+                PlaylistSource::All => true,
+                PlaylistSource::Device => is_editable,
+                PlaylistSource::YouTube => !is_editable,
+                PlaylistSource::Spotify => false,
+            };
+            if !include {
+                continue;
+            }
+            let base_detail = format_line(&card.line, texts);
+            let detail = if !is_editable && !base_detail.contains(yt_suffix) {
+                format!("{base_detail} • {yt_suffix}")
+            } else {
+                base_detail
+            };
+            lines.push(PlaylistLine::Entry(Box::new(LibraryEntry {
+                key: card.id.clone(),
+                title: card.title.clone(),
+                detail,
+                picture: card.picture.clone().or_else(|| item.pictures.first().cloned()),
+                icon: IconId::QueueMusic,
+                round: false,
+                on_click: card_click_action(card, &[]),
+                on_menu: Some(Act::OpenMenu(card_menu_target(card))),
+            })));
+        }
+    }
+
+    if show_spotify
+        && spotify_signed_in
+        && let SpotifyListsState::Ready(lists) = &state.spotify_lists
+    {
+        if source == PlaylistSource::All {
+            lines.push(PlaylistLine::Title(texts.get(Text::SpotifyIntegration).to_owned()));
+        }
+        let liked_title = texts.get(Text::SpotifyLikedSongs).to_owned();
+        lines.push(PlaylistLine::Entry(Box::new(LibraryEntry {
+            key: "spotify-liked".into(),
+            title: liked_title.clone(),
+            detail: texts.get(Text::SpotifyIntegration).to_owned(),
+            picture: None,
+            icon: IconId::Favorite,
+            round: false,
+            on_click: Some(Act::Go(Page::SpotifyPlaylist {
+                id: SPOTIFY_LIKED_ID.into(),
+                title: liked_title,
+            })),
+            on_menu: None,
+        })));
+        for pl in lists {
+            let mut parts = Vec::new();
+            if let Some(count) = pl.songs {
+                parts.push(texts.format(Text::DesktopSongCount, &[&count]));
+            }
+            if let Some(owner) = pl.owner.as_deref().filter(|s| !s.trim().is_empty()) {
+                parts.push(owner.to_owned());
+            }
+            lines.push(PlaylistLine::Entry(Box::new(LibraryEntry {
+                key: format!("spotify-{}", pl.id),
+                title: pl.name.clone(),
+                detail: parts.join(" • "),
+                picture: pl.picture.clone(),
+                icon: IconId::QueueMusic,
+                round: false,
+                on_click: Some(Act::Go(Page::SpotifyPlaylist { id: pl.id.clone(), title: pl.name.clone() })),
+                on_menu: Some(Act::OpenMenu(MenuTarget::SpotifyPlaylist { id: pl.id.clone() })),
+            })));
+        }
+    }
+
+    let body = if source == PlaylistSource::Spotify
+        && (!spotify_signed_in || !matches!(state.spotify_lists, SpotifyListsState::Ready(_)))
+    {
+        if !spotify_signed_in {
+            sign_in_hint(texts.get(Text::DesktopSpotifySignIn), texts, colors)
+        } else {
+            match &state.spotify_lists {
+                SpotifyListsState::Idle | SpotifyListsState::Loading => {
+                    Node::stack(vec![circular_progress(None, 28.0, 2.5, colors)]).padding(16.0)
+                }
+                SpotifyListsState::Failed => Node::row(vec![
+                    Node::text(TextSpec::new(
+                        texts.get(Text::DesktopLoadFailed),
+                        text::BODY_LARGE,
+                        colors.on_surface,
+                    )),
+                    button(
+                        ButtonKind::Text,
+                        texts.get(Text::Retry),
+                        None,
+                        true,
+                        Some(Act::RetrySpotifyPlaylists),
+                        colors,
+                    ),
+                ])
+                .gap(8.0)
+                .align_y(Align::Center),
+                SpotifyListsState::Ready(_) => Node::stack(vec![]),
+            }
+        }
+    } else if !lines.is_empty() {
+        mixed_playlist_items("library-list", view, &lines, colors)
+    } else if !filtering.is_empty() {
+        empty_list(IconId::QueueMusic, texts.get(Text::DesktopNoTaggedPlaylists), colors)
+    } else if source == PlaylistSource::YouTube {
+        if yt_signed_in {
+            empty_list(IconId::QueueMusic, texts.get(Text::DesktopNoSyncedPlaylists), colors)
+        } else {
+            sign_in_hint(texts.get(Text::DesktopYtmSignIn), texts, colors)
+        }
+    } else if state.library_playlists.is_some() {
+        empty_list(IconId::QueueMusic, texts.get(Text::DesktopNoPlaylists), colors)
+    } else {
+        Node::stack(vec![]).fill_width()
+    };
+
+    col.push(body.height(Length::Fill(1.0)));
+    Node::column(col).fill_width().fill_height()
+}
+
+fn sign_in_hint(message: &str, texts: &Texts, colors: &Colors) -> Node<Act> {
+    Node::row(vec![
+        Node::text(TextSpec::new(message, text::BODY_LARGE, colors.on_surface)),
+        Node::gap_box(12.0, 0.0),
+        button(
+            ButtonKind::Outlined,
+            texts.get(Text::DesktopOpenSettings),
+            None,
+            true,
+            Some(Act::Go(Page::Settings)),
+            colors,
+        ),
+    ])
+    .align_y(Align::Center)
+    .padding_xy(0.0, 8.0)
+    .fill_width()
+}
+
+fn mixed_playlist_items(
+    list_key: &'static str,
+    view: LibraryViewType,
+    lines: &[PlaylistLine],
+    colors: &Colors,
+) -> Node<Act> {
+    let mut children = Vec::new();
+    if view == LibraryViewType::List {
+        for line in lines {
+            match line {
+                PlaylistLine::Title(label) => {
+                    children.push(
+                        Node::text(TextSpec::new(label.as_str(), text::TITLE_MEDIUM, colors.text_secondary))
+                            .fill_width()
+                            .edges(8.0, 12.0, 0.0, 4.0),
+                    );
+                }
+                PlaylistLine::Entry(entry) => {
+                    children.push(collection_row(entry, None, colors));
+                }
+            }
+        }
+    } else {
+        let mut grid_group = Vec::new();
+        for line in lines {
+            match line {
+                PlaylistLine::Title(label) => {
+                    if !grid_group.is_empty() {
+                        children.push(Node::wrap(std::mem::take(&mut grid_group)).gap(8.0).fill_width());
+                    }
+                    children.push(
+                        Node::text(TextSpec::new(label.as_str(), text::TITLE_MEDIUM, colors.text_secondary))
+                            .fill_width()
+                            .edges(8.0, 12.0, 0.0, 4.0),
+                    );
+                }
+                PlaylistLine::Entry(entry) => {
+                    grid_group.push(library_grid_card(entry, colors));
+                }
+            }
+        }
+        if !grid_group.is_empty() {
+            children.push(Node::wrap(grid_group).gap(8.0).fill_width());
+        }
+    }
+    children.push(Node::gap_box(0.0, 16.0));
+    Node::scroll(children).key(list_key).scroll_bar(bar_color(colors)).fill_width()
 }
 
 fn cards_to_entries(cards: &[Card], round: bool, texts: &Texts) -> Vec<LibraryEntry> {

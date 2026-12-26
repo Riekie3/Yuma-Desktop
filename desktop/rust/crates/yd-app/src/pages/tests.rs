@@ -997,3 +997,114 @@ fn library_scroll_with_real_covers() {
         );
     }
 }
+
+#[test]
+fn playlists_tab_tags_pins_and_manage_tags_dialog_emit_expected_actions() {
+    use crate::pages::library::{
+        AutoPlaylistKind, DEFAULT_TAG_COLORS, LibraryTab, LibraryViewType, PlaylistSource, SPOTIFY_LIKED_ID,
+        SortTarget, SpotifyListsState, build_library,
+    };
+    use crate::pages::menus::{DialogState, dialog_overlay};
+    use crate::pages::playlists::build_local_playlist;
+    use std::path::Path;
+    use yd_bridge::library::{PlaylistValue, PlaylistsValue, TagsValue};
+    use yd_bridge::services::{AccountRow, AccountsValue, SpotifyList, SpotifyValue};
+
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+    let playlists: PlaylistsValue =
+        serde_json::from_slice(&std::fs::read(fixtures.join("library_playlists.json")).unwrap()).unwrap();
+    let tags: TagsValue =
+        serde_json::from_slice(&std::fs::read(fixtures.join("tags.json")).unwrap()).unwrap();
+    let local: PlaylistValue =
+        serde_json::from_slice(&std::fs::read(fixtures.join("playlist.json")).unwrap()).unwrap();
+
+    let mut state = State::new(Texts::of("en"), Colors::DARK);
+    state.page = Page::Library;
+    state.library_prefs.tab = LibraryTab::Playlists;
+    state.library_playlists = Some(playlists.cards);
+    state.tags = tags;
+    state.spotify =
+        Some(SpotifyValue { state: "signed_in".into(), name: Some("Listener".into()), picture: None });
+    state.spotify_lists = SpotifyListsState::Ready(vec![SpotifyList {
+        id: "37i9".into(),
+        name: "Spotify road trip".into(),
+        owner: Some("Someone".into()),
+        songs: Some(12),
+        picture: None,
+    }]);
+
+    // 1. All source: Create playlist, Sort, View toggle, Tag filter, Manage tags, Auto playlists, Spotify
+    let tree = build_library(&state);
+    assert!(find_action(&tree, &Act::OpenCreatePlaylist));
+    assert!(find_action(&tree, &Act::OpenSortMenu(SortTarget::Playlists)));
+    assert!(find_action(
+        &tree,
+        &Act::SetSettingString { key: "playlistViewType".into(), value: "GRID".into() }
+    ));
+    assert!(find_action(&tree, &Act::ToggleTagFilter("TAGseed".into())));
+    assert!(find_action(&tree, &Act::OpenManageTags(None)));
+    assert!(find_action(&tree, &Act::Go(Page::AutoPlaylist(AutoPlaylistKind::Liked))));
+    assert!(find_action(&tree, &Act::Go(Page::AutoPlaylist(AutoPlaylistKind::Top))));
+    assert!(find_action(&tree, &Act::Go(Page::AutoPlaylist(AutoPlaylistKind::Disliked))));
+    assert!(find_action(
+        &tree,
+        &Act::Go(Page::SpotifyPlaylist { id: SPOTIFY_LIKED_ID.into(), title: "Liked Songs".into() })
+    ));
+    assert!(find_action(
+        &tree,
+        &Act::Go(Page::SpotifyPlaylist { id: "37i9".into(), title: "Spotify road trip".into() })
+    ));
+
+    // 2. Grid view & tag filter hides auto playlists
+    state.library_prefs.playlist_view = LibraryViewType::Grid;
+    state.chosen_tags = vec!["TAGseed".into()];
+    let filtered = build_library(&state);
+    assert!(!find_action(&filtered, &Act::Go(Page::AutoPlaylist(AutoPlaylistKind::Liked))));
+
+    // 3. YouTube source with signed-in account shows Sync now; signed-out Spotify shows Open Settings
+    state.chosen_tags.clear();
+    state.library_prefs.playlist_source = PlaylistSource::YouTube;
+    state.accounts = Some(AccountsValue {
+        state: "signed_in".into(),
+        id: Some("a1".into()),
+        accounts: vec![AccountRow {
+            id: "a1".into(),
+            name: "User".into(),
+            email: None,
+            handle: None,
+            picture: None,
+            active: true,
+            sync: true,
+            playlists: vec![],
+        }],
+    });
+    let yt_tree = build_library(&state);
+    assert!(find_action(&yt_tree, &Act::SyncNow));
+
+    state.library_prefs.playlist_source = PlaylistSource::Spotify;
+    state.spotify = Some(SpotifyValue { state: "signed_out".into(), name: None, picture: None });
+    let sp_out = build_library(&state);
+    assert!(find_action(&sp_out, &Act::Go(Page::Settings)));
+
+    // 4. Local playlist page shows Manage tags button & tag chip
+    state.local_playlist = Some(local);
+    let own = build_local_playlist("LPseed1", &state);
+    assert!(find_action(&own, &Act::OpenManageTags(Some("LPseed1".into()))));
+
+    // 5. ManageTagsDialog emits TagSet, TagEditStart, TagDelete, TagSelectColor, TagSave
+    let dialog = DialogState::ManageTags {
+        playlist_id: Some("LPseed1".into()),
+        editing_id: None,
+        name: "Road".into(),
+        color: DEFAULT_TAG_COLORS[0].into(),
+        revision: 1,
+    };
+    let dlg_tree = dialog_overlay(&dialog, &state);
+    assert!(find_action(
+        &dlg_tree,
+        &Act::TagSet { playlist: "LPseed1".into(), tag: "TAGseed".into(), tagged: false }
+    ));
+    assert!(find_action(&dlg_tree, &Act::TagDelete("TAGseed".into())));
+    assert!(find_action(&dlg_tree, &Act::TagSelectColor(DEFAULT_TAG_COLORS[1].into())));
+    assert!(find_action(&dlg_tree, &Act::TagSave));
+}

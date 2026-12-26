@@ -19,7 +19,7 @@ use yd_bridge::messages::{
     self, Ask, CardKind, Command, FromBrain, NoticeValue, PageCommand, PlayerCommand, SongsValue, ToBrain,
     Track,
 };
-use yd_bridge::{BrainFiles, Bridge, FakeBridge, StartOptions, covers, library};
+use yd_bridge::{BrainFiles, Bridge, FakeBridge, StartOptions, covers, library, services};
 use yd_ui::access::{AccessAction, Action as AkAction, Tree as AccessTree, build_tree};
 use yd_ui::area::{BuildCx, Host};
 use yd_ui::canvas::Canvas;
@@ -38,8 +38,10 @@ use yd_ui::window::{Waker, Window, WindowCx, WindowEvent, WindowHandler, WindowO
 
 use crate::pages::explore::ReleaseTab;
 use crate::pages::home::{QuickPicksMode, RollState, quick_picks_shelf_key};
-use crate::pages::library::{AutoPlaylistKind, LibraryTab, sort_menu_entries};
-use crate::pages::menus::{self, AllSongsOp, DIALOG_NAME_INPUT, DialogState};
+use crate::pages::library::{
+    AutoPlaylistKind, DEFAULT_TAG_COLORS, LibraryTab, PlaylistSource, SpotifyListsState, sort_menu_entries,
+};
+use crate::pages::menus::{self, AllSongsOp, DIALOG_NAME_INPUT, DIALOG_TAG_INPUT, DialogState};
 use crate::pages::online::artist_items_key;
 use crate::pages::playlists::{PLAYLIST_LIST_KEY, apply_playlist_move};
 use crate::pages::search::SEARCH_BOX;
@@ -59,6 +61,10 @@ const PINS: u32 = 8;
 const SEARCH: u32 = 9;
 const SONG_MARKS: u32 = 10;
 const EDITABLE_PLAYLISTS: u32 = 11;
+const TAGS: u32 = 12;
+const ACCOUNTS: u32 = 13;
+const SYNC: u32 = 14;
+const SPOTIFY: u32 = 15;
 /// Dynamic per-page subscriptions start here and never reuse a number (Gate A #1).
 const FIRST_PAGE_SUB: u32 = 100;
 
@@ -156,6 +162,7 @@ struct App {
     focus_search_box: bool,
     next_req: u32,
     pending_all_songs: HashMap<u32, AllSongsOp>,
+    pending_spotify_lists: Option<u32>,
     /// The areas that look different since the last event: only these are drawn again.
     changed: [bool; shell::AREAS],
     ready: bool,
@@ -293,6 +300,16 @@ impl App {
             }
             return;
         }
+        if typed.key == Some(Key::from(DIALOG_TAG_INPUT)) {
+            if let Some((_, DialogState::ManageTags { name, .. })) = &mut self.state.dialog {
+                *name = typed.text.to_string();
+                self.dirty(&[shell::POPUPS]);
+            }
+            if typed.submitted {
+                self.run(cx, Act::TagSave);
+            }
+            return;
+        }
         if typed.key == Some(Key::from(DIALOG_NAME_INPUT)) {
             if let Some(
                 (_, DialogState::CreatePlaylist { name, .. }) | (_, DialogState::RenamePlaylist { name, .. }),
@@ -318,6 +335,23 @@ impl App {
         self.watch(Watch::Library(library::Watch::SpeedDial { sub: PINS }));
         self.watch(Watch::Library(library::Watch::SongMarks { sub: SONG_MARKS }));
         self.watch(Watch::Library(library::Watch::EditablePlaylists { sub: EDITABLE_PLAYLISTS }));
+        self.watch(Watch::Library(library::Watch::Tags { sub: TAGS }));
+        self.watch(Watch::Services(services::Watch::Accounts { sub: ACCOUNTS }));
+        self.watch(Watch::Services(services::Watch::Sync { sub: SYNC }));
+        self.watch(Watch::Services(services::Watch::Spotify { sub: SPOTIFY }));
+    }
+
+    fn maybe_load_spotify_playlists(&mut self) {
+        let on_playlists =
+            self.state.page == Page::Library && self.state.library_prefs.tab == LibraryTab::Playlists;
+        let signed_in = self.state.spotify.as_ref().is_some_and(|s| s.state == "signed_in");
+        if on_playlists && signed_in && matches!(self.state.spotify_lists, SpotifyListsState::Idle) {
+            let req = self.fresh_req();
+            self.pending_spotify_lists = Some(req);
+            self.state.spotify_lists = SpotifyListsState::Loading;
+            self.send(ToBrain::Ask(Ask::Services(services::Ask::SpotifyPlaylists { req })));
+            self.dirty(&[shell::PAGE]);
+        }
     }
 
     /// For checks: searches, and plays the songs found (`SEARCH` above).
@@ -394,7 +428,24 @@ impl App {
                     sort: prefs.download_sort.clone(),
                     descending: prefs.download_desc,
                 })),
-                LibraryTab::Playlists => None,
+                LibraryTab::Playlists => {
+                    let tags = if prefs.playlist_source == PlaylistSource::Spotify {
+                        Vec::new()
+                    } else {
+                        self.state
+                            .chosen_tags
+                            .iter()
+                            .filter(|id| self.state.tags.tags.iter().any(|t| &t.id == *id))
+                            .cloned()
+                            .collect()
+                    };
+                    Some(messages::Watch::Library(library::Watch::LibraryPlaylists {
+                        sub,
+                        sort: prefs.playlist_sort.clone(),
+                        descending: prefs.playlist_desc,
+                        tags,
+                    }))
+                }
             },
             Page::LibraryAlbum { id, .. } => {
                 Some(messages::Watch::Library(library::Watch::LibraryAlbum { sub, id: id.clone() }))
@@ -474,7 +525,7 @@ impl App {
                 LibraryTab::Albums => self.state.library_albums = None,
                 LibraryTab::Artists => self.state.library_artists = None,
                 LibraryTab::Downloaded => self.state.auto_songs = None,
-                LibraryTab::Playlists => {}
+                LibraryTab::Playlists => self.state.library_playlists = None,
             },
             Page::LibraryAlbum { .. } | Page::LibraryArtist { .. } => self.state.collection_songs = None,
             Page::AutoPlaylist(_) | Page::DownloadedSongs => self.state.auto_songs = None,
@@ -507,6 +558,7 @@ impl App {
         self.page_sub = Some((sub, page, norm));
         self.page_more_asked = false;
         self.watch(watch);
+        self.maybe_load_spotify_playlists();
     }
 
     fn dirty_all(&mut self) {
@@ -805,6 +857,108 @@ impl App {
             Act::SaveArtist(id) => {
                 self.command(Command::Library(library::Command::SaveArtist { id }));
             }
+            Act::OpenCreatePlaylist => {
+                self.open_dialog(DialogState::CreatePlaylist {
+                    tracks: Vec::new(),
+                    name: String::new(),
+                    revision: 1,
+                });
+            }
+            Act::ToggleTagFilter(id) => {
+                if let Some(pos) = self.state.chosen_tags.iter().position(|t| t == &id) {
+                    self.state.chosen_tags.remove(pos);
+                } else {
+                    self.state.chosen_tags.push(id);
+                }
+                self.watch_page();
+                self.dirty(&[shell::PAGE]);
+            }
+            Act::OpenManageTags(playlist_id) => {
+                self.open_dialog(DialogState::ManageTags {
+                    playlist_id,
+                    editing_id: None,
+                    name: String::new(),
+                    color: DEFAULT_TAG_COLORS[0].into(),
+                    revision: 1,
+                });
+            }
+            Act::TagSet { playlist, tag, tagged } => {
+                self.command(Command::Library(library::Command::TagSet { playlist, tag, tagged }));
+            }
+            Act::TagEditStart { id, name, color } => {
+                if let Some((_, DialogState::ManageTags { editing_id, name: n, color: c, revision, .. })) =
+                    &mut self.state.dialog
+                {
+                    *editing_id = Some(id);
+                    *n = name;
+                    *c = color;
+                    *revision += 1;
+                    self.dirty(&[shell::POPUPS]);
+                }
+            }
+            Act::TagEditClear => {
+                if let Some((_, DialogState::ManageTags { editing_id, name, revision, .. })) =
+                    &mut self.state.dialog
+                {
+                    *editing_id = None;
+                    name.clear();
+                    *revision += 1;
+                    self.dirty(&[shell::POPUPS]);
+                }
+            }
+            Act::TagSelectColor(hex) => {
+                if let Some((_, DialogState::ManageTags { color, .. })) = &mut self.state.dialog {
+                    *color = hex;
+                    self.dirty(&[shell::POPUPS]);
+                }
+            }
+            Act::TagSave => {
+                let save_cmd = if let Some((
+                    _,
+                    DialogState::ManageTags { playlist_id, editing_id, name, color, revision },
+                )) = &mut self.state.dialog
+                {
+                    let trimmed = name.trim().to_owned();
+                    if trimmed.is_empty() {
+                        None
+                    } else {
+                        let cmd = library::Command::TagSave {
+                            id: editing_id.take(),
+                            name: trimmed,
+                            color: color.clone(),
+                            playlist: playlist_id.clone(),
+                        };
+                        name.clear();
+                        *revision += 1;
+                        Some(cmd)
+                    }
+                } else {
+                    None
+                };
+                if let Some(cmd) = save_cmd {
+                    self.command(Command::Library(cmd));
+                    self.dirty(&[shell::POPUPS]);
+                }
+            }
+            Act::TagDelete(id) => {
+                if let Some((_, DialogState::ManageTags { editing_id, name, revision, .. })) =
+                    &mut self.state.dialog
+                    && editing_id.as_deref() == Some(id.as_str())
+                {
+                    *editing_id = None;
+                    name.clear();
+                    *revision += 1;
+                }
+                self.command(Command::Library(library::Command::TagDelete { id }));
+                self.dirty(&[shell::POPUPS]);
+            }
+            Act::SyncNow => {
+                self.command(Command::Services(services::Command::SyncNow));
+            }
+            Act::RetrySpotifyPlaylists => {
+                self.state.spotify_lists = SpotifyListsState::Idle;
+                self.maybe_load_spotify_playlists();
+            }
             Act::HomeChip(title) => {
                 self.command(Command::Page(PageCommand::HomeChip { title }));
             }
@@ -963,7 +1117,15 @@ impl App {
                 }
             }
             FromBrain::Answer(answer) => {
-                if let Some(op) = self.pending_all_songs.remove(&answer.re) {
+                if self.pending_spotify_lists == Some(answer.re) {
+                    self.pending_spotify_lists = None;
+                    if let Ok(lists) = serde_json::from_value::<services::SpotifyListsAnswer>(answer.v) {
+                        self.state.spotify_lists = SpotifyListsState::Ready(lists.playlists);
+                    } else {
+                        self.state.spotify_lists = SpotifyListsState::Failed;
+                    }
+                    self.dirty(&[shell::PAGE]);
+                } else if let Some(op) = self.pending_all_songs.remove(&answer.re) {
                     let tracks =
                         serde_json::from_value::<SongsValue>(answer.v).map(|s| s.songs).unwrap_or_default();
                     if tracks.is_empty() {
@@ -977,7 +1139,11 @@ impl App {
                 }
             }
             FromBrain::AnswerError(answer) => {
-                if self.pending_all_songs.remove(&answer.re).is_some() {
+                if self.pending_spotify_lists == Some(answer.re) {
+                    self.pending_spotify_lists = None;
+                    self.state.spotify_lists = SpotifyListsState::Failed;
+                    self.dirty(&[shell::PAGE]);
+                } else if self.pending_all_songs.remove(&answer.re).is_some() {
                     self.show_local_notice(cx, "desktop_songs_not_read");
                 } else {
                     self.pictures.answered(answer.re, None);
@@ -1055,7 +1221,12 @@ impl App {
                         self.dirty(&[shell::PAGE]);
                     }
                 }
-                LibraryTab::Playlists => {}
+                LibraryTab::Playlists => {
+                    if let Some(value) = read::<library::PlaylistsValue>(value) {
+                        self.state.library_playlists = Some(value.cards);
+                        self.dirty(&[shell::PAGE]);
+                    }
+                }
             },
             Page::LibraryAlbum { .. }
             | Page::LibraryArtist { .. }
@@ -1264,6 +1435,43 @@ impl App {
                     if matches!(self.state.dialog, Some((_, DialogState::AddToPlaylist { .. }))) {
                         self.dirty(&[shell::POPUPS]);
                     }
+                    if self.state.page == Page::Library
+                        && self.state.library_prefs.tab == LibraryTab::Playlists
+                    {
+                        self.dirty(&[shell::PAGE]);
+                    }
+                }
+            }
+            TAGS => {
+                if let Some(value) = read::<library::TagsValue>(value) {
+                    self.state.tags = value;
+                    self.watch_page();
+                    self.dirty(&[shell::PAGE, shell::POPUPS]);
+                }
+            }
+            ACCOUNTS => {
+                if let Some(value) = read::<services::AccountsValue>(value) {
+                    self.state.accounts = Some(value);
+                    self.dirty(&[shell::PAGE]);
+                }
+            }
+            SYNC => {
+                if let Some(value) = read::<services::SyncValue>(value) {
+                    self.state.sync = Some(value);
+                    self.dirty(&[shell::PAGE]);
+                }
+            }
+            SPOTIFY => {
+                if let Some(value) = read::<services::SpotifyValue>(value) {
+                    let changed = self.state.spotify.as_ref().map(|s| (&s.state, &s.name))
+                        != Some((&value.state, &value.name));
+                    self.state.spotify = Some(value);
+                    if changed {
+                        self.state.spotify_lists = SpotifyListsState::Idle;
+                        self.pending_spotify_lists = None;
+                    }
+                    self.maybe_load_spotify_playlists();
+                    self.dirty(&[shell::PAGE]);
                 }
             }
             SEARCH => {
@@ -2194,6 +2402,7 @@ pub fn run(args: Args) -> Result<(), String> {
         focus_search_box: false,
         next_req: 1,
         pending_all_songs: HashMap::new(),
+        pending_spotify_lists: None,
         changed: [false; shell::AREAS],
         ready: false,
         shown_sent: false,

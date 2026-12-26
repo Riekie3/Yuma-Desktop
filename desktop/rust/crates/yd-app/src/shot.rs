@@ -136,6 +136,9 @@ pub fn take(options: &Options, page: &str, file: &Path) -> Result<(), String> {
             | "disliked-list"
             | "library-songs-fake"
             | "library-artists-fake"
+            | "library-playlists"
+            | "library-playlists-grid"
+            | "manage-tags-dialog"
     ) {
         return take_shell(options, page, file);
     }
@@ -507,7 +510,53 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
         animations: false,
     };
     let mut state = State::new(texts, cx.colors);
-    if page == "library-albums-grid" {
+    if matches!(page, "library-playlists" | "library-playlists-grid" | "manage-tags-dialog") {
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+        let pl_bytes = std::fs::read(fixtures.join("library_playlists.json")).map_err(|e| e.to_string())?;
+        let playlists: yd_bridge::library::PlaylistsValue =
+            serde_json::from_slice(&pl_bytes).map_err(|e| e.to_string())?;
+        let tag_bytes = std::fs::read(fixtures.join("tags.json")).map_err(|e| e.to_string())?;
+        let tags: yd_bridge::library::TagsValue =
+            serde_json::from_slice(&tag_bytes).map_err(|e| e.to_string())?;
+        let sp_bytes = std::fs::read(fixtures.join("spotify.json")).map_err(|e| e.to_string())?;
+        let spotify: yd_bridge::services::SpotifyValue =
+            serde_json::from_slice(&sp_bytes).map_err(|e| e.to_string())?;
+        state.page = Page::Library;
+        state.deep = 1;
+        state.library_prefs.tab = crate::pages::library::LibraryTab::Playlists;
+        state.library_prefs.show_downloaded_tab = false;
+        state.library_prefs.playlist_view = if page == "library-playlists-grid" {
+            crate::pages::library::LibraryViewType::Grid
+        } else {
+            crate::pages::library::LibraryViewType::List
+        };
+        state.marks.liked.insert("s1".into());
+        state.top_count = Some(2);
+        state.tags = tags;
+        state.library_playlists = Some(playlists.cards);
+        state.spotify = Some(spotify);
+        state.spotify_lists =
+            crate::pages::library::SpotifyListsState::Ready(vec![yd_bridge::services::SpotifyList {
+                id: "37i9".into(),
+                name: "Spotify road trip".into(),
+                owner: Some("Someone".into()),
+                songs: Some(12),
+                picture: None,
+            }]);
+        if page == "manage-tags-dialog" {
+            let id = state.overlays.open_dialog(());
+            state.dialog = Some((
+                id,
+                crate::pages::menus::DialogState::ManageTags {
+                    playlist_id: Some("LPseed1".into()),
+                    editing_id: None,
+                    name: String::new(),
+                    color: crate::pages::library::DEFAULT_TAG_COLORS[0].into(),
+                    revision: 1,
+                },
+            ));
+        }
+    } else if page == "library-albums-grid" {
         let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
         let bytes = std::fs::read(fixtures.join("library_albums.json")).map_err(|e| e.to_string())?;
         let albums: yd_bridge::library::CardsValue =

@@ -8,12 +8,13 @@
 use std::rc::Rc;
 
 use yd_bridge::messages::{CardPage, Track, TrackArtist};
-use yd_ui::controls::{ButtonKind, button};
+use yd_ui::controls::{ButtonKind, IconButton, button, checkbox};
 use yd_ui::icons::IconId;
-use yd_ui::node::{Align, InputSpec, Length, Node, Role, TextSpec};
+use yd_ui::node::{Align, InputSpec, Kind, Length, Node, ROUND, Role, TextSpec};
 use yd_ui::popup::{MenuEntry, NameDialog, confirm_dialog, dialog_node};
 use yd_ui::theme::{Colors, text};
 
+use crate::pages::library::{DEFAULT_TAG_COLORS, tag_color, tag_dot};
 use crate::pages::{DownloadMark, artist_page, format_line, track_album_page};
 use crate::shell::{Act, Page, State};
 use crate::texts::{Text, Texts};
@@ -24,6 +25,8 @@ const MUSIC_BASE: &str = "https://music.youtube.com";
 
 /// Input key used by modal name dialogs (`CreatePlaylist`, `RenamePlaylist`).
 pub const DIALOG_NAME_INPUT: &str = "dialog-name-input";
+/// Input key used by the tag name field in `ManageTagsDialog`.
+pub const DIALOG_TAG_INPUT: &str = "dialog-tag-input";
 
 /// Context-specific extra actions appended to a song's right-click menu.
 #[derive(Clone, Debug, PartialEq)]
@@ -37,6 +40,7 @@ pub enum MenuTarget {
     Song { track: Box<Track>, extra: Vec<ExtraMenuAction> },
     Card { page: CardPage, id: String, title: String, picture: Option<String> },
     SpotifySong { id: String },
+    SpotifyPlaylist { id: String },
 }
 
 /// Pending action waiting for `Ask::AllSongs` from the brain.
@@ -52,10 +56,31 @@ pub enum AllSongsOp {
 /// Active modal dialog shown in the `POPUPS` area.
 #[derive(Clone, Debug, PartialEq)]
 pub enum DialogState {
-    AddToPlaylist { tracks: Vec<Track> },
-    CreatePlaylist { tracks: Vec<Track>, name: String, revision: u64 },
-    RenamePlaylist { id: String, name: String, revision: u64 },
-    Confirm { text: String, confirm: String, on_confirm: Box<Act> },
+    AddToPlaylist {
+        tracks: Vec<Track>,
+    },
+    CreatePlaylist {
+        tracks: Vec<Track>,
+        name: String,
+        revision: u64,
+    },
+    RenamePlaylist {
+        id: String,
+        name: String,
+        revision: u64,
+    },
+    ManageTags {
+        playlist_id: Option<String>,
+        editing_id: Option<String>,
+        name: String,
+        color: String,
+        revision: u64,
+    },
+    Confirm {
+        text: String,
+        confirm: String,
+        on_confirm: Box<Act>,
+    },
 }
 
 /// Builds the right-click menu entries for `target`.
@@ -68,6 +93,10 @@ pub fn build_menu(target: &MenuTarget, state: &State) -> Vec<MenuEntry<Act>> {
         MenuTarget::SpotifySong { id } => vec![MenuEntry::item(
             state.texts.get(Text::CopyLink),
             Act::CopyLink(format!("https://open.spotify.com/track/{id}")),
+        )],
+        MenuTarget::SpotifyPlaylist { id } => vec![MenuEntry::item(
+            state.texts.get(Text::CopyLink),
+            Act::CopyLink(format!("https://open.spotify.com/playlist/{id}")),
         )],
     }
 }
@@ -321,7 +350,124 @@ pub fn dialog_overlay(dialog: &DialogState, state: &State) -> Node<Act> {
             .build(colors)
         }
         DialogState::AddToPlaylist { tracks } => add_to_playlist_dialog(tracks, state, colors),
+        DialogState::ManageTags { playlist_id, editing_id, name, color, revision } => manage_tags_dialog(
+            playlist_id.as_deref(),
+            editing_id.as_deref(),
+            name,
+            color,
+            *revision,
+            state,
+            colors,
+        ),
     }
+}
+
+fn manage_tags_dialog(
+    playlist_id: Option<&str>,
+    editing_id: Option<&str>,
+    name: &str,
+    color: &str,
+    revision: u64,
+    state: &State,
+    colors: &Colors,
+) -> Node<Act> {
+    let texts = &state.texts;
+    let own_tags: &[String] =
+        playlist_id.and_then(|pid| state.tags.of.get(pid)).map(Vec::as_slice).unwrap_or(&[]);
+
+    let mut tag_rows = Vec::with_capacity(state.tags.tags.len());
+    for tag in &state.tags.tags {
+        let mut parts = Vec::with_capacity(6);
+        if let Some(pid) = playlist_id {
+            let ticked = own_tags.iter().any(|id| id == &tag.id);
+            parts.push(checkbox(
+                ticked,
+                true,
+                Some(Rc::from(tag.name.as_str())),
+                Some(Act::TagSet { playlist: pid.to_owned(), tag: tag.id.clone(), tagged: !ticked }),
+                colors,
+            ));
+        }
+        parts.push(tag_dot(&tag.color, colors));
+        parts.push(Node::gap_box(8.0, 0.0));
+        parts.push(
+            Node::text(TextSpec::new(tag.name.as_str(), text::BODY_MEDIUM, colors.on_surface))
+                .width(Length::Fill(1.0)),
+        );
+        parts.push(
+            IconButton::new(IconId::Edit, texts.get(Text::EditTag))
+                .on_click(Act::TagEditStart {
+                    id: tag.id.clone(),
+                    name: tag.name.clone(),
+                    color: tag.color.clone(),
+                })
+                .build(colors),
+        );
+        parts.push(
+            IconButton::new(IconId::Delete, texts.get(Text::Delete))
+                .on_click(Act::TagDelete(tag.id.clone()))
+                .build(colors),
+        );
+        tag_rows.push(Node::row(parts).align_y(Align::Center).fill_width());
+    }
+
+    let mut field = InputSpec::new(name, colors);
+    field.revision = revision;
+    field.label = Some(Rc::from(texts.get(Text::TagName)));
+    let mut input_children = Vec::new();
+    if editing_id.is_some() {
+        input_children.push(
+            IconButton::new(IconId::Close, texts.get(Text::Close)).on_click(Act::TagEditClear).build(colors),
+        );
+    }
+    let mut input = Node::new(Kind::Input(field)).key(DIALOG_TAG_INPUT).fill_width();
+    input.children = input_children;
+
+    let swatches: Vec<Node<Act>> = DEFAULT_TAG_COLORS
+        .iter()
+        .map(|&hex| {
+            let selected = hex.eq_ignore_ascii_case(color);
+            let ring = if selected { colors.on_surface } else { yd_ui::theme::Color::argb(0) };
+            let dot = Node::stack(vec![])
+                .fill_width()
+                .fill_height()
+                .radius(ROUND)
+                .background(tag_color(hex, colors.text_secondary));
+            Node::stack(vec![dot])
+                .size(26.0, 26.0)
+                .padding(4.0)
+                .radius(ROUND)
+                .border(2.0, ring)
+                .named(hex)
+                .role(Role::Button)
+                .selected(selected)
+                .on_click(Act::TagSelectColor(hex.to_owned()))
+        })
+        .collect();
+
+    let save_label = texts.get(if editing_id.is_some() { Text::Save } else { Text::AddTag });
+    let save_enabled = !name.trim().is_empty();
+    let save_btn = button(
+        ButtonKind::Text,
+        save_label,
+        None,
+        save_enabled,
+        save_enabled.then_some(Act::TagSave),
+        colors,
+    );
+
+    let body = Node::column(vec![
+        Node::scroll(tag_rows).key("manage-tags-list").fill_width().max_height(220.0),
+        Node::gap_box(0.0, 8.0),
+        input,
+        Node::wrap(swatches).gap(8.0).edges(0.0, 10.0, 0.0, 6.0).fill_width(),
+        save_btn,
+    ])
+    .width(Length::Fixed(400.0));
+
+    let close =
+        button(ButtonKind::Text, texts.get(Text::Close), None, true, Some(Act::DismissDialog), colors);
+    dialog_node(Some(Rc::from(texts.get(Text::ManageTags))), body, vec![close], Act::DismissDialog, colors)
 }
 
 fn add_to_playlist_dialog(tracks: &[Track], state: &State, colors: &Colors) -> Node<Act> {

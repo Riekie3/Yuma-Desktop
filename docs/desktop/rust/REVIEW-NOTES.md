@@ -175,7 +175,7 @@ Started at commit `38a52182`.
 - Existing tests changed: none.
 
 
-### R4.7 Library: every tab, sort, filter, grid and list
+### R4.7 Library: every tab, sort, filter, grid and list (commit 8d919fca)
 - Done when:
   - Gate A #2 (5,000 songs JSON parsing off UI thread / single-pass): moved JSON parsing into `yd-bridge/src/inbox.rs::Inbox::push` (Java's background threads), added single-pass typed `parse_songs_topic` (`FromBrain::Songs`) for registered song-list `sub`s with `peek_sub`, and eliminated the second `Value` walk in `FromBrain::from_json`. Verified by `inbox::tests::five_thousand_songs_parsed_off_thread_in_single_pass` (UI thread `take()` < 5 ms, 5,000 tracks parsed off-thread).
   - Pictures compared and noted: ran `compare.ps1 -Only library-albums-grid,library-top,disliked-list` and opened all three side-by-side PNGs plus `library-songs-fake.png` and `library-artists-fake.png`. `disliked-list` matches Compose closely across hint, rows, `Unknown song / old-one`, thumb-down icons and 3:20 duration. `library-albums-grid` and `library-top` match layout, chips, sort/view controls, grid cover radius and song rows closely (noted: fixture titles `Quiet Harbour`/`Amber River` differ from Compose test fixtures; `library-top` includes `Download all` because downloads are enabled; outlined filter chip borders are slightly brighter than Compose's `outlineVariant`).
@@ -192,4 +192,22 @@ Started at commit `38a52182`.
   - `yd-app/src/app.rs` (`Act::OpenSortMenu`): opens the dropdown menu at `self.pointer`, which works for mouse clicks; keyboard activation (Enter/Space on the sort button) would anchor at the last pointer position rather than the button's rect.
 - Not done or not tested:
   - Live mouse/keyboard interaction with sort dropdowns and grid scrolling on screen.
+- Existing tests changed: none.
+
+
+### R4.8 Playlists tab, tags, speed dial, pins, dialogs
+- Done when:
+  - Pictures compared and noted: ran `compare.ps1 -Only library-playlists,library-playlists-grid` and opened both side-by-side PNGs plus `shots/new/manage-tags-dialog.png`. Both `library-playlists` and `library-playlists-grid` match Compose closely in tabs, source chips, `+ Create playlist`, sort/view controls, coloured-dot tag chip + `Manage Tags`, auto-playlist rows/cards, local playlist rows/cards, `Spotify` section header, and Spotify rows/cards (noted: fixture uses `Evening` tag and `Glass Meadow Mix` vs Compose's `Chill`, `Cloud mix`, `Road`; outlined chip borders are slightly brighter). `manage-tags-dialog.png` renders the modal card, checkbox + dot + tag row + Edit/Delete icons, `Tag Name` input, 14 colour swatches with selection ring, `Add Tag` and `Close`.
+  - Action tests pass: added `playlists_tab_tags_pins_and_manage_tags_dialog_emit_expected_actions` in `yd-app/src/pages/tests.rs`.
+  - Real program with `--steps` (hidden desktop, real brain + 5,000 seeded songs): opened Library -> Playlists -> switched `On this PC`, `YouTube Music`, `Spotify`, `All`, `stopped` cleanly.
+  - Full `check.ps1`: `ALL GREEN (Rust tests: 259, Kotlin tests: 450)`.
+- Decisions:
+  - Subscribed globally to lightweight `Tags`, `Accounts`, `Sync`, and `Spotify` topics so Playlists tab, own playlist pages, and future Settings pages share live state without re-watching.
+  - Used `editable_playlists` membership to distinguish device-created vs saved YouTube playlists in `PlaylistSource::Device` / `YouTube` because `LibraryWire.kt::PlaylistCard` does not carry `browseId`.
+  - Added right-click `MenuTarget::Card { page: CardPage::Playlist, ... }` on pinned playlists in `Sidebar` for quick unpinning (`PinMenu.kt`).
+- Unsure:
+  - `yd-app/src/pages/library.rs` (`build_playlists_tab`): a synced editable YouTube playlist has both `isEditable = true` and `browseId != null`; because `PlaylistCard` on the wire doesn't include `browseId`, our `editable_ids` check classifies it under `Device` rather than `YouTube` (a small `browseId` field on `PlaylistCard` could make that exact if needed later).
+  - `yd-app/src/pages/library.rs` (`auto-top` row): `top_count` is `Option<usize>` so we avoid watching a separate `AutoPlaylist(TOP)` query just for the subtitle count on the Playlists tab; live app leaves the subtitle blank on `My top` until opened.
+- Not done or not tested:
+  - Live Spotify sign-in + playlist fetch over the network.
 - Existing tests changed: none.

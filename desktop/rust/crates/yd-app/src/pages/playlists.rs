@@ -20,6 +20,7 @@ use crate::pages::items::{
     TRACK_ROW_HEIGHT, TrackRowOptions, card_cover, copy_link_button, download_all_buttons, empty_list,
     page_button, page_buttons, page_failed, page_loading, track_row,
 };
+use crate::pages::library::tag_chip;
 use crate::pages::menus::{ExtraMenuAction, MenuTarget};
 use crate::shell::{Act, State};
 use crate::texts::Text;
@@ -379,6 +380,12 @@ fn local_playlist_header(
     ];
     btns.extend(download_all_buttons(tracks, None, can_play, state));
 
+    btns.push(
+        IconButton::new(IconId::Label, texts.get(Text::ManageTags))
+            .on_click(Act::OpenManageTags(Some(id.to_owned())))
+            .build(colors),
+    );
+
     let pin_label = texts.get(if pinned { Text::RemoveFromSpeedDial } else { Text::PinToSpeedDial });
     let mut pin_btn = IconButton::new(IconId::PushPin, pin_label).on_click(Act::Pin {
         kind: "playlist".into(),
@@ -414,5 +421,16 @@ fn local_playlist_header(
         ));
     }
 
-    Node::stack(vec![page_buttons(btns)]).edges(0.0, 0.0, 0.0, 12.0).fill_width()
+    let mut header_rows = vec![page_buttons(btns)];
+    if let Some(tag_ids) = state.tags.of.get(id) {
+        let chips: Vec<Node<Act>> = tag_ids
+            .iter()
+            .filter_map(|tid| state.tags.tags.iter().find(|t| &t.id == tid))
+            .map(|tag| tag_chip(tag, true, Act::OpenManageTags(Some(id.to_owned())), colors))
+            .collect();
+        if !chips.is_empty() {
+            header_rows.push(Node::wrap(chips).gap(8.0).edges(0.0, 8.0, 0.0, 0.0).fill_width());
+        }
+    }
+    Node::column(header_rows).edges(0.0, 0.0, 0.0, 12.0).fill_width()
 }

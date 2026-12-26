@@ -9,12 +9,13 @@ use std::collections::HashSet;
 use std::rc::Rc;
 use std::time::Instant;
 
-use yd_bridge::library::PlaylistValue as LocalPlaylistValue;
+use yd_bridge::library::{PlaylistCard, PlaylistValue as LocalPlaylistValue, TagsValue};
 use yd_bridge::messages::{
-    AlbumValue, ArtistValue, Card, ExploreValue, HomeValue, ItemsValue, NoticeValue, PageValue, PlayerValue,
-    PlaylistValue as OnlinePlaylistValue, QueueValue, ReleasesValue, RepeatMode, RowsValue, SearchValue,
-    SpotifyValue, Track,
+    AlbumValue, ArtistValue, Card, CardPage, ExploreValue, HomeValue, ItemsValue, NoticeValue, PageValue,
+    PlayerValue, PlaylistValue as OnlinePlaylistValue, QueueValue, ReleasesValue, RepeatMode, RowsValue,
+    SearchValue, SpotifyValue, Track,
 };
+use yd_bridge::services::{AccountsValue, SpotifyValue as SpotifyAccountValue, SyncValue};
 use yd_ui::area::{Area, BuildCx, Host};
 use yd_ui::canvas::Canvas;
 use yd_ui::geometry::{Point, Rect, Size};
@@ -33,7 +34,8 @@ use crate::pages::explore::{ReleaseTab, build_browse, build_charts, build_explor
 use crate::pages::home::{QuickPicksMode, RollState, build_home};
 use crate::pages::items::{dislike_button, like_button};
 use crate::pages::library::{
-    AutoPlaylistKind, LibraryPrefs, SortTarget, build_auto_playlist, build_collection, build_library,
+    AutoPlaylistKind, LibraryPrefs, SortTarget, SpotifyListsState, build_auto_playlist, build_collection,
+    build_library,
 };
 use crate::pages::menus::{AllSongsOp, DialogState, MenuTarget, dialog_overlay};
 use crate::pages::online::{build_album, build_artist, build_artist_items};
@@ -216,6 +218,25 @@ pub enum Act {
     OpenSortMenu(SortTarget),
     SaveAlbum(String),
     SaveArtist(String),
+    OpenCreatePlaylist,
+    ToggleTagFilter(String),
+    OpenManageTags(Option<String>),
+    TagSet {
+        playlist: String,
+        tag: String,
+        tagged: bool,
+    },
+    TagEditStart {
+        id: String,
+        name: String,
+        color: String,
+    },
+    TagEditClear,
+    TagSelectColor(String),
+    TagSave,
+    TagDelete(String),
+    SyncNow,
+    RetrySpotifyPlaylists,
     HomeChip(String),
     HomeRefresh,
     QuickPicksRoll,
@@ -250,6 +271,22 @@ pub struct State {
     pub library_albums: Option<Vec<Card>>,
     /// Library Artists tab cards (`library::Watch::LibraryArtists`).
     pub library_artists: Option<Vec<Card>>,
+    /// Library Playlists tab cards (`library::Watch::LibraryPlaylists`).
+    pub library_playlists: Option<Vec<PlaylistCard>>,
+    /// Playlist tags and playlist-to-tags mapping (`library::Watch::Tags`).
+    pub tags: TagsValue,
+    /// Selected tag ids filtering the Playlists tab.
+    pub chosen_tags: Vec<String>,
+    /// Spotify sign-in status (`services::Watch::Spotify`).
+    pub spotify: Option<SpotifyAccountValue>,
+    /// Cached Spotify playlists for the Playlists tab (`services::Ask::SpotifyPlaylists`).
+    pub spotify_lists: SpotifyListsState,
+    /// YouTube accounts state (`services::Watch::Accounts`).
+    pub accounts: Option<AccountsValue>,
+    /// Library sync state (`services::Watch::Sync`).
+    pub sync: Option<SyncValue>,
+    /// Optional song count displayed on the "My top" auto-playlist row.
+    pub top_count: Option<usize>,
     /// Songs of an open local album or artist (`LibraryAlbum` / `LibraryArtist`).
     pub collection_songs: Option<Rc<Vec<Track>>>,
     /// Songs of an open auto playlist or Downloaded tab (`AutoPlaylist`).
@@ -329,6 +366,14 @@ impl State {
             library_prefs: LibraryPrefs::default(),
             library_albums: None,
             library_artists: None,
+            library_playlists: None,
+            tags: TagsValue { tags: Vec::new(), of: std::collections::BTreeMap::new() },
+            chosen_tags: Vec::new(),
+            spotify: None,
+            spotify_lists: SpotifyListsState::Idle,
+            accounts: None,
+            sync: None,
+            top_count: None,
             collection_songs: None,
             auto_songs: None,
             pins: Vec::new(),
@@ -564,7 +609,14 @@ impl Area for Sidebar<'_> {
             }
         }
         all.extend(state.pins.iter().map(|(id, title)| {
-            item(Page::Playlist { id: id.clone(), title: title.clone() }, IconId::QueueMusic)
+            item(Page::Playlist { id: id.clone(), title: title.clone() }, IconId::QueueMusic).on_menu(
+                Act::OpenMenu(MenuTarget::Card {
+                    page: CardPage::Playlist,
+                    id: id.clone(),
+                    title: title.clone(),
+                    picture: None,
+                }),
+            )
         }));
         panel(colors, Node::scroll(all).key("pins").gap(2.0).padding(12.0).fill_width().fill_height())
     }
