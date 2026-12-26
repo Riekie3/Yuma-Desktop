@@ -1653,3 +1653,30 @@ fn saved_album_and_artist_menus_show_remove_and_unsubscribe() {
     assert!(saved_artist.contains(&"Unsubscribe".to_owned()), "{saved_artist:?}");
     assert!(!saved_artist.contains(&"Subscribe".to_owned()));
 }
+
+#[test]
+fn stats_span_names_localize_months_for_all_30_languages() {
+    use crate::pages::stats::{StatOption, span_name};
+    use crate::texts::CHOICES;
+
+    assert_eq!(CHOICES.len(), 30);
+    for (code, _) in CHOICES {
+        let win_month = yd_win::locale::short_month(12, code);
+        assert!(win_month.is_some(), "Windows rejected locale {code}");
+        let texts = Texts::of(code);
+        let month = span_name(StatOption::Months, 0, (2026, 12, 27), &texts);
+        let week = span_name(StatOption::Weeks, 0, (2026, 12, 27), &texts);
+        assert!(!month.is_empty(), "empty month for {code}");
+        assert!(week.contains("21") && week.contains("27"), "bad week for {code}: {week}");
+    }
+    // Non-English locales must not fall back to English "Dec".
+    for code in [
+        "de", "fr", "ja", "zh-CN", "zh-TW", "ko", "ru", "uk", "ar", "arz", "he", "th", "hi", "pl", "es", "tr",
+    ] {
+        let texts = Texts::of(code);
+        let month = span_name(StatOption::Months, 0, (2026, 12, 27), &texts);
+        let week = span_name(StatOption::Weeks, 0, (2026, 12, 27), &texts);
+        assert_ne!(month, "Dec", "month stayed English for {code}: {month}");
+        assert!(!week.contains("Dec"), "week stayed English for {code}: {week}");
+    }
+}

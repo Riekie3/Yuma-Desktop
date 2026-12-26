@@ -991,8 +991,18 @@ fn format_grouped(value: u64) -> String {
 
 /// Human-readable label for a Stats span chip (`StatsScreen.kt::spanName` / `datesName`).
 pub fn span_name(option: StatOption, index: u32, now: (u16, u16, u16), texts: &Texts) -> String {
-    const MONTHS: [&str; 12] =
+    const FALLBACK_MONTHS: [&str; 12] =
         ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    let locale_tag = if texts.region().is_empty() {
+        texts.language().to_owned()
+    } else {
+        format!("{}-{}", texts.language(), texts.region())
+    };
+    let month_name = |m: u16| -> String {
+        yd_win::locale::short_month(m, &locale_tag).unwrap_or_else(|| {
+            FALLBACK_MONTHS.get((m as usize).saturating_sub(1)).copied().unwrap_or("Jan").to_owned()
+        })
+    };
     match option {
         StatOption::Continuous => match index {
             0 => texts.plural(Plural::NWeek, 1, &[&1]),
@@ -1006,8 +1016,9 @@ pub fn span_name(option: StatOption, index: u32, now: (u16, u16, u16), texts: &T
         StatOption::Months => {
             let total_months = i32::from(now.0) * 12 + i32::from(now.1) - 1 - index as i32;
             let y = total_months.div_euclid(12);
-            let m = total_months.rem_euclid(12) as usize;
-            if y != i32::from(now.0) { format!("{} {y}", MONTHS[m]) } else { MONTHS[m].to_owned() }
+            let m = (total_months.rem_euclid(12) + 1) as u16;
+            let name = month_name(m);
+            if y != i32::from(now.0) { format!("{name} {y}") } else { name }
         }
         StatOption::Weeks => {
             let jdn = ymd_to_jdn(i32::from(now.0), i32::from(now.1), i32::from(now.2));
@@ -1016,7 +1027,7 @@ pub fn span_name(option: StatOption, index: u32, now: (u16, u16, u16), texts: &T
             let (fy, fm, fd) = jdn_to_ymd(from_jdn);
             let (_, lm, ld) = jdn_to_ymd(last_jdn);
             let yr = if fy != i32::from(now.0) { format!(" {fy}") } else { String::new() };
-            format!("{fd} {} – {ld} {}{yr}", MONTHS[(fm - 1) as usize], MONTHS[(lm - 1) as usize])
+            format!("{fd} {} – {ld} {}{yr}", month_name(fm as u16), month_name(lm as u16))
         }
     }
 }

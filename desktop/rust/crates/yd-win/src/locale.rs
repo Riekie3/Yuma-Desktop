@@ -5,7 +5,7 @@
 
 use windows::Win32::Foundation::SYSTEMTIME;
 use windows::Win32::Globalization::{
-    DATE_LONGDATE, GetDateFormatEx, GetUserPreferredUILanguages, MUI_LANGUAGE_NAME,
+    DATE_LONGDATE, ENUM_DATE_FORMATS_FLAGS, GetDateFormatEx, GetUserPreferredUILanguages, MUI_LANGUAGE_NAME,
 };
 use windows::Win32::System::SystemInformation::GetLocalTime;
 use windows::core::{HSTRING, PCWSTR, PWSTR};
@@ -39,11 +39,19 @@ pub fn local_today() -> (u16, u16, u16) {
     (now.wYear, now.wMonth, now.wDay)
 }
 
+fn windows_locale_tag(locale_tag: &str) -> &str {
+    match locale_tag {
+        "arz" => "ar-EG",
+        "jv" => "jv-Latn-ID",
+        other => other,
+    }
+}
+
 /// Formats a calendar date in Windows' localized long date style for `locale_tag` (e.g. `"en"`,
 /// `"zh-CN"`). Returns `None` if Windows rejects the date or locale.
 pub fn format_long_date(year: u16, month: u16, day: u16, locale_tag: &str) -> Option<String> {
     let st = SYSTEMTIME { wYear: year, wMonth: month, wDay: day, ..Default::default() };
-    let locale = HSTRING::from(locale_tag);
+    let locale = HSTRING::from(windows_locale_tag(locale_tag));
     let mut buf = [0u16; 128];
     // SAFETY: `locale` is a valid null-terminated UTF-16 string, `st` is initialized, and `buf`
     // receives at most `buf.len()` UTF-16 code units including the trailing NUL.
@@ -55,6 +63,39 @@ pub fn format_long_date(year: u16, month: u16, day: u16, locale_tag: &str) -> Op
     }
     let len = (written as usize).saturating_sub(1).min(buf.len());
     Some(String::from_utf16_lossy(&buf[..len]))
+}
+
+/// Formats a calendar date using a Windows `GetDateFormatEx` picture string (such as `"MMM"` or
+/// `"d MMM yyyy"`) in `locale_tag`.
+pub fn format_date_pattern(
+    year: u16,
+    month: u16,
+    day: u16,
+    pattern: &str,
+    locale_tag: &str,
+) -> Option<String> {
+    let st = SYSTEMTIME { wYear: year, wMonth: month, wDay: day, ..Default::default() };
+    let locale = HSTRING::from(windows_locale_tag(locale_tag));
+    let fmt = HSTRING::from(pattern);
+    let mut buf = [0u16; 128];
+    // SAFETY: `locale` and `fmt` are valid null-terminated UTF-16 strings, `st` is initialized,
+    // and `buf` receives at most `buf.len()` UTF-16 code units including the trailing NUL.
+    let written = unsafe {
+        GetDateFormatEx(&locale, ENUM_DATE_FORMATS_FLAGS(0), Some(&st), &fmt, Some(&mut buf), PCWSTR::null())
+    };
+    if written <= 1 {
+        return None;
+    }
+    let len = (written as usize).saturating_sub(1).min(buf.len());
+    Some(String::from_utf16_lossy(&buf[..len]))
+}
+
+/// Abbreviated month name (`1..=12`) localized via Windows for `locale_tag`.
+pub fn short_month(month: u16, locale_tag: &str) -> Option<String> {
+    if !(1..=12).contains(&month) {
+        return None;
+    }
+    format_date_pattern(2026, month, 1, "MMM", locale_tag)
 }
 
 #[cfg(test)]

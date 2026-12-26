@@ -326,7 +326,7 @@ Started at commit `38a52182`.
 - Existing tests changed: `pages::tests::history_page_groups_days_deduplicates_play_queue_and_emits_remove_and_clear` extended to populate `PlayRow.time` and assert it is rendered.
 
 
-### F3 Saved state on album and artist card menus
+### F3 Saved state on album and artist card menus (commit 3a598b7f)
 - Done when:
   - Compared against `ui/items/Menus.kt` (`LibraryAlbumMenu`, `AlbumMenu`, `LocalItemMenu`, `OnlineAlbumMenu`, `OnlineArtistMenu`): saved albums show `Remove from library` instead of `Add to library`, and subscribed artists show `Unsubscribe` instead of `Subscribe`.
   - Added `saved: Boolean` to `Wire.kt::Card`, `yd-bridge/src/messages.rs::Card`, and regenerated all fixtures via `PartFixturesTest`, `PageScenarioTest`, and `WireFixturesTest`.
@@ -338,3 +338,16 @@ Started at commit `38a52182`.
 - Unsure: none.
 - Not done or not tested: right-clicking saved albums/artists in the live window on screen.
 - Existing tests changed: updated `Card` / `MenuTarget::Card` literals in `shot.rs` and `pages/tests.rs` for the new `saved` field.
+
+
+### F4 Localized month names in Stats for all 30 languages
+- Done when:
+  - Compared against `ui/stats/StatsScreen.kt::datesName`: uses localized abbreviated month names (`"MMM"` / `"d MMM"`).
+  - Added `format_date_pattern` and `short_month` to `yd-win/src/locale.rs` using Windows `GetDateFormatEx` (mapping `"arz"` -> `"ar-EG"` and `"jv"` -> `"jv-Latn-ID"` so Windows resolves all 30 app languages).
+  - Updated `yd-app/src/pages/stats.rs::span_name` to format `Months` and `Weeks` span chips using `yd_win::locale::short_month` in the app's language.
+  - Failing-before-fix test verified RED before fix (`month stayed English for de: Dec`) and GREEN after: `pages::tests::stats_span_names_localize_months_for_all_30_languages` checks all 30 `CHOICES`.
+  - Full `check.ps1`: `ALL GREEN (Rust tests: 269, Kotlin tests: 453)`.
+- Decisions: localized via Windows `GetDateFormatEx` rather than adding a new brain wire field, avoiding extra IPC while matching all 30 app locales.
+- Unsure: none.
+- Not done or not tested: viewing Stats in non-English languages in the live window on screen.
+- Existing tests changed: none.
