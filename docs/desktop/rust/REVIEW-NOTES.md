@@ -264,7 +264,7 @@ Started at commit `38a52182`.
 - Existing tests changed: `yd-app/src/shot.rs::tests::a_page_that_cannot_be_drawn_yet_writes_nothing` switched from `"year-top"` (now implemented) to `"settings-player"` (Phase 6, still unimplemented).
 
 
-### R4.12 News, with its small Markdown reader
+### R4.12 News, with its small Markdown reader (commit f467bdb0)
 - Done when:
   - Pictures compared and noted: ran `compare.ps1 -Only news-list-fake,news-article-fake,news-badge` and opened all 3 side-by-side PNGs. Caught and fixed a layout bug on the first render of `news-article-fake` where an inline link's underline `fill_width()` forced the link onto a new line with a 760 px underline; replaced it with native DirectWrite `TextSpec::underline()` (`IDWriteTextLayout::SetUnderline`), regenerated `news-article-fake.png`, and verified `• A link` now sits on one line matching Compose pixel-for-pixel. `news-list-fake` and `news-badge` (including the 8x8 unread dot on the Sidebar `News` icon) match Compose closely (noted: `Older note`'s timestamp `1700000000` formats as `14 Nov 2023` in UTC vs `15 Nov 2023` in Compose's local UTC+8 timezone).
   - Security / Markdown tests pass: added `yd_win::shell::tests::only_https_urls_are_accepted` and `pages::tests::news_markdown_parser_links_search_and_pages_behave_safely` verifying headings, lists, code fences, rules, HTTPS-only pictures & links (rejecting `http://`, `file://`, `javascript:`), HTML kept as literal text, client-side search, and `Act::OpenLink`.
@@ -280,4 +280,20 @@ Started at commit `38a52182`.
   - `yd-app/src/pages/news.rs` (`inline_text` when a line has links): uses `Node::wrap` over per-span text nodes; long plain-text runs before a link will wrap as whole blocks rather than flowing inline across the line break with the link.
 - Not done or not tested:
   - Clicking a real `https://` link in the running app to launch the user's default browser (`ShellExecuteW`).
+- Existing tests changed: none.
+
+
+### Midway check (after session 16)
+- Done when:
+  - Release build (`cargo build --release --features dev-tools -p yd-app`) succeeded cleanly.
+  - Full hidden-desktop release walkthrough with `seed.py`'s 5,000 songs visited all 20 Phase 4 pages/tabs cleanly (`295 ms` shown, `1.43 s` ready, `91` frames, `stopped` in `21 ms`, exit code 0).
+  - Standard hidden-desktop `tools/measure.ps1` ran on release build: window shown `0.34 s` (median of 5), live Home `127 MB` working set (`194 MB` private, `0.22 %` core, `0.0 fps`), Library `128 MB` (`195 MB` private, `0.14 %` core, `0.0 fps`). YouTube returned `problem bot_check` on the single search playback attempt (not retried; playback/skip numbers not reported as valid playback).
+  - Wrote `docs/desktop/rust/MIDWAY.md` with 6 representative side-by-side screenshots in `docs/desktop/rust/midway/`.
+  - Left `Midway check | Opus review` as `todo` in `PROGRESS.md` and stopped before session 17.
+- Decisions:
+  - Copied 6 representative side-by-side comparison PNGs from `desktop/rust/shots/` to `docs/desktop/rust/midway/` (matching `docs/desktop/rust/gate-a/`).
+- Unsure:
+  - `desktop/rust/tools/measure.ps1`: now that `Home` is populated with a Quick Picks `Play` button, `press:Play` on Home clicks Quick Picks rather than the player bar `Play` button (worth adjusting `measure.ps1` or using a distinct UIA name if needed during Phase 5 / R8.6).
+- Not done or not tested:
+  - Live streamed playback numbers (blocked by YouTube `bot_check`), visible `-Visible` measurement, and human on-screen interaction.
 - Existing tests changed: none.

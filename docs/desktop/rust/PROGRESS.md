@@ -4,7 +4,20 @@ Branch `rust-rebuild`. Plan: [PLAN-RUST-REBUILD.md](../PLAN-RUST-REBUILD.md). St
 
 ## Handover
 
-**Next: session 14 (R4.7 Library, R4.8 Playlists tab, tags, speed dial, pins, dialogs).** Sessions 11–13 (R4.1 to R4.6) are done on `rust-rebuild` and pushed.
+**Next: Midway check (Opus review and owner check), then session 17 (R5.1–R5.3: full now-playing bar, player menus, queue panel).** Sessions 14–16 (R4.7 to R4.12) and the Midway report ([MIDWAY.md](MIDWAY.md)) are done on `rust-rebuild` and pushed.
+
+### Handover from sessions 14–16
+
+R4.7 to R4.12 and the Midway check measurements/walkthrough are done (table and [MIDWAY.md](MIDWAY.md)). `check.ps1`: `ALL GREEN (Rust tests: 266, Kotlin tests: 450)`; `tools/names.ps1`: `ALL UIA NAMES OK` (100 shell UIA nodes, 0 unnamed clickable controls).
+
+- **Gate A findings closed:** #1 (monotonic fresh `sub` per page open, `App::page_sub`), #2 (off-thread JSON parsing in `yd-bridge::Inbox::push` + single-pass typed `parse_songs_topic` for registered song-list `sub`s, R4.7), and #3 (`Glass::retain`, R3.4).
+- **Pages built in sessions 14–16:**
+  - **Library (`pages/library.rs`, R4.7–R4.9):** all 5 tabs (`Songs`, `Albums`, `Artists`, `Playlists`, `Downloaded`) with saved preferences matching `PreferenceKeys.kt` (`chipSortType`, `desktopPlaylistSource`, `desktopTopPeriod`, etc.), `SortControl` dropdown + reverse arrow, `ViewButton`, virtualized `Node::list` / `Node::grid`, `LibraryAlbum`/`LibraryArtist`, `AutoPlaylist` (`Liked`, `My top` with 5 period chips, `Downloaded`), `DislikedList`, Playlists source/tag filter chips + `Manage Tags` dialog + Sidebar pin right-click menu + Spotify playlists (`SPOTIFY_LIKED_ID = "spotify:liked"`), and `Downloads` single variable-height virtualized list (`App::downloads_sub` watched only while visible; 0/30 frames over 17.5 ms during live progress ticks).
+  - **History (`pages/history.rs`, R4.10):** grouped by day with `Today`/`Yesterday`/localized long dates (`yd_win::locale::{local_today, format_long_date}`), deduplicated play queue, `Remove from history` menu item, and `Clear listen history` confirm dialog.
+  - **Stats & Year in Music (`pages/stats.rs`, R4.11):** period/span chips, summary cards, Favourite Artist/Song highlights, responsive 24-hour (`Ready::clock24`) & 7-day bar charts with tooltips, ranked Top Songs/Artists/Albums with Show all/less, and Year in Music year selector + 5 gradient recap cards.
+  - **News (`pages/news.rs`, `yd-win/src/shell.rs`, R4.12):** global `NEWS = 16` watch with Sidebar unread primary dot, `NewsRead` on open, client-side title/author search, safe plain-text Markdown renderer (never HTML, `https://`-only links and pictures, native DirectWrite `TextSpec::underline()` in `yd-ui`), and `open_https` via `ShellExecuteW`.
+- **Midway check ([MIDWAY.md](MIDWAY.md)):** release walkthrough visited all 20 pages/tabs with 5,000 seeded songs (295 ms to window shown, 1.43 s ready, 91 frames, `stopped` in 21 ms). Standard hidden-desktop `measure.ps1`: window shown **0.34 s** (median of 5), live Home **127 MB** working set (0.22 % core, 0.0 fps), Library **128 MB** (0.14 % core, 0.0 fps). Playback/skips could not be re-measured because YouTube answered `problem bot_check` (not retried).
+- **Not tried by a person:** real mouse/wheel/drag-to-reorder, Chinese IME typing, clicking links, sound playback, and visible on-screen measurements.
 
 ### Handover from sessions 11–13
 
@@ -284,6 +297,7 @@ Left out on purpose: `theme-dark`, `theme-light`, `theme-pure-black`, `window-fr
 | 2026-12-25 | Rust, R2.8, hidden desktop | 90 MB | 184 MB | 239 MB | 5.2 % / 2.6 % of a core / 0.03 % of the PC | 0.30 s | library list 105 MB, paused 182 MB; private bytes 151 / 258 / 313 MB; 3.5 frames/s playing, else 0 |
 | 2026-12-25 | Rust after the Opus review, hidden desktop, **songs from files** (no streaming, covers or lyrics look-ups) | 91 MB | 159 MB | 160 MB | 3.2 % / 3.1 % of a core / 0.03 % of the PC | 0.30 s | not like for like with the row above; same steps and holds. Details in GATE-A.md |
 | 2026-12-25 | Rust during the review, streamed, **short run**, 8 skips | | 157 MB | 173 MB | 3.45 % / 2.33 % of a core (thread counters) | | same steps before the fixes: 179 / 201 MB, 4.1 to 4.4 % |
+| 2026-12-27 | Rust, Midway check (after R4.12), hidden desktop, live Home | 127 MB | *`bot_check`* | *`bot_check`* | Home 0.22 % / Library 0.14 % of a core (0.0 fps) | 0.34 s | Library 128 MB (private 194 / 195 MB); YouTube returned `problem bot_check` on playback, not retried. Details in MIDWAY.md |
 
 ## Deviations
 
