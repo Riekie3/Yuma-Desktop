@@ -39,14 +39,14 @@ Release build with `dev-tools`, 5,000 made-up songs (`seed.py`), one search (`"K
 
 | Benchmark | Conditions | Result | Target / comparison |
 |---|---|---|---|
-| 20,000-row virtualized list (R3.2) | release, hardware draw | median **0.51 ms**, p99 **0.77 ms**, far jump **2.90 ms** | target ≤ 3 ms (met) |
+| 20,000-row virtualized list (re-measured 2026-12-27, F12) | release, hardware draw, 8,989 scroll + 9,000 jump frames | scroll median **0.41 ms**, p99 **0.65 ms** (worst 1.98 ms); far jump median **1.11 ms**, p99 **2.77 ms**; private memory flat **91.4–92.6 MB** over 6 rounds (session 9 was 0.51 / 0.77 / 2.90 ms) | target ≤ 3 ms (met) |
 | Home first scroll (R4.2) | 20 frames, WARP software, real covers | median **2.66 ms**, max 73.72 ms (frame 0 upload) | next-screen prefetch verified |
 | Library 5,000 songs / 500-album grid (R4.7) | 20 frames, WARP software, real covers | median **4.78 ms** / **4.67 ms** (max 12.40 / 9.90 ms) | 5,000 songs JSON parsed off-thread in single pass |
 | Downloads scroll while downloading (R4.9) | 30 frames, 1,000 tracks, real covers, WARP, live `%` tick every frame | median **1.96 ms**, p95 **3.20 ms**, max **9.33 ms**, **0/30 frames > 17.5 ms** | Compose stuttered on 20 % of frames |
 
 ### Automated checks
 
-- `desktop\rust\tools\check.ps1`: **`ALL GREEN (Rust tests: 266, Kotlin tests: 450)`**
+- `desktop\rust\tools\check.ps1`: **`ALL GREEN (Rust tests: 276, Kotlin tests: 454)`** (after session 16b F1–F12; was 266 / 450 at session 16)
 - `desktop\rust\tools\names.ps1`: **`ALL UIA NAMES OK`** (gallery: 41 UIA nodes / 25 expected; shell: 100 UIA nodes / 20 expected; Library UIA Invoke: 47 UIA nodes; 0 unnamed clickable controls)
 
 ## Gate A open findings: status at Midway

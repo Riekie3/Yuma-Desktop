@@ -434,7 +434,7 @@ Started at commit `38a52182`.
 - Existing tests changed: none.
 
 
-### F11 `measure.ps1 -Files`, bar Play targeting, and Midway playback numbers
+### F11 `measure.ps1 -Files`, bar Play targeting, and Midway playback numbers (commit a54f2c34)
 - Done when:
   - Added area-prefix targeting (`bar:Play`, `page:Play`, `sidebar:...`, etc.) to `centre_of_in` in `yd-app/src/app.rs` so `press:bar:Play` (and `bar:Pause`, `bar:Next`, `bar:Like`) always hits the player bar even when Home is filled with a Quick Picks `Play` button.
   - Failing-before-fix test verified RED before fix (`bar:Play should find player bar button`) and GREEN after: `app::tests::press_target_selects_player_bar_play_not_home_quick_picks_play`.
@@ -453,4 +453,18 @@ Started at commit `38a52182`.
 - Decisions: generated a valid pure-Python Ogg Opus file (`.audio`, accepted by `DownloadStore.kt::FINISHED` and libmpv's Opus decoder) so `-Files` requires zero external tools (`ffmpeg` not needed) and no binary fixture checked into git; started downloads at `seed0000001` (`liked = 0`) so `press:bar:Like` cleanly toggles from unliked to liked.
 - Unsure: silent Ogg Opus files take less libmpv decode CPU than complex real music (noted explicitly in `MIDWAY.md` and `PROGRESS.md`).
 - Not done or not tested: visible `-Visible` measurement on the owner's screen; streamed playback while YouTube is not returning `bot_check`.
+- Existing tests changed: none.
+
+
+### F12 Re-measure 20,000-row virtualized list in `MIDWAY.md`
+- Done when:
+  - Re-ran `cargo test --manifest-path desktop\rust\Cargo.toml --release -p yd-ui --test list frames -- --ignored --nocapture` on the current build:
+    - `scrolling: 8989 frames, middle 0.41 ms, 99 of 100 under 0.65 ms, worst 1.98 ms`
+    - `jumping: 9000 frames, middle 1.11 ms, 99 of 100 under 2.77 ms, worst 4.97 ms`
+    - `private memory after each of 6 rounds, MB: [92.6, 91.4, 92.5, 92.0, 92.6, 92.1]`
+  - Updated `docs/desktop/rust/MIDWAY.md` with the freshly measured 2026-12-27 numbers (retaining session 9's numbers in parentheses for comparison) and updated `PROGRESS.md` handover for session 16b (leaving `Midway check | Opus review` as `todo`).
+  - Full `check.ps1`: verified green on the final commit (`ALL GREEN (Rust tests: 276, Kotlin tests: 454)`).
+- Decisions: re-measured directly rather than merely marking the numbers stale.
+- Unsure: none.
+- Not done or not tested: no code change in F12 (doc/measurement update only).
 - Existing tests changed: none.

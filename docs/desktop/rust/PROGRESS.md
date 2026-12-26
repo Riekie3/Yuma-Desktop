@@ -4,9 +4,18 @@ Branch `rust-rebuild`. Plan: [PLAN-RUST-REBUILD.md](../PLAN-RUST-REBUILD.md). St
 
 ## Handover
 
-**Next: "session 16b", the fix list F1 to F12 in [MIDWAY.md](MIDWAY.md), "Opus review, part 1". Then stop.** After that, session 17 when the owner says so. This line wins over older "Next" lines below.
+**Next: Opus review (rest of Midway check) and owner check, then session 17 (R5.1–R5.3: full now-playing bar, player menus, queue panel).** Session 16b (F1 to F12 from `MIDWAY.md`, "Opus review, part 1") is done and pushed on `rust-rebuild`. Do not start session 17 until the owner says so.
 
-**Next: Midway check (Opus review and owner check), then session 17 (R5.1–R5.3: full now-playing bar, player menus, queue panel).** Sessions 14–16 (R4.7 to R4.12) and the Midway report ([MIDWAY.md](MIDWAY.md)) are done on `rust-rebuild` and pushed.
+### Handover from session 16b
+
+Fixed F1 to F12 from "Opus review, part 1" in [MIDWAY.md](MIDWAY.md), one commit each, each with a test that failed before the fix and compared against 1.5.0 Kotlin (`check.ps1`: `ALL GREEN (Rust tests: 276, Kotlin tests: 454)`):
+
+- **F1–F3 (brain wire + UI):** `PlaylistCard.browseId` for YouTube vs device sorting and `"YouTube Music"` label (`LibraryWire.kt`, `pages/library.rs`); localized `PlayRow.time` via `FormatStyle.SHORT` in app language (`LibraryTopics.kt`, `pages/history.rs`); `Card.saved` so album/artist context menus show `"Remove from library"` / `"Unsubscribe"` (`Wire.kt`, `Cards.kt`, `Pages.kt`, `LibraryTopics.kt`, `pages/menus.rs`).
+- **F4–F5 (Windows locale & timezone):** `yd-win/src/locale.rs` (`GetDateFormatEx` + `SystemTimeToTzSpecificLocalTime`) so Stats month chips localize across all 30 languages and News dates use local timezone + app language (verified `news-list-fake`: `15 Nov 2023` on UTC+8).
+- **F6–F8 (behaviour & visual parity):** dedicated `edit_online_playlist` ask saves all songs and opens the local copy (`WirePages.kt`, `Pages.kt`, `pages/playlists.rs`, `app.rs`); keyboard-opened menus and sort dropdowns anchor to the focused node via `Interaction::focused_rect` (`yd-ui/src/interact.rs`, `app.rs`); shelf scroll arrows dim at start/end and hide when the shelf fits (`pages/items.rs`, verified `home-fake`).
+- **F9–F10 (Library & menus):** Library tab and source chip rows use 48 dp height, unselected outlined `filter_chip` and `tag_chip` use `outline_variant`, and `CollectionRow` 48×48 covers drop the cover border (`yd-ui/src/{node,paint,controls}.rs`, `pages/library.rs`, verified `library-playlists`); checked 1.5.0 menus are flat and added hover-to-open/close submenu handling in `yd-ui/src/popup.rs` + `app.rs`.
+- **F11–F12 (measurements):** added area-prefix targeting (`bar:Play`, `page:Play`, ...) in `app.rs::centre_of_in`, `--files` (30 pure-Python 4-min silent Ogg Opus downloads + `dateDownload`/`format`/`lyrics`) in `tools/seed.py`, and `-Files` in `tools/measure.ps1`. Standard 60 s hidden-desktop run with live Home filled: `0.28 s` shown, `127 MB` Home, `130 MB` Library, `145 MB` playing (`1.70 %` core, `1.0 fps`), `144 MB` paused (`0.30 %` core / `0.019 %` PC), `149 MB` after 15 skips (`1.15 %` core), `149 MB` minimised (`0.96 %` core, `0.0 fps`). Re-measured 20,000-row virtualized list in release: scroll median `0.41 ms` (p99 `0.65 ms`), far jump median `1.11 ms` (p99 `2.77 ms`), private memory flat `91.4–92.6 MB`.
+- **Still untried by a person:** running `YumaRust.exe` on a real screen with mouse, keyboard, IME, links, and sound; `Midway check | Opus review` remains `todo`.
 
 ### Handover from sessions 14–16
 
