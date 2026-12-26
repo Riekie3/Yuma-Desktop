@@ -78,6 +78,7 @@ const FILES: &[&str] = &[
     "to-brain/watch.settings.json",
     "to-brain/watch.theme.json",
     "from-brain/answer.all_songs.json",
+    "from-brain/answer.edit_online_playlist.json",
     "from-brain/topic.home.json",
     "from-brain/topic.search.json",
     "from-brain/topic.album.json",
@@ -92,6 +93,7 @@ const FILES: &[&str] = &[
     "from-brain/topic.news.json",
     "from-brain/topic.news_article.json",
     "to-brain/ask.all_songs.json",
+    "to-brain/ask.edit_online_playlist.json",
     "to-brain/do.home_refresh.json",
     "to-brain/do.home_chip.json",
     "to-brain/do.home_more.json",
@@ -196,6 +198,9 @@ fn every_message_has_a_type_and_every_type_a_message() {
                     },
                     FromBrain::Answer(answer) if file == "answer.all_songs.json" => {
                         typed::<SongsValue>(&answer.v, name)
+                    }
+                    FromBrain::Answer(answer) if file == "answer.edit_online_playlist.json" => {
+                        typed::<SavedPlaylistValue>(&answer.v, name)
                     }
                     FromBrain::Answer(answer) => typed::<EchoValue>(&answer.v, name),
                     FromBrain::Need(need) => typed::<EchoValue>(&need.v, name),

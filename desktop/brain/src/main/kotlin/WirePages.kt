@@ -222,6 +222,20 @@ data class PageSongsValue(
     val songs: List<Track>,
 )
 
+/** Saves all songs of an editable online playlist to the library and returns its local id & title. */
+@Serializable
+@SerialName("edit_online_playlist")
+data class EditOnlinePlaylist(
+    override val req: Int,
+    val id: String,
+) : Ask
+
+@Serializable
+data class SavedPlaylistValue(
+    val id: String,
+    val title: String,
+)
+
 // The values. Every page topic is a PageValue.
 
 @Serializable

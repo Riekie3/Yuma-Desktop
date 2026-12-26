@@ -29,6 +29,7 @@ import app.yumadesktop.brain.ReleaseValue
 import app.yumadesktop.brain.ReleasesValue
 import app.yumadesktop.brain.RowValue
 import app.yumadesktop.brain.RowsValue
+import app.yumadesktop.brain.SavedPlaylistValue
 import app.yumadesktop.brain.SearchValue
 import app.yumadesktop.brain.SpotifyRow
 import app.yumadesktop.brain.SpotifyPlaylistValue
@@ -746,6 +747,19 @@ internal class PageTopics(
             "playlist" -> known.filter.apply(api.allSongs(read(playlistPage(id)))).map { it.toTrack() }
             "items" -> known.filter.apply(read(itemsPage(key)).items).filterIsInstance<SongItem>().map { it.toTrack() }
             else -> error("No songs there")
+        }
+    }
+
+    /** Saves all songs of an editable online playlist to the library and returns its local id and title. */
+    suspend fun editOnlinePlaylist(id: String): SavedPlaylistValue {
+        val key = "playlist:$id"
+        busy.update { it + key }
+        return try {
+            val data = read(playlistPage(id))
+            val savedId = library.playlists.saveOnline(data.playlist, api.allSongs(data))
+            SavedPlaylistValue(savedId, data.playlist.title)
+        } finally {
+            busy.update { it - key }
         }
     }
 

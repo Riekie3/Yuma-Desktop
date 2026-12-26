@@ -222,6 +222,7 @@ pub enum Act {
     },
     PageRetry(String),
     PageSave(String),
+    EditOnlinePlaylist(String),
     PlaySource {
         source: String,
         index: i32,

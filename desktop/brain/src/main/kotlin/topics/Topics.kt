@@ -18,6 +18,7 @@ import app.yumadesktop.brain.CoverAsk
 import app.yumadesktop.brain.CoverCommand
 import app.yumadesktop.brain.Command
 import app.yumadesktop.brain.EchoValue
+import app.yumadesktop.brain.EditOnlinePlaylist
 import app.yumadesktop.brain.LibraryCommand
 import app.yumadesktop.brain.LibraryWatch
 import app.yumadesktop.brain.NeedEvent
@@ -27,6 +28,7 @@ import app.yumadesktop.brain.PageWatch
 import app.yumadesktop.brain.PageSongsValue
 import app.yumadesktop.brain.PlayerCommand
 import app.yumadesktop.brain.PlayerWatch
+import app.yumadesktop.brain.SavedPlaylistValue
 import app.yumadesktop.brain.SettingsValue
 import app.yumadesktop.brain.Storm
 import app.yumadesktop.brain.StormEvent
@@ -189,6 +191,7 @@ internal class Topics(
                         is Ask.Echo -> json(EchoValue.serializer(), EchoValue(ask.text))
                         is Ask.TestFail -> error("Asked to fail")
                         is AllSongs -> json(PageSongsValue.serializer(), PageSongsValue(pageTopics.allSongs(ask.page)))
+                        is EditOnlinePlaylist -> json(SavedPlaylistValue.serializer(), pageTopics.editOnlinePlaylist(ask.id))
                         is ServiceAsk -> services.ask(ask)
                         is CoverAsk -> return@launch // answered above
                     }

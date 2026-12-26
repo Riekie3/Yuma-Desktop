@@ -181,6 +181,11 @@ pub enum Ask {
         req: u32,
         page: String,
     },
+    /// Saves an editable online playlist to the library; the answer is a [`SavedPlaylistValue`].
+    EditOnlinePlaylist {
+        req: u32,
+        id: String,
+    },
     #[serde(untagged)]
     Services(crate::services::Ask),
     #[serde(untagged)]
@@ -190,7 +195,10 @@ pub enum Ask {
 impl Ask {
     pub fn req(&self) -> u32 {
         match self {
-            Self::Echo { req, .. } | Self::TestFail { req } | Self::AllSongs { req, .. } => *req,
+            Self::Echo { req, .. }
+            | Self::TestFail { req }
+            | Self::AllSongs { req, .. }
+            | Self::EditOnlinePlaylist { req, .. } => *req,
             Self::Services(ask) => ask.req(),
             Self::Covers(ask) => ask.req(),
         }

@@ -145,6 +145,14 @@ pub struct SongsValue {
     pub songs: Vec<Track>,
 }
 
+/// The answer to "edit_online_playlist".
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SavedPlaylistValue {
+    pub id: String,
+    pub title: String,
+}
+
 // The values. Every page topic is a `PageValue`.
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

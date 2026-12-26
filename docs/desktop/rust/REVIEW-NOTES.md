@@ -353,7 +353,7 @@ Started at commit `38a52182`.
 - Existing tests changed: none.
 
 
-### F5 Local timezone and localized News dates
+### F5 Local timezone and localized News dates (commit 00c32003)
 - Done when:
   - Compared against `ui/news/NewsScreens.kt::newsDate`: converts Unix seconds using the machine's local timezone (`ZoneId.systemDefault()`) and formats as a localized medium date in the app's language.
   - Added `"Win32_System_Time"` to `yd-win/Cargo.toml` and `unix_to_local_ymd` (`SystemTimeToTzSpecificLocalTime`) + `format_medium_date` (`GetDateFormatEx`) to `yd-win/src/locale.rs`.
@@ -365,3 +365,16 @@ Started at commit `38a52182`.
 - Unsure: none.
 - Not done or not tested: viewing News dates across DST transitions or non-English locales on screen.
 - Existing tests changed: updated `format_news_date` call in `pages::tests::news_markdown_parser_links_search_and_pages_behave_safely` to pass `&Texts`.
+
+
+### F6 "Edit playlist" on an online playlist saves and opens the saved copy
+- Done when:
+  - Compared against `ui/online/OnlinePlaylistScreen.kt`: clicking `Edit playlist` reads all songs (`api.allSongs(data)`), saves the playlist via `library.playlists.saveOnline(playlist, all)` (never toggling/removing it), and navigates to `Screen.Playlist(id, playlist.title)`.
+  - Added `EditOnlinePlaylist` ask + `SavedPlaylistValue` answer to `WirePages.kt`, `Pages.kt::editOnlinePlaylist`, `Topics.kt::ask`, `WireFixturesTest.kt`, `yd-bridge/src/{messages,messages_pages}.rs`, and `yd-bridge/tests/wire.rs`.
+  - Added `Act::EditOnlinePlaylist(String)` in `shell.rs`, emitted it from `pages/playlists.rs::build_online_playlist` when `playlist.editable`, and handled the `SavedPlaylistValue` answer in `app.rs` by opening `Page::Playlist { id, title }`.
+  - Failing-before-fix tests verified RED before fix and GREEN after: `PageScenarioTest.editOnlinePlaylistSavesAllSongsAndReturnsLocalCopy` (Kotlin) and `pages::tests::edit_online_playlist_button_emits_edit_action_not_plain_save` (Rust).
+  - Full `check.ps1`: `ALL GREEN (Rust tests: 271, Kotlin tests: 454)`.
+- Decisions: added a dedicated `edit_online_playlist` ask rather than changing `page_save` from a command to an ask, keeping `page_save` simple for album/artist/read-only playlist toggles.
+- Unsure: none.
+- Not done or not tested: clicking `Edit playlist` on a real signed-in YouTube playlist on screen.
+- Existing tests changed: `yd-bridge/tests/wire.rs` updated for the new `ask.edit_online_playlist.json` and `answer.edit_online_playlist.json` examples.

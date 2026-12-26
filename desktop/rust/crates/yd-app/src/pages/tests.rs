@@ -1752,3 +1752,45 @@ fn news_dates_use_local_timezone_and_app_language() {
         );
     }
 }
+
+#[test]
+fn edit_online_playlist_button_emits_edit_action_not_plain_save() {
+    use crate::pages::playlists::build_online_playlist;
+    use yd_bridge::messages::{PageValue, PlaylistValue as OnlinePlaylistValue};
+
+    let mut state = State::new(Texts::of("en"), Colors::DARK);
+    state.page = Page::OnlinePlaylist { id: "PL1".into(), title: "My YT List".into() };
+    state.online_playlist = Some(PageValue {
+        loading: false,
+        failed: false,
+        loading_more: false,
+        value: Some(OnlinePlaylistValue {
+            title: "My YT List".into(),
+            picture: None,
+            about: vec![],
+            description: None,
+            songs: vec![sample_song_card("s1")],
+            has_more: false,
+            editable: true,
+            saved: false,
+            has_radio: false,
+            busy: false,
+            link: String::new(),
+        }),
+    });
+
+    let editable_tree = build_online_playlist("PL1", &state);
+    assert!(
+        find_action(&editable_tree, &Act::EditOnlinePlaylist("PL1".into())),
+        "Edit playlist button should emit Act::EditOnlinePlaylist"
+    );
+    assert!(
+        !find_action(&editable_tree, &Act::PageSave("playlist:PL1".into())),
+        "Edit playlist button should not emit plain Act::PageSave"
+    );
+
+    // Non-editable playlist keeps Save to library -> Act::PageSave.
+    state.online_playlist.as_mut().unwrap().value.as_mut().unwrap().editable = false;
+    let readonly_tree = build_online_playlist("PL1", &state);
+    assert!(find_action(&readonly_tree, &Act::PageSave("playlist:PL1".into())));
+}

@@ -95,7 +95,13 @@ class WireFixturesTest {
             Watch.Notices(5),
         ) + playerWatches + pageWatches
 
-    private val asks = listOf(Ask.Echo(12, "hello"), Ask.TestFail(13), AllSongs(14, "album:MPREmadeup"))
+    private val asks =
+        listOf(
+            Ask.Echo(12, "hello"),
+            Ask.TestFail(13),
+            AllSongs(14, "album:MPREmadeup"),
+            EditOnlinePlaylist(15, "PLmadeup"),
+        )
 
     private fun examples() {
         for (command in commands) example("to-brain/do.${name(Command.serializer(), command)}", Command.serializer(), command)
@@ -132,6 +138,11 @@ class WireFixturesTest {
             topic(name, watch.sub, JsonElement.serializer(), pageTopicValues(track).getValue(name))
         }
         example("from-brain/answer.all_songs", AnswerEvent.serializer(), AnswerEvent(14, json(PageSongsValue.serializer(), PageSongsValue(listOf(track)))))
+        example(
+            "from-brain/answer.edit_online_playlist",
+            AnswerEvent.serializer(),
+            AnswerEvent(15, json(SavedPlaylistValue.serializer(), SavedPlaylistValue("LPmadeup", "Road Trip"))),
+        )
         example("from-brain/answer.echo", AnswerEvent.serializer(), AnswerEvent(12, json(EchoValue.serializer(), EchoValue("hello"))))
         example("from-brain/answer.error", AnswerErrorEvent.serializer(), AnswerErrorEvent(13, "UNKNOWN"))
         example("from-brain/need", NeedEvent.serializer(), NeedEvent("echo", 3, json(EchoValue.serializer(), EchoValue("please"))))

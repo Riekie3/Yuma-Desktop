@@ -133,7 +133,7 @@ pub fn build_online_playlist(id: &str, state: &State) -> Node<Act> {
         btns.push(page_button(
             texts.get(Text::DesktopEditPlaylist),
             IconId::Edit,
-            Act::PageSave(page_key.clone()),
+            Act::EditOnlinePlaylist(id.to_owned()),
             false,
             !playlist.busy,
             colors,

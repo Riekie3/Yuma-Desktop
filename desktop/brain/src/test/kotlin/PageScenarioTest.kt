@@ -232,6 +232,24 @@ class PageScenarioTest {
     }
 
     @Test
+    fun editOnlinePlaylistSavesAllSongsAndReturnsLocalCopy() {
+        start()
+        val list = watch("online_playlist", ""","id":"PLother"""")
+        loaded(list) { it.list("songs").size == 5 }
+
+        brain.call("""{"ask":"edit_online_playlist","req":15,"id":"PLother"}""")
+        val answer = brain.await { it["re"]?.jsonPrimitive?.int == 15 }
+        val saved = answer["v"]!!.jsonObject
+        val localId = saved["id"]!!.jsonPrimitive.content
+        assertEquals(true, localId.isNotBlank())
+        assertEquals(true, saved["title"]!!.jsonPrimitive.content.isNotBlank())
+
+        // The saved copy exists locally with all 10 songs across continuation pages.
+        val local = watch("playlist", ""","id":"$localId"""")
+        topic(local) { it.flag("found") && it["entries"]!!.jsonArray.size == 10 }
+    }
+
+    @Test
     fun artistItemsAndSpotify() {
         start()
         val artist = watch("artist", ""","id":"UCx"""")

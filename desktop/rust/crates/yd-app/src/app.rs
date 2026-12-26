@@ -167,6 +167,7 @@ struct App {
     focus_search_box: bool,
     next_req: u32,
     pending_all_songs: HashMap<u32, AllSongsOp>,
+    pending_edit_playlist: Option<u32>,
     pending_spotify_lists: Option<u32>,
     /// The areas that look different since the last event: only these are drawn again.
     changed: [bool; shell::AREAS],
@@ -934,6 +935,11 @@ impl App {
             Act::PageSave(page) => {
                 self.command(Command::Page(PageCommand::PageSave { page }));
             }
+            Act::EditOnlinePlaylist(id) => {
+                let req = self.fresh_req();
+                self.pending_edit_playlist = Some(req);
+                self.send(ToBrain::Ask(Ask::EditOnlinePlaylist { req, id }));
+            }
             Act::PlaySource { source, index, shuffle } => {
                 self.command(Command::Page(PageCommand::PlaySource { source, index, shuffle }));
             }
@@ -1246,6 +1252,13 @@ impl App {
                         self.state.spotify_lists = SpotifyListsState::Failed;
                     }
                     self.dirty(&[shell::PAGE]);
+                } else if self.pending_edit_playlist == Some(answer.re) {
+                    self.pending_edit_playlist = None;
+                    if let Ok(saved) = serde_json::from_value::<messages::SavedPlaylistValue>(answer.v) {
+                        self.open(Page::Playlist { id: saved.id, title: saved.title });
+                    } else {
+                        self.show_local_notice(cx, "desktop_songs_not_read");
+                    }
                 } else if let Some(op) = self.pending_all_songs.remove(&answer.re) {
                     let tracks =
                         serde_json::from_value::<SongsValue>(answer.v).map(|s| s.songs).unwrap_or_default();
@@ -1264,6 +1277,9 @@ impl App {
                     self.pending_spotify_lists = None;
                     self.state.spotify_lists = SpotifyListsState::Failed;
                     self.dirty(&[shell::PAGE]);
+                } else if self.pending_edit_playlist == Some(answer.re) {
+                    self.pending_edit_playlist = None;
+                    self.show_local_notice(cx, "desktop_songs_not_read");
                 } else if self.pending_all_songs.remove(&answer.re).is_some() {
                     self.show_local_notice(cx, "desktop_songs_not_read");
                 } else {
@@ -2564,6 +2580,7 @@ pub fn run(args: Args) -> Result<(), String> {
         focus_search_box: false,
         next_req: 1,
         pending_all_songs: HashMap::new(),
+        pending_edit_playlist: None,
         pending_spotify_lists: None,
         changed: [false; shell::AREAS],
         ready: false,
