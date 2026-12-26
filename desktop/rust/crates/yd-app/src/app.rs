@@ -45,6 +45,7 @@ use crate::pages::menus::{self, AllSongsOp, DIALOG_NAME_INPUT, DIALOG_TAG_INPUT,
 use crate::pages::online::artist_items_key;
 use crate::pages::playlists::{PLAYLIST_LIST_KEY, apply_playlist_move};
 use crate::pages::search::SEARCH_BOX;
+use crate::pages::stats::StatsListKind;
 use crate::seed::Seed;
 use crate::shell::{self, Act, Page, State};
 use crate::shortcuts::{self, Shortcuts};
@@ -470,6 +471,16 @@ impl App {
                 descending: prefs.download_desc,
             })),
             Page::History => Some(messages::Watch::Library(library::Watch::History { sub })),
+            Page::Stats => Some(messages::Watch::Library(library::Watch::Stats {
+                sub,
+                option: self.state.stats_ui.option.as_str().into(),
+                index: self.state.stats_ui.index,
+            })),
+            Page::YearInMusic => {
+                let (now_y, _, _) = yd_win::locale::local_today();
+                let index = (i32::from(now_y) - self.state.stats_ui.selected_year).max(0) as u32;
+                Some(messages::Watch::Library(library::Watch::Stats { sub, option: "YEARS".into(), index }))
+            }
             Page::Home => Some(messages::Watch::Page(messages::PageWatch::Home { sub })),
             Page::Search => Some(messages::Watch::Page(messages::PageWatch::Search { sub })),
             Page::Album { id, .. } => {
@@ -536,6 +547,7 @@ impl App {
             Page::LibraryAlbum { .. } | Page::LibraryArtist { .. } => self.state.collection_songs = None,
             Page::AutoPlaylist(_) | Page::DownloadedSongs => self.state.auto_songs = None,
             Page::History => self.state.history = None,
+            Page::Stats | Page::YearInMusic => self.state.stats = None,
             Page::Album { .. } => self.state.album = None,
             Page::Artist { .. } => {
                 self.state.artist = None;
@@ -738,6 +750,36 @@ impl App {
             }
             Act::HistoryRemove(event) => {
                 self.command(Command::Library(library::Command::HistoryRemove { event }));
+            }
+            Act::StatsOption(option) => {
+                self.state.stats_ui.option = option;
+                self.state.stats_ui.index = 0;
+                self.watch_page();
+                self.dirty(&[shell::PAGE]);
+            }
+            Act::StatsIndex(index) => {
+                self.state.stats_ui.index = index;
+                self.watch_page();
+                self.dirty(&[shell::PAGE]);
+            }
+            Act::StatsToggleAll(kind) => {
+                match kind {
+                    StatsListKind::Songs => {
+                        self.state.stats_ui.all_songs = !self.state.stats_ui.all_songs;
+                    }
+                    StatsListKind::Artists => {
+                        self.state.stats_ui.all_artists = !self.state.stats_ui.all_artists;
+                    }
+                    StatsListKind::Albums => {
+                        self.state.stats_ui.all_albums = !self.state.stats_ui.all_albums;
+                    }
+                }
+                self.dirty(&[shell::PAGE]);
+            }
+            Act::YearSelect(year) => {
+                self.state.stats_ui.selected_year = year;
+                self.watch_page();
+                self.dirty(&[shell::PAGE]);
             }
             Act::ConfirmRemoveDownloads(ids) => {
                 if !ids.is_empty() {
@@ -1152,6 +1194,7 @@ impl App {
                 let ready = event.ready;
                 self.note("ready");
                 self.ready = true;
+                self.state.clock24 = ready.clock24;
                 self.settings(&ready.settings);
                 self.theme(&ready.theme);
                 let at = usize::try_from(ready.queue.current_index).ok();
@@ -1290,6 +1333,12 @@ impl App {
             Page::History => {
                 if let Some(value) = read::<library::HistoryValue>(value) {
                     self.state.history = Some(value);
+                    self.dirty(&[shell::PAGE]);
+                }
+            }
+            Page::Stats | Page::YearInMusic => {
+                if let Some(value) = read::<library::StatsValue>(value) {
+                    self.state.stats = Some(value);
                     self.dirty(&[shell::PAGE]);
                 }
             }
@@ -2029,6 +2078,8 @@ impl App {
                         "library" => Page::Library,
                         "settings" => Page::Settings,
                         "history" => Page::History,
+                        "stats" => Page::Stats,
+                        "year" => Page::YearInMusic,
                         "explore" => Page::Explore,
                         "charts" => Page::Charts,
                         "releases" => Page::NewReleases,

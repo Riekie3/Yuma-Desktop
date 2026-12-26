@@ -1355,3 +1355,63 @@ fn history_page_groups_days_deduplicates_play_queue_and_emits_remove_and_clear()
             .any(|e| matches!(e, yd_ui::popup::MenuEntry::Item { action: Some(Act::HistoryRemove(30)), .. }))
     );
 }
+
+#[test]
+fn stats_and_year_in_music_emit_expected_actions_and_format_helpers() {
+    use crate::pages::stats::{
+        StatOption, StatsListKind, build_stats, build_year_in_music, hour_name, parse_listened_seconds,
+        span_name,
+    };
+    use std::path::Path;
+    use yd_bridge::library::StatsValue;
+
+    let texts = Texts::of("en");
+    assert_eq!(hour_name(0, false), "12 AM");
+    assert_eq!(hour_name(5, false), "5 AM");
+    assert_eq!(hour_name(12, false), "12 PM");
+    assert_eq!(hour_name(18, false), "6 PM");
+    assert_eq!(hour_name(5, true), "05:00");
+    assert_eq!(parse_listened_seconds("9:00"), 540);
+    assert_eq!(parse_listened_seconds("1h 2m 3s"), 3_723);
+    assert_eq!(parse_listened_seconds("2d 0h 0m 5s"), 172_805);
+    assert_eq!(span_name(StatOption::Continuous, 0, (2026, 12, 27), &texts), "1 week");
+    assert_eq!(span_name(StatOption::Continuous, 5, (2026, 12, 27), &texts), "All");
+    assert_eq!(span_name(StatOption::Years, 1, (2026, 12, 27), &texts), "2025");
+    assert_eq!(span_name(StatOption::Months, 0, (2026, 12, 27), &texts), "Dec");
+    assert_eq!(span_name(StatOption::Months, 12, (2026, 12, 27), &texts), "Dec 2025");
+
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+    let mut stats: StatsValue =
+        serde_json::from_slice(&std::fs::read(fixtures.join("stats.json")).unwrap()).unwrap();
+    // Add 6 songs so "Show all" appears.
+    while stats.songs.len() < 6 {
+        let mut s = stats.songs[0].clone();
+        s.song.id = format!("extra-{}", stats.songs.len());
+        stats.songs.push(s);
+    }
+
+    let mut state = State::new(texts, Colors::DARK);
+    state.page = Page::Stats;
+    state.stats = Some(stats.clone());
+    let tree = build_stats(&state, 960.0);
+    assert!(find_action(&tree, &Act::StatsOption(StatOption::Weeks)));
+    assert!(find_action(&tree, &Act::StatsIndex(1)));
+    assert!(find_action(&tree, &Act::Go(Page::YearInMusic)));
+    assert!(find_action(&tree, &Act::StatsToggleAll(StatsListKind::Songs)));
+    assert!(find_action(
+        &tree,
+        &Act::Go(Page::LibraryArtist { id: "UCseed1".into(), title: "Paper Lantern".into() })
+    ));
+    assert!(find_action(
+        &tree,
+        &Act::Go(Page::LibraryAlbum { id: "MPREseed1".into(), title: "Quiet Harbour".into() })
+    ));
+
+    // Year in Music
+    state.page = Page::YearInMusic;
+    state.stats_ui.selected_year = 2026;
+    let ytree = build_year_in_music(&state, 960.0);
+    assert!(find_action(&ytree, &Act::YearSelect(2025)));
+    let top5: Vec<Track> = stats.songs.iter().take(5).map(|s| s.song.clone()).collect();
+    assert!(find_action(&ytree, &Act::PlayTracks { tracks: top5, index: 0 }));
+}

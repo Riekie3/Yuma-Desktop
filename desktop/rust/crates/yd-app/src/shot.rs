@@ -141,6 +141,10 @@ pub fn take(options: &Options, page: &str, file: &Path) -> Result<(), String> {
             | "manage-tags-dialog"
             | "downloads-page"
             | "history-fake"
+            | "stats-top"
+            | "stats-lists"
+            | "year-top"
+            | "year-songs"
     ) {
         return take_shell(options, page, file);
     }
@@ -512,7 +516,104 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
         animations: false,
     };
     let mut state = State::new(texts, cx.colors);
-    if page == "history-fake" {
+    let mut scroll_offset: Option<f32> = None;
+    if matches!(page, "stats-top" | "stats-lists" | "year-top" | "year-songs") {
+        let mk_track = |id: &str, title: &str, artist: &str| Track {
+            id: id.into(),
+            title: title.into(),
+            artists: artist.into(),
+            thumbnail_url: None,
+            duration_seconds: Some(200),
+            explicit: false,
+            artist_list: Vec::new(),
+            album_id: None,
+            album_name: None,
+            is_video: false,
+        };
+        let mut by_hour = vec![0i64; 24];
+        by_hour[5] = 600_000;
+        let mut by_hour_text = vec!["0:00".into(); 24];
+        by_hour_text[5] = "10:00".into();
+        let mut by_day = vec![0i64; 7];
+        by_day[5] = 600_000;
+        let mut by_day_text = vec!["0:00".into(); 7];
+        by_day_text[5] = "10:00".into();
+        let stats = yd_bridge::library::StatsValue {
+            steps: 3,
+            years: vec![2026, 2025, 2024],
+            plays: 4,
+            time: "10:00".into(),
+            songs: vec![
+                yd_bridge::library::RankedSong {
+                    song: mk_track("s1", "Favourite", "Top Band"),
+                    plays: 3,
+                    time: "9:00".into(),
+                },
+                yd_bridge::library::RankedSong {
+                    song: mk_track("s2", "Second", "Other Band"),
+                    plays: 1,
+                    time: "1:00".into(),
+                },
+            ],
+            artists: vec![
+                yd_bridge::library::RankedCard {
+                    card: yd_bridge::messages::Card {
+                        id: "UC1".into(),
+                        kind: yd_bridge::messages::CardKind::Artist,
+                        title: "Top Band".into(),
+                        line: Vec::new(),
+                        picture: None,
+                        explicit: false,
+                        liked: false,
+                        downloaded: false,
+                        click: yd_bridge::messages::Click::Open {
+                            page: yd_bridge::messages::CardPage::LibraryArtist,
+                            id: "UC1".into(),
+                        },
+                    },
+                    plays: 3,
+                    time: "9:00".into(),
+                },
+                yd_bridge::library::RankedCard {
+                    card: yd_bridge::messages::Card {
+                        id: "UC2".into(),
+                        kind: yd_bridge::messages::CardKind::Artist,
+                        title: "Other Band".into(),
+                        line: Vec::new(),
+                        picture: None,
+                        explicit: false,
+                        liked: false,
+                        downloaded: false,
+                        click: yd_bridge::messages::Click::Open {
+                            page: yd_bridge::messages::CardPage::LibraryArtist,
+                            id: "UC2".into(),
+                        },
+                    },
+                    plays: 1,
+                    time: "1:00".into(),
+                },
+            ],
+            albums: Vec::new(),
+            by_hour,
+            by_day,
+            by_hour_text,
+            by_day_text,
+        };
+        state.stats = Some(stats);
+        state.stats_ui.selected_year = 2026;
+        state.deep = 1;
+        if matches!(page, "stats-top" | "stats-lists") {
+            state.page = Page::Stats;
+            if page == "stats-lists" {
+                scroll_offset = Some(195.0);
+            }
+        } else {
+            state.page = Page::YearInMusic;
+            if page == "year-songs" {
+                scroll_offset = Some(495.0);
+            }
+        }
+    } else if page == "history-fake" {
         let mk = |id: &str, title: &str, artist: &str| Track {
             id: id.into(),
             title: title.into(),
@@ -966,6 +1067,12 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
     }
     let mut hosts: [Host<Act>; shell::AREAS] = Default::default();
     shell::update(&mut hosts, &state, &cx, &mut Measurer { toolkit: &toolkit, right_to_left });
+    if let Some(offset) = scroll_offset
+        && let Some(id) = hosts[shell::PAGE].find(shell::list_key(&state.page))
+    {
+        hosts[shell::PAGE].scroll_to(id, offset);
+        shell::update(&mut hosts, &state, &cx, &mut Measurer { toolkit: &toolkit, right_to_left });
+    }
     let mut pictures = Pictures::new(|| {});
     let picture = draw_picture(
         &toolkit,
@@ -1031,7 +1138,7 @@ mod tests {
     fn a_page_that_cannot_be_drawn_yet_writes_nothing() {
         let file = std::env::temp_dir().join("yd-no-such-page.png");
         let _ = std::fs::remove_file(&file);
-        take(&read("").expect("options"), "year-top", &file).expect("no error");
+        take(&read("").expect("options"), "settings-player", &file).expect("no error");
         assert!(!file.exists());
     }
 }

@@ -10,7 +10,7 @@ use std::rc::Rc;
 use std::time::Instant;
 
 use yd_bridge::library::{
-    DownloadsValue, HistoryValue, PlaylistCard, PlaylistValue as LocalPlaylistValue, TagsValue,
+    DownloadsValue, HistoryValue, PlaylistCard, PlaylistValue as LocalPlaylistValue, StatsValue, TagsValue,
 };
 use yd_bridge::messages::{
     AlbumValue, ArtistValue, Card, CardPage, ExploreValue, HomeValue, ItemsValue, NoticeValue, PageValue,
@@ -46,6 +46,7 @@ use crate::pages::playlists::{
     PLAYLIST_LIST_KEY, build_local_playlist, build_online_playlist, build_spotify_playlist,
 };
 use crate::pages::search::build_search;
+use crate::pages::stats::{StatOption, StatsListKind, StatsUiState, build_stats, build_year_in_music};
 use crate::texts::{Text, Texts};
 
 pub const GAP: f32 = 8.0;
@@ -82,6 +83,7 @@ pub enum Page {
     Library,
     History,
     Stats,
+    YearInMusic,
     Settings,
     Album { id: String, title: String },
     Artist { id: String, title: String },
@@ -107,6 +109,7 @@ impl Page {
             Self::Library => Text::FilterLibrary,
             Self::History => Text::History,
             Self::Stats => Text::Stats,
+            Self::YearInMusic => Text::YearInMusic,
             Self::Settings => Text::Settings,
             Self::NewReleases => Text::NewReleases,
             Self::Charts => Text::Charts,
@@ -162,6 +165,10 @@ pub enum Act {
     ConfirmClearHistory,
     HistoryClear,
     HistoryRemove(i64),
+    StatsOption(StatOption),
+    StatsIndex(u32),
+    StatsToggleAll(StatsListKind),
+    YearSelect(i32),
     Pin {
         kind: String,
         id: String,
@@ -304,6 +311,12 @@ pub struct State {
     pub downloads: Option<DownloadsValue>,
     /// Listening history (`library::Watch::History`).
     pub history: Option<HistoryValue>,
+    /// Local listening statistics (`library::Watch::Stats`).
+    pub stats: Option<StatsValue>,
+    /// UI state for Stats & Year in Music pages.
+    pub stats_ui: StatsUiState,
+    /// Windows 24-hour clock preference from `Ready::clock24`.
+    pub clock24: bool,
     /// Id and name of the pinned playlists.
     pub pins: Vec<(String, String)>,
     /// All speed dial pins as `(kind, id)`, e.g. `("SONG", "abc")`.
@@ -391,6 +404,9 @@ impl State {
             auto_songs: None,
             downloads: None,
             history: None,
+            stats: None,
+            stats_ui: StatsUiState::default(),
+            clock24: false,
             pins: Vec::new(),
             pinned: HashSet::new(),
             marks: MarksStore::default(),
@@ -560,7 +576,7 @@ impl Area for Sidebar<'_> {
         let texts = &state.texts;
         let small = collapsed(cx.window);
         let item = |page: Page, icon: IconId| {
-            let selected = state.page == page;
+            let selected = state.page == page || (page == Page::Stats && state.page == Page::YearInMusic);
             let color = if selected { colors.primary } else { colors.on_surface_variant };
             let name = page.title(texts);
             let mut parts = vec![Node::icon(icon, 22.0, color)];
@@ -695,6 +711,8 @@ impl Area for PageArea<'_> {
             Page::AutoPlaylist(kind) => build_auto_playlist(*kind, state),
             Page::DownloadedSongs => build_auto_playlist(AutoPlaylistKind::Downloaded, state),
             Page::History => build_history(state),
+            Page::Stats => build_stats(state, page_width),
+            Page::YearInMusic => build_year_in_music(state, page_width),
             Page::Search => build_search(state),
             Page::Home => build_home(state, page_width),
             Page::Album { id, .. } => build_album(id, state, page_width),

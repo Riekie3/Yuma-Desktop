@@ -231,7 +231,7 @@ Started at commit `38a52182`.
 - Existing tests changed: none.
 
 
-### R4.10 History
+### R4.10 History (commit 6752a3ae)
 - Done when:
   - Pictures checked and noted: no `show-history-*` entries exist in `tools/shots.csv` or `shots/old/`; rendered and visually inspected `shots/new/history-fake.png` (1200x800 dark): right-aligned `Clear listen history`, primary-tinted `Today` and localized `Sunday, December 20, 2026` day headers, and track rows with durations.
   - Action & date tests pass: added `yd_win::locale::tests::formats_local_and_long_dates` and `history_page_groups_days_deduplicates_play_queue_and_emits_remove_and_clear` in `yd-app/src/pages/tests.rs`.
@@ -245,3 +245,20 @@ Started at commit `38a52182`.
 - Not done or not tested:
   - Live click-to-play and right-click remove with a real mouse on screen.
 - Existing tests changed: none.
+
+
+### R4.11 Stats and Year in Music
+- Done when:
+  - Pictures compared and noted: ran `compare.ps1 -Only stats-top,stats-lists,year-top,year-songs` and opened all 4 side-by-side PNGs. Caught and fixed a layout bug on the first render where the span chips stacked vertically inside `Node::scroll(...).sideways()`; after wrapping in `Node::row(...)`, regenerated and verified all 4 shots match Compose closely across chips, summary cards, Favourite Artist/Song highlights, 24-hour/7-day bar charts, ranked Top Songs, Top Artists proportional bars, and all Year in Music gradient recap cards (noted: `Intro` and `Top track` use horizontal gradients rather than Compose's 45-degree diagonal `Brush.linearGradient`; outlined chip borders slightly brighter).
+  - Action & helper tests pass: added `stats_and_year_in_music_emit_expected_actions_and_format_helpers` in `yd-app/src/pages/tests.rs`.
+  - Real program with `--steps` (hidden desktop, real brain + 5,000 seeded songs / 2 years of plays): `page:stats` -> `Weeks` -> `Continuous` -> `Year in Music` -> `2025` -> `Back` -> `state` -> `close` clean.
+  - Full `check.ps1`: `ALL GREEN (Rust tests: 264, Kotlin tests: 450)`.
+- Decisions:
+  - Saved `Ready::clock24` onto `State::clock24` so Stats hour axis and peak-hour text match Windows' 12h/24h setting.
+  - Parsed `listenedTime` text back to seconds for proportional Top Artists bars and Year in Music total minutes since `StatsValue` carries formatted durations rather than raw ms for per-artist totals.
+  - Highlighted `Stats` in `Sidebar` while on `Page::YearInMusic`, matching Compose's screenshots.
+- Unsure:
+  - `yd-app/src/pages/stats.rs` (`span_name` for `Weeks`/`Months`): uses English short month names (`Jan`..`Dec`) rather than localized month names from `GetDateFormatEx`; fine for English and numeric years, though non-English locales will show English 3-letter month abbreviations on Weeks/Months span chips.
+- Not done or not tested:
+  - Hovering over hour/day chart bars with a real mouse to inspect live tooltips on screen.
+- Existing tests changed: `yd-app/src/shot.rs::tests::a_page_that_cannot_be_drawn_yet_writes_nothing` switched from `"year-top"` (now implemented) to `"settings-player"` (Phase 6, still unimplemented).
