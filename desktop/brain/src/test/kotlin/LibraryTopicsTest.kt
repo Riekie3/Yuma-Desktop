@@ -4,7 +4,9 @@
  */
 package app.yumadesktop.brain
 
+import app.yumadesktop.data.db.entities.Event
 import app.yumadesktop.data.db.entities.PlaylistEntity
+import app.yumadesktop.data.db.entities.SongEntity
 import app.yumadesktop.library.Library
 import app.yumadesktop.player.waitFor
 import kotlinx.coroutines.runBlocking
@@ -119,6 +121,37 @@ class LibraryTopicsTest {
             val byId = cards.associate { it.jsonObject["card"]!!.jsonObject.text("id") to it.jsonObject }
             assertEquals(JsonNull, byId["LPdev"]!!["browseId"])
             assertEquals("VLPLyt1", byId["LPyt"]!!["browseId"]?.jsonPrimitive?.content)
+        }
+    }
+
+    @Test
+    fun historyRowCarriesLocalizedTime() {
+        Harness(temp.newFolder("data-f2")).use { harness ->
+            harness.start()
+            val db = harness.core.app!!.koin.get<Library>().database
+            val at = LocalDateTime.of(2026, 12, 25, 14, 30)
+            runBlocking {
+                db.insert(SongEntity(id = "seed-h1", title = "History Song", duration = 120))
+                db.insert(Event(songId = "seed-h1", timestamp = at, playTime = 60_000L))
+            }
+            harness.call("""{"do":"set","key":"appLanguage","value":"de"}""")
+            harness.call("""{"watch":"history","sub":11}""")
+            val dePlay =
+                harness
+                    .value(11) { it.list("plays").size == 1 && it.list("plays")[0].jsonObject["time"]?.jsonPrimitive?.content == "14:30" }
+                    .list("plays")[0]
+                    .jsonObject
+            assertEquals("14:30", dePlay["time"]?.jsonPrimitive?.content)
+            harness.call("""{"do":"set","key":"appLanguage","value":"en"}""")
+            val enPlay =
+                harness
+                    .value(11) {
+                        val t = it.list("plays").firstOrNull()?.jsonObject?.get("time")?.jsonPrimitive?.content ?: ""
+                        t.contains("2:30") && t.contains("PM")
+                    }.list("plays")[0]
+                    .jsonObject
+            val enTime = enPlay["time"]!!.jsonPrimitive.content
+            assertEquals(true, enTime.contains("2:30") && enTime.contains("PM"))
         }
     }
 }

@@ -24,12 +24,15 @@ import app.yumadesktop.library.toTrack
 import app.yumadesktop.data.constants.SongSortType
 import app.yumadesktop.online.OnlineApi
 import app.yumadesktop.player.Track
+import app.yumadesktop.settings.AppLanguageKey
+import app.yumadesktop.settings.SYSTEM_DEFAULT
 import app.yumadesktop.stats.StatOption
 import app.yumadesktop.stats.StatPeriod
 import app.yumadesktop.stats.StatsController
 import app.yumadesktop.stats.listenedTime
 import app.yumadesktop.stats.stepsBackTo
 import app.yumadesktop.stats.timeSpan
+import app.yumadesktop.ui.language.AppLanguages
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -48,6 +51,9 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 
 /** [TopicEvent] with the value still typed: a long list is turned into text once, not twice. */
@@ -199,8 +205,18 @@ internal class LibraryTopics(
             is WatchHistory ->
                 send(
                     HistoryValue.serializer(),
-                    library.history.events.map { events ->
-                        HistoryValue(events.map { PlayRow(it.event.id, it.event.timestamp.toLocalDate().toString(), it.song.toTrack()) })
+                    combine(library.history.events, appLocale()) { events, locale ->
+                        val fmt = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale)
+                        HistoryValue(
+                            events.map {
+                                PlayRow(
+                                    it.event.id,
+                                    it.event.timestamp.toLocalDate().toString(),
+                                    fmt.format(it.event.timestamp),
+                                    it.song.toTrack(),
+                                )
+                            },
+                        )
                     },
                 )
             is WatchStats -> stats(watch)
@@ -247,6 +263,11 @@ internal class LibraryTopics(
             HistoryClear -> library.history.clear()
         }
     }
+
+    private fun appLocale(): Flow<Locale> =
+        library.settings.data
+            .map { prefs -> AppLanguages.localeOf(prefs[AppLanguageKey] ?: SYSTEM_DEFAULT) }
+            .distinctUntilChanged()
 
     private fun later(work: suspend () -> Unit) {
         app.scope.launch { work() }

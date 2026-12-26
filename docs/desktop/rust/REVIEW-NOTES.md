@@ -299,7 +299,7 @@ Started at commit `38a52182`.
 - Existing tests changed: none.
 
 
-### F1 PlaylistCard browseId and YouTube Music source label
+### F1 PlaylistCard browseId and YouTube Music source label (commit 3bab68a2)
 - Done when:
   - Compared against `ui/library/PlaylistsTab.kt`: `PlaylistSource.DEVICE` filters `browseId == null`, `PlaylistSource.YOUTUBE` filters `browseId != null`, and `playlistLine` appends ` • YouTube Music` whenever `browseId != null`.
   - Added `browseId: String?` to `LibraryWire.kt::PlaylistCard` (populated from `it.playlist.browseId` in `LibraryTopics.kt`), `PartFixturesTest.kt`, `fixtures/library_playlists.json`, and `yd-bridge/src/library.rs::PlaylistCard`.
@@ -310,3 +310,17 @@ Started at commit `38a52182`.
 - Unsure: none.
 - Not done or not tested: live YouTube playlist sync on screen.
 - Existing tests changed: none.
+
+
+### F2 History row localized time of day
+- Done when:
+  - Compared against `ui/history/HistoryScreen.kt`: `TimeOfDay = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)`, rendered as `labelSmall`, `textSecondary`, `padding(start = 12.dp)` in `TrackRow`'s trailing slot.
+  - Added `time: String` to `LibraryWire.kt::PlayRow`, `PartFixturesTest.kt`, `fixtures/history.json`, and `yd-bridge/src/library.rs::PlayRow`.
+  - Updated `LibraryTopics.kt::WatchHistory` to combine `library.history.events` with `appLocale()` (from `AppLanguageKey`) and format `it.event.timestamp` with `DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale)`.
+  - Updated `yd-app/src/pages/history.rs::build_history` to pass `play.time` in `TrackRowOptions::trailing`.
+  - Failing-before-fix tests verified RED before fix and GREEN after: `LibraryTopicsTest.historyRowCarriesLocalizedTime` (verifying `"de"` -> `"14:30"` and `"en"` -> `"2:30 PM"`) and `pages::tests::history_page_groups_days_deduplicates_play_queue_and_emits_remove_and_clear`.
+  - Full `check.ps1`: `ALL GREEN (Rust tests: 267, Kotlin tests: 452)`.
+- Decisions: none.
+- Unsure: none.
+- Not done or not tested: viewing History in the live window on screen.
+- Existing tests changed: `pages::tests::history_page_groups_days_deduplicates_play_queue_and_emits_remove_and_clear` extended to populate `PlayRow.time` and assert it is rendered.

@@ -330,6 +330,8 @@ pub struct PlayRow {
     pub event: i64,
     /// The local day, "2026-12-25".
     pub day: String,
+    /// Localized short time of day in the app's language.
+    pub time: String,
     pub song: Track,
 }
 

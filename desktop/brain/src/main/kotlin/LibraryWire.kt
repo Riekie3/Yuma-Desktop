@@ -299,6 +299,8 @@ data class PlayRow(
     val event: Long,
     /** The local day, "2026-12-25". */
     val day: String,
+    /** Localized short time of day in the app's language, e.g. "2:30 PM" or "14:30". */
+    val time: String,
     val song: Track,
 )
 

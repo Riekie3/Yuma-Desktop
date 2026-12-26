@@ -3,6 +3,7 @@
         {
             "event": 12,
             "day": "2026-12-25",
+            "time": "14:30",
             "song": {
                 "id": "seed0000001",
                 "title": "Amber River",

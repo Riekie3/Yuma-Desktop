@@ -1324,9 +1324,9 @@ fn history_page_groups_days_deduplicates_play_queue_and_emits_remove_and_clear()
     let tb = sample_track("b");
     state.history = Some(HistoryValue {
         plays: vec![
-            PlayRow { event: 30, day: "2026-12-27".into(), song: tb.clone() },
-            PlayRow { event: 20, day: "2026-12-27".into(), song: ta.clone() },
-            PlayRow { event: 10, day: "2026-12-20".into(), song: tb.clone() },
+            PlayRow { event: 30, day: "2026-12-27".into(), time: "14:30".into(), song: tb.clone() },
+            PlayRow { event: 20, day: "2026-12-27".into(), time: "14:15".into(), song: ta.clone() },
+            PlayRow { event: 10, day: "2026-12-20".into(), time: "09:05".into(), song: tb.clone() },
         ],
     });
     let tree = build_history(&state);
@@ -1336,9 +1336,18 @@ fn history_page_groups_days_deduplicates_play_queue_and_emits_remove_and_clear()
     let list = tree.children.iter().find(|n| matches!(n.kind, yd_ui::node::Kind::List(_))).expect("list");
     let yd_ui::node::Kind::List(spec) = &list.kind else { unreachable!() };
     assert_eq!(spec.count, 5);
-    // Play row 1 (event 30, song b) queues deduplicated [b, a] starting at index 0.
+    // Play row 1 (event 30, song b) queues deduplicated [b, a] starting at index 0 and shows its time of day.
     let first_play = (spec.row)(1);
     assert!(find_action(&first_play, &Act::PlayTracks { tracks: vec![tb.clone(), ta.clone()], index: 0 }));
+    fn has_text<A>(node: &yd_ui::node::Node<A>, wanted: &str) -> bool {
+        if let yd_ui::node::Kind::Text(spec) = &node.kind
+            && spec.text.as_ref() == wanted
+        {
+            return true;
+        }
+        node.children.iter().any(|c| has_text(c, wanted))
+    }
+    assert!(has_text(&first_play, "14:30"), "HistoryRow should render localized time of day");
     // Play row 2 (event 20, song a) queues [b, a] starting at index 1.
     let second_play = (spec.row)(2);
     assert!(find_action(&second_play, &Act::PlayTracks { tracks: vec![tb.clone(), ta], index: 1 }));

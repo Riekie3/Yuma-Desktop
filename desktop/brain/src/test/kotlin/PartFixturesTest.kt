@@ -206,7 +206,7 @@ internal object PartExamples {
                 DownloadsValue.serializer(),
                 DownloadsValue(listOf(DownloadRow(song, MarkState.FAILED, null, "SERVER")), "BY_USER"),
             ),
-            value("history", HistoryValue.serializer(), HistoryValue(listOf(PlayRow(12, "2026-12-25", song)))),
+            value("history", HistoryValue.serializer(), HistoryValue(listOf(PlayRow(12, "2026-12-25", "14:30", song)))),
             value(
                 "stats",
                 StatsValue.serializer(),

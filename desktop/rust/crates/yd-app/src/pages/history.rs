@@ -107,10 +107,19 @@ pub fn build_history(state: &State) -> Node<Act> {
             Row::Play(idx) => {
                 let play = &plays[*idx];
                 let pos = unique_tracks.iter().position(|t| t.id == play.song.id).unwrap_or(0);
+                let time_node = (!play.time.is_empty()).then(|| {
+                    Node::text(TextSpec::new(
+                        play.time.as_str(),
+                        text::LABEL_SMALL,
+                        snapshot.colors.text_secondary,
+                    ))
+                    .edges(12.0, 0.0, 0.0, 0.0)
+                });
                 track_row(
                     &play.song,
                     TrackRowOptions {
                         playing: playing.as_deref() == Some(play.song.id.as_str()),
+                        trailing: time_node,
                         on_click: Some(Act::PlayTracks { tracks: (*unique_tracks).clone(), index: pos }),
                         extra_menu: vec![ExtraMenuAction::RemoveFromHistory { event: play.event }],
                         ..TrackRowOptions::default()

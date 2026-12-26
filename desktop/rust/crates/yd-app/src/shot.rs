@@ -683,16 +683,19 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
                 yd_bridge::library::PlayRow {
                     event: 3,
                     day: today.clone(),
+                    time: "2:45 PM".into(),
                     song: mk("s2", "Amber River", "Paper Lantern"),
                 },
                 yd_bridge::library::PlayRow {
                     event: 2,
                     day: today,
+                    time: "2:40 PM".into(),
                     song: mk("s1", "Morning Light", "Aster"),
                 },
                 yd_bridge::library::PlayRow {
                     event: 1,
                     day: "2026-12-20".into(),
+                    time: "9:15 AM".into(),
                     song: mk("s3", "Slow Harbour", "Linden"),
                 },
             ],
