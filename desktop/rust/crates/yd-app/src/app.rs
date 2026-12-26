@@ -178,6 +178,7 @@ struct App {
     visible: bool,
     software: bool,
     pointer: Point,
+    last_input_keyboard: bool,
     over_buttons: bool,
     /// The seek bar or the volume bar is held.
     held: Option<yd_ui::node::CustomId>,
@@ -834,8 +835,9 @@ impl App {
             Act::OpenMenu(target) => {
                 let entries = menus::build_menu(&target, &self.state);
                 if !entries.is_empty() {
-                    let at = self.pointer;
-                    self.state.overlays.open_menu(Rect::new(at.x, at.y, 0.0, 0.0), Side::Point, entries);
+                    let focused = self.ui.focused_rect(&mut areas(&mut self.hosts));
+                    let (anchor, side) = menu_anchor(focused, self.pointer, self.last_input_keyboard, false);
+                    self.state.overlays.open_menu(anchor, side, entries);
                     self.ui.push_focus_trap(&mut areas(&mut self.hosts), shell::POPUPS);
                     self.dirty(&[shell::POPUPS]);
                 }
@@ -971,8 +973,9 @@ impl App {
                 let (current, _) = self.state.library_prefs.current_sort(target);
                 let entries = sort_menu_entries(target, current, &self.state.texts);
                 if !entries.is_empty() {
-                    let at = self.pointer;
-                    self.state.overlays.open_menu(Rect::new(at.x, at.y, 0.0, 0.0), Side::Point, entries);
+                    let focused = self.ui.focused_rect(&mut areas(&mut self.hosts));
+                    let (anchor, side) = menu_anchor(focused, self.pointer, self.last_input_keyboard, true);
+                    self.state.overlays.open_menu(anchor, side, entries);
                     self.ui.push_focus_trap(&mut areas(&mut self.hosts), shell::POPUPS);
                     self.dirty(&[shell::POPUPS]);
                 }
@@ -1807,7 +1810,11 @@ impl App {
 
     fn input(&mut self, cx: &mut WindowCx, input: Input) {
         match input {
-            Input::Move(at) | Input::Down { at, .. } | Input::Up { at, .. } => self.pointer = at,
+            Input::Move(at) | Input::Down { at, .. } | Input::Up { at, .. } => {
+                self.pointer = at;
+                self.last_input_keyboard = false;
+            }
+            Input::Key { .. } => self.last_input_keyboard = true,
             Input::Leave => self.pointer = Point { x: -1.0, y: -1.0 },
             _ => {}
         }
@@ -2590,6 +2597,7 @@ pub fn run(args: Args) -> Result<(), String> {
         visible: true,
         software: args.software,
         pointer: Point { x: -1.0, y: -1.0 },
+        last_input_keyboard: false,
         over_buttons: false,
         held: None,
         position: None,
@@ -2780,6 +2788,15 @@ fn run_gallery(args: Args) -> Result<(), String> {
     Ok(())
 }
 
+fn menu_anchor(focused: Option<Rect>, pointer: Point, from_keyboard: bool, dropdown: bool) -> (Rect, Side) {
+    if (dropdown || from_keyboard)
+        && let Some(rect) = focused
+    {
+        return (rect, Side::Below { gap: 4.0 });
+    }
+    (Rect::new(pointer.x, pointer.y, 0.0, 0.0), Side::Point)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2792,5 +2809,88 @@ mod tests {
         assert!(real(r"c:\users\ME\appdata\roaming\x\..\yumadesktop\logs"));
         assert!(!real(r"C:\Users\me\AppData\Roaming\YumaDesktop-RustDev"));
         assert!(!real(r"D:\YumaDesktop"));
+    }
+
+    #[test]
+    fn keyboard_opened_menus_anchor_to_focused_node_not_pointer() {
+        use yd_ui::input::{Input, Mods, key};
+        use yd_ui::node::{Length, Node};
+
+        struct DummyArea;
+        impl yd_ui::area::Area for DummyArea {
+            type Action = Act;
+            fn build(&self, _cx: &BuildCx) -> Node<Act> {
+                Node::column(vec![
+                    Node::stack(vec![])
+                        .size(200.0, 44.0)
+                        .named("Sort")
+                        .on_click(Act::OpenSortMenu(crate::pages::library::SortTarget::Songs)),
+                    Node::stack(vec![]).size(400.0, 56.0).named("Row").on_click(Act::PlayRow(0)).on_menu(
+                        Act::OpenMenu(crate::pages::menus::MenuTarget::SpotifySong { id: "s1".into() }),
+                    ),
+                ])
+                .edges(300.0, 220.0, 0.0, 0.0)
+                .fill_width()
+                .height(Length::Fill(1.0))
+            }
+        }
+
+        let toolkit = Toolkit::new().expect("toolkit");
+        let cx = BuildCx {
+            window: Size { width: 1200.0, height: 800.0 },
+            scale: 1.0,
+            colors: Colors::DARK,
+            right_to_left: false,
+            software: true,
+            animations: false,
+        };
+        let mut host = Host::new();
+        let mut meas = Measurer { toolkit: &toolkit, right_to_left: false };
+        host.update(&DummyArea, &cx, Rect::new(0.0, 0.0, 1200.0, 800.0), &mut meas);
+
+        let mut ui = Interaction::new();
+        let now = Instant::now();
+        let stale_pointer = Point { x: 12.0, y: 15.0 };
+
+        // Tab to Sort button and press Enter.
+        let _ = ui.input(
+            &mut [&mut host],
+            Input::Key { key: key::TAB, down: true, repeat: false, mods: Mods::default() },
+            now,
+        );
+        let sort_rect = ui.focused_rect(&mut [&mut host]).expect("Sort button focused");
+        assert!(sort_rect.x >= 299.0 && sort_rect.y >= 219.0, "{sort_rect:?}");
+        let ans = ui.input(
+            &mut [&mut host],
+            Input::Key { key: key::ENTER, down: true, repeat: false, mods: Mods::default() },
+            now,
+        );
+        assert!(ans.actions.iter().any(|a| matches!(a, Act::OpenSortMenu(_))));
+        let (anchor, side) = menu_anchor(Some(sort_rect), stale_pointer, true, true);
+        assert_eq!(anchor, sort_rect);
+        assert_eq!(side, Side::Below { gap: 4.0 });
+
+        // Tab to Song row and press Apps key.
+        let _ = ui.input(
+            &mut [&mut host],
+            Input::Key { key: key::TAB, down: true, repeat: false, mods: Mods::default() },
+            now,
+        );
+        let row_rect = ui.focused_rect(&mut [&mut host]).expect("Row focused");
+        assert!(row_rect.y > sort_rect.y, "{row_rect:?}");
+        let ans = ui.input(
+            &mut [&mut host],
+            Input::Key { key: key::APPS, down: true, repeat: false, mods: Mods::default() },
+            now,
+        );
+        assert!(ans.actions.iter().any(|a| matches!(a, Act::OpenMenu(_))));
+        let (anchor, side) = menu_anchor(Some(row_rect), stale_pointer, true, false);
+        assert_eq!(anchor, row_rect);
+        assert_eq!(side, Side::Below { gap: 4.0 });
+
+        // Mouse right-click still anchors at pointer.
+        let (anchor, side) = menu_anchor(Some(row_rect), stale_pointer, false, false);
+        assert_eq!(anchor, Rect::new(stale_pointer.x, stale_pointer.y, 0.0, 0.0));
+        assert_eq!(side, Side::Point);
     }
 }

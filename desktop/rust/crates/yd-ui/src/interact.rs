@@ -397,6 +397,12 @@ impl Interaction {
         self.focus
     }
 
+    /// Window-space rectangle (in DIP) of the currently focused node, if any.
+    pub fn focused_rect<A: Clone + PartialEq>(&self, areas: Areas<A>) -> Option<Rect> {
+        let focus = self.focus?;
+        find(areas, focus).and_then(|way| way.into_iter().next()).map(|rung| rung.rect)
+    }
+
     /// Traps keyboard focus inside `area` (e.g. a dialog or menu), remembering the previous focus
     /// so [`Self::pop_focus_trap`] restores it when the popup closes (plan 7.4 no. 5).
     pub fn push_focus_trap<A: Clone + PartialEq>(&mut self, areas: Areas<A>, area: usize) {

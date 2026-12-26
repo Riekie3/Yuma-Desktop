@@ -367,7 +367,7 @@ Started at commit `38a52182`.
 - Existing tests changed: updated `format_news_date` call in `pages::tests::news_markdown_parser_links_search_and_pages_behave_safely` to pass `&Texts`.
 
 
-### F6 "Edit playlist" on an online playlist saves and opens the saved copy
+### F6 "Edit playlist" on an online playlist saves and opens the saved copy (commit 9321fc4c)
 - Done when:
   - Compared against `ui/online/OnlinePlaylistScreen.kt`: clicking `Edit playlist` reads all songs (`api.allSongs(data)`), saves the playlist via `library.playlists.saveOnline(playlist, all)` (never toggling/removing it), and navigates to `Screen.Playlist(id, playlist.title)`.
   - Added `EditOnlinePlaylist` ask + `SavedPlaylistValue` answer to `WirePages.kt`, `Pages.kt::editOnlinePlaylist`, `Topics.kt::ask`, `WireFixturesTest.kt`, `yd-bridge/src/{messages,messages_pages}.rs`, and `yd-bridge/tests/wire.rs`.
@@ -378,3 +378,16 @@ Started at commit `38a52182`.
 - Unsure: none.
 - Not done or not tested: clicking `Edit playlist` on a real signed-in YouTube playlist on screen.
 - Existing tests changed: `yd-bridge/tests/wire.rs` updated for the new `ask.edit_online_playlist.json` and `answer.edit_online_playlist.json` examples.
+
+
+### F7 Anchor keyboard-opened menus and sort dropdowns to the focused control
+- Done when:
+  - Compared against 1.5.0 (`SortControl` Material3 `DropdownMenu` anchored to button, keyboard context menus anchored to the focused item rather than a stale mouse cursor).
+  - Added `Interaction::focused_rect` in `yd-ui/src/interact.rs` returning the focused node's window-space `Rect`.
+  - Tracked `last_input_keyboard` in `yd-app/src/app.rs` and added `menu_anchor(focused, pointer, from_keyboard, dropdown)` used by both `Act::OpenMenu` and `Act::OpenSortMenu`: keyboard-opened context menus (`Apps` / `Shift+F10`) and sort dropdowns anchor to the focused node with `Side::Below { gap: 4.0 }`, while mouse right-clicks continue to anchor at `self.pointer` with `Side::Point`.
+  - Failing-before-fix test verified RED before fix (`left: Rect { x: 12.0, y: 15.0, ... } right: Rect { x: 300.0, y: 220.0, ... }`) and GREEN after: `app::tests::keyboard_opened_menus_anchor_to_focused_node_not_pointer`.
+  - Full `check.ps1`: `ALL GREEN (Rust tests: 272, Kotlin tests: 454)`.
+- Decisions: anchored `OpenSortMenu` below the sort button even on mouse clicks (matching Compose `DropdownMenu`).
+- Unsure: none.
+- Not done or not tested: testing `Apps` / `Shift+F10` with a real keyboard on screen.
+- Existing tests changed: none.
