@@ -379,14 +379,7 @@ impl App {
 
     /// For checks: the middle of the button or row called `name`, as a screen reader knows it.
     fn centre_of(&self, name: &str) -> Option<Point> {
-        fn find<'a>(node: &'a Node<Act>, placed: &'a Placed, name: &str) -> Option<&'a Placed> {
-            if node.access.name.as_deref() == Some(name) {
-                return Some(placed);
-            }
-            node.children.iter().zip(&placed.children).find_map(|(node, placed)| find(node, placed, name))
-        }
-        let rect = self.hosts.iter().find_map(|host| find(host.tree()?, host.placed()?, name))?.rect;
-        Some(Point { x: rect.x + rect.width / 2.0, y: rect.y + rect.height / 2.0 })
+        centre_of_in(&self.hosts, name)
     }
 
     fn click(&mut self, cx: &mut WindowCx, at: Point) {
@@ -2808,6 +2801,31 @@ fn menu_anchor(focused: Option<Rect>, pointer: Point, from_keyboard: bool, dropd
     (Rect::new(pointer.x, pointer.y, 0.0, 0.0), Side::Point)
 }
 
+fn centre_of_in(hosts: &[Host<Act>; shell::AREAS], name: &str) -> Option<Point> {
+    fn find<'a>(node: &'a Node<Act>, placed: &'a Placed, name: &str) -> Option<&'a Placed> {
+        if node.access.name.as_deref() == Some(name) {
+            return Some(placed);
+        }
+        node.children.iter().zip(&placed.children).find_map(|(node, placed)| find(node, placed, name))
+    }
+    let rect = if let Some((area, target)) = name.split_once(':')
+        && let Some(index) = match area {
+            "sidebar" => Some(shell::SIDEBAR),
+            "page" => Some(shell::PAGE),
+            "queue" => Some(shell::QUEUE),
+            "bar" => Some(shell::PLAYER_BAR),
+            "buttons" => Some(shell::BUTTONS),
+            "popups" => Some(shell::POPUPS),
+            _ => None,
+        } {
+        let host = &hosts[index];
+        find(host.tree()?, host.placed()?, target)?.rect
+    } else {
+        hosts.iter().find_map(|host| find(host.tree()?, host.placed()?, name))?.rect
+    };
+    Some(Point { x: rect.x + rect.width / 2.0, y: rect.y + rect.height / 2.0 })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2903,5 +2921,41 @@ mod tests {
         let (anchor, side) = menu_anchor(Some(row_rect), stale_pointer, false, false);
         assert_eq!(anchor, Rect::new(stale_pointer.x, stale_pointer.y, 0.0, 0.0));
         assert_eq!(side, Side::Point);
+    }
+
+    #[test]
+    fn press_target_selects_player_bar_play_not_home_quick_picks_play() {
+        use yd_ui::node::Node;
+
+        struct PlayButtonArea {
+            act: Act,
+        }
+        impl yd_ui::area::Area for PlayButtonArea {
+            type Action = Act;
+            fn build(&self, _cx: &BuildCx) -> Node<Act> {
+                Node::stack(vec![]).size(40.0, 40.0).named("Play").on_click(self.act.clone())
+            }
+        }
+
+        let toolkit = Toolkit::new().expect("toolkit");
+        let cx = BuildCx {
+            window: Size { width: 1200.0, height: 800.0 },
+            scale: 1.0,
+            colors: Colors::DARK,
+            right_to_left: false,
+            software: true,
+            animations: false,
+        };
+        let mut hosts: [Host<Act>; shell::AREAS] = std::array::from_fn(|_| Host::new());
+        let mut meas = Measurer { toolkit: &toolkit, right_to_left: false };
+        let page_rect = Rect::new(260.0, 100.0, 900.0, 500.0);
+        let bar_rect = Rect::new(0.0, 720.0, 1200.0, 80.0);
+        hosts[shell::PAGE].update(&PlayButtonArea { act: Act::PlayRow(0) }, &cx, page_rect, &mut meas);
+        hosts[shell::PLAYER_BAR].update(&PlayButtonArea { act: Act::PlayPause }, &cx, bar_rect, &mut meas);
+
+        let bar_play = centre_of_in(&hosts, "bar:Play").expect("bar:Play should find player bar button");
+        assert!(bar_play.y >= 720.0, "bar:Play must target player bar, got {bar_play:?}");
+        let page_play = centre_of_in(&hosts, "page:Play").expect("page:Play should find page button");
+        assert!(page_play.y < 720.0, "page:Play must target page area, got {page_play:?}");
     }
 }

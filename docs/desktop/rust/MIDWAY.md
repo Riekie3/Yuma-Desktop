@@ -20,17 +20,20 @@ Every reusable control and every main page of the app now runs in the Rust windo
 
 Release build with `dev-tools`, 5,000 made-up songs (`seed.py`), one search (`"Kevin MacLeod"`), `tools/measure.ps1`, 60 s per state, hidden desktop. "1.5.0" is the baseline in `PERFORMANCE.md`.
 
-| Measure | 1.5.0 | Target | Gate A (Home empty) | Midway (Home live) | Status |
-|---|---|---|---|---|---|
-| Window visible (median of 5) | 1.71 s | ≤ 0.7 s | 0.30 s | **0.34 s** (0.31–0.42 s) | **met** |
-| Memory, start page | 252 MB | ≤ 130 MB | 90–91 MB | **127 MB** (194 MB private) | **met** (real Home feed + covers) |
-| Memory, library list | — | — | 105–120 MB | **128 MB** (195 MB private) | +1 MB over Home |
-| Processor, start page / library (idle, one core) | — | — | — | **0.22 % / 0.14 %** (0.0 fps) | quiet when still |
-| Memory, playing, visible | 364 MB | ≤ 170 MB | 184 MB (streamed) / 159 MB (files) | *not measured — `bot_check`* | blocked by YouTube |
-| Memory after 15 skips | 397 MB | ≤ 190 MB | 239 MB (streamed) / 160 MB (files) | *not measured — `bot_check`* | blocked by YouTube |
-| Processor, playing / minimised (one core) | 3–7 % / 2.6 % | ≤ 2.5 % / ≤ 1.5 % | 3.2–3.4 % / 2.6–3.1 % | *not measured — `bot_check`* | blocked by YouTube |
+| Measure | 1.5.0 | Target | Gate A (Home empty) | Midway, streamed (Home live) | Midway, `-Files` (Home live, F11) | Status |
+|---|---|---|---|---|---|---|
+| Window visible (median of 5) | 1.71 s | ≤ 0.7 s | 0.30 s | **0.34 s** (0.31–0.42 s) | **0.28 s** (0.28–0.30 s) | **met** |
+| Memory, start page | 252 MB | ≤ 130 MB | 90–91 MB | **127 MB** (194 MB private) | **127 MB** (197 MB private) | **met** (real Home feed + covers) |
+| Memory, library list | — | — | 105–120 MB | **128 MB** (195 MB private) | **130 MB** (199 MB private) | +3 MB over Home |
+| Processor, start page / library (idle, one core) | — | — | — | **0.22 % / 0.14 %** (0.0 fps) | **0.27 % / 0.27 %** (0.0 fps) | quiet when still |
+| Memory, playing, visible | 364 MB | ≤ 170 MB | 184 MB (streamed) / 159 MB (files) | *`bot_check`* | **145 MB** (225 MB private) | **met** (files; Home filled) |
+| Memory, paused | — | — | 182 MB (streamed) / 159 MB (files) | *`bot_check`* | **144 MB** (225 MB private) | 0.30 % core / 0.019 % PC (0.0 fps) |
+| Memory after 15 skips | 397 MB | ≤ 190 MB | 239 MB (streamed) / 160 MB (files) | *`bot_check`* | **149 MB** (230 MB private) | **met** (+4 MB over playing) |
+| Processor, playing / after skips / minimised (one core) | 3–7 % / — / 2.6 % | ≤ 2.5 % / — / ≤ 1.5 % | 3.2–3.4 % / — / 2.6–3.1 % | *`bot_check`* | **1.70 % / 1.15 % / 0.96 %** (1.0 / 1.0 / 0.0 fps) | **met** (silent Ogg Opus files; see note below) |
 
-**Why playback numbers are blank:** in `window.log`, the search returned 20 results (`139632 playing 20 results`), began loading (`139685 status loading`), and YouTube refused playback (`148843 problem bot_check`). Per project rules, YouTube was not retried and the post-`bot_check` idle readings (working set 174 MB at the `playing` mark, 178 MB at `skips`, 171 MB `minimised`, 0.14–0.44 % of one core, 0.0 frames/s) are **not** reported as playback measurements.
+**How the two Midway runs differ:**
+- **Streamed run (session 16):** the single search returned 20 results (`139632 playing 20 results`), began loading (`139685 status loading`), and YouTube refused playback (`148843 problem bot_check`). Per project rules, YouTube was not retried and post-`bot_check` idle readings were not reported as playback.
+- **`-Files` run (session 16b, F11):** `tools/measure.ps1 -Files` (`seed.py --files`) created 30 local 4-minute 48 kHz stereo silent Ogg Opus files in `<data>\downloads\` with `dateDownload`, `format`, and `lyrics` rows, kept live YouTube Home loaded with real covers, played from `page:downloaded` -> `press:page:Play`, returned to filled `Home`, and verified every step in `window.log` (`status playing`, `press:bar:Pause` -> `status paused` holding `70177/240006 ms`, `press:bar:Play` -> `status playing`, `seekto:0.5` -> `122242/240006 ms`, `press:bar:Like` -> `liked true`, 15 × `press:bar:Next` each `loading` -> `playing` ending on track 16, `minimised` at `0.0 fps`, `stopped` in `29 ms`). Note that silent Ogg Opus files are cheaper for libmpv to decode than complex music and perform no streaming or online lyrics look-ups, so streamed CPU will be higher than 0.96–1.70 %.
 
 ### Scroll and parsing speed (Phase 3 & Phase 4)
 

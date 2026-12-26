@@ -422,7 +422,7 @@ Started at commit `38a52182`.
 - Existing tests changed: none.
 
 
-### F10 Submenu hover opening/closing and comparison against 1.5.0 menus
+### F10 Submenu hover opening/closing and comparison against 1.5.0 menus (commit a1455a65)
 - Done when:
   - Checked all 1.5.0 Kotlin menus (`ui/items/Menus.kt`, `ui/library/{SongControls,PinMenu,SortControl}.kt`, `ui/shell/PlayerMenus.kt`, `ui/settings/SettingsRows.kt`): every menu in 1.5.0 is a flat `ContextMenuArea` or `DropdownMenu` with no submenus (our `pages/menus.rs` already matches this).
   - For `yd-ui`'s reusable `MenuStack` / `Overlays` submenu primitive (`yd-ui/src/popup.rs`) and `yd-app/src/app.rs`, added `MenuStack::hover_point` and `Overlays::hover_menu`, wired on `Input::Move` while a menu is open: hovering a submenu row opens its submenu without a click, moving into the opened submenu keeps it open, hovering a sibling submenu switches to it, and hovering a sibling regular item closes any open submenu. Also prevented double hover tinting when a row is both highlighted and hovered.
@@ -431,4 +431,26 @@ Started at commit `38a52182`.
 - Decisions: kept click and Right/Left/Enter/Escape keyboard navigation working alongside hover-open submenus; pointer moving outside all menu panels clears highlight on the leaf level only so crossing the gap into a submenu does not prematurely close it.
 - Unsure: none.
 - Not done or not tested: live mouse hover over menus on screen.
+- Existing tests changed: none.
+
+
+### F11 `measure.ps1 -Files`, bar Play targeting, and Midway playback numbers
+- Done when:
+  - Added area-prefix targeting (`bar:Play`, `page:Play`, `sidebar:...`, etc.) to `centre_of_in` in `yd-app/src/app.rs` so `press:bar:Play` (and `bar:Pause`, `bar:Next`, `bar:Like`) always hits the player bar even when Home is filled with a Quick Picks `Play` button.
+  - Failing-before-fix test verified RED before fix (`bar:Play should find player bar button`) and GREEN after: `app::tests::press_target_selects_player_bar_play_not_home_quick_picks_play`.
+  - Added `--files` to `desktop/rust/tools/seed.py` (generates a valid 4-minute 48 kHz stereo silent Ogg Opus file in pure Python with RFC 7845 `OpusHead`/`OpusTags` and Ogg CRC-32, links 30 `<id>.audio` files in `<data>/downloads/`, sets `dateDownload` & `duration=240`, inserts `format` and `lyrics` rows).
+  - Added `-Files` to `desktop/rust/tools/measure.ps1` and switched player bar steps to `press:bar:{Pause,Play,Like,Next}` (and `page:downloaded;wait:5;press:page:Play;wait:3;page:home` under `-Files`).
+  - Built release `YumaRust.exe --features dev-tools` and ran standard 60-second `tools/measure.ps1 -Files` on a hidden desktop: verified `window.log` (`status playing`, `press:bar:Pause` -> `status paused`, `press:bar:Play` -> `status playing`, `seekto:0.5` -> `122242/240006 ms`, `press:bar:Like` -> `liked true`, 15 × `press:bar:Next` each `loading` -> `playing`, `minimised`, `stopped` in `29 ms`, `exit code: 0`):
+    - Window shown: **0.28 s** (median of 5)
+    - Live Home filled: **127 MB** WS (`197 MB` priv, `0.27 %` core, `0.0 fps`)
+    - Library: **130 MB** WS (`199 MB` priv, `0.27 %` core, `0.0 fps`)
+    - Playing (Home filled): **145 MB** WS (`225 MB` priv, `1.70 %` core, `1.0 fps`)
+    - Paused (Home filled): **144 MB** WS (`225 MB` priv, `0.30 %` core / `0.019 %` PC, `0.0 fps`)
+    - After 15 skips: **149 MB** WS (`230 MB` priv, `1.15 %` core, `1.0 fps`)
+    - Minimised: **149 MB** WS (`231 MB` priv, `0.96 %` core, `0.0 fps`)
+  - Recorded numbers in `docs/desktop/rust/MIDWAY.md` and `docs/desktop/rust/PROGRESS.md`.
+  - Full `check.ps1`: `ALL GREEN (Rust tests: 276, Kotlin tests: 454)`.
+- Decisions: generated a valid pure-Python Ogg Opus file (`.audio`, accepted by `DownloadStore.kt::FINISHED` and libmpv's Opus decoder) so `-Files` requires zero external tools (`ffmpeg` not needed) and no binary fixture checked into git; started downloads at `seed0000001` (`liked = 0`) so `press:bar:Like` cleanly toggles from unliked to liked.
+- Unsure: silent Ogg Opus files take less libmpv decode CPU than complex real music (noted explicitly in `MIDWAY.md` and `PROGRESS.md`).
+- Not done or not tested: visible `-Visible` measurement on the owner's screen; streamed playback while YouTube is not returning `bot_check`.
 - Existing tests changed: none.

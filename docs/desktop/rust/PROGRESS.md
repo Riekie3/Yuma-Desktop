@@ -300,6 +300,7 @@ Left out on purpose: `theme-dark`, `theme-light`, `theme-pure-black`, `window-fr
 | 2026-12-25 | Rust after the Opus review, hidden desktop, **songs from files** (no streaming, covers or lyrics look-ups) | 91 MB | 159 MB | 160 MB | 3.2 % / 3.1 % of a core / 0.03 % of the PC | 0.30 s | not like for like with the row above; same steps and holds. Details in GATE-A.md |
 | 2026-12-25 | Rust during the review, streamed, **short run**, 8 skips | | 157 MB | 173 MB | 3.45 % / 2.33 % of a core (thread counters) | | same steps before the fixes: 179 / 201 MB, 4.1 to 4.4 % |
 | 2026-12-27 | Rust, Midway check (after R4.12), hidden desktop, live Home | 127 MB | *`bot_check`* | *`bot_check`* | Home 0.22 % / Library 0.14 % of a core (0.0 fps) | 0.34 s | Library 128 MB (private 194 / 195 MB); YouTube returned `problem bot_check` on playback, not retried. Details in MIDWAY.md |
+| 2026-12-27 | Rust, Midway check (`measure.ps1 -Files`, F11), hidden desktop, **live Home filled + local Opus files** | 127 MB | 145 MB | 149 MB | 1.70 % / 0.96 % of a core / 0.019 % of the PC (0.30 % of a core) | 0.28 s | Library 130 MB, paused 144 MB; private bytes 197 / 225 / 230 MB; 1.0 fps playing/skips, 0.0 fps else; 30 silent 4-min Ogg Opus files (no streaming or online lyrics look-ups). Details in MIDWAY.md |
 
 ## Deviations
 

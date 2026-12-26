@@ -1,7 +1,8 @@
-# Runs the real program (real brain, real YouTube: one search) and measures it (step R2.8).
+# Runs the real program (real brain, real YouTube: one search, or -Files for made-up local Opus
+# downloads without YouTube) and measures it (step R2.8 / F11).
 #
 #   cargo build --release --features dev-tools -p yd-app     (and gradlew :brain:stage)
-#   powershell -ExecutionPolicy Bypass -File tools\measure.ps1 -Out <new folder without spaces>
+#   powershell -ExecutionPolicy Bypass -File tools\measure.ps1 -Out <new folder without spaces> [-Files]
 #
 # The window is on a desktop nobody sees, silent. -Visible puts it on the screen instead: ask the
 # owner first. Nothing else is stopped or read: only the process started here.
@@ -12,6 +13,7 @@ param(
     [string] $Query = 'Kevin MacLeod',
     [int] $Songs = 5000,
     [string] $Only = '',
+    [switch] $Files,
     [switch] $Visible
 )
 $ErrorActionPreference = 'Stop'
@@ -72,20 +74,27 @@ function Read-Log {
     try { $reader.ReadToEnd() -split "`n" | Where-Object { $_ } } finally { $reader.Close() }
 }
 
-# A first run makes the database; then it gets made-up songs.
+# A first run makes the database; then it gets made-up songs (and local Opus files with -Files).
 if (-not (Test-Path (Join-Path $data 'db\song.db'))) {
     $first = Start-Yuma 'wait:5;close'
     if (-not $first.WaitForExit(90000)) { $first.Kill(); throw 'The first run did not close.' }
-    & python (Join-Path $PSScriptRoot 'seed.py') $data $Songs
+    $seedArgs = @((Join-Path $PSScriptRoot 'seed.py'), $data, $Songs)
+    if ($Files) { $seedArgs += '--files' }
+    & python @seedArgs
     if ($LASTEXITCODE) { throw 'seed.py failed' }
 }
 
-$steps = @("wait:10", "mark:home", "wait:$Hold", "page:library", "wait:8", "mark:library", "wait:$Hold", "page:home",
-    "search:$Query", "wait:20", "state", "mark:playing", "wait:$Hold",
-    "press:Pause", "wait:5", "state", "mark:paused", "wait:$Hold", "state",
-    "press:Play", "wait:3", "state", "seekto:0.5", "wait:3", "state", "press:Like", "wait:2", "state",
+$steps = @("wait:10", "mark:home", "wait:$Hold", "page:library", "wait:8", "mark:library", "wait:$Hold")
+if ($Files) {
+    $steps += @("page:downloaded", "wait:5", "press:page:Play", "wait:3", "page:home", "wait:8", "state",
+        "mark:playing", "wait:$Hold")
+} else {
+    $steps += @("page:home", "search:$Query", "wait:20", "state", "mark:playing", "wait:$Hold")
+}
+$steps += @("press:bar:Pause", "wait:5", "state", "mark:paused", "wait:$Hold", "state",
+    "press:bar:Play", "wait:3", "state", "seekto:0.5", "wait:3", "state", "press:bar:Like", "wait:2", "state",
     "press:Library", "wait:2", "press:Back", "wait:2")
-$steps += 1..15 | ForEach-Object { 'press:Next'; 'wait:3' }
+$steps += 1..15 | ForEach-Object { 'press:bar:Next'; 'wait:3' }
 $steps += @("wait:10", "state", "mark:skips", "wait:$Hold", "queue", "wait:3", "queue", "minimise", "wait:5",
     "mark:minimised", "wait:$Hold", "close")
 

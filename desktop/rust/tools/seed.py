@@ -1,15 +1,27 @@
 # Fills a database the brain has created with made-up songs, for checks and pictures.
-#   python seed.py <data folder> [songs]
+#   python seed.py <data folder> [songs] [--files]
 # 5,000 songs, 500 albums, 300 artists, 40 playlists, 2 years of history. Every name is invented.
+# With --files, also creates 30 made-up downloaded 4-minute Ogg Opus files with format and lyrics rows
+# so tools/measure.ps1 -Files can measure playback and 15 skips without YouTube.
 # The brain must not be running. Never point it at the folder of the installed app.
 import os
 import random
 import sqlite3
+import struct
 import sys
 import time
 
-data = os.path.abspath(sys.argv[1])
-songs = int(sys.argv[2]) if len(sys.argv) > 2 else 5000
+args = sys.argv[1:]
+with_files = False
+positional = []
+for arg in args:
+    if arg == "--files":
+        with_files = True
+    else:
+        positional.append(arg)
+
+data = os.path.abspath(positional[0])
+songs = int(positional[1]) if len(positional) > 1 else 5000
 real = os.path.join(os.environ.get("APPDATA", ""), "YumaDesktop").lower()
 if data.lower() == real or data.lower().startswith(real + os.sep):
     sys.exit("refused: that is the data folder of the installed app")
@@ -77,6 +89,109 @@ events = [
 ]
 insert("event", events)
 db.execute("UPDATE song SET totalPlayTime = (SELECT COALESCE(SUM(playTime), 0) FROM event WHERE event.songId = song.id)")
+
+
+def make_silent_ogg_opus(seconds=240):
+    """Builds a valid 48 kHz stereo Ogg Opus file of silence (RFC 7845), pure stdlib."""
+    crc_table = []
+    for i in range(256):
+        r = i << 24
+        for _ in range(8):
+            r = ((r << 1) ^ 0x04C11DB7) & 0xFFFFFFFF if (r & 0x80000000) else (r << 1) & 0xFFFFFFFF
+        crc_table.append(r)
+
+    def ogg_crc(buf):
+        crc = 0
+        for b in buf:
+            crc = ((crc << 8) ^ crc_table[((crc >> 24) ^ b) & 0xFF]) & 0xFFFFFFFF
+        return crc
+
+    def page(header_type, granule, serial, seq, packets):
+        lacing = bytearray()
+        body = bytearray()
+        for pkt in packets:
+            n = len(pkt)
+            while n >= 255:
+                lacing.append(255)
+                n -= 255
+            lacing.append(n)
+            body.extend(pkt)
+        hdr = bytearray(struct.pack("<4sBBqIIIB", b"OggS", 0, header_type, granule, serial, seq, 0, len(lacing)))
+        raw = bytes(hdr) + bytes(lacing) + bytes(body)
+        crc = ogg_crc(raw)
+        hdr[22:26] = struct.pack("<I", crc)
+        return bytes(hdr) + bytes(lacing) + bytes(body)
+
+    serial = 0x59554D41
+    # OpusHead: version 1, 2 channels, pre-skip 312, 48000 Hz, gain 0, channel mapping 0
+    opus_head = struct.pack("<8sBBHIhB", b"OpusHead", 1, 2, 312, 48000, 0, 0)
+    vendor = b"yuma-seed"
+    opus_tags = b"OpusTags" + struct.pack("<I", len(vendor)) + vendor + struct.pack("<I", 0)
+    # Valid 20 ms 48 kHz stereo silent Opus frame (960 samples).
+    silent_frame = b"\xFC\xFF\xFE"
+
+    out = bytearray()
+    out.extend(page(0x02, 0, serial, 0, [opus_head]))
+    out.extend(page(0x00, 0, serial, 1, [opus_tags]))
+    granule = 312
+    for sec in range(seconds):
+        granule += 50 * 960
+        flags = 0x04 if sec == seconds - 1 else 0x00
+        out.extend(page(flags, granule, serial, 2 + sec, [silent_frame] * 50))
+    return bytes(out)
+
+
+if with_files:
+    downloads_dir = os.path.join(data, "downloads")
+    os.makedirs(downloads_dir, exist_ok=True)
+    opus_bytes = make_silent_ogg_opus(240)
+    count = min(30, max(0, songs - 1))
+    # Start at seed0000001 (liked=0) so pressing bar:Like toggles from unliked to liked.
+    dl_ids = [f"seed{1 + i:07d}" for i in range(count)]
+    first_path = None
+    for sid in dl_ids:
+        target = os.path.join(downloads_dir, f"{sid}.audio")
+        if os.path.exists(target):
+            os.remove(target)
+        if first_path is None:
+            with open(target, "wb") as f:
+                f.write(opus_bytes)
+            first_path = target
+        else:
+            try:
+                os.link(first_path, target)
+            except OSError:
+                with open(target, "wb") as f:
+                    f.write(opus_bytes)
+    db.executemany(
+        "UPDATE song SET dateDownload = ?, duration = 240 WHERE id = ?",
+        [(now - i * 1000, sid) for i, sid in enumerate(dl_ids)],
+    )
+    insert("format", [
+        dict(
+            id=f"{sid}_YT_MUSIC",
+            itag=251,
+            mimeType="audio/ogg; codecs=opus",
+            codecs="opus",
+            bitrate=128000,
+            sampleRate=48000,
+            contentLength=len(opus_bytes),
+            loudnessDb=-14.0,
+            perceptualLoudnessDb=None,
+            playbackUrl=None,
+            bitsPerSample=None,
+        )
+        for sid in dl_ids
+    ])
+    sample_lyrics = "\n".join(
+        f"[{m:02d}:{s:02d}.00]Invented lyrics line {m * 6 + s // 10 + 1}"
+        for m in range(4) for s in range(0, 60, 10)
+    )
+    insert("lyrics", [
+        dict(id=sid, lyrics=sample_lyrics, source="REMOTE", updatedAt=now)
+        for sid in dl_ids
+    ])
+
 db.commit()
 db.close()
-print(f"seeded {songs} songs")
+print(f"seeded {songs} songs" + (f" ({count} downloaded files)" if with_files else ""))
