@@ -332,7 +332,7 @@ data class StatsValue(
 
 /** A playlist with up to four pictures, for the covers made of its songs' covers. */
 @Serializable
-data class PlaylistCard(val card: Card, val pictures: List<String>)
+data class PlaylistCard(val card: Card, val pictures: List<String>, val browseId: String?)
 
 @Serializable
 data class PlaylistsValue(val cards: List<PlaylistCard>)

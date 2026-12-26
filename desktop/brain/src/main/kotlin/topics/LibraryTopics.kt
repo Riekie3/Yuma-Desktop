@@ -130,7 +130,11 @@ internal class LibraryTopics(
                     combine(library.playlists.all(watch.sort, watch.descending), wanted) { all, only ->
                         PlaylistsValue(
                             all.filter { only == null || it.id in only }.map {
-                                PlaylistCard(playlistCard(it.id, it.title, it.thumbnails.firstOrNull(), it.songCount), it.thumbnails.take(4))
+                                PlaylistCard(
+                                    playlistCard(it.id, it.title, it.thumbnails.firstOrNull(), it.songCount),
+                                    it.thumbnails.take(4),
+                                    it.playlist.browseId,
+                                )
                             },
                         )
                     },

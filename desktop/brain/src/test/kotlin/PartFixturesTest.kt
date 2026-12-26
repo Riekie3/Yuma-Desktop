@@ -172,7 +172,11 @@ internal object PartExamples {
             value("library_songs", SongsValue.serializer(), SongsValue(null, listOf(song))),
             value("library_albums", CardsValue.serializer(), CardsValue(listOf(album))),
             value("library_artists", CardsValue.serializer(), CardsValue(listOf(artist))),
-            value("library_playlists", PlaylistsValue.serializer(), PlaylistsValue(listOf(PlaylistCard(playlist, emptyList())))),
+            value(
+                "library_playlists",
+                PlaylistsValue.serializer(),
+                PlaylistsValue(listOf(PlaylistCard(playlist, emptyList(), null))),
+            ),
             value("auto_playlist", SongsValue.serializer(), SongsValue(null, listOf(song))),
             value("library_album", SongsValue.serializer(), songs),
             value("library_artist", SongsValue.serializer(), SongsValue("Paper Lantern", listOf(song))),

@@ -4,8 +4,12 @@
  */
 package app.yumadesktop.brain
 
+import app.yumadesktop.data.db.entities.PlaylistEntity
+import app.yumadesktop.library.Library
 import app.yumadesktop.player.waitFor
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
@@ -15,6 +19,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.time.LocalDateTime
 
 class LibraryTopicsTest {
     @get:Rule
@@ -96,6 +101,24 @@ class LibraryTopicsTest {
             val topics = harness.core.topics!!
             for (sub in 1..6) harness.call("""{"unwatch":$sub}""")
             waitFor("no collector") { topics.collectors.get() == 0 }
+        }
+    }
+
+    @Test
+    fun playlistCardCarriesBrowseId() {
+        Harness(temp.newFolder("data-f1")).use { harness ->
+            harness.start()
+            val db = harness.core.app!!.koin.get<Library>().database
+            runBlocking {
+                val now = LocalDateTime.now()
+                db.insert(PlaylistEntity(id = "LPdev", name = "On PC", browseId = null, isEditable = true, bookmarkedAt = now))
+                db.insert(PlaylistEntity(id = "LPyt", name = "Synced YT", browseId = "VLPLyt1", isEditable = true, bookmarkedAt = now))
+            }
+            harness.call("""{"watch":"library_playlists","sub":10,"sort":"NAME","descending":false,"tags":[]}""")
+            val cards = harness.value(10) { it.list("cards").size == 2 }.list("cards")
+            val byId = cards.associate { it.jsonObject["card"]!!.jsonObject.text("id") to it.jsonObject }
+            assertEquals(JsonNull, byId["LPdev"]!!["browseId"])
+            assertEquals("VLPLyt1", byId["LPyt"]!!["browseId"]?.jsonPrimitive?.content)
         }
     }
 }

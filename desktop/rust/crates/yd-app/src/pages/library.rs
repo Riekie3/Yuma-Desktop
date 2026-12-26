@@ -1169,27 +1169,21 @@ fn build_playlists_tab(state: &State) -> Node<Act> {
     if source != PlaylistSource::Spotify
         && let Some(cards) = &state.library_playlists
     {
-        let editable_ids: std::collections::HashSet<&str> =
-            state.editable_playlists.iter().map(|c| c.id.as_str()).collect();
         let yt_suffix = texts.get(Text::DesktopSourceYtm);
         for item in cards {
             let card = &item.card;
-            let is_editable = editable_ids.is_empty() || editable_ids.contains(card.id.as_str());
+            let from_youtube = item.browse_id.is_some();
             let include = match source {
                 PlaylistSource::All => true,
-                PlaylistSource::Device => is_editable,
-                PlaylistSource::YouTube => !is_editable,
+                PlaylistSource::Device => !from_youtube,
+                PlaylistSource::YouTube => from_youtube,
                 PlaylistSource::Spotify => false,
             };
             if !include {
                 continue;
             }
             let base_detail = format_line(&card.line, texts);
-            let detail = if !is_editable && !base_detail.contains(yt_suffix) {
-                format!("{base_detail} • {yt_suffix}")
-            } else {
-                base_detail
-            };
+            let detail = if from_youtube { format!("{base_detail} • {yt_suffix}") } else { base_detail };
             lines.push(PlaylistLine::Entry(Box::new(LibraryEntry {
                 key: card.id.clone(),
                 title: card.title.clone(),

@@ -1521,3 +1521,67 @@ fn news_markdown_parser_links_search_and_pages_behave_safely() {
     assert!(find_action(&article_tree, &Act::OpenLink("https://example.com/docs".into())));
     assert!(!find_action(&article_tree, &Act::OpenLink("javascript:alert(1)".into())));
 }
+
+#[test]
+fn synced_editable_youtube_playlist_belongs_to_youtube_and_shows_source_label() {
+    use crate::pages::library::{LibraryTab, PlaylistSource, build_library};
+    use yd_bridge::library::PlaylistCard;
+    use yd_bridge::messages::{Card, CardKind, CardPage, Click, LinePart};
+
+    let make_card = |id: &str, title: &str| Card {
+        id: id.into(),
+        kind: CardKind::Playlist,
+        title: title.into(),
+        line: vec![LinePart::Word { key: "desktop_song_count".into(), args: vec!["5".into()] }],
+        picture: None,
+        explicit: false,
+        liked: false,
+        downloaded: false,
+        click: Click::Open { page: CardPage::Playlist, id: id.into() },
+    };
+
+    let device_card = make_card("LPdev", "On PC Mix");
+    let synced_yt_card = make_card("LPyt", "Synced YT Mix");
+
+    let mut state = State::new(Texts::of("en"), Colors::DARK);
+    state.page = Page::Library;
+    state.library_prefs.tab = LibraryTab::Playlists;
+    // Both playlists are editable, but LPyt has a YouTube browseId.
+    state.editable_playlists = vec![device_card.clone(), synced_yt_card.clone()];
+    state.library_playlists = Some(vec![
+        PlaylistCard { card: device_card, pictures: vec![], browse_id: None },
+        PlaylistCard { card: synced_yt_card, pictures: vec![], browse_id: Some("VLPLyt1".into()) },
+    ]);
+
+    fn collect_texts<A>(node: &yd_ui::node::Node<A>, out: &mut Vec<String>) {
+        if let yd_ui::node::Kind::Text(spec) = &node.kind {
+            out.push(spec.text.to_string());
+        }
+        if let yd_ui::node::Kind::List(spec) = &node.kind {
+            for i in 0..spec.count {
+                collect_texts(&(spec.row)(i), out);
+            }
+        }
+        for c in &node.children {
+            collect_texts(c, out);
+        }
+    }
+
+    // 1. "On this PC" must show ONLY LPdev (browse_id == None), NOT the synced editable YT playlist.
+    state.library_prefs.playlist_source = PlaylistSource::Device;
+    let mut texts = Vec::new();
+    collect_texts(&build_library(&state), &mut texts);
+    assert!(texts.iter().any(|t| t == "On PC Mix"), "{texts:?}");
+    assert!(!texts.iter().any(|t| t == "Synced YT Mix"), "synced YT playlist leaked into Device: {texts:?}");
+
+    // 2. "YouTube Music" must show LPyt with "YouTube Music" in its detail line.
+    state.library_prefs.playlist_source = PlaylistSource::YouTube;
+    texts.clear();
+    collect_texts(&build_library(&state), &mut texts);
+    assert!(texts.iter().any(|t| t == "Synced YT Mix"), "synced YT playlist missing from YouTube: {texts:?}");
+    assert!(!texts.iter().any(|t| t == "On PC Mix"), "{texts:?}");
+    assert!(
+        texts.iter().any(|t| t.contains("YouTube Music") && t.contains("Songs: 5")),
+        "expected 'Songs: 5 • YouTube Music' detail: {texts:?}"
+    );
+}

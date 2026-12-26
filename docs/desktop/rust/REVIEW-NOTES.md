@@ -297,3 +297,16 @@ Started at commit `38a52182`.
 - Not done or not tested:
   - Live streamed playback numbers (blocked by YouTube `bot_check`), visible `-Visible` measurement, and human on-screen interaction.
 - Existing tests changed: none.
+
+
+### F1 PlaylistCard browseId and YouTube Music source label
+- Done when:
+  - Compared against `ui/library/PlaylistsTab.kt`: `PlaylistSource.DEVICE` filters `browseId == null`, `PlaylistSource.YOUTUBE` filters `browseId != null`, and `playlistLine` appends ` • YouTube Music` whenever `browseId != null`.
+  - Added `browseId: String?` to `LibraryWire.kt::PlaylistCard` (populated from `it.playlist.browseId` in `LibraryTopics.kt`), `PartFixturesTest.kt`, `fixtures/library_playlists.json`, and `yd-bridge/src/library.rs::PlaylistCard`.
+  - Updated `yd-app/src/pages/library.rs::build_playlists_tab` to classify and label playlists strictly by `item.browse_id.is_some()` instead of `editable_playlists`.
+  - Failing-before-fix tests verified RED before fix and GREEN after: `LibraryTopicsTest.playlistCardCarriesBrowseId` (Kotlin) and `pages::tests::synced_editable_youtube_playlist_belongs_to_youtube_and_shows_source_label` (Rust).
+  - Full `check.ps1`: `ALL GREEN (Rust tests: 267, Kotlin tests: 451)`.
+- Decisions: none.
+- Unsure: none.
+- Not done or not tested: live YouTube playlist sync on screen.
+- Existing tests changed: none.
