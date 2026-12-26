@@ -32,6 +32,7 @@ pub const DIALOG_TAG_INPUT: &str = "dialog-tag-input";
 #[derive(Clone, Debug, PartialEq)]
 pub enum ExtraMenuAction {
     RemoveFromPlaylist { playlist_id: String, entry_key: i64 },
+    RemoveFromHistory { event: i64 },
 }
 
 /// What a right-click menu was opened on.
@@ -158,6 +159,9 @@ fn song_menu(track: &Track, extra: &[ExtraMenuAction], state: &State) -> Vec<Men
                     texts.get(Text::RemoveFromPlaylist),
                     Act::PlaylistRemove { id: playlist_id.clone(), key: *entry_key },
                 ));
+            }
+            ExtraMenuAction::RemoveFromHistory { event } => {
+                entries.push(MenuEntry::item(texts.get(Text::RemoveFromHistory), Act::HistoryRemove(*event)));
             }
         }
     }

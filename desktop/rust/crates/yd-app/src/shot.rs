@@ -140,6 +140,7 @@ pub fn take(options: &Options, page: &str, file: &Path) -> Result<(), String> {
             | "library-playlists-grid"
             | "manage-tags-dialog"
             | "downloads-page"
+            | "history-fake"
     ) {
         return take_shell(options, page, file);
     }
@@ -511,7 +512,43 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
         animations: false,
     };
     let mut state = State::new(texts, cx.colors);
-    if page == "downloads-page" {
+    if page == "history-fake" {
+        let mk = |id: &str, title: &str, artist: &str| Track {
+            id: id.into(),
+            title: title.into(),
+            artists: artist.into(),
+            thumbnail_url: None,
+            duration_seconds: Some(201),
+            explicit: false,
+            artist_list: Vec::new(),
+            album_id: None,
+            album_name: Some("Quiet Harbour".into()),
+            is_video: false,
+        };
+        let (y, m, d) = yd_win::locale::local_today();
+        let today = format!("{y:04}-{m:02}-{d:02}");
+        state.page = Page::History;
+        state.deep = 1;
+        state.history = Some(yd_bridge::library::HistoryValue {
+            plays: vec![
+                yd_bridge::library::PlayRow {
+                    event: 3,
+                    day: today.clone(),
+                    song: mk("s2", "Amber River", "Paper Lantern"),
+                },
+                yd_bridge::library::PlayRow {
+                    event: 2,
+                    day: today,
+                    song: mk("s1", "Morning Light", "Aster"),
+                },
+                yd_bridge::library::PlayRow {
+                    event: 1,
+                    day: "2026-12-20".into(),
+                    song: mk("s3", "Slow Harbour", "Linden"),
+                },
+            ],
+        });
+    } else if page == "downloads-page" {
         let mk = |id: &str, title: &str| Track {
             id: id.into(),
             title: title.into(),

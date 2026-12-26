@@ -469,6 +469,7 @@ impl App {
                 sort: prefs.download_sort.clone(),
                 descending: prefs.download_desc,
             })),
+            Page::History => Some(messages::Watch::Library(library::Watch::History { sub })),
             Page::Home => Some(messages::Watch::Page(messages::PageWatch::Home { sub })),
             Page::Search => Some(messages::Watch::Page(messages::PageWatch::Search { sub })),
             Page::Album { id, .. } => {
@@ -534,6 +535,7 @@ impl App {
             },
             Page::LibraryAlbum { .. } | Page::LibraryArtist { .. } => self.state.collection_songs = None,
             Page::AutoPlaylist(_) | Page::DownloadedSongs => self.state.auto_songs = None,
+            Page::History => self.state.history = None,
             Page::Album { .. } => self.state.album = None,
             Page::Artist { .. } => {
                 self.state.artist = None;
@@ -720,6 +722,22 @@ impl App {
             }
             Act::DownloadResumeAll => {
                 self.command(Command::Library(library::Command::DownloadResumeAll));
+            }
+            Act::ConfirmClearHistory => {
+                let text = self.state.texts.get(Text::ClearListenHistoryConfirm).to_owned();
+                let confirm = self.state.texts.get(Text::ClearListenHistory).to_owned();
+                self.open_dialog(DialogState::Confirm {
+                    text,
+                    confirm,
+                    on_confirm: Box::new(Act::HistoryClear),
+                });
+            }
+            Act::HistoryClear => {
+                self.close_dialog();
+                self.command(Command::Library(library::Command::HistoryClear));
+            }
+            Act::HistoryRemove(event) => {
+                self.command(Command::Library(library::Command::HistoryRemove { event }));
             }
             Act::ConfirmRemoveDownloads(ids) => {
                 if !ids.is_empty() {
@@ -1267,6 +1285,12 @@ impl App {
             | Page::DownloadedSongs => {
                 if let Some(value) = read::<library::SongsValue>(value) {
                     self.apply_page_songs(value);
+                }
+            }
+            Page::History => {
+                if let Some(value) = read::<library::HistoryValue>(value) {
+                    self.state.history = Some(value);
+                    self.dirty(&[shell::PAGE]);
                 }
             }
             Page::Home => {

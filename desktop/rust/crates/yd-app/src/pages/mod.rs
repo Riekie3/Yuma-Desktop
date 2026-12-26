@@ -9,6 +9,7 @@
 mod tests;
 
 pub mod explore;
+pub mod history;
 pub mod home;
 pub mod items;
 pub mod library;

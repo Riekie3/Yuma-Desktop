@@ -9,7 +9,9 @@ use std::collections::HashSet;
 use std::rc::Rc;
 use std::time::Instant;
 
-use yd_bridge::library::{DownloadsValue, PlaylistCard, PlaylistValue as LocalPlaylistValue, TagsValue};
+use yd_bridge::library::{
+    DownloadsValue, HistoryValue, PlaylistCard, PlaylistValue as LocalPlaylistValue, TagsValue,
+};
 use yd_bridge::messages::{
     AlbumValue, ArtistValue, Card, CardPage, ExploreValue, HomeValue, ItemsValue, NoticeValue, PageValue,
     PlayerValue, PlaylistValue as OnlinePlaylistValue, QueueValue, ReleasesValue, RepeatMode, RowsValue,
@@ -31,6 +33,7 @@ use yd_ui::theme::{Color, Colors, TextStyle, text};
 
 use crate::pages::MarksStore;
 use crate::pages::explore::{ReleaseTab, build_browse, build_charts, build_explore, build_new_releases};
+use crate::pages::history::build_history;
 use crate::pages::home::{QuickPicksMode, RollState, build_home};
 use crate::pages::items::{dislike_button, like_button};
 use crate::pages::library::{
@@ -156,6 +159,9 @@ pub enum Act {
     DownloadPauseAll,
     DownloadResumeAll,
     ConfirmRemoveDownloads(Vec<String>),
+    ConfirmClearHistory,
+    HistoryClear,
+    HistoryRemove(i64),
     Pin {
         kind: String,
         id: String,
@@ -296,6 +302,8 @@ pub struct State {
     pub auto_songs: Option<Rc<Vec<Track>>>,
     /// Live downloads queue (`library::Watch::Downloads`).
     pub downloads: Option<DownloadsValue>,
+    /// Listening history (`library::Watch::History`).
+    pub history: Option<HistoryValue>,
     /// Id and name of the pinned playlists.
     pub pins: Vec<(String, String)>,
     /// All speed dial pins as `(kind, id)`, e.g. `("SONG", "abc")`.
@@ -382,6 +390,7 @@ impl State {
             collection_songs: None,
             auto_songs: None,
             downloads: None,
+            history: None,
             pins: Vec::new(),
             pinned: HashSet::new(),
             marks: MarksStore::default(),
@@ -685,6 +694,7 @@ impl Area for PageArea<'_> {
             Page::LibraryAlbum { .. } | Page::LibraryArtist { .. } => build_collection(state),
             Page::AutoPlaylist(kind) => build_auto_playlist(*kind, state),
             Page::DownloadedSongs => build_auto_playlist(AutoPlaylistKind::Downloaded, state),
+            Page::History => build_history(state),
             Page::Search => build_search(state),
             Page::Home => build_home(state, page_width),
             Page::Album { id, .. } => build_album(id, state, page_width),

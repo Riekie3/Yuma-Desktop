@@ -213,7 +213,7 @@ Started at commit `38a52182`.
 - Existing tests changed: none.
 
 
-### R4.9 Downloads
+### R4.9 Downloads (commit c61c8cc5)
 - Done when:
   - Pictures checked and noted: no download screenshots exist in `tools/shots.csv` or `shots/old/` (`DownloadsPageUiTest` wrote to `build/reports/screens/downloads-page.png`); rendered and visually inspected `shots/new/downloads-page.png` (1200x900 dark): `Download queue (3)` + `Pause all`, running rows with `Downloading, 50%` + circular arc + Pause/Remove, failed row with red `Not available on YouTube Music` + error badge + Retry/Remove, `Downloaded songs` + `Date added` + Play/Shuffle/Remove downloads + `Songs: 2` + downloaded song rows with offline badges and durations.
   - Action tests pass: added `downloads_page_emits_queue_and_downloaded_actions` in `yd-app/src/pages/tests.rs`.
@@ -228,4 +228,20 @@ Started at commit `38a52182`.
   - `yd-app/src/pages/library.rs` (`build_downloads_list`): `QueueHeader` height is estimated as `68.0` when `stopped` is set and `44.0` otherwise; if a translated queue-stop message wraps onto 2+ lines at narrow window widths, it could clip slightly.
 - Not done or not tested:
   - Live downloading audio bytes over the network from YouTube Music.
+- Existing tests changed: none.
+
+
+### R4.10 History
+- Done when:
+  - Pictures checked and noted: no `show-history-*` entries exist in `tools/shots.csv` or `shots/old/`; rendered and visually inspected `shots/new/history-fake.png` (1200x800 dark): right-aligned `Clear listen history`, primary-tinted `Today` and localized `Sunday, December 20, 2026` day headers, and track rows with durations.
+  - Action & date tests pass: added `yd_win::locale::tests::formats_local_and_long_dates` and `history_page_groups_days_deduplicates_play_queue_and_emits_remove_and_clear` in `yd-app/src/pages/tests.rs`.
+  - Real program with `--steps` (hidden desktop, real brain + 5,000 seeded songs / 2 years of plays): `page:history` -> `Clear listen history` -> `Cancel` -> `state` -> `close` ran cleanly.
+  - Full `check.ps1`: `ALL GREEN (Rust tests: 263, Kotlin tests: 450)`.
+- Decisions:
+  - Added `local_today()` (`GetLocalTime`) and `format_long_date()` (`GetDateFormatEx` with `DATE_LONGDATE`) to `yd-win/src/locale.rs` so day headers respect the user's local timezone and active UI language.
+  - Built History as one virtualized variable-height `Node::list` (`.lengths(...)`) so multi-year history lists stay fast without building off-screen rows.
+- Unsure:
+  - `yd-app/src/pages/history.rs`: Compose's `HistoryRow` also displays a short time-of-day stamp (`TimeOfDay.format(play.event.timestamp)`) on each row, whereas `LibraryWire.kt::PlayRow` (R1.6) only transmits `event`, `day` (`YYYY-MM-DD`), and `song`; omitted the time-of-day label rather than changing the frozen R1.6 wire shape.
+- Not done or not tested:
+  - Live click-to-play and right-click remove with a real mouse on screen.
 - Existing tests changed: none.

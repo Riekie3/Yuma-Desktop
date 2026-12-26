@@ -1304,3 +1304,54 @@ fn downloads_scroll_while_downloading_with_real_covers() {
         "downloads scroll while downloading (30 frames, 1000 tracks, software WARP, real covers): median={median:.2} ms, p95={p95:.2} ms, max={max:.2} ms, over_17.5ms={over_17}/30"
     );
 }
+
+#[test]
+fn history_page_groups_days_deduplicates_play_queue_and_emits_remove_and_clear() {
+    use crate::pages::history::{build_history, format_day_header};
+    use crate::pages::menus::{ExtraMenuAction, MenuTarget, build_menu};
+    use yd_bridge::library::{HistoryValue, PlayRow};
+
+    let texts = Texts::of("en");
+    assert_eq!(format_day_header("2026-12-27", "2026-12-27", "2026-12-26", "en-US", &texts), "Today");
+    assert_eq!(format_day_header("2026-12-26", "2026-12-27", "2026-12-26", "en-US", &texts), "Yesterday");
+    let older = format_day_header("2026-12-20", "2026-12-27", "2026-12-26", "en-US", &texts);
+    assert!(older.contains("2026"), "{older}");
+
+    let mut state = State::new(texts, Colors::DARK);
+    state.page = Page::History;
+    // Two plays of song `b` and one play of song `a` across two days.
+    let ta = sample_track("a");
+    let tb = sample_track("b");
+    state.history = Some(HistoryValue {
+        plays: vec![
+            PlayRow { event: 30, day: "2026-12-27".into(), song: tb.clone() },
+            PlayRow { event: 20, day: "2026-12-27".into(), song: ta.clone() },
+            PlayRow { event: 10, day: "2026-12-20".into(), song: tb.clone() },
+        ],
+    });
+    let tree = build_history(&state);
+    assert!(find_action(&tree, &Act::ConfirmClearHistory));
+
+    // Find the Kind::List child inside the column and verify 2 day headers + 3 play rows = 5 items.
+    let list = tree.children.iter().find(|n| matches!(n.kind, yd_ui::node::Kind::List(_))).expect("list");
+    let yd_ui::node::Kind::List(spec) = &list.kind else { unreachable!() };
+    assert_eq!(spec.count, 5);
+    // Play row 1 (event 30, song b) queues deduplicated [b, a] starting at index 0.
+    let first_play = (spec.row)(1);
+    assert!(find_action(&first_play, &Act::PlayTracks { tracks: vec![tb.clone(), ta.clone()], index: 0 }));
+    // Play row 2 (event 20, song a) queues [b, a] starting at index 1.
+    let second_play = (spec.row)(2);
+    assert!(find_action(&second_play, &Act::PlayTracks { tracks: vec![tb.clone(), ta], index: 1 }));
+    // Song menu with RemoveFromHistory emits Act::HistoryRemove(30).
+    let menu = build_menu(
+        &MenuTarget::Song {
+            track: Box::new(tb),
+            extra: vec![ExtraMenuAction::RemoveFromHistory { event: 30 }],
+        },
+        &state,
+    );
+    assert!(
+        menu.iter()
+            .any(|e| matches!(e, yd_ui::popup::MenuEntry::Item { action: Some(Act::HistoryRemove(30)), .. }))
+    );
+}
