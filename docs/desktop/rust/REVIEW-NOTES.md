@@ -380,7 +380,7 @@ Started at commit `38a52182`.
 - Existing tests changed: `yd-bridge/tests/wire.rs` updated for the new `ask.edit_online_playlist.json` and `answer.edit_online_playlist.json` examples.
 
 
-### F7 Anchor keyboard-opened menus and sort dropdowns to the focused control
+### F7 Anchor keyboard-opened menus and sort dropdowns to the focused control (commit c7e6c90a)
 - Done when:
   - Compared against 1.5.0 (`SortControl` Material3 `DropdownMenu` anchored to button, keyboard context menus anchored to the focused item rather than a stale mouse cursor).
   - Added `Interaction::focused_rect` in `yd-ui/src/interact.rs` returning the focused node's window-space `Rect`.
@@ -390,4 +390,18 @@ Started at commit `38a52182`.
 - Decisions: anchored `OpenSortMenu` below the sort button even on mouse clicks (matching Compose `DropdownMenu`).
 - Unsure: none.
 - Not done or not tested: testing `Apps` / `Shift+F10` with a real keyboard on screen.
+- Existing tests changed: none.
+
+
+### F8 Dim shelf left/right scroll arrows at ends (and hide when shelf fits)
+- Done when:
+  - Compared against `ui/items/Shelves.kt`: `ShelfHeader` shows arrows only when `canScrollBackward || canScrollForward`, and disables/dims each arrow (`alpha = 0.4f` / `IconButton::enabled(false)` at `0.38`) when scrolled to that end.
+  - Added `State::shelf_scroll: HashMap<String, (bool, bool)>` in `shell.rs` and `sync_shelf_scroll` in `pages/items.rs`, called after layout in `app.rs` and `shot.rs`.
+  - Updated `pages/items.rs::shelf_header_row` to disable left/right arrows at the start/end and hide both arrows when neither direction can scroll.
+  - Regenerated and inspected `compare.ps1 -Only home-fake`: overflowing shelves now show a dimmed grey left arrow and bright right arrow, and short shelves hide both arrows, matching Compose on the left.
+  - Failing-before-fix test verified RED before fix (`left arrow should be disabled at start`) and GREEN after: `pages::tests::shelf_left_arrow_is_disabled_at_start_and_enables_after_scroll` (checks start, mid-scroll, and far end).
+  - Full `check.ps1`: `ALL GREEN (Rust tests: 273, Kotlin tests: 454)`.
+- Decisions: defaulted unseen shelf keys to `(false, true)` on first build before `sync_shelf_scroll` runs, then reconciled with actual laid-out `Scrolled` geometry.
+- Unsure: none.
+- Not done or not tested: clicking shelf arrows in the live window on screen.
 - Existing tests changed: none.

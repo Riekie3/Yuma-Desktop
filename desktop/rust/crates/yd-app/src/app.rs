@@ -2266,6 +2266,10 @@ impl App {
         let toolkit = self.toolkit.clone();
         let mut text = Measurer { toolkit: &toolkit, right_to_left: cx.right_to_left };
         shell::update(&mut self.hosts, &self.state, cx, &mut text);
+        if crate::pages::items::sync_shelf_scroll(&self.hosts[shell::PAGE], &mut self.state) {
+            self.hosts[shell::PAGE].invalidate();
+            self.hosts[shell::PAGE].update(&shell::PageArea(&self.state), cx, rects[shell::PAGE], &mut text);
+        }
 
         let list = shell::list_key(&self.state.page);
         let Some(id) = self.hosts[shell::PAGE].find(list) else { return };

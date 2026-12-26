@@ -1123,6 +1123,10 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
     }
     let mut hosts: [Host<Act>; shell::AREAS] = Default::default();
     shell::update(&mut hosts, &state, &cx, &mut Measurer { toolkit: &toolkit, right_to_left });
+    if crate::pages::items::sync_shelf_scroll(&hosts[shell::PAGE], &mut state) {
+        hosts[shell::PAGE].invalidate();
+        shell::update(&mut hosts, &state, &cx, &mut Measurer { toolkit: &toolkit, right_to_left });
+    }
     if let Some(offset) = scroll_offset
         && let Some(id) = hosts[shell::PAGE].find(shell::list_key(&state.page))
     {

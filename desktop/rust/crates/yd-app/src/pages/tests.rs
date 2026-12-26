@@ -1794,3 +1794,116 @@ fn edit_online_playlist_button_emits_edit_action_not_plain_save() {
     let readonly_tree = build_online_playlist("PL1", &state);
     assert!(find_action(&readonly_tree, &Act::PageSave("playlist:PL1".into())));
 }
+
+#[test]
+fn shelf_left_arrow_is_disabled_at_start_and_enables_after_scroll() {
+    use crate::pages::items::{ShelfHeader, item_card, shelf, sync_shelf_scroll};
+    use yd_ui::area::{Area, BuildCx, Host};
+    use yd_ui::geometry::{Rect, Size};
+    use yd_ui::text::Measurer;
+    use yd_ui::toolkit::Toolkit;
+
+    let mut state = State::new(Texts::of("en"), Colors::DARK);
+    let cards: Vec<Card> = (0..8).map(|i| sample_song_card(&format!("s{i}"))).collect();
+
+    struct ShelfArea<'a> {
+        cards: &'a [Card],
+        state: &'a State,
+    }
+    impl Area for ShelfArea<'_> {
+        type Action = Act;
+        fn build(&self, _cx: &BuildCx) -> yd_ui::node::Node<Act> {
+            let nodes: Vec<_> =
+                self.cards.iter().map(|c| item_card(c, self.cards, 160.0, self.state)).collect();
+            shelf("demo", ShelfHeader::new("Quick picks"), nodes, self.state)
+        }
+    }
+
+    fn find_named<'a, A>(node: &'a yd_ui::node::Node<A>, name: &str) -> Option<&'a yd_ui::node::Node<A>> {
+        if node.access.name.as_deref() == Some(name) {
+            return Some(node);
+        }
+        node.children.iter().find_map(|c| find_named(c, name))
+    }
+
+    let toolkit = Toolkit::new().expect("toolkit");
+    let cx = BuildCx {
+        window: Size { width: 600.0, height: 400.0 },
+        scale: 1.0,
+        colors: Colors::DARK,
+        right_to_left: false,
+        software: true,
+        animations: false,
+    };
+    let mut host = Host::new();
+    let mut meas = Measurer { toolkit: &toolkit, right_to_left: false };
+    host.update(
+        &ShelfArea { cards: &cards, state: &state },
+        &cx,
+        Rect::new(0.0, 0.0, 600.0, 400.0),
+        &mut meas,
+    );
+    let _ = sync_shelf_scroll(&host, &mut state);
+    assert_eq!(state.shelf_scroll.get("shelf:demo"), Some(&(false, true)));
+
+    // 1. At offset 0: left arrow is disabled, right arrow is enabled.
+    let tree = host.tree().unwrap();
+    let left = find_named(tree, "Scroll left").expect("Scroll left button");
+    let right = find_named(tree, "Scroll right").expect("Scroll right button");
+    assert!(left.on.click.is_none(), "left arrow should be disabled at start");
+    assert!(right.on.click.is_some(), "right arrow should be enabled at start");
+
+    // 2. After scrolling right past start: both arrows are enabled.
+    let mut ui = yd_ui::interact::Interaction::new();
+    ui.set_animations(false);
+    assert!(ui.scroll_by(
+        &mut [&mut host],
+        yd_ui::node::Key::from("shelf:demo".to_owned()),
+        0.5,
+        Instant::now()
+    ));
+    host.update(
+        &ShelfArea { cards: &cards, state: &state },
+        &cx,
+        Rect::new(0.0, 0.0, 600.0, 400.0),
+        &mut meas,
+    );
+    assert!(sync_shelf_scroll(&host, &mut state));
+    assert_eq!(state.shelf_scroll.get("shelf:demo"), Some(&(true, true)));
+    host.invalidate();
+    host.update(
+        &ShelfArea { cards: &cards, state: &state },
+        &cx,
+        Rect::new(0.0, 0.0, 600.0, 400.0),
+        &mut meas,
+    );
+    let tree = host.tree().unwrap();
+    assert!(find_named(tree, "Scroll left").unwrap().on.click.is_some());
+    assert!(find_named(tree, "Scroll right").unwrap().on.click.is_some());
+
+    // 3. After scrolling to the far end: left is enabled, right is disabled.
+    assert!(ui.scroll_by(
+        &mut [&mut host],
+        yd_ui::node::Key::from("shelf:demo".to_owned()),
+        20.0,
+        Instant::now()
+    ));
+    host.update(
+        &ShelfArea { cards: &cards, state: &state },
+        &cx,
+        Rect::new(0.0, 0.0, 600.0, 400.0),
+        &mut meas,
+    );
+    assert!(sync_shelf_scroll(&host, &mut state));
+    assert_eq!(state.shelf_scroll.get("shelf:demo"), Some(&(true, false)));
+    host.invalidate();
+    host.update(
+        &ShelfArea { cards: &cards, state: &state },
+        &cx,
+        Rect::new(0.0, 0.0, 600.0, 400.0),
+        &mut meas,
+    );
+    let tree = host.tree().unwrap();
+    assert!(find_named(tree, "Scroll left").unwrap().on.click.is_some());
+    assert!(find_named(tree, "Scroll right").unwrap().on.click.is_none());
+}

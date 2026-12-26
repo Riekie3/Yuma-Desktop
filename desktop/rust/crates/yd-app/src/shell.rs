@@ -5,7 +5,7 @@
 //! The frame of the window: sidebar, page, side panel, now-playing bar and the three round
 //! buttons. Plain functions from [`State`] to nodes, and where each part lies.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::time::Instant;
 
@@ -330,6 +330,8 @@ pub struct State {
     pub news_article: Option<PageValue<ArticleValue>>,
     /// Current filter text in the News search box.
     pub news_query: String,
+    /// Live `(can_scroll_back, can_scroll_forward)` state per horizontal shelf key.
+    pub shelf_scroll: HashMap<String, (bool, bool)>,
     /// Id and name of the pinned playlists.
     pub pins: Vec<(String, String)>,
     /// All speed dial pins as `(kind, id)`, e.g. `("SONG", "abc")`.
@@ -423,6 +425,7 @@ impl State {
             news: None,
             news_article: None,
             news_query: String::new(),
+            shelf_scroll: HashMap::new(),
             pins: Vec::new(),
             pinned: HashSet::new(),
             marks: MarksStore::default(),

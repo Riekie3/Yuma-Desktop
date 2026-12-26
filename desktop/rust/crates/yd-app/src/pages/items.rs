@@ -392,21 +392,63 @@ fn shelf_header_row(key: &str, header: ShelfHeader, state: &State) -> Node<Act> 
     let mut row = vec![title];
     row.extend(header.actions);
     if header.show_scroll {
-        row.push(
-            IconButton::new(IconId::ArrowBack, texts.get(Text::DesktopScrollLeft))
-                .size(36.0)
-                .on_click(Act::ScrollShelf { key: key.to_owned(), fraction: -0.8 })
-                .build(colors),
-        );
-        row.push(
-            IconButton::new(IconId::ArrowForward, texts.get(Text::DesktopScrollRight))
-                .size(36.0)
-                .on_click(Act::ScrollShelf { key: key.to_owned(), fraction: 0.8 })
-                .build(colors),
-        );
+        let (can_back, can_forward) = state.shelf_scroll.get(key).copied().unwrap_or((false, true));
+        if can_back || can_forward {
+            row.push(
+                IconButton::new(IconId::ArrowBack, texts.get(Text::DesktopScrollLeft))
+                    .size(36.0)
+                    .enabled(can_back)
+                    .on_click(Act::ScrollShelf { key: key.to_owned(), fraction: -0.8 })
+                    .build(colors),
+            );
+            row.push(
+                IconButton::new(IconId::ArrowForward, texts.get(Text::DesktopScrollRight))
+                    .size(36.0)
+                    .enabled(can_forward)
+                    .on_click(Act::ScrollShelf { key: key.to_owned(), fraction: 0.8 })
+                    .build(colors),
+            );
+        }
     }
     row.push(Node::gap_box(8.0, 0.0));
     Node::row(row).align_y(Align::Center).fill_width()
+}
+
+/// Walks the placed page tree and records `(can_scroll_back, can_scroll_forward)` for every
+/// horizontal shelf scroll node. Returns `true` when any shelf's arrow state changed.
+pub fn sync_shelf_scroll(host: &yd_ui::area::Host<Act>, state: &mut State) -> bool {
+    fn walk(
+        node: &Node<Act>,
+        placed: &yd_ui::layout::Placed,
+        out: &mut std::collections::HashMap<String, (bool, bool)>,
+    ) {
+        if let Some(scrolled) = placed.scroll
+            && scrolled.horizontal
+            && let Some(Key::Text(k)) = &node.key
+            && (k.starts_with("shelf:") || k.starts_with("song-shelf:"))
+        {
+            let can_back = scrolled.offset > 0.5;
+            let can_forward = scrolled.offset + scrolled.viewport < scrolled.content - 0.5;
+            out.insert(k.to_string(), (can_back, can_forward));
+        }
+        for (child, child_placed) in node.children.iter().zip(&placed.children) {
+            walk(child, child_placed, out);
+        }
+    }
+
+    let (Some(tree), Some(placed)) = (host.tree(), host.placed()) else {
+        return false;
+    };
+    let mut found = std::collections::HashMap::new();
+    walk(tree, placed, &mut found);
+    let mut changed = false;
+    for (k, v) in found {
+        if state.shelf_scroll.get(&k).copied() != Some(v) {
+            state.shelf_scroll.insert(k, v);
+            changed = true;
+        }
+    }
+    changed
 }
 
 /// Titled horizontal shelf of cards (`Shelves.kt::Shelf`).
