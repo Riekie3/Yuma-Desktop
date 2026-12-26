@@ -158,7 +158,7 @@ Started at commit `38a52182`.
 - Existing tests changed: none.
 
 
-### R4.6 Explore, charts, new releases, moods and genres
+### R4.6 Explore, charts, new releases, moods and genres (commit 0bc3bfe3)
 - Done when:
   - Pictures compared and noted: ran `compare.ps1 -Only explore-fake,charts-fake,new-releases-fake` and opened all three side-by-side PNGs, plus rendered and inspected `shots/new/browse-fake.png`. `explore-fake` and `new-releases-fake` match the old Compose screenshots closely in layout, Filled quick-link buttons, 56 dp coloured-stripe mood tiles, adaptive release tabs (`All`, `Albums`, `Singles` with `EP` hidden), and release cards. `charts-fake` matches the `Trending` 2-column song shelf + `Play all` and `Top music videos` card shelf closely (`fixtures/charts.json` has 2 sections whereas Compose's older screenshot also included a `Top artists` row). `browse-fake.png` cleanly renders `Chill playlists` + `Chill songs`.
   - Action tests pass: added `explore_new_releases_charts_and_browse_emit_expected_actions` in `yd-app/src/pages/tests.rs` verifying Explore quick links + Mood tile -> Browse navigation, New Releases tab filtering & empty-tab hiding, Charts rendering, Browse multi-row / single-row songs / failed `PageRetry`.
@@ -172,4 +172,24 @@ Started at commit `38a52182`.
   - `yd-app/src/app.rs` (`App::maybe_load_more` for `Charts`): triggers `PageMore { page: "charts" }` near bottom; not yet tested against live YouTube Music charts continuations.
 - Not done or not tested:
   - Live YouTube Music Explore/Charts/New Releases/Browse fetch over the network.
+- Existing tests changed: none.
+
+
+### R4.7 Library: every tab, sort, filter, grid and list
+- Done when:
+  - Gate A #2 (5,000 songs JSON parsing off UI thread / single-pass): moved JSON parsing into `yd-bridge/src/inbox.rs::Inbox::push` (Java's background threads), added single-pass typed `parse_songs_topic` (`FromBrain::Songs`) for registered song-list `sub`s with `peek_sub`, and eliminated the second `Value` walk in `FromBrain::from_json`. Verified by `inbox::tests::five_thousand_songs_parsed_off_thread_in_single_pass` (UI thread `take()` < 5 ms, 5,000 tracks parsed off-thread).
+  - Pictures compared and noted: ran `compare.ps1 -Only library-albums-grid,library-top,disliked-list` and opened all three side-by-side PNGs plus `library-songs-fake.png` and `library-artists-fake.png`. `disliked-list` matches Compose closely across hint, rows, `Unknown song / old-one`, thumb-down icons and 3:20 duration. `library-albums-grid` and `library-top` match layout, chips, sort/view controls, grid cover radius and song rows closely (noted: fixture titles `Quiet Harbour`/`Amber River` differ from Compose test fixtures; `library-top` includes `Download all` because downloads are enabled; outlined filter chip borders are slightly brighter than Compose's `outlineVariant`).
+  - Action tests pass: added `library_tabs_collections_auto_playlists_and_disliked_emit_expected_actions` in `yd-app/src/pages/tests.rs`.
+  - Scrolling measured with real covers: added `library_scroll_with_real_covers` (20 frames WARP, `fixtures/covers/c01..c20.png`): 5,000-song list median 4.78 ms (max 12.40 ms), 500-album grid median 4.67 ms (max 9.90 ms).
+  - Real program with `--steps` (hidden desktop, real brain + 5,000 seeded songs) & `names.ps1`: `names.ps1` `ALL UIA NAMES OK` (46 UIA nodes on Library); walkthrough opened Library (`556` liked songs), Albums, Artists, `library_album`, `auto_top`, `Past week`, `disliked`, `stopped`.
+  - Full `check.ps1`: `ALL GREEN (Rust tests: 258, Kotlin tests: 450)`.
+- Decisions:
+  - Normalized the active page `Watch` (with `sub: 0`) inside `App::page_sub` so any change to Library tab, filter, sort, descending, or `TopPeriod` unwatches the previous `sub`, forgets it from `songs_subs`, and subscribes with a monotonic fresh `sub` (Gate A #1).
+  - Applied Library setting clicks optimistically to `state.library_prefs` while sending `Command::Set` so UI updates immediately and works cleanly under `FakeBridge`.
+  - Left `LibraryTab::Playlists` content for R4.8 and full `DownloadsScreen` active queue UI for R4.9.
+- Unsure:
+  - `yd-app/src/pages/menus.rs` (`CardPage::LibraryAlbum` / `CardPage::LibraryArtist`): currently always labels the save toggle `Add to library` / `Subscribe` because `CardsValue` does not carry `bookmarkedAt`; fine for toggling, though label doesn't switch to `Remove from library` / `Unsubscribe` until bookmarked state is exposed or queried.
+  - `yd-app/src/app.rs` (`Act::OpenSortMenu`): opens the dropdown menu at `self.pointer`, which works for mouse clicks; keyboard activation (Enter/Space on the sort button) would anchor at the last pointer position rather than the button's rect.
+- Not done or not tested:
+  - Live mouse/keyboard interaction with sort dropdowns and grid scrolling on screen.
 - Existing tests changed: none.

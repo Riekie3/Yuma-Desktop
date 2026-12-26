@@ -789,3 +789,211 @@ fn explore_new_releases_charts_and_browse_emit_expected_actions() {
         &Act::PageRetry("browse:FEmusic_moods_and_genres_category|p-chill".into())
     ));
 }
+
+#[test]
+fn library_tabs_collections_auto_playlists_and_disliked_emit_expected_actions() {
+    use crate::pages::library::{
+        AutoPlaylistKind, CollectionFilter, LibraryTab, LibraryViewType, SongFilter, SortTarget, TopPeriod,
+        build_auto_playlist, build_collection, build_library, sort_menu_entries,
+    };
+    use std::path::Path;
+    use std::rc::Rc;
+    use yd_bridge::library::{CardsValue, SongsValue};
+
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+    let mut state = State::new(Texts::of("en"), Colors::DARK);
+    state.page = Page::Library;
+
+    // 1. Songs tab: tabs, filter chips, sort menu, reverse direction
+    let songs: SongsValue =
+        serde_json::from_slice(&std::fs::read(fixtures.join("library_songs.json")).unwrap()).unwrap();
+    state.songs = Rc::new(songs.songs.clone());
+    state.library_songs_loaded = true;
+    let tree = build_library(&state);
+    assert!(find_action(
+        &tree,
+        &Act::SetSettingString { key: "chipSortType".into(), value: "ALBUMS".into() }
+    ));
+    assert!(find_action(&tree, &Act::SetSettingString { key: "songFilter".into(), value: "LIBRARY".into() }));
+    assert!(find_action(&tree, &Act::OpenSortMenu(SortTarget::Songs)));
+    assert!(find_action(&tree, &Act::SetSettingBool { key: "songSortDescending".into(), value: false }));
+
+    let entries = sort_menu_entries(SortTarget::Songs, "CREATE_DATE", &state.texts);
+    assert_eq!(entries.len(), 4);
+
+    // 2. Albums tab: list & grid views, filter chips, view toggle
+    let albums: CardsValue =
+        serde_json::from_slice(&std::fs::read(fixtures.join("library_albums.json")).unwrap()).unwrap();
+    state.library_prefs.tab = LibraryTab::Albums;
+    state.library_prefs.album_filter = CollectionFilter::Liked;
+    state.library_prefs.album_view = LibraryViewType::Grid;
+    state.library_albums = Some(albums.cards);
+    let tree = build_library(&state);
+    assert!(find_action(
+        &tree,
+        &Act::SetSettingString { key: "albumFilter".into(), value: "LIBRARY".into() }
+    ));
+    assert!(find_action(&tree, &Act::OpenSortMenu(SortTarget::Albums)));
+    assert!(find_action(&tree, &Act::SetSettingString { key: "albumViewType".into(), value: "LIST".into() }));
+
+    // 3. Artists tab: empty + populated
+    let artists: CardsValue =
+        serde_json::from_slice(&std::fs::read(fixtures.join("library_artists.json")).unwrap()).unwrap();
+    state.library_prefs.tab = LibraryTab::Artists;
+    state.library_artists = Some(artists.cards);
+    let tree = build_library(&state);
+    assert!(find_action(&tree, &Act::OpenSortMenu(SortTarget::Artists)));
+    assert!(find_action(
+        &tree,
+        &Act::SetSettingString { key: "artistViewType".into(), value: "GRID".into() }
+    ));
+
+    // 4. CollectionScreen (LibraryAlbum / LibraryArtist)
+    state.collection_songs = Some(Rc::new(songs.songs.clone()));
+    let col_tree = build_collection(&state);
+    assert!(find_action(&col_tree, &Act::PlayTracks { tracks: songs.songs.clone(), index: 0 }));
+    assert!(find_action(&col_tree, &Act::ShufflePlayTracks(songs.songs.clone())));
+
+    // 5. AutoPlaylist (My top with period chips + Disliked with single-song play & remove dislike)
+    state.library_prefs.top_period = TopPeriod::Week;
+    state.auto_songs = Some(Rc::new(songs.songs.clone()));
+    let top_tree = build_auto_playlist(AutoPlaylistKind::Top, &state);
+    assert!(find_action(
+        &top_tree,
+        &Act::SetSettingString { key: "desktopTopPeriod".into(), value: "YEAR".into() }
+    ));
+    assert!(find_action(&top_tree, &Act::PlayTracks { tracks: songs.songs.clone(), index: 0 }));
+
+    let mut unnamed = sample_track("old-one");
+    unnamed.title.clear();
+    unnamed.artists.clear();
+    let disliked_tracks = vec![sample_track("m"), unnamed];
+    state.auto_songs = Some(Rc::new(disliked_tracks));
+    let disliked_tree = build_auto_playlist(AutoPlaylistKind::Disliked, &state);
+    assert!(!disliked_tree.children.is_empty());
+
+    // 6. Settings round-trip into LibraryPrefs
+    let mut map = std::collections::BTreeMap::new();
+    map.insert("chipSortType".into(), serde_json::json!("ARTISTS"));
+    map.insert("songFilter".into(), serde_json::json!("LIBRARY"));
+    map.insert("albumViewType".into(), serde_json::json!("GRID"));
+    map.insert("artistSortDescending".into(), serde_json::json!(false));
+    map.insert("desktopTopPeriod".into(), serde_json::json!("MONTH"));
+    state.library_prefs.apply_settings(&map);
+    assert_eq!(state.library_prefs.tab, LibraryTab::Artists);
+    assert_eq!(state.library_prefs.song_filter, SongFilter::Library);
+    assert_eq!(state.library_prefs.album_view, LibraryViewType::Grid);
+    assert!(!state.library_prefs.artist_desc);
+    assert_eq!(state.library_prefs.top_period, TopPeriod::Month);
+}
+
+#[test]
+fn library_scroll_with_real_covers() {
+    use crate::pages::library::{LibraryTab, LibraryViewType};
+    use std::path::Path;
+    use std::rc::Rc;
+    use std::time::{Duration, Instant};
+    use yd_bridge::messages::{Card, CardKind, CardPage, Click, LinePart};
+    use yd_ui::area::{BuildCx, Host};
+    use yd_ui::geometry::Size;
+    use yd_ui::gpu::draw_picture;
+    use yd_ui::paint::{Live, covers_on_screen, paint_live};
+    use yd_ui::pictures::{Out, Pictures};
+    use yd_ui::text::Measurer;
+    use yd_ui::toolkit::Toolkit;
+
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+    let songs: Vec<Track> = (0..5_000)
+        .map(|i| {
+            let mut t = sample_track(&format!("lib-{i:05}"));
+            t.thumbnail_url = Some(format!("cover:c{:02}", (i % 20) + 1));
+            t
+        })
+        .collect();
+    let albums: Vec<Card> = (0..500)
+        .map(|i| Card {
+            id: format!("MPRE{i:04}"),
+            kind: CardKind::Album,
+            title: format!("Album {i}"),
+            line: vec![LinePart::Word { key: "desktop_song_count".into(), args: vec!["10".into()] }],
+            picture: Some(format!("cover:c{:02}", (i % 20) + 1)),
+            explicit: false,
+            liked: false,
+            downloaded: false,
+            click: Click::Open { page: CardPage::LibraryAlbum, id: format!("MPRE{i:04}") },
+        })
+        .collect();
+
+    let toolkit = Toolkit::new().expect("toolkit");
+    let cx = BuildCx {
+        window: Size { width: 1200.0, height: 900.0 },
+        scale: 1.0,
+        colors: Colors::DARK,
+        right_to_left: false,
+        software: true,
+        animations: false,
+    };
+    let page_rect = crate::shell::rects(cx.window, false, false)[crate::shell::PAGE];
+    let mut pictures = Pictures::new(|| {});
+    let answer = |pictures: &mut Pictures| {
+        for out in pictures.take_out() {
+            if let Out::Ask { req, url, .. } = out {
+                let path = url
+                    .strip_prefix("cover:")
+                    .map(|name| fixtures.join("covers").join(format!("{name}.png")));
+                pictures.answered(req, path.as_deref().and_then(Path::to_str));
+            }
+        }
+        pictures.wait(Duration::from_secs(5));
+        pictures.collect();
+    };
+
+    // Measure 5,000-song list scroll and 500-album grid scroll with real covers.
+    for (label, tab) in [("songs-5000", LibraryTab::Songs), ("albums-grid-500", LibraryTab::Albums)] {
+        let mut state = State::new(Texts::of("en"), cx.colors);
+        state.page = Page::Library;
+        state.library_prefs.tab = tab;
+        state.library_prefs.album_view = LibraryViewType::Grid;
+        state.songs = Rc::new(songs.clone());
+        state.library_songs_loaded = true;
+        state.library_albums = Some(albums.clone());
+
+        let mut hosts: [Host<Act>; crate::shell::AREAS] = Default::default();
+        let mut text = Measurer { toolkit: &toolkit, right_to_left: false };
+        crate::shell::update(&mut hosts, &state, &cx, &mut text);
+        let list_id =
+            hosts[crate::shell::PAGE].find(crate::shell::list_key(&Page::Library)).expect("library list");
+
+        let mut frame_ms = Vec::new();
+        let _ = draw_picture(&toolkit, cx.window.width, cx.window.height, 1.0, true, |canvas| {
+            for step in 0..20 {
+                hosts[crate::shell::PAGE].scroll_to(list_id, step as f32 * 180.0);
+                crate::shell::update(&mut hosts, &state, &cx, &mut text);
+                let mut wants = Vec::new();
+                if let (Some(tree), Some(placed)) =
+                    (hosts[crate::shell::PAGE].tree(), hosts[crate::shell::PAGE].placed())
+                {
+                    covers_on_screen(tree, placed, page_rect, 1.0, &mut wants);
+                }
+                pictures.on_screen(&wants);
+                answer(&mut pictures);
+                let t0 = Instant::now();
+                canvas.clear(cx.colors.surface);
+                if let (Some(tree), Some(placed)) =
+                    (hosts[crate::shell::PAGE].tree(), hosts[crate::shell::PAGE].placed())
+                {
+                    let mut live = Live { animations: false, pictures: Some(&mut pictures), ..Live::still() };
+                    paint_live(canvas, tree, placed, &mut live, &mut |_, _, _| {});
+                }
+                frame_ms.push(t0.elapsed().as_secs_f64() * 1000.0);
+            }
+        })
+        .expect("draw library scroll");
+        frame_ms.sort_by(|a, b| a.total_cmp(b));
+        let median = frame_ms[frame_ms.len() / 2];
+        let max = frame_ms[frame_ms.len() - 1];
+        eprintln!(
+            "library {label} scroll (20 frames, software WARP, real covers): median={median:.2} ms, max={max:.2} ms"
+        );
+    }
+}

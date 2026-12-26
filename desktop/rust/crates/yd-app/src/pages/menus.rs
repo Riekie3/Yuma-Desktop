@@ -173,6 +173,7 @@ fn card_menu(
             ));
         }
         CardPage::LibraryAlbum => {
+            entries.push(MenuEntry::item(texts.get(Text::AddToLibrary), Act::SaveAlbum(id.to_owned())));
             if id.starts_with("MPRE") {
                 entries.push(MenuEntry::item(
                     texts.get(Text::CopyLink),
@@ -182,6 +183,7 @@ fn card_menu(
             add_pin_choice(&mut entries, "album", id, None, state);
         }
         CardPage::LibraryArtist => {
+            entries.push(MenuEntry::item(texts.get(Text::Subscribe), Act::SaveArtist(id.to_owned())));
             if !id.starts_with("LA") {
                 entries.push(MenuEntry::item(
                     texts.get(Text::CopyLink),

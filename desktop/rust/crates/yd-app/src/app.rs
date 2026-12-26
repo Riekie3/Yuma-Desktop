@@ -38,6 +38,7 @@ use yd_ui::window::{Waker, Window, WindowCx, WindowEvent, WindowHandler, WindowO
 
 use crate::pages::explore::ReleaseTab;
 use crate::pages::home::{QuickPicksMode, RollState, quick_picks_shelf_key};
+use crate::pages::library::{AutoPlaylistKind, LibraryTab, sort_menu_entries};
 use crate::pages::menus::{self, AllSongsOp, DIALOG_NAME_INPUT, DialogState};
 use crate::pages::online::artist_items_key;
 use crate::pages::playlists::{PLAYLIST_LIST_KEY, apply_playlist_move};
@@ -141,13 +142,16 @@ struct App {
     launched: Receiver<Result<Bridge, String>>,
     /// Said before the brain was there.
     waiting: Vec<ToBrain>,
+    /// Song-list subscriptions requested before Java finished launching.
+    pending_songs_subs: Vec<u32>,
     data: PathBuf,
     log: Option<fs::File>,
     /// The pages under this one, with where each was scrolled to.
     back: Vec<(Page, f32)>,
     scroll_back: Option<f32>,
     next_sub: u32,
-    page_sub: Option<(u32, Page)>,
+    /// Active page subscription: `(sub, page, normalized_watch_with_sub_0)`.
+    page_sub: Option<(u32, Page, messages::Watch)>,
     page_more_asked: bool,
     focus_search_box: bool,
     next_req: u32,
@@ -187,6 +191,22 @@ impl App {
             Link::Real(bridge) => bridge.send(&message),
             Link::Fake(fake) => fake.send(&message),
             Link::None => self.waiting.push(message),
+        }
+    }
+
+    fn decode_songs(&mut self, sub: u32) {
+        match &self.link {
+            Link::Real(bridge) => bridge.decode_songs(sub),
+            Link::Fake(fake) => fake.decode_songs(sub),
+            Link::None => self.pending_songs_subs.push(sub),
+        }
+    }
+
+    fn forget_sub(&mut self, sub: u32) {
+        match &self.link {
+            Link::Real(bridge) => bridge.forget_sub(sub),
+            Link::Fake(fake) => fake.forget_sub(sub),
+            Link::None => self.pending_songs_subs.retain(|&s| s != sub),
         }
     }
 
@@ -344,37 +364,67 @@ impl App {
         }
     }
 
-    /// Pages are watched only while visible; every new open gets a fresh `sub` (Gate A #1).
-    fn watch_page(&mut self) {
-        let wanted = self.visible.then(|| self.state.page.clone());
-        if self.page_sub.as_ref().map(|(_, p)| p) == wanted.as_ref() {
-            return;
-        }
-        if let Some((old_sub, _)) = self.page_sub.take() {
-            self.send(ToBrain::Unwatch(messages::Unwatch { unwatch: old_sub }));
-        }
-        let Some(page) = wanted else { return };
-        let sub = self.fresh_sub();
-        let watch = match &page {
-            Page::Library => Some(messages::Watch::Library(library::Watch::LibrarySongs {
+    /// Desired watch message for the active page, with `sub` set to `sub`.
+    fn page_watch_for(&self, page: &Page, sub: u32) -> Option<messages::Watch> {
+        let prefs = &self.state.library_prefs;
+        match page {
+            Page::Library => match prefs.tab {
+                LibraryTab::Songs => Some(messages::Watch::Library(library::Watch::LibrarySongs {
+                    sub,
+                    filter: prefs.song_filter.as_str().into(),
+                    sort: prefs.song_sort.clone(),
+                    descending: prefs.song_desc,
+                })),
+                LibraryTab::Albums => Some(messages::Watch::Library(library::Watch::LibraryAlbums {
+                    sub,
+                    filter: prefs.album_filter.as_str().into(),
+                    sort: prefs.album_sort.clone(),
+                    descending: prefs.album_desc,
+                })),
+                LibraryTab::Artists => Some(messages::Watch::Library(library::Watch::LibraryArtists {
+                    sub,
+                    filter: prefs.artist_filter.as_str().into(),
+                    sort: prefs.artist_sort.clone(),
+                    descending: prefs.artist_desc,
+                })),
+                LibraryTab::Downloaded => Some(messages::Watch::Library(library::Watch::AutoPlaylist {
+                    sub,
+                    kind: AutoPlaylistKind::Downloaded.as_str().into(),
+                    period: prefs.top_period.as_str().into(),
+                    sort: prefs.download_sort.clone(),
+                    descending: prefs.download_desc,
+                })),
+                LibraryTab::Playlists => None,
+            },
+            Page::LibraryAlbum { id, .. } => {
+                Some(messages::Watch::Library(library::Watch::LibraryAlbum { sub, id: id.clone() }))
+            }
+            Page::LibraryArtist { id, .. } => {
+                Some(messages::Watch::Library(library::Watch::LibraryArtist { sub, id: id.clone() }))
+            }
+            Page::AutoPlaylist(kind) => Some(messages::Watch::Library(library::Watch::AutoPlaylist {
                 sub,
-                filter: "LIBRARY".into(),
-                sort: "CREATE_DATE".into(),
-                descending: true,
+                kind: kind.as_str().into(),
+                period: prefs.top_period.as_str().into(),
+                sort: prefs.download_sort.clone(),
+                descending: prefs.download_desc,
+            })),
+            Page::DownloadedSongs => Some(messages::Watch::Library(library::Watch::AutoPlaylist {
+                sub,
+                kind: AutoPlaylistKind::Downloaded.as_str().into(),
+                period: prefs.top_period.as_str().into(),
+                sort: prefs.download_sort.clone(),
+                descending: prefs.download_desc,
             })),
             Page::Home => Some(messages::Watch::Page(messages::PageWatch::Home { sub })),
             Page::Search => Some(messages::Watch::Page(messages::PageWatch::Search { sub })),
             Page::Album { id, .. } => {
-                self.state.album = None;
                 Some(messages::Watch::Page(messages::PageWatch::Album { sub, id: id.clone() }))
             }
             Page::Artist { id, .. } => {
-                self.state.artist = None;
-                self.state.artist_desc_expanded = false;
                 Some(messages::Watch::Page(messages::PageWatch::Artist { sub, id: id.clone() }))
             }
             Page::ArtistItems { id, params, .. } => {
-                self.state.artist_items = None;
                 Some(messages::Watch::Page(messages::PageWatch::ArtistItems {
                     sub,
                     id: id.clone(),
@@ -382,39 +432,81 @@ impl App {
                 }))
             }
             Page::OnlinePlaylist { id, .. } => {
-                self.state.online_playlist = None;
                 Some(messages::Watch::Page(messages::PageWatch::OnlinePlaylist { sub, id: id.clone() }))
             }
             Page::SpotifyPlaylist { id, .. } => {
-                self.state.spotify_playlist = None;
                 Some(messages::Watch::Page(messages::PageWatch::SpotifyPlaylist { sub, id: id.clone() }))
             }
             Page::Playlist { id, .. } => {
-                self.state.local_playlist = None;
                 Some(messages::Watch::Library(library::Watch::Playlist { sub, id: id.clone() }))
             }
             Page::Explore => Some(messages::Watch::Page(messages::PageWatch::Explore { sub })),
-            Page::NewReleases => {
-                self.state.release_tab = ReleaseTab::All;
-                Some(messages::Watch::Page(messages::PageWatch::NewReleases { sub }))
-            }
+            Page::NewReleases => Some(messages::Watch::Page(messages::PageWatch::NewReleases { sub })),
             Page::Charts => Some(messages::Watch::Page(messages::PageWatch::Charts { sub })),
-            Page::Browse { id, params, title } => {
-                self.state.browse = None;
-                Some(messages::Watch::Page(messages::PageWatch::Browse {
-                    sub,
-                    id: id.clone(),
-                    params: params.clone(),
-                    title: title.clone(),
-                }))
-            }
+            Page::Browse { id, params, title } => Some(messages::Watch::Page(messages::PageWatch::Browse {
+                sub,
+                id: id.clone(),
+                params: params.clone(),
+                title: title.clone(),
+            })),
             _ => None,
-        };
-        if let Some(watch) = watch {
-            self.page_sub = Some((sub, page));
-            self.page_more_asked = false;
-            self.watch(watch);
         }
+    }
+
+    /// Pages are watched only while visible; every new open or filter/sort change gets a fresh `sub`
+    /// (Gate A #1). Song-list watches register for single-pass off-thread decoding (Gate A #2).
+    fn watch_page(&mut self) {
+        let wanted = self
+            .visible
+            .then(|| self.page_watch_for(&self.state.page, 0).map(|w| (self.state.page.clone(), w)))
+            .flatten();
+        if self.page_sub.as_ref().map(|(_, p, w)| (p, w)) == wanted.as_ref().map(|(p, w)| (p, w)) {
+            return;
+        }
+        if let Some((old_sub, _, _)) = self.page_sub.take() {
+            self.forget_sub(old_sub);
+            self.send(ToBrain::Unwatch(messages::Unwatch { unwatch: old_sub }));
+        }
+        let Some((page, norm)) = wanted else { return };
+        match &page {
+            Page::Library => match self.state.library_prefs.tab {
+                LibraryTab::Songs => self.state.library_songs_loaded = false,
+                LibraryTab::Albums => self.state.library_albums = None,
+                LibraryTab::Artists => self.state.library_artists = None,
+                LibraryTab::Downloaded => self.state.auto_songs = None,
+                LibraryTab::Playlists => {}
+            },
+            Page::LibraryAlbum { .. } | Page::LibraryArtist { .. } => self.state.collection_songs = None,
+            Page::AutoPlaylist(_) | Page::DownloadedSongs => self.state.auto_songs = None,
+            Page::Album { .. } => self.state.album = None,
+            Page::Artist { .. } => {
+                self.state.artist = None;
+                self.state.artist_desc_expanded = false;
+            }
+            Page::ArtistItems { .. } => self.state.artist_items = None,
+            Page::OnlinePlaylist { .. } => self.state.online_playlist = None,
+            Page::SpotifyPlaylist { .. } => self.state.spotify_playlist = None,
+            Page::Playlist { .. } => self.state.local_playlist = None,
+            Page::NewReleases => self.state.release_tab = ReleaseTab::All,
+            Page::Browse { .. } => self.state.browse = None,
+            _ => {}
+        }
+        let sub = self.fresh_sub();
+        let Some(watch) = self.page_watch_for(&page, sub) else { return };
+        if matches!(
+            watch,
+            messages::Watch::Library(
+                library::Watch::LibrarySongs { .. }
+                    | library::Watch::AutoPlaylist { .. }
+                    | library::Watch::LibraryAlbum { .. }
+                    | library::Watch::LibraryArtist { .. }
+            )
+        ) {
+            self.decode_songs(sub);
+        }
+        self.page_sub = Some((sub, page, norm));
+        self.page_more_asked = false;
+        self.watch(watch);
     }
 
     fn dirty_all(&mut self) {
@@ -681,6 +773,38 @@ impl App {
                 self.state.release_tab = tab;
                 self.dirty(&[shell::PAGE]);
             }
+            Act::SetSettingString { key, value } => {
+                let mut one = std::collections::BTreeMap::new();
+                one.insert(key.clone(), Value::String(value.clone()));
+                self.state.library_prefs.apply_settings(&one);
+                self.command(Command::Set { key, value: Value::String(value) });
+                self.watch_page();
+                self.dirty(&[shell::PAGE]);
+            }
+            Act::SetSettingBool { key, value } => {
+                let mut one = std::collections::BTreeMap::new();
+                one.insert(key.clone(), Value::Bool(value));
+                self.state.library_prefs.apply_settings(&one);
+                self.command(Command::Set { key, value: Value::Bool(value) });
+                self.watch_page();
+                self.dirty(&[shell::PAGE]);
+            }
+            Act::OpenSortMenu(target) => {
+                let (current, _) = self.state.library_prefs.current_sort(target);
+                let entries = sort_menu_entries(target, current, &self.state.texts);
+                if !entries.is_empty() {
+                    let at = self.pointer;
+                    self.state.overlays.open_menu(Rect::new(at.x, at.y, 0.0, 0.0), Side::Point, entries);
+                    self.ui.push_focus_trap(&mut areas(&mut self.hosts), shell::POPUPS);
+                    self.dirty(&[shell::POPUPS]);
+                }
+            }
+            Act::SaveAlbum(id) => {
+                self.command(Command::Library(library::Command::SaveAlbum { id }));
+            }
+            Act::SaveArtist(id) => {
+                self.command(Command::Library(library::Command::SaveArtist { id }));
+            }
             Act::HomeChip(title) => {
                 self.command(Command::Page(PageCommand::HomeChip { title }));
             }
@@ -801,10 +925,12 @@ impl App {
         self.blur = !off("disableBlur");
         let mode = settings.values.get("quickPicksDisplayMode").and_then(Value::as_str).unwrap_or("HERO");
         self.state.quick_picks_mode = QuickPicksMode::from_setting(mode);
+        self.state.library_prefs.apply_settings(&settings.values);
         let texts = Texts::of(&settings.language.tag);
         self.toolkit.set_language(texts.language(), texts.region());
         self.ui.right_to_left = texts.right_to_left();
         self.state.texts = texts;
+        self.watch_page();
         self.dirty_all();
     }
 
@@ -831,6 +957,11 @@ impl App {
                 }
             }
             FromBrain::Topic(topic) => self.topic(cx, topic.sub, topic.v),
+            FromBrain::Songs { sub, value } => {
+                if self.page_sub.as_ref().is_some_and(|(s, _, _)| *s == sub) {
+                    self.apply_page_songs(*value);
+                }
+            }
             FromBrain::Answer(answer) => {
                 if let Some(op) = self.pending_all_songs.remove(&answer.re) {
                     let tracks =
@@ -862,18 +993,76 @@ impl App {
         }
     }
 
+    fn apply_page_songs(&mut self, value: library::SongsValue) {
+        let Some((_, page, _)) = self.page_sub.clone() else { return };
+        self.page_more_asked = false;
+        match page {
+            Page::Library => match self.state.library_prefs.tab {
+                LibraryTab::Songs => {
+                    self.note(&format!("songs {}", value.songs.len()));
+                    self.state.songs = Rc::new(value.songs);
+                    self.state.library_songs_loaded = true;
+                    self.dirty(&[shell::PAGE]);
+                }
+                LibraryTab::Downloaded => {
+                    self.state.auto_songs = Some(Rc::new(value.songs));
+                    self.dirty(&[shell::PAGE]);
+                }
+                _ => {}
+            },
+            Page::LibraryAlbum { .. } | Page::LibraryArtist { .. } => {
+                if let Some(name) = value.title {
+                    match &mut self.state.page {
+                        Page::LibraryAlbum { title, .. } | Page::LibraryArtist { title, .. } => {
+                            *title = name;
+                        }
+                        _ => {}
+                    }
+                }
+                self.state.collection_songs = Some(Rc::new(value.songs));
+                self.dirty(&[shell::PAGE]);
+            }
+            Page::AutoPlaylist(_) | Page::DownloadedSongs => {
+                self.state.auto_songs = Some(Rc::new(value.songs));
+                self.dirty(&[shell::PAGE]);
+            }
+            _ => {}
+        }
+    }
+
     fn page_topic(&mut self, value: Value) {
         fn read<T: serde::de::DeserializeOwned>(value: Value) -> Option<T> {
             serde_json::from_value(value).ok()
         }
-        let Some((_, page)) = self.page_sub.clone() else { return };
+        let Some((_, page, _)) = self.page_sub.clone() else { return };
         self.page_more_asked = false;
         match page {
-            Page::Library => {
+            Page::Library => match self.state.library_prefs.tab {
+                LibraryTab::Songs | LibraryTab::Downloaded => {
+                    if let Some(value) = read::<library::SongsValue>(value) {
+                        self.apply_page_songs(value);
+                    }
+                }
+                LibraryTab::Albums => {
+                    if let Some(value) = read::<library::CardsValue>(value) {
+                        self.state.library_albums = Some(value.cards);
+                        self.dirty(&[shell::PAGE]);
+                    }
+                }
+                LibraryTab::Artists => {
+                    if let Some(value) = read::<library::CardsValue>(value) {
+                        self.state.library_artists = Some(value.cards);
+                        self.dirty(&[shell::PAGE]);
+                    }
+                }
+                LibraryTab::Playlists => {}
+            },
+            Page::LibraryAlbum { .. }
+            | Page::LibraryArtist { .. }
+            | Page::AutoPlaylist(_)
+            | Page::DownloadedSongs => {
                 if let Some(value) = read::<library::SongsValue>(value) {
-                    self.note(&format!("songs {}", value.songs.len()));
-                    self.state.songs = Rc::new(value.songs);
-                    self.dirty(&[shell::PAGE]);
+                    self.apply_page_songs(value);
                 }
             }
             Page::Home => {
@@ -1032,7 +1221,7 @@ impl App {
                 self.state.queue = read(value).map(Rc::new);
                 self.dirty(&[shell::QUEUE, shell::PLAYER_BAR]);
             }
-            sub if self.page_sub.as_ref().is_some_and(|(s, _)| *s == sub) => {
+            sub if self.page_sub.as_ref().is_some_and(|(s, _, _)| *s == sub) => {
                 self.page_topic(value);
             }
             PINS => {
@@ -1107,6 +1296,9 @@ impl App {
             match launched {
                 Ok(bridge) => {
                     self.note("java");
+                    for sub in std::mem::take(&mut self.pending_songs_subs) {
+                        bridge.decode_songs(sub);
+                    }
                     self.link = Link::Real(bridge);
                     for message in std::mem::take(&mut self.waiting) {
                         self.send(message);
@@ -1583,6 +1775,16 @@ impl App {
                             Page::SpotifyPlaylist { id: "SPx".into(), title: "Spotify".into() }
                         }
                         "playlist" => Page::Playlist { id: "LPseed1".into(), title: "Playlist".into() },
+                        "library_album" => {
+                            Page::LibraryAlbum { id: "MPREseed1".into(), title: "Quiet Harbour".into() }
+                        }
+                        "library_artist" => {
+                            Page::LibraryArtist { id: "UCseed1".into(), title: "Paper Lantern".into() }
+                        }
+                        "auto_liked" => Page::AutoPlaylist(AutoPlaylistKind::Liked),
+                        "auto_top" => Page::AutoPlaylist(AutoPlaylistKind::Top),
+                        "disliked" => Page::AutoPlaylist(AutoPlaylistKind::Disliked),
+                        "downloaded" => Page::AutoPlaylist(AutoPlaylistKind::Downloaded),
                         _ => Page::Home,
                     };
                     self.open(page);
@@ -1981,6 +2183,7 @@ pub fn run(args: Args) -> Result<(), String> {
         link: Link::None,
         launched,
         waiting: Vec::new(),
+        pending_songs_subs: Vec::new(),
         data: data.clone(),
         log,
         back: Vec::new(),

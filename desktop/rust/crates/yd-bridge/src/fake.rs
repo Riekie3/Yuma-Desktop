@@ -56,6 +56,14 @@ impl FakeBridge {
         }
     }
 
+    pub fn decode_songs(&self, sub: u32) {
+        self.inbox.decode_songs(sub);
+    }
+
+    pub fn forget_sub(&self, sub: u32) {
+        self.inbox.forget_sub(sub);
+    }
+
     pub fn take(&self) -> Vec<FromBrain> {
         self.inbox.take()
     }

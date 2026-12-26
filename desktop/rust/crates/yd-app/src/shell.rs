@@ -31,7 +31,10 @@ use yd_ui::theme::{Color, Colors, TextStyle, text};
 use crate::pages::MarksStore;
 use crate::pages::explore::{ReleaseTab, build_browse, build_charts, build_explore, build_new_releases};
 use crate::pages::home::{QuickPicksMode, RollState, build_home};
-use crate::pages::items::{TRACK_ROW_HEIGHT, TrackRowOptions, dislike_button, like_button, track_row};
+use crate::pages::items::{dislike_button, like_button};
+use crate::pages::library::{
+    AutoPlaylistKind, LibraryPrefs, SortTarget, build_auto_playlist, build_collection, build_library,
+};
 use crate::pages::menus::{AllSongsOp, DialogState, MenuTarget, dialog_overlay};
 use crate::pages::online::{build_album, build_artist, build_artist_items};
 use crate::pages::playlists::{
@@ -86,6 +89,7 @@ pub enum Page {
     Playlist { id: String, title: String },
     LibraryAlbum { id: String, title: String },
     LibraryArtist { id: String, title: String },
+    AutoPlaylist(AutoPlaylistKind),
     DownloadedSongs,
 }
 
@@ -102,6 +106,7 @@ impl Page {
             Self::NewReleases => Text::NewReleases,
             Self::Charts => Text::Charts,
             Self::DownloadedSongs => Text::DownloadedSongs,
+            Self::AutoPlaylist(kind) => return kind.title(texts).to_owned(),
             Self::Album { title, .. }
             | Self::Artist { title, .. }
             | Self::ArtistItems { title, .. }
@@ -200,6 +205,17 @@ pub enum Act {
     },
     ToggleArtistDescription,
     SelectReleaseTab(ReleaseTab),
+    SetSettingString {
+        key: String,
+        value: String,
+    },
+    SetSettingBool {
+        key: String,
+        value: bool,
+    },
+    OpenSortMenu(SortTarget),
+    SaveAlbum(String),
+    SaveArtist(String),
     HomeChip(String),
     HomeRefresh,
     QuickPicksRoll,
@@ -226,6 +242,18 @@ pub struct State {
     pub deep: usize,
     /// Shared with the list, which builds its rows when they come near.
     pub songs: Rc<Vec<Track>>,
+    /// True once the current `LibrarySongs` topic has delivered a value.
+    pub library_songs_loaded: bool,
+    /// Saved preferences for Library tabs, filters, sorting, view modes and top period.
+    pub library_prefs: LibraryPrefs,
+    /// Library Albums tab cards (`library::Watch::LibraryAlbums`).
+    pub library_albums: Option<Vec<Card>>,
+    /// Library Artists tab cards (`library::Watch::LibraryArtists`).
+    pub library_artists: Option<Vec<Card>>,
+    /// Songs of an open local album or artist (`LibraryAlbum` / `LibraryArtist`).
+    pub collection_songs: Option<Rc<Vec<Track>>>,
+    /// Songs of an open auto playlist or Downloaded tab (`AutoPlaylist`).
+    pub auto_songs: Option<Rc<Vec<Track>>>,
     /// Id and name of the pinned playlists.
     pub pins: Vec<(String, String)>,
     /// All speed dial pins as `(kind, id)`, e.g. `("SONG", "abc")`.
@@ -297,6 +325,12 @@ impl State {
             page: Page::Home,
             deep: 0,
             songs: Rc::default(),
+            library_songs_loaded: false,
+            library_prefs: LibraryPrefs::default(),
+            library_albums: None,
+            library_artists: None,
+            collection_songs: None,
+            auto_songs: None,
             pins: Vec::new(),
             pinned: HashSet::new(),
             marks: MarksStore::default(),
@@ -589,38 +623,10 @@ impl Area for PageArea<'_> {
             .fill_width()
             .height(Length::Fixed(HEADER));
         let content = match &state.page {
-            Page::Library => {
-                let songs = state.songs.clone();
-                let keys = state.songs.clone();
-                let playing = state.track().map(|track| track.id.clone());
-                let marks = state.marks.clone();
-                let texts = state.texts.clone();
-                let colors = *colors;
-                let snapshot = State { marks, texts, colors, ..State::new(state.texts.clone(), colors) };
-                Node::list(
-                    songs.len(),
-                    TRACK_ROW_HEIGHT,
-                    move |at| Key::from(keys[at].id.clone()),
-                    move |at| {
-                        let track = &songs[at];
-                        let lit = playing.as_deref() == Some(track.id.as_str());
-                        track_row(
-                            track,
-                            TrackRowOptions {
-                                playing: lit,
-                                on_click: Some(Act::PlayRow(at)),
-                                ..TrackRowOptions::default()
-                            },
-                            &snapshot,
-                        )
-                    },
-                )
-                .key(list_key(&state.page))
-                .named(state.texts.get(Text::Songs))
-                .scroll_bar(bar_color(&colors))
-                .padding_xy(12.0, 0.0)
-                .fill_width()
-            }
+            Page::Library => build_library(state),
+            Page::LibraryAlbum { .. } | Page::LibraryArtist { .. } => build_collection(state),
+            Page::AutoPlaylist(kind) => build_auto_playlist(*kind, state),
+            Page::DownloadedSongs => build_auto_playlist(AutoPlaylistKind::Downloaded, state),
             Page::Search => build_search(state),
             Page::Home => build_home(state, page_width),
             Page::Album { id, .. } => build_album(id, state, page_width),

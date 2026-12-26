@@ -11,6 +11,7 @@ mod tests;
 pub mod explore;
 pub mod home;
 pub mod items;
+pub mod library;
 pub mod menus;
 pub mod online;
 pub mod playlists;

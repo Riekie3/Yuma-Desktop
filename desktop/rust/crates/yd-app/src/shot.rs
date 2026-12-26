@@ -131,6 +131,11 @@ pub fn take(options: &Options, page: &str, file: &Path) -> Result<(), String> {
             | "charts-fake"
             | "new-releases-fake"
             | "browse-fake"
+            | "library-albums-grid"
+            | "library-top"
+            | "disliked-list"
+            | "library-songs-fake"
+            | "library-artists-fake"
     ) {
         return take_shell(options, page, file);
     }
@@ -502,7 +507,76 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
         animations: false,
     };
     let mut state = State::new(texts, cx.colors);
-    if page == "explore-fake" {
+    if page == "library-albums-grid" {
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+        let bytes = std::fs::read(fixtures.join("library_albums.json")).map_err(|e| e.to_string())?;
+        let albums: yd_bridge::library::CardsValue =
+            serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+        state.page = Page::Library;
+        state.deep = 1;
+        state.library_prefs.tab = crate::pages::library::LibraryTab::Albums;
+        state.library_prefs.album_filter = crate::pages::library::CollectionFilter::Liked;
+        state.library_prefs.album_view = crate::pages::library::LibraryViewType::Grid;
+        state.library_prefs.show_downloaded_tab = false;
+        state.library_albums = Some(albums.cards);
+    } else if page == "library-top" {
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+        let bytes = std::fs::read(fixtures.join("auto_playlist.json")).map_err(|e| e.to_string())?;
+        let songs: yd_bridge::library::SongsValue =
+            serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+        state.page = Page::AutoPlaylist(crate::pages::library::AutoPlaylistKind::Top);
+        state.deep = 1;
+        state.library_prefs.top_period = crate::pages::library::TopPeriod::Week;
+        state.auto_songs = Some(Rc::new(songs.songs));
+    } else if page == "disliked-list" {
+        let tracks = vec![
+            Track {
+                id: "m".into(),
+                title: "Morning Light".into(),
+                artists: "Aster".into(),
+                thumbnail_url: None,
+                duration_seconds: Some(200),
+                explicit: false,
+                artist_list: Vec::new(),
+                album_id: None,
+                album_name: None,
+                is_video: false,
+            },
+            Track {
+                id: "old-one".into(),
+                title: String::new(),
+                artists: String::new(),
+                thumbnail_url: None,
+                duration_seconds: None,
+                explicit: false,
+                artist_list: Vec::new(),
+                album_id: None,
+                album_name: None,
+                is_video: false,
+            },
+        ];
+        state.page = Page::AutoPlaylist(crate::pages::library::AutoPlaylistKind::Disliked);
+        state.deep = 1;
+        state.auto_songs = Some(Rc::new(tracks));
+    } else if page == "library-songs-fake" {
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+        let bytes = std::fs::read(fixtures.join("library_songs.json")).map_err(|e| e.to_string())?;
+        let songs: yd_bridge::library::SongsValue =
+            serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+        state.page = Page::Library;
+        state.deep = 1;
+        state.songs = Rc::new(songs.songs);
+        state.library_songs_loaded = true;
+    } else if page == "library-artists-fake" {
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+        let bytes = std::fs::read(fixtures.join("library_artists.json")).map_err(|e| e.to_string())?;
+        let artists: yd_bridge::library::CardsValue =
+            serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+        state.page = Page::Library;
+        state.deep = 1;
+        state.library_prefs.tab = crate::pages::library::LibraryTab::Artists;
+        state.library_artists = Some(artists.cards);
+    } else if page == "explore-fake" {
         let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
         let bytes = std::fs::read(fixtures.join("explore.json")).map_err(|e| e.to_string())?;
         let explore: PageValue<ExploreValue> = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
@@ -742,6 +816,7 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
         let songs: yd_bridge::library::SongsValue =
             serde_json::from_slice(&read).map_err(|e| e.to_string())?;
         state.songs = Rc::new(songs.songs);
+        state.library_songs_loaded = true;
         state.queue_open = true;
         state.queue = Some(Rc::new(QueueValue {
             entries: state

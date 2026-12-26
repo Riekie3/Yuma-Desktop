@@ -130,6 +130,17 @@ impl Bridge {
         let _ = self.sender.send(bytes);
     }
 
+    /// Registers `sub` so incoming `SongsValue` payloads decode off the window's thread in a
+    /// single pass without an intermediate JSON tree (Gate A #2).
+    pub fn decode_songs(&self, sub: u32) {
+        self.inbox.decode_songs(sub);
+    }
+
+    /// Forgets a previously registered `sub` once unwatched.
+    pub fn forget_sub(&self, sub: u32) {
+        self.inbox.forget_sub(sub);
+    }
+
     /// Everything that arrived since the last call, in order. On the window's thread, after the
     /// wake message.
     pub fn take(&self) -> Vec<FromBrain> {

@@ -208,6 +208,12 @@ pub enum FromBrain {
     Failed(FailedEvent),
     /// The whole new value of a watched topic.
     Topic(TopicEvent),
+    /// Single-pass typed value for a large song list topic registered via `decode_songs`.
+    #[serde(skip)]
+    Songs {
+        sub: u32,
+        value: Box<crate::library::SongsValue>,
+    },
     Answer(AnswerEvent),
     AnswerError(AnswerErrorEvent),
     /// Something only the window can do; answer with [`Command::Reply`].
@@ -217,16 +223,35 @@ pub enum FromBrain {
 
 impl FromBrain {
     pub fn from_json(bytes: &[u8]) -> serde_json::Result<Self> {
-        let value: Value = serde_json::from_slice(bytes)?;
+        let mut value: Value = serde_json::from_slice(bytes)?;
         let kind = ["sub", "re", "need", "ready", "stopped", "failed", "storm"]
             .into_iter()
             .find(|key| value.get(key).is_some());
         match kind {
-            Some("sub") => serde_json::from_value(value).map(Self::Topic),
+            Some("sub") => {
+                // Take fields directly out of the object so large topic trees are not walked twice.
+                if let Value::Object(ref mut map) = value
+                    && map.len() == 2
+                    && let (Some(sub), Some(v)) = (map.remove("sub"), map.remove("v"))
+                    && let Some(sub) = sub.as_u64().and_then(|n| u32::try_from(n).ok())
+                {
+                    return Ok(Self::Topic(TopicEvent { sub, v }));
+                }
+                serde_json::from_value(value).map(Self::Topic)
+            }
             Some("re") if value.get("error").is_some() => {
                 serde_json::from_value(value).map(Self::AnswerError)
             }
-            Some("re") => serde_json::from_value(value).map(Self::Answer),
+            Some("re") => {
+                if let Value::Object(ref mut map) = value
+                    && map.len() == 2
+                    && let (Some(re), Some(v)) = (map.remove("re"), map.remove("v"))
+                    && let Some(re) = re.as_u64().and_then(|n| u32::try_from(n).ok())
+                {
+                    return Ok(Self::Answer(AnswerEvent { re, v }));
+                }
+                serde_json::from_value(value).map(Self::Answer)
+            }
             Some("need") => serde_json::from_value(value).map(Self::Need),
             Some("ready") => serde_json::from_value(value).map(|ready| Self::Ready(Box::new(ready))),
             Some("stopped") => serde_json::from_value(value).map(Self::Stopped),
@@ -235,6 +260,53 @@ impl FromBrain {
             _ => Err(serde_json::Error::custom("not a message from the brain")),
         }
     }
+}
+
+/// Peeks the topic `sub` number from the start of a JSON object (`{"sub":123,...}`) without
+/// building a `Value` tree.
+pub(crate) fn peek_sub(bytes: &[u8]) -> Option<u32> {
+    let mut i = 0;
+    let skip_ws = |i: &mut usize| {
+        while *i < bytes.len() && bytes[*i].is_ascii_whitespace() {
+            *i += 1;
+        }
+    };
+    skip_ws(&mut i);
+    if bytes.get(i) != Some(&b'{') {
+        return None;
+    }
+    i += 1;
+    skip_ws(&mut i);
+    if !bytes.get(i..)?.starts_with(b"\"sub\"") {
+        return None;
+    }
+    i += 5;
+    skip_ws(&mut i);
+    if bytes.get(i) != Some(&b':') {
+        return None;
+    }
+    i += 1;
+    skip_ws(&mut i);
+    let start = i;
+    while i < bytes.len() && bytes[i].is_ascii_digit() {
+        i += 1;
+    }
+    if i == start {
+        return None;
+    }
+    std::str::from_utf8(&bytes[start..i]).ok()?.parse::<u32>().ok()
+}
+
+/// Parses a `{"sub":N,"v":SongsValue}` message in a single pass without a `serde_json::Value` tree.
+pub(crate) fn parse_songs_topic(bytes: &[u8]) -> serde_json::Result<(u32, crate::library::SongsValue)> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct RawSongsTopic {
+        sub: u32,
+        v: crate::library::SongsValue,
+    }
+    let parsed: RawSongsTopic = serde_json::from_slice(bytes)?;
+    Ok((parsed.sub, parsed.v))
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
