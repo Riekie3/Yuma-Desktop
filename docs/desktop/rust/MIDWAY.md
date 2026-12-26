@@ -106,3 +106,34 @@ cargo run --release --manifest-path "D:\Rie\Claude\Yuma Desktop\desktop\rust\Car
 ## Then
 
 Stop here for the **Opus Midway review** and **owner check**. Do not start session 17 (Phase 5: player bar, menus, queue, lyrics, karaoke strip, full player) until the review is done or the owner asks to continue.
+
+## Opus review, part 1 (2026-12-27, on `3e8e5491`)
+
+**A first look, not the whole review.** The reviewer's usage limit was nearly used up. Done: full check again (`ALL GREEN`, 266 Rust, 450 Kotlin), changed and removed tests, allowed folders, `main`, a search for skipped tests, placeholders and logging, page watching in `app.rs`, two of the six pictures (`home-fake`, `library-playlists`), `REVIEW-NOTES.md`. **Not done:** reading the 18,000 new lines, comparing pages with their Kotlin files, the other pictures, measuring again.
+
+**So far: good.** No test removed or weakened, only allowed folders, `main` untouched, no text of messages logged, a new `sub` for every page. Honest notes.
+
+**But:** differences from 1.5.0 stand under "Unsure" while their steps are `done`. The rule is: what 1.5.0 does, the new program does. The wire messages are not frozen: `desktop/brain` may be changed (add the field to `Wire*.kt`, the example, the Rust type, the fixture).
+
+### Fix list ("session 16b"), before session 17
+
+One commit each, with a test that fails before the fix.
+
+| # | What | Where |
+|---|---|---|
+| F1 | A synced YouTube playlist that can be edited stands under "On this PC". Send `browseId` with the playlist card, sort by it, show "YouTube Music" under its name | `LibraryWire.kt`, `pages/library.rs` |
+| F2 | History rows have no time of day. Send it as text from the brain, in the app's language | `LibraryWire.kt::PlayRow`, `pages/history.rs` |
+| F3 | Album and artist menus always say "Add to library" / "Subscribe", also when already saved. Send the saved state | wire of the cards, `pages/menus.rs` |
+| F4 | Month names in Stats are always English. Take them from the brain or Windows, in the app's language, for all 30 languages | `pages/stats.rs::span_name` |
+| F5 | News dates are in UTC, so a day off for the owner (UTC+8). Local time zone, date in the app's language | `pages/news.rs::format_news_date` |
+| F6 | "Edit playlist" on an online playlist saves it but does not open the saved copy | `pages/playlists.rs`, a reply to `page_save` |
+| F7 | Menus opened with the keyboard appear at the last mouse position. Anchor them to the focused row or button | `app.rs`, `Act::OpenMenu`, `Act::OpenSortMenu` |
+| F8 | The left arrow of a shelf stays bright at the start (grey in 1.5.0) | `pages/items.rs::shelf_header_row` |
+| F9 | Library: rows of chips stand about 20 px closer together than in 1.5.0, chip edges are much brighter, small covers have an edge 1.5.0 does not have | `pages/library.rs`, `controls.rs` |
+| F10 | Submenus open only with a click; look at `Menus.kt` and do the same as 1.5.0 | `app.rs`, `popup.rs` |
+| F11 | Playing was not measured. YouTube is not needed: add `-Files` to `measure.ps1` (see "Ideas for later" in `PROGRESS.md`), press the **bar's** play button, measure playing, 15 skips, minimised, paused with Home filled | `tools/measure.ps1` |
+| F12 | The 20,000-row numbers in this report are those of session 9, not measured again. Measure or mark them so | this file |
+
+### Go or no-go
+
+**Go for session 17 when F1 to F12 are done and the owner has run the program once by hand.** Nobody has yet clicked anything in it, and no online page has been loaded from the real YouTube. The rest of this review follows; phase 5 need not wait for it, phase 7 must.
