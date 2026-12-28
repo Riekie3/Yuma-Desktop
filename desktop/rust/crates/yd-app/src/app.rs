@@ -48,6 +48,7 @@ use crate::pages::playlists::{PLAYLIST_LIST_KEY, apply_playlist_move};
 use crate::pages::search::SEARCH_BOX;
 use crate::pages::stats::StatsListKind;
 use crate::player::bar::SeekGuard;
+use crate::player::menus::{PlayerMenuKind, sleep_menu_entries, speed_menu_entries};
 use crate::seed::Seed;
 use crate::shell::{self, Act, Page, State};
 use crate::shortcuts::{self, Shortcuts};
@@ -185,6 +186,7 @@ struct App {
     held: Option<yd_ui::node::CustomId>,
     position: Option<messages::PositionValue>,
     seek_guard: SeekGuard,
+    open_player_menu: Option<(yd_ui::popup::PopupId, PlayerMenuKind)>,
     window: Size,
     scale: f32,
     frames: u64,
@@ -688,8 +690,34 @@ impl App {
                 self.state.queue_open = !self.state.queue_open;
                 self.dirty(&[shell::PAGE, shell::QUEUE, shell::PLAYER_BAR]);
             }
-            // Menus wired in R5.2; full player panel wired in R5.6.
-            Act::OpenSpeedMenu | Act::OpenSleepMenu | Act::OpenFullPlayer => {}
+            Act::OpenSpeedMenu => {
+                let speed = self.state.player.as_ref().map_or(1.0, |p| p.speed);
+                let entries = speed_menu_entries(speed, &self.state.texts);
+                let anchor = self
+                    .bar_rect("speed")
+                    .unwrap_or_else(|| Rect::new(self.pointer.x, self.pointer.y, 0.0, 0.0));
+                let id = self.state.overlays.open_menu(anchor, Side::Above { gap: 4.0 }, entries);
+                self.open_player_menu = Some((id, PlayerMenuKind::Speed));
+                self.ui.push_focus_trap(&mut areas(&mut self.hosts), shell::POPUPS);
+                self.dirty(&[shell::POPUPS]);
+            }
+            Act::OpenSleepMenu => {
+                let sleep = self.state.player.as_ref().map(|p| &p.sleep);
+                let entries = sleep_menu_entries(sleep, &self.state.texts);
+                let anchor = self
+                    .bar_rect("sleep")
+                    .unwrap_or_else(|| Rect::new(self.pointer.x, self.pointer.y, 0.0, 0.0));
+                let id = self.state.overlays.open_menu(anchor, Side::Above { gap: 4.0 }, entries);
+                self.open_player_menu = Some((id, PlayerMenuKind::Sleep));
+                self.ui.push_focus_trap(&mut areas(&mut self.hosts), shell::POPUPS);
+                self.dirty(&[shell::POPUPS]);
+            }
+            Act::SetSpeed(speed) => self.player(PlayerCommand::Speed { speed }),
+            Act::SleepIn(minutes) => self.player(PlayerCommand::SleepIn { minutes }),
+            Act::SleepAtSongEnd => self.player(PlayerCommand::SleepAtSongEnd),
+            Act::SleepOff => self.player(PlayerCommand::SleepOff),
+            // Full player panel wired in R5.6.
+            Act::OpenFullPlayer => {}
             Act::PlayRow(index) => {
                 let tracks = self.state.songs.to_vec();
                 let index = i32::try_from(index).unwrap_or(0);
@@ -1182,7 +1210,11 @@ impl App {
             }
             Key::VolumeBy(by) => {
                 let volume = (self.state.volume() + by).clamp(0.0, 1.0);
+                if let Some(player) = &mut self.state.player {
+                    player.volume = volume;
+                }
                 self.player(PlayerCommand::Volume { volume });
+                self.dirty(&[shell::PLAYER_BAR]);
             }
             // The full player and the lyrics panel come in phase 5.
             Key::ClosePlayer | Key::Lyrics => {}
@@ -1539,6 +1571,26 @@ impl App {
                     self.seek_guard.reset();
                     self.save();
                     self.dirty(&[shell::PAGE]);
+                }
+                if let Some((menu_id, kind)) = self.open_player_menu {
+                    if self.state.overlays.menu.root_id() == Some(menu_id) {
+                        let entries = match kind {
+                            PlayerMenuKind::Speed => {
+                                let speed = self.state.player.as_ref().map_or(1.0, |p| p.speed);
+                                speed_menu_entries(speed, &self.state.texts)
+                            }
+                            PlayerMenuKind::Sleep => {
+                                let sleep = self.state.player.as_ref().map(|p| &p.sleep);
+                                sleep_menu_entries(sleep, &self.state.texts)
+                            }
+                        };
+                        if let Some(root) = self.state.overlays.menu.root_mut() {
+                            root.entries = entries;
+                            self.dirty(&[shell::POPUPS]);
+                        }
+                    } else {
+                        self.open_player_menu = None;
+                    }
                 }
                 self.dirty(&[shell::PLAYER_BAR]);
             }
@@ -1913,10 +1965,12 @@ impl App {
         if !self.state.overlays.has_modal() && self.bars(cx, input) {
             return;
         }
-        if let Input::Key { key, down, mods, .. } = input {
+        if !self.state.overlays.has_modal()
+            && let Input::Key { key, down, mods, .. } = input
+        {
             let areas = &mut areas(&mut self.hosts);
             let context = shortcuts::Context {
-                typing: self.ui.typing(areas) || self.state.overlays.has_modal(),
+                typing: self.ui.typing(areas),
                 player: self.state.track().is_some(),
                 player_open: false,
             };
@@ -1959,7 +2013,15 @@ impl App {
         }
         for act in answer.actions {
             if let Some(root_id) = self.state.overlays.menu.root_id()
-                && !matches!(act, Act::OpenSubmenu(_, _) | Act::DismissMenu(_) | Act::OpenMenu(_))
+                && !matches!(
+                    act,
+                    Act::OpenSubmenu(_, _)
+                        | Act::DismissMenu(_)
+                        | Act::OpenMenu(_)
+                        | Act::OpenSortMenu(_)
+                        | Act::OpenSpeedMenu
+                        | Act::OpenSleepMenu
+                )
             {
                 self.state.overlays.close_menu(root_id);
                 self.ui.pop_focus_trap(&mut areas(&mut self.hosts));
@@ -2624,6 +2686,7 @@ pub fn run(args: Args) -> Result<(), String> {
         held: None,
         position: None,
         seek_guard: SeekGuard::default(),
+        open_player_menu: None,
         window: Size { width: 1200.0, height: 780.0 },
         scale: 1.0,
         frames: 0,

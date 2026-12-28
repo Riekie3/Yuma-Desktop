@@ -470,7 +470,7 @@ Started at commit `38a52182`.
 - Existing tests changed: none.
 
 
-### R5.1 The whole now-playing bar
+### R5.1 The whole now-playing bar (commit a2a7ae7b)
 - Done when:
   - Compared line-by-line against `ui/shell/NowPlayingBar.kt` and `ui/library/DownloadControls.kt`: built `yd-app/src/player/bar.rs` (`build_player_bar`, `transport_row`, `seek_row`, `speed_button`, `sleep_button`, `speed_label`, `SeekGuard`) and `pages/items.rs::download_button`.
   - Pictures compared and noted: ran `compare.ps1 -Only player-bar-900,dislike,shell-900,shell-1400` and opened all 4 PNGs. Transport spacing (4 dp), quiet `text_secondary` off-state shuffle/repeat, disabled grey Play/Prev/Next/Seek when idle, right-side `1.5×` / active Sleep timer / Queue / Open full player / Mute / compact Volume slider match 1.5.0 closely at both 900 px and 1200–1400 px. Noted: on `player-bar-900`, Rust always renders Like/Dislike/Download buttons (which real 1.5.0 does too, whereas Compose's `PlayerMenusUiTest` passed null library/downloads), leaving ~58 dp for the title so `Song a` elides to `Song...`.
@@ -484,3 +484,18 @@ Started at commit `38a52182`.
   - `yd-app/src/player/bar.rs` (`build_player_bar`): at 900 px with Like, Dislike, and Download all present, a short title like `Song a` elides to `Song...`; matches 1.5.0's real runtime when all three buttons are active, though worth checking visually on screen at 900 px.
 - Not done or not tested: dragging seek/volume sliders with a real mouse on screen; watching the 48 dp circular loading indicator animate live during slow network load.
 - Existing tests changed: updated `shot.rs`'s `player-bar-900` fixture to match `PlayerMenusUiTest.kt` (`speed: 1.5`, `sleep: song_end`, 2-song queue).
+
+
+### R5.2 Player menus and shortcuts
+- Done when:
+  - Compared against `ui/shell/PlayerMenus.kt` and `ui/shell/AppShell.kt` (note: 1.5.0's player bar has Speed and Sleep Timer menus only; audio quality lives in Settings R6.2): built `yd-app/src/player/menus.rs` (`speed_menu_entries`, `sleep_menu_title`, `sleep_menu_entries`, `PlayerMenuKind`).
+  - Wired `OpenSpeedMenu`, `OpenSleepMenu`, `SetSpeed`, `SleepIn`, `SleepAtSongEnd`, `SleepOff` in `app.rs` anchored above the `"speed"` / `"sleep"` buttons (`Side::Above { gap: 4.0 }`), refreshing the open menu entries whenever `PLAYER` updates so the sleep countdown ticks live while open.
+  - Verified all window shortcuts in `shortcuts.rs` + `app.rs` against `AppShell.kt::handleShortcut` (`Space`, `Alt+Left`, `Ctrl+F`, `Ctrl+Q`, `Ctrl+L`, `Ctrl+Left/Right`, `Left/Right`, `Up/Down`); blocked global shortcuts while a modal dialog/menu is open and applied optimistic volume stepping on Up/Down arrows.
+  - Rendered and inspected `shots/new/player-speed-menu.png` and `shots/new/player-sleep-menu.png` at 900×600: both open cleanly above the bar within window bounds with title, primary checked item, and `"Turn off"`.
+  - Ran hidden `--steps` (`press:Playback Speed;press:1.5×;press:Sleep timer;press:End of song;state;close`): every button and menu item matched and clicked cleanly.
+  - Action test passes: `player::tests::speed_and_sleep_menus_match_player_menus_kt`.
+  - Full `check.ps1`: `ALL GREEN (Rust tests: 279, Kotlin tests: 454)`.
+- Decisions: added `MenuStack::root_mut` in `yd-ui/src/popup.rs` so the open sleep menu's countdown title updates live in place without re-opening or losing highlight.
+- Unsure: `Ctrl+L` (toggle lyrics) and `Esc` (close full player) are parsed in `shortcuts.rs` and become active in session 18 when the lyrics panel (R5.4) and full player (R5.6) are built.
+- Not done or not tested: real mouse/keyboard use of Speed and Sleep menus on screen.
+- Existing tests changed: none.

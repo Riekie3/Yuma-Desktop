@@ -112,6 +112,8 @@ pub fn take(options: &Options, page: &str, file: &Path) -> Result<(), String> {
         "shell-900"
             | "shell-1400"
             | "player-bar-900"
+            | "player-speed-menu"
+            | "player-sleep-menu"
             | "shell-list"
             | "dislike"
             | "search-songs"
@@ -1066,7 +1068,7 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
                 has_more: false,
             }),
         });
-    } else if page == "player-bar-900" {
+    } else if matches!(page, "player-bar-900" | "player-speed-menu" | "player-sleep-menu") {
         let song = |id: &str| Track {
             id: id.into(),
             title: format!("Song {id}"),
@@ -1133,6 +1135,22 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
     }
     let mut hosts: [Host<Act>; shell::AREAS] = Default::default();
     shell::update(&mut hosts, &state, &cx, &mut Measurer { toolkit: &toolkit, right_to_left });
+    if matches!(page, "player-speed-menu" | "player-sleep-menu") {
+        let key = if page == "player-speed-menu" { "speed" } else { "sleep" };
+        if let Some(id) = hosts[shell::PLAYER_BAR].find(key)
+            && let Some(rect) = hosts[shell::PLAYER_BAR].placed().and_then(|p| p.find(id)).map(|p| p.rect)
+        {
+            let entries = if page == "player-speed-menu" {
+                crate::player::menus::speed_menu_entries(1.5, &state.texts)
+            } else {
+                let counting = SleepValue { mode: "counting".into(), remaining_ms: Some(900_000) };
+                crate::player::menus::sleep_menu_entries(Some(&counting), &state.texts)
+            };
+            state.overlays.open_menu(rect, yd_ui::popup::Side::Above { gap: 4.0 }, entries);
+            hosts[shell::POPUPS].invalidate();
+            shell::update(&mut hosts, &state, &cx, &mut Measurer { toolkit: &toolkit, right_to_left });
+        }
+    }
     if crate::pages::items::sync_shelf_scroll(&hosts[shell::PAGE], &mut state) {
         hosts[shell::PAGE].invalidate();
         shell::update(&mut hosts, &state, &cx, &mut Measurer { toolkit: &toolkit, right_to_left });

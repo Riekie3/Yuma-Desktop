@@ -5,6 +5,7 @@
 //! lyrics panel, karaoke strip and full player.
 
 pub mod bar;
+pub mod menus;
 
 #[cfg(test)]
 mod tests;

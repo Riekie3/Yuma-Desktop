@@ -151,6 +151,10 @@ pub enum Act {
     Queue,
     OpenSpeedMenu,
     OpenSleepMenu,
+    SetSpeed(f32),
+    SleepIn(u32),
+    SleepAtSongEnd,
+    SleepOff,
     OpenFullPlayer,
     /// A row of the library's songs.
     PlayRow(usize),

@@ -189,3 +189,69 @@ fn seek_guard_prevents_flick_back_until_brain_confirms_seek() {
     };
     assert!(guard.accept(&landed, t0 + Duration::from_millis(200)));
 }
+
+#[test]
+fn speed_and_sleep_menus_match_player_menus_kt() {
+    use crate::player::menus::{sleep_menu_entries, sleep_menu_title, speed_menu_entries};
+    use yd_ui::popup::{MenuEntry, Overlays, Side};
+
+    let texts = Texts::of("en");
+
+    // Speed menu: title + 7 presets, with 1.5x checked.
+    let speed = speed_menu_entries(1.5, &texts);
+    assert_eq!(speed.len(), 8);
+    assert!(matches!(&speed[0], MenuEntry::Title(t) if t.as_ref() == "Playback Speed"));
+    let checked: Vec<&str> = speed
+        .iter()
+        .filter_map(|e| match e {
+            MenuEntry::Item { label, checked: true, .. } => Some(label.as_ref()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(checked, vec!["1.5×"]);
+    assert!(speed.iter().any(|e| matches!(
+        e,
+        MenuEntry::Item { label, action: Some(Act::SetSpeed(v)), .. } if label.as_ref() == "1.5×" && (*v - 1.5).abs() < 0.001
+    )));
+
+    // Sleep menu when off: title + 4 minute presets + end of song, NO "Turn off".
+    let off = SleepValue { mode: "off".into(), remaining_ms: None };
+    let off_entries = sleep_menu_entries(Some(&off), &texts);
+    assert_eq!(off_entries.len(), 6);
+    assert_eq!(sleep_menu_title(Some(&off), &texts), "Sleep timer");
+    assert!(!off_entries.iter().any(|e| matches!(e, MenuEntry::Item { action: Some(Act::SleepOff), .. })));
+
+    // Sleep menu when counting: rounds up ms -> 15:00 at 900_000 ms, 0:01 at 1 ms, includes Turn off.
+    let counting = SleepValue { mode: "counting".into(), remaining_ms: Some(899_001) };
+    assert_eq!(sleep_menu_title(Some(&counting), &texts), "Stops in 15:00");
+    let last_ms = SleepValue { mode: "counting".into(), remaining_ms: Some(1) };
+    assert_eq!(sleep_menu_title(Some(&last_ms), &texts), "Stops in 0:01");
+    let counting_entries = sleep_menu_entries(Some(&counting), &texts);
+    assert_eq!(counting_entries.len(), 7);
+    assert!(
+        counting_entries.iter().any(|e| matches!(e, MenuEntry::Item { action: Some(Act::SleepOff), .. }))
+    );
+    assert!(
+        counting_entries.iter().any(|e| matches!(e, MenuEntry::Item { action: Some(Act::SleepIn(15)), .. }))
+    );
+
+    // Sleep menu at end of song: exact title, checked End of song item, includes Turn off.
+    let eos = SleepValue { mode: "song_end".into(), remaining_ms: None };
+    assert_eq!(sleep_menu_title(Some(&eos), &texts), "Stops when this song ends");
+    let eos_entries = sleep_menu_entries(Some(&eos), &texts);
+    assert!(
+        eos_entries
+            .iter()
+            .any(|e| matches!(e, MenuEntry::Item { checked: true, action: Some(Act::SleepAtSongEnd), .. }))
+    );
+    assert!(eos_entries.iter().any(|e| matches!(e, MenuEntry::Item { action: Some(Act::SleepOff), .. })));
+
+    // Opening above the player bar at 900x600 keeps the menu cleanly inside window bounds.
+    let mut overlays: Overlays<Act, ()> = Overlays::default();
+    let _ = overlays.open_menu(Rect::new(660.0, 532.0, 34.0, 36.0), Side::Above { gap: 4.0 }, eos_entries);
+    let root = &overlays.menu.levels()[0];
+    let size = root.estimated_size();
+    let origin = yd_ui::popup::place(root.anchor, size, Rect::new(0.0, 0.0, 900.0, 600.0), root.side, false);
+    assert!(origin.y + size.height <= 532.0, "menu should open above player bar: {origin:?}");
+    assert!(origin.x + size.width <= 900.0, "menu should stay inside 900px width: {origin:?}");
+}

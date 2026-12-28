@@ -356,6 +356,10 @@ impl<A: Clone> MenuStack<A> {
         &self.levels
     }
 
+    pub fn root_mut(&mut self) -> Option<&mut OpenMenu<A>> {
+        self.levels.first_mut()
+    }
+
     pub fn open(
         &mut self,
         ids: &mut PopupIds,
