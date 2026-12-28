@@ -447,3 +447,157 @@ fn accounts_sync_tokens_and_secret_cookie_dialog_work_without_browser_download_p
     let dlg_node = dialog_overlay(&dlg, &state);
     assert_eq!(find_named(&dlg_node, "Sign in").unwrap().on.click, Some(Act::SubmitPasteCookie));
 }
+
+#[test]
+fn spotify_playlist_copy_and_scrobbling_wipe_secrets_and_emit_expected_actions() {
+    use yd_bridge::services::{
+        AccountsValue, CopyFailureRow, CopyValue, ScrobbleValue, SpotifyList, SpotifyValue as SpAccount,
+    };
+
+    use crate::pages::library::SpotifyListsState;
+    use crate::pages::menus::{DialogState, dialog_overlay};
+    use crate::settings::integrations::ScrobbleForm;
+
+    // 1. ScrobbleForm wipes API keys, secrets and tokens immediately and omits them from Debug.
+    let mut form = ScrobbleForm {
+        lastfm_key: "secret-lfm-key".into(),
+        lastfm_secret: "secret-lfm-secret".into(),
+        listenbrainz_token: "secret-lb-token".into(),
+        ..Default::default()
+    };
+    let dbg = format!("{form:?}");
+    assert!(!dbg.contains("secret-lfm-key"));
+    assert!(!dbg.contains("secret-lfm-secret"));
+    assert!(!dbg.contains("secret-lb-token"));
+    assert_eq!(form.take_lastfm_keys(), Some(("secret-lfm-key".into(), "secret-lfm-secret".into())));
+    assert!(form.lastfm_key.is_empty() && form.lastfm_secret.is_empty());
+    assert_eq!(form.take_listenbrainz_token(), Some("secret-lb-token".into()));
+    assert!(form.listenbrainz_token.is_empty());
+
+    // wipe_secrets clears drafts when leaving the page.
+    form.lastfm_key = "leftover-key".into();
+    form.listenbrainz_token = "leftover-tok".into();
+    form.wipe_secrets();
+    assert!(form.lastfm_key.is_empty() && form.listenbrainz_token.is_empty());
+
+    // 2. Integration page: Spotify signed-in + Last.fm/ListenBrainz connected + scrobble rules.
+    let mut state = State::new(Texts::of("en"), Colors::DARK);
+    state.settings_loaded = true;
+    state.settings_page = SettingsPage::Integrations;
+    state.spotify =
+        Some(SpAccount { state: "signed_in".into(), name: Some("Spotify Listener".into()), picture: None });
+    state.scrobble = Some(ScrobbleValue {
+        last_fm_keys: true,
+        last_fm_user: Some("lfm_user".into()),
+        listen_brainz_user: Some("lb_user".into()),
+    });
+    state.settings_values.insert("lastfmScrobblingEnable".into(), json!(true));
+    state.settings_values.insert("lastfmUseNowPlaying".into(), json!(false));
+    state.settings_values.insert("listenbrainz_enabled".into(), json!(false));
+    state.settings_values.insert("scrobbleDelayPercent".into(), json!(0.50));
+    state.settings_values.insert("scrobbleMinSongDuration".into(), json!(30));
+    state.settings_values.insert("scrobbleDelaySeconds".into(), json!(180));
+
+    let tree = build_settings(&state);
+    assert_eq!(find_named(&tree, "Sign out").unwrap().on.click, Some(Act::ConfirmSpotifySignOut));
+    assert_eq!(find_named(&tree, "Spotify playlists").unwrap().on.click, Some(Act::OpenSpotifyPlaylists));
+    assert_eq!(
+        find_named(&tree, "Enable Scrobbling").unwrap().on.click,
+        Some(Act::SetSettingBool { key: "lastfmScrobblingEnable".into(), value: false })
+    );
+    assert_eq!(
+        find_named(&tree, "Update Now Playing").unwrap().on.click,
+        Some(Act::SetSettingBool { key: "lastfmUseNowPlaying".into(), value: true })
+    );
+    assert_eq!(
+        find_named(&tree, "ListenBrainz scrobbling").unwrap().on.click,
+        Some(Act::SetSettingBool { key: "listenbrainz_enabled".into(), value: true })
+    );
+    assert_eq!(
+        find_named(&tree, "70%").unwrap().on.click,
+        Some(Act::SetSettingFloat { key: "scrobbleDelayPercent".into(), value: 0.70 })
+    );
+    assert_eq!(
+        find_named(&tree, "20 s").unwrap().on.click,
+        Some(Act::SetSettingInt { key: "scrobbleMinSongDuration".into(), value: 20 })
+    );
+    assert_eq!(
+        find_named(&tree, "120 s").unwrap().on.click,
+        Some(Act::SetSettingInt { key: "scrobbleDelaySeconds".into(), value: 120 })
+    );
+
+    // 3. Disconnected Last.fm with saved keys enables Connect; ListenBrainz with token enables Connect.
+    state.scrobble = Some(ScrobbleValue { last_fm_keys: true, last_fm_user: None, listen_brainz_user: None });
+    state.settings_ui.scrobble.listenbrainz_token = "tok".into();
+    let disc_tree = build_settings(&state);
+    assert_eq!(find_named(&disc_tree, "Connect to Last.fm").unwrap().on.click, Some(Act::LastFmConnect));
+    assert_eq!(find_named(&disc_tree, "Check and save").unwrap().on.click, Some(Act::ListenBrainzConnect));
+
+    // 4. SpotifyPlaylists & PlaylistCopy dialogs.
+    state.spotify_lists = SpotifyListsState::Ready(vec![SpotifyList {
+        id: "pl1".into(),
+        name: "Morning Coffee".into(),
+        owner: Some("Me".into()),
+        songs: Some(12),
+        picture: None,
+    }]);
+    let sp_dlg = dialog_overlay(&DialogState::SpotifyPlaylists, &state);
+    assert_eq!(
+        find_named(&sp_dlg, "Copy to a playlist").unwrap().on.click,
+        Some(Act::OpenPlaylistCopy {
+            playlist_id: "pl1".into(),
+            name: "Morning Coffee".into(),
+            picture: None
+        })
+    );
+
+    state.accounts = Some(AccountsValue { state: "signed_out".into(), id: None, accounts: Vec::new() });
+    state.playlist_copy = Some(CopyValue {
+        state: "idle".into(),
+        stage: None,
+        completed: 0,
+        total: 0,
+        playlist_id: None,
+        name: None,
+        added: 0,
+        failed: Vec::new(),
+    });
+    let copy_choose = dialog_overlay(
+        &DialogState::PlaylistCopy {
+            playlist_id: "pl1".into(),
+            name: "Morning Coffee".into(),
+            picture: None,
+        },
+        &state,
+    );
+    assert!(find_named(&copy_choose, "New YouTube playlist").unwrap().access.disabled);
+    assert_eq!(
+        find_named(&copy_choose, "New playlist on this computer").unwrap().on.click,
+        Some(Act::CopyStart { destination: "local".into() })
+    );
+
+    state.playlist_copy = Some(CopyValue {
+        state: "success".into(),
+        stage: None,
+        completed: 3,
+        total: 3,
+        playlist_id: Some("local-1".into()),
+        name: Some("Morning Coffee".into()),
+        added: 2,
+        failed: vec![CopyFailureRow {
+            title: "Missing Track".into(),
+            artist: "Rare Band".into(),
+            reason: "NO_MATCH".into(),
+        }],
+    });
+    let copy_report = dialog_overlay(
+        &DialogState::PlaylistCopy {
+            playlist_id: "pl1".into(),
+            name: "Morning Coffee".into(),
+            picture: None,
+        },
+        &state,
+    );
+    assert_eq!(find_named(&copy_report, "Retry missing").unwrap().on.click, Some(Act::CopyRetry));
+    assert_eq!(find_named(&copy_report, "Close").unwrap().on.click, Some(Act::CopyDismissAndClose));
+}

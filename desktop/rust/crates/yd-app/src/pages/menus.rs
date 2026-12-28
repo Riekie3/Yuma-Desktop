@@ -8,16 +8,17 @@
 use std::rc::Rc;
 
 use yd_bridge::messages::{CardPage, Track, TrackArtist};
-use yd_ui::controls::{ButtonKind, IconButton, button, checkbox};
+use yd_bridge::services::CopyFailureRow;
+use yd_ui::controls::{ButtonKind, IconButton, button, checkbox, linear_progress, setting_texts};
 use yd_ui::icons::IconId;
-use yd_ui::node::{Align, InputSpec, Kind, Length, Node, ROUND, Role, TextSpec};
+use yd_ui::node::{Align, CoverSpec, InputSpec, Kind, Length, Node, ROUND, Role, TextSpec};
 use yd_ui::popup::{MenuEntry, NameDialog, confirm_dialog, dialog_node};
 use yd_ui::theme::{Colors, text};
 
-use crate::pages::library::{DEFAULT_TAG_COLORS, tag_color, tag_dot};
+use crate::pages::library::{DEFAULT_TAG_COLORS, SpotifyListsState, tag_color, tag_dot};
 use crate::pages::{DownloadMark, artist_page, format_line, track_album_page};
 use crate::shell::{Act, Page, State};
-use crate::texts::{Text, Texts};
+use crate::texts::{Plural, Text, Texts};
 
 /// A long list of artists does not fill a menu (`Menus.kt`).
 const MAX_NAMED_ARTISTS: usize = 3;
@@ -103,6 +104,12 @@ pub enum DialogState {
         account_id: String,
         ticked: Vec<String>,
     },
+    SpotifyPlaylists,
+    PlaylistCopy {
+        playlist_id: String,
+        name: String,
+        picture: Option<String>,
+    },
 }
 
 /// Never prints pasted cookies (`Phase 6` secret-handling trap).
@@ -132,6 +139,10 @@ impl std::fmt::Debug for DialogState {
             }
             Self::ManageTags { playlist_id, .. } => {
                 f.debug_struct("ManageTags").field("playlist_id", playlist_id).finish()
+            }
+            Self::SpotifyPlaylists => f.write_str("SpotifyPlaylists"),
+            Self::PlaylistCopy { playlist_id, name, .. } => {
+                f.debug_struct("PlaylistCopy").field("playlist_id", playlist_id).field("name", name).finish()
             }
         }
     }
@@ -496,6 +507,359 @@ pub fn dialog_overlay(dialog: &DialogState, state: &State) -> Node<Act> {
         DialogState::ChooseSyncPlaylists { account_id, ticked } => {
             choose_sync_playlists_dialog(account_id, ticked, state, colors)
         }
+        DialogState::SpotifyPlaylists => spotify_playlists_dialog(state, colors),
+        DialogState::PlaylistCopy { .. } => playlist_copy_dialog(state, colors),
+    }
+}
+
+/// The most failed songs listed by name; the rest are counted (`PlaylistCopyDialog.kt`).
+const MAX_LISTED_COPY_FAILURES: usize = 5;
+
+fn spotify_playlists_dialog(state: &State, colors: &Colors) -> Node<Act> {
+    let texts = &state.texts;
+    let body = match &state.spotify_lists {
+        SpotifyListsState::Idle | SpotifyListsState::Loading => Node::column(vec![
+            Node::text(TextSpec::new(
+                texts.get(Text::DesktopSpotifyLoading),
+                text::BODY_MEDIUM,
+                colors.on_surface,
+            )),
+            linear_progress(None, colors),
+        ])
+        .gap(8.0)
+        .width(Length::Fixed(460.0)),
+        SpotifyListsState::Failed => Node::column(vec![
+            Node::text(
+                TextSpec::new(
+                    texts.get(Text::DesktopSpotifyPlaylistsFailed),
+                    text::BODY_MEDIUM,
+                    colors.on_surface,
+                )
+                .lines(0),
+            )
+            .fill_width(),
+        ])
+        .width(Length::Fixed(460.0)),
+        SpotifyListsState::Ready(lists) => {
+            if lists.is_empty() {
+                Node::column(vec![
+                    Node::text(
+                        TextSpec::new(
+                            texts.get(Text::DesktopSpotifyPlaylistsNone),
+                            text::BODY_MEDIUM,
+                            colors.on_surface,
+                        )
+                        .lines(0),
+                    )
+                    .fill_width(),
+                ])
+                .width(Length::Fixed(460.0))
+            } else {
+                let mut rows = Vec::with_capacity(lists.len());
+                for pl in lists {
+                    let cover = match pl.picture.as_deref().filter(|u| !u.trim().is_empty()) {
+                        Some(url) => Node::new(Kind::Cover(CoverSpec {
+                            url: Some(Rc::from(url)),
+                            background: colors.surface_variant,
+                            icon: colors.text_secondary,
+                        }))
+                        .cover_border(false)
+                        .size(40.0, 40.0)
+                        .radius(4.0)
+                        .clip(),
+                        None => Node::stack(vec![])
+                            .size(40.0, 40.0)
+                            .radius(4.0)
+                            .background(colors.surface_variant),
+                    };
+                    let mut detail_parts = Vec::new();
+                    if let Some(owner) = pl.owner.as_deref().filter(|s| !s.is_empty()) {
+                        detail_parts.push(texts.format(Text::DesktopSpotifyPlaylistBy, &[&owner]));
+                    }
+                    if let Some(count) = pl.songs {
+                        detail_parts.push(texts.format(Text::DesktopSpotifyPlaylistSongs, &[&count]));
+                    }
+                    let mut col = vec![
+                        Node::text(TextSpec::new(pl.name.as_str(), text::BODY_MEDIUM, colors.on_surface))
+                            .fill_width(),
+                    ];
+                    if !detail_parts.is_empty() {
+                        col.push(
+                            Node::text(TextSpec::new(
+                                detail_parts.join("  ·  "),
+                                text::BODY_SMALL,
+                                colors.text_secondary,
+                            ))
+                            .fill_width(),
+                        );
+                    }
+                    rows.push(
+                        Node::row(vec![
+                            cover,
+                            Node::column(col).width(Length::Fill(1.0)),
+                            button(
+                                ButtonKind::Text,
+                                texts.get(Text::DesktopCopyToPlaylist),
+                                None,
+                                true,
+                                Some(Act::OpenPlaylistCopy {
+                                    playlist_id: pl.id.clone(),
+                                    name: pl.name.clone(),
+                                    picture: pl.picture.clone(),
+                                }),
+                                colors,
+                            ),
+                        ])
+                        .gap(12.0)
+                        .align_y(Align::Center)
+                        .fill_width(),
+                    );
+                }
+                Node::scroll(rows)
+                    .key("spotify-playlists-list")
+                    .gap(8.0)
+                    .width(Length::Fixed(460.0))
+                    .max_height(420.0)
+            }
+        }
+    };
+
+    let mut actions = Vec::new();
+    if matches!(state.spotify_lists, SpotifyListsState::Failed) {
+        actions.push(button(
+            ButtonKind::Text,
+            texts.get(Text::Retry),
+            None,
+            true,
+            Some(Act::RetrySpotifyPlaylists),
+            colors,
+        ));
+    }
+    actions.push(button(
+        ButtonKind::Text,
+        texts.get(Text::Close),
+        None,
+        true,
+        Some(Act::DismissDialog),
+        colors,
+    ));
+
+    dialog_node(
+        Some(Rc::from(texts.get(Text::DesktopSpotifyPlaylists))),
+        body,
+        actions,
+        Act::DismissDialog,
+        colors,
+    )
+}
+
+fn playlist_copy_dialog(state: &State, colors: &Colors) -> Node<Act> {
+    let texts = &state.texts;
+    let yt_signed_in = state.accounts.as_ref().is_some_and(|a| a.state == "signed_in");
+    let copy_state = state.playlist_copy.as_ref().map(|c| c.state.as_str()).unwrap_or("idle");
+
+    let mut content = Vec::new();
+    let mut actions = Vec::new();
+
+    match copy_state {
+        "running" => {
+            if let Some(copy) = state.playlist_copy.as_ref() {
+                let stage_text = match copy.stage.as_deref() {
+                    Some("READING") => texts.get(Text::CopyReading).to_owned(),
+                    Some("MATCHING") => texts.format(Text::CopyMatching, &[&copy.completed, &copy.total]),
+                    _ => texts.get(Text::CopyWriting).to_owned(),
+                };
+                content.push(Node::text(
+                    TextSpec::new(stage_text, text::BODY_MEDIUM, colors.on_surface).lines(0),
+                ));
+                let progress = (copy.stage.as_deref() == Some("MATCHING") && copy.total > 0)
+                    .then(|| copy.completed as f32 / copy.total as f32);
+                content.push(linear_progress(progress, colors));
+            }
+            actions.push(button(
+                ButtonKind::Text,
+                texts.get(Text::Cancel),
+                None,
+                true,
+                Some(Act::CopyDismissAndClose),
+                colors,
+            ));
+        }
+        "success" => {
+            if let Some(copy) = state.playlist_copy.as_ref() {
+                content.push(Node::text(
+                    TextSpec::new(
+                        texts.plural(Plural::CopyComplete, copy.added as u64, &[&copy.added]),
+                        text::TITLE_SMALL,
+                        colors.on_surface,
+                    )
+                    .lines(0),
+                ));
+                let matched = copy.total.saturating_sub(copy.failed.len() as u32);
+                content.push(Node::text(
+                    TextSpec::new(
+                        texts.format(Text::DesktopCopyMatched, &[&matched, &copy.total]),
+                        text::BODY_MEDIUM,
+                        colors.on_surface,
+                    )
+                    .lines(0),
+                ));
+                append_copy_failures(&mut content, &copy.failed, texts, colors);
+                if !copy.failed.is_empty() {
+                    actions.push(button(
+                        ButtonKind::Text,
+                        texts.get(Text::CopyRetryMissing),
+                        None,
+                        true,
+                        Some(Act::CopyRetry),
+                        colors,
+                    ));
+                }
+            }
+            actions.push(button(
+                ButtonKind::Text,
+                texts.get(Text::Close),
+                None,
+                true,
+                Some(Act::CopyDismissAndClose),
+                colors,
+            ));
+        }
+        "failure" => {
+            content.push(Node::text(
+                TextSpec::new(texts.get(Text::CopyFailed), text::BODY_MEDIUM, colors.on_surface).lines(0),
+            ));
+            if let Some(copy) = state.playlist_copy.as_ref() {
+                append_copy_failures(&mut content, &copy.failed, texts, colors);
+            }
+            actions.push(button(
+                ButtonKind::Text,
+                texts.get(Text::Retry),
+                None,
+                true,
+                Some(Act::CopyRetry),
+                colors,
+            ));
+            actions.push(button(
+                ButtonKind::Text,
+                texts.get(Text::Close),
+                None,
+                true,
+                Some(Act::CopyDismissAndClose),
+                colors,
+            ));
+        }
+        _ => {
+            content.push(Node::text(
+                TextSpec::new(texts.get(Text::CopyChooseTarget), text::BODY_MEDIUM, colors.on_surface)
+                    .lines(0),
+            ));
+            content.push(copy_target_row(
+                texts.get(Text::CopyNewYoutube),
+                texts.get(Text::DesktopCopyNewYoutubeDescription),
+                yt_signed_in,
+                Act::CopyStart { destination: "youtube".into() },
+                colors,
+            ));
+            if !yt_signed_in {
+                content.push(Node::text(
+                    TextSpec::new(
+                        texts.get(Text::DesktopCopyNeedsSignIn),
+                        text::BODY_SMALL,
+                        colors.on_surface,
+                    )
+                    .lines(0),
+                ));
+            }
+            content.push(copy_target_row(
+                texts.get(Text::DesktopCopyNewLocal),
+                texts.get(Text::DesktopCopyNewLocalDescription),
+                true,
+                Act::CopyStart { destination: "local".into() },
+                colors,
+            ));
+            actions.push(button(
+                ButtonKind::Text,
+                texts.get(Text::Cancel),
+                None,
+                true,
+                Some(Act::CopyDismissAndClose),
+                colors,
+            ));
+        }
+    }
+
+    let body =
+        Node::scroll(content).key("copy-dialog").gap(8.0).width(Length::Fixed(420.0)).max_height(420.0);
+
+    dialog_node(
+        Some(Rc::from(texts.get(Text::DesktopCopyToPlaylist))),
+        body,
+        actions,
+        Act::CopyDismissAndClose,
+        colors,
+    )
+}
+
+fn copy_target_row(
+    title: &str,
+    description: &str,
+    enabled: bool,
+    on_click: Act,
+    colors: &Colors,
+) -> Node<Act> {
+    let mut row = Node::column(vec![setting_texts(title, Some(Rc::from(description)), colors)])
+        .padding_xy(0.0, 8.0)
+        .fill_width()
+        .named(title)
+        .role(Role::Button)
+        .disabled(!enabled)
+        .opacity(if enabled { 1.0 } else { 0.5 })
+        .press_scale(1.0);
+    if enabled {
+        row = row.radius(8.0).hover(colors.on_surface.with_alpha(0.06)).on_click(on_click);
+    }
+    row
+}
+
+fn append_copy_failures(out: &mut Vec<Node<Act>>, failed: &[CopyFailureRow], texts: &Texts, colors: &Colors) {
+    if failed.is_empty() {
+        return;
+    }
+    let count = failed.len();
+    out.push(
+        Node::text(TextSpec::new(
+            texts.plural(Plural::CopyMissing, count as u64, &[&count]),
+            text::BODY_MEDIUM,
+            colors.on_surface,
+        ))
+        .edges(0.0, 8.0, 0.0, 0.0),
+    );
+    for failure in failed.iter().take(MAX_LISTED_COPY_FAILURES) {
+        let reason = texts.get(if failure.reason == "SEARCH_FAILED" {
+            Text::CopyReasonSearchFailed
+        } else {
+            Text::CopyReasonNoMatch
+        });
+        out.push(
+            Node::text(
+                TextSpec::new(
+                    texts.format(Text::CopyFailureItem, &[&failure.title, &failure.artist, &reason]),
+                    text::BODY_SMALL,
+                    colors.on_surface,
+                )
+                .lines(2),
+            )
+            .fill_width(),
+        );
+    }
+    if count > MAX_LISTED_COPY_FAILURES {
+        let more = count - MAX_LISTED_COPY_FAILURES;
+        out.push(Node::text(TextSpec::new(
+            texts.format(Text::DesktopCopyMore, &[&more]),
+            text::BODY_SMALL,
+            colors.on_surface,
+        )));
     }
 }
 

@@ -611,7 +611,7 @@ Started at commit `38a52182`.
 - Existing tests changed: none.
 
 
-### R6.4 Accounts, sync and tokens
+### R6.4 Accounts, sync and tokens (commit b66b0194)
 - Done when:
   - Compared against `ui/settings/{AccountSettings,SyncSettings,TokenSettings}.kt` and `brain/topics/ServiceTopics.kt`:
     - Built `yd-app/src/settings/account.rs` (`avatar`, `build_accounts_page`, `build_token_section`, `signin_busy`, `signin_progress`, `signin_problem_text`) and `DialogState::{Alert, PasteCookie, ChooseSyncPlaylists}` in `pages/menus.rs`.
@@ -623,4 +623,19 @@ Started at commit `38a52182`.
 - Decisions: kept `Act::BrowserSignIn` showing a concise notice until R7.1 replaces `SignInBrowser.open` with WebView2 (calling the brain stand-in now would hit `TODO()`).
 - Unsure: `yd-app/src/settings/account.rs` (`signed_in_row`): `AccountRow` on the wire does not carry a `signedInWithCookie` vs browser flag, so it currently displays `"Signed in with a pasted cookie"`; revisit in R7.1 when browser sign-in is wired.
 - Not done or not tested: real YouTube sign-in, account switching, or live library sync (deferred to R7.1 / owner check).
+- Existing tests changed: none.
+
+
+### R6.5 Spotify, playlist copy, Last.fm and ListenBrainz
+- Done when:
+  - Compared against `ui/settings/{SpotifySettings,PlaylistCopyDialog,ScrobbleSettings}.kt` and `brain/topics/ServiceTopics.kt`:
+    - Built `yd-app/src/settings/integrations.rs` (`ScrobbleForm`, `build_integrations`, `LastFmNote`, `ListenBrainzNote`) and `DialogState::{SpotifyPlaylists, PlaylistCopy}` in `pages/menus.rs`.
+    - Wired `services::Watch::Scrobble` while on `SettingsPage::Integrations`, `services::Watch::PlaylistCopy` while `DialogState::PlaylistCopy` is open, `Ask::{SpotifyPlaylists, LastFmStart, LastFmFinish, ListenBrainzConnect}` (opening Last.fm auth URL via `yd_win::shell::open_https`), and `Command::{SpotifySignOut, LastFmKeys, LastFmSignOut, ListenBrainzSignOut, CopyStart, CopyRetry, CopyDismiss}`.
+    - Secret handling: Last.fm API key, API secret, and ListenBrainz token use secret input boxes, are omitted from `ScrobbleForm`'s `Debug`, and are wiped immediately from Rust memory on send or on leaving `SettingsPage::Integrations`.
+  - Pictures compared & inspected via `compare.ps1`: opened all 6 (`spotify-signed-out`, `spotify-signed-in`, `spotify-playlists`, `spotify-playlists-failed`, `playlist-copy-choose`, `playlist-copy-report`). All 6 match 1.5.0 closely (noted: `spotify-playlists` shows `"Copy to a playlist"` buttons as real 1.5.0 does when `copy != null`, and `playlist-copy-report` replaces rather than stacks over `Spotify playlists`).
+  - Unit & real-brain round-trip tests pass: `settings::tests::spotify_playlist_copy_and_scrobbling_wipe_secrets_and_emit_expected_actions` and `SettingsTopicTest.scrobbleSettingsRoundTripThroughBrain` (all 6 scrobble keys round-trip through the brain).
+  - Full `check.ps1`: `ALL GREEN (Rust tests: 289, Kotlin tests: 459)`. (First Gradle run hit the same pre-existing intermittent race in `ServiceTopicsTest.everyServiceTopicAnswers` line 176; immediate re-run passed all 459 Kotlin tests.)
+- Decisions: replaced `DialogState::SpotifyPlaylists` with `DialogState::PlaylistCopy` on clicking `"Copy to a playlist"` (sending `CopyDismiss` on open and close) rather than supporting stacked nested dialogs, matching `Overlays`'s single-dialog model cleanly.
+- Unsure: `yd-app/src/settings/integrations.rs` (`build_lastfm_section`): because `ScrobbleValue` sends `lastFmKeys: bool` (never the raw key/secret), `Connect to Last.fm` is enabled whenever `last_fm_keys == true` and both input drafts are empty; if the user starts typing new keys, they click `Save keys` first (which wipes the drafts and re-enables Connect). Worth trying with real Last.fm & ListenBrainz accounts on screen.
+- Not done or not tested: live Spotify sign-in, live playlist copy, live Last.fm browser auth, and live ListenBrainz scrobbling.
 - Existing tests changed: none.

@@ -61,6 +61,9 @@ use crate::seed::Seed;
 use crate::settings::SettingsPage;
 use crate::settings::account::signin_problem_text;
 use crate::settings::appearance::{BLUR_RADIUS_SLIDER, blur_from_fraction};
+use crate::settings::integrations::{
+    LASTFM_KEY_BOX, LASTFM_SECRET_BOX, LISTENBRAINZ_TOKEN_BOX, LastFmNote, ListenBrainzNote,
+};
 use crate::settings::lyrics::move_provider_order;
 use crate::settings::network::{
     DNS_CUSTOM_URL_BOX, PROXY_HOST_BOX, PROXY_PASS_BOX, PROXY_PORT_BOX, PROXY_USER_BOX,
@@ -187,6 +190,8 @@ struct App {
     downloads_sub: Option<u32>,
     /// Live lyrics subscription `(sub, track_id)`, active only while full player is open & visible.
     lyrics_sub: Option<(u32, String)>,
+    /// Live playlist-copy subscription, active only while `DialogState::PlaylistCopy` is open.
+    playlist_copy_sub: Option<u32>,
     page_more_asked: bool,
     focus_search_box: bool,
     next_req: u32,
@@ -194,6 +199,9 @@ struct App {
     pending_edit_playlist: Option<u32>,
     pending_spotify_lists: Option<u32>,
     pending_translator_languages: Option<u32>,
+    pending_lastfm_start: Option<u32>,
+    pending_lastfm_finish: Option<u32>,
+    pending_listenbrainz: Option<u32>,
     /// The areas that look different since the last event: only these are drawn again.
     changed: [bool; shell::AREAS],
     ready: bool,
@@ -293,6 +301,7 @@ impl App {
         let id = self.state.overlays.open_dialog(());
         self.state.dialog = Some((id, dialog));
         self.ui.push_focus_trap(&mut areas(&mut self.hosts), shell::POPUPS);
+        self.watch_playlist_copy();
         self.dirty(&[shell::POPUPS]);
     }
 
@@ -300,6 +309,7 @@ impl App {
         if let Some((id, _)) = self.state.dialog.take() {
             self.state.overlays.close_dialog(id);
             self.ui.pop_focus_trap(&mut areas(&mut self.hosts));
+            self.watch_playlist_copy();
             self.dirty(&[shell::POPUPS]);
         }
     }
@@ -368,6 +378,26 @@ impl App {
         if typed.key == Some(Key::from(DNS_CUSTOM_URL_BOX)) {
             self.state.settings_ui.network.typed.custom_url = typed.text.to_string();
             self.state.settings_ui.network.just_saved = false;
+            self.dirty(&[shell::PAGE]);
+            return;
+        }
+        if typed.key == Some(Key::from(LASTFM_KEY_BOX)) {
+            self.state.settings_ui.scrobble.lastfm_key = typed.text.to_string();
+            self.state.settings_ui.scrobble.lastfm_waiting = false;
+            self.state.settings_ui.scrobble.lastfm_note = None;
+            self.dirty(&[shell::PAGE]);
+            return;
+        }
+        if typed.key == Some(Key::from(LASTFM_SECRET_BOX)) {
+            self.state.settings_ui.scrobble.lastfm_secret = typed.text.to_string();
+            self.state.settings_ui.scrobble.lastfm_waiting = false;
+            self.state.settings_ui.scrobble.lastfm_note = None;
+            self.dirty(&[shell::PAGE]);
+            return;
+        }
+        if typed.key == Some(Key::from(LISTENBRAINZ_TOKEN_BOX)) {
+            self.state.settings_ui.scrobble.listenbrainz_token = typed.text.to_string();
+            self.state.settings_ui.scrobble.listenbrainz_note = None;
             self.dirty(&[shell::PAGE]);
             return;
         }
@@ -477,13 +507,17 @@ impl App {
     fn maybe_load_spotify_playlists(&mut self) {
         let on_playlists =
             self.state.page == Page::Library && self.state.library_prefs.tab == LibraryTab::Playlists;
+        let in_dialog = matches!(self.state.dialog, Some((_, DialogState::SpotifyPlaylists)));
         let signed_in = self.state.spotify.as_ref().is_some_and(|s| s.state == "signed_in");
-        if on_playlists && signed_in && matches!(self.state.spotify_lists, SpotifyListsState::Idle) {
+        if (on_playlists || in_dialog)
+            && signed_in
+            && matches!(self.state.spotify_lists, SpotifyListsState::Idle)
+        {
             let req = self.fresh_req();
             self.pending_spotify_lists = Some(req);
             self.state.spotify_lists = SpotifyListsState::Loading;
             self.send(ToBrain::Ask(Ask::Services(services::Ask::SpotifyPlaylists { req })));
-            self.dirty(&[shell::PAGE]);
+            self.dirty(&[shell::PAGE, shell::POPUPS]);
         }
     }
 
@@ -659,6 +693,9 @@ impl App {
             Page::Settings if self.state.settings_page == SettingsPage::Storage => {
                 Some(messages::Watch::Services(services::Watch::Storage { sub }))
             }
+            Page::Settings if self.state.settings_page == SettingsPage::Integrations => {
+                Some(messages::Watch::Services(services::Watch::Scrobble { sub }))
+            }
             _ => None,
         }
     }
@@ -711,6 +748,9 @@ impl App {
             Page::Settings if self.state.settings_page == SettingsPage::Storage => {
                 self.state.storage = None;
             }
+            Page::Settings if self.state.settings_page == SettingsPage::Integrations => {
+                self.state.scrobble = None;
+            }
             _ => {}
         }
         let sub = self.fresh_sub();
@@ -730,7 +770,19 @@ impl App {
         self.page_more_asked = false;
         self.watch(watch);
         self.watch_downloads();
+        self.watch_playlist_copy();
         self.maybe_load_spotify_playlists();
+    }
+
+    fn watch_playlist_copy(&mut self) {
+        let need = self.visible && matches!(self.state.dialog, Some((_, DialogState::PlaylistCopy { .. })));
+        if need && self.playlist_copy_sub.is_none() {
+            let sub = self.fresh_sub();
+            self.playlist_copy_sub = Some(sub);
+            self.watch(messages::Watch::Services(services::Watch::PlaylistCopy { sub }));
+        } else if !need && let Some(old_sub) = self.playlist_copy_sub.take() {
+            self.send(ToBrain::Unwatch(messages::Unwatch { unwatch: old_sub }));
+        }
     }
 
     fn watch_downloads(&mut self) {
@@ -838,6 +890,7 @@ impl App {
     fn page_changed(&mut self) {
         if self.state.page != Page::Settings {
             self.state.settings_ui.network.wipe_password();
+            self.state.settings_ui.scrobble.wipe_secrets();
         }
         self.state.deep = self.back.len();
         if self.state.page == Page::Search
@@ -1220,6 +1273,9 @@ impl App {
                     if self.state.settings_page == SettingsPage::Network {
                         self.state.settings_ui.network.wipe_password();
                     }
+                    if self.state.settings_page == SettingsPage::Integrations {
+                        self.state.settings_ui.scrobble.wipe_secrets();
+                    }
                     self.state.settings_page = page;
                     self.maybe_load_translator_languages();
                     self.watch_page();
@@ -1601,6 +1657,100 @@ impl App {
                 self.close_dialog();
                 self.command(Command::Services(services::Command::RemoveAccount { id }));
             }
+            Act::ConfirmSpotifySignOut => {
+                let text = self.state.texts.get(Text::DesktopSpotifySignOutConfirm).to_owned();
+                let confirm = self.state.texts.get(Text::DesktopSignOut).to_owned();
+                self.open_dialog(DialogState::Confirm {
+                    text,
+                    confirm,
+                    on_confirm: Box::new(Act::SpotifySignOut),
+                });
+            }
+            Act::SpotifySignOut => {
+                self.close_dialog();
+                self.command(Command::Services(services::Command::SpotifySignOut));
+            }
+            Act::OpenSpotifyPlaylists => {
+                self.state.spotify_lists = SpotifyListsState::Idle;
+                self.open_dialog(DialogState::SpotifyPlaylists);
+                self.maybe_load_spotify_playlists();
+            }
+            Act::OpenPlaylistCopy { playlist_id, name, picture } => {
+                self.close_dialog();
+                self.state.playlist_copy = None;
+                self.command(Command::Services(services::Command::CopyDismiss));
+                self.open_dialog(DialogState::PlaylistCopy { playlist_id, name, picture });
+            }
+            Act::CopyStart { destination } => {
+                let source = match &self.state.dialog {
+                    Some((_, DialogState::PlaylistCopy { playlist_id, name, picture })) => {
+                        Some((playlist_id.clone(), name.clone(), picture.clone()))
+                    }
+                    _ => None,
+                };
+                if let Some((playlist_id, name, picture)) = source {
+                    self.command(Command::Services(services::Command::CopyStart {
+                        playlist_id,
+                        target: name.clone(),
+                        name,
+                        picture,
+                        destination,
+                    }));
+                }
+            }
+            Act::CopyRetry => {
+                self.command(Command::Services(services::Command::CopyRetry));
+            }
+            Act::CopyDismissAndClose => {
+                self.command(Command::Services(services::Command::CopyDismiss));
+                self.state.playlist_copy = None;
+                self.close_dialog();
+            }
+            Act::LastFmSaveKeys => {
+                if let Some((key, secret)) = self.state.settings_ui.scrobble.take_lastfm_keys() {
+                    self.state.settings_ui.scrobble.lastfm_waiting = false;
+                    self.state.settings_ui.scrobble.lastfm_note = Some(LastFmNote::KeysSaved);
+                    self.command(Command::Services(services::Command::LastFmKeys { key, secret }));
+                    self.dirty(&[shell::PAGE]);
+                }
+            }
+            Act::LastFmConnect => {
+                let req = self.fresh_req();
+                self.pending_lastfm_start = Some(req);
+                self.state.settings_ui.scrobble.lastfm_busy = true;
+                self.state.settings_ui.scrobble.lastfm_note = None;
+                self.send(ToBrain::Ask(Ask::Services(services::Ask::LastFmStart { req })));
+                self.dirty(&[shell::PAGE]);
+            }
+            Act::LastFmFinish => {
+                let req = self.fresh_req();
+                self.pending_lastfm_finish = Some(req);
+                self.state.settings_ui.scrobble.lastfm_busy = true;
+                self.state.settings_ui.scrobble.lastfm_note = None;
+                self.send(ToBrain::Ask(Ask::Services(services::Ask::LastFmFinish { req })));
+                self.dirty(&[shell::PAGE]);
+            }
+            Act::LastFmSignOut => {
+                self.state.settings_ui.scrobble.lastfm_waiting = false;
+                self.state.settings_ui.scrobble.lastfm_note = None;
+                self.command(Command::Services(services::Command::LastFmSignOut));
+                self.dirty(&[shell::PAGE]);
+            }
+            Act::ListenBrainzConnect => {
+                if let Some(token) = self.state.settings_ui.scrobble.take_listenbrainz_token() {
+                    let req = self.fresh_req();
+                    self.pending_listenbrainz = Some(req);
+                    self.state.settings_ui.scrobble.listenbrainz_busy = true;
+                    self.state.settings_ui.scrobble.listenbrainz_note = None;
+                    self.send(ToBrain::Ask(Ask::Services(services::Ask::ListenBrainzConnect { req, token })));
+                    self.dirty(&[shell::PAGE]);
+                }
+            }
+            Act::ListenBrainzSignOut => {
+                self.state.settings_ui.scrobble.listenbrainz_note = None;
+                self.command(Command::Services(services::Command::ListenBrainzSignOut));
+                self.dirty(&[shell::PAGE]);
+            }
             Act::RetrySpotifyPlaylists => {
                 self.state.spotify_lists = SpotifyListsState::Idle;
                 self.maybe_load_spotify_playlists();
@@ -1824,6 +1974,27 @@ impl App {
                     } else {
                         self.state.spotify_lists = SpotifyListsState::Failed;
                     }
+                    self.dirty(&[shell::PAGE, shell::POPUPS]);
+                } else if self.pending_lastfm_start == Some(answer.re) {
+                    self.pending_lastfm_start = None;
+                    self.state.settings_ui.scrobble.lastfm_busy = false;
+                    if let Ok(addr) = serde_json::from_value::<services::AddressAnswer>(answer.v) {
+                        self.state.settings_ui.scrobble.lastfm_waiting = true;
+                        let _ = yd_win::shell::open_https(&addr.url);
+                    } else {
+                        self.state.settings_ui.scrobble.lastfm_note = Some(LastFmNote::Failed);
+                    }
+                    self.dirty(&[shell::PAGE]);
+                } else if self.pending_lastfm_finish == Some(answer.re) {
+                    self.pending_lastfm_finish = None;
+                    self.state.settings_ui.scrobble.lastfm_busy = false;
+                    self.state.settings_ui.scrobble.lastfm_waiting = false;
+                    self.state.settings_ui.scrobble.lastfm_note = None;
+                    self.dirty(&[shell::PAGE]);
+                } else if self.pending_listenbrainz == Some(answer.re) {
+                    self.pending_listenbrainz = None;
+                    self.state.settings_ui.scrobble.listenbrainz_busy = false;
+                    self.state.settings_ui.scrobble.listenbrainz_note = None;
                     self.dirty(&[shell::PAGE]);
                 } else if self.pending_edit_playlist == Some(answer.re) {
                     self.pending_edit_playlist = None;
@@ -1851,6 +2022,22 @@ impl App {
                 } else if self.pending_spotify_lists == Some(answer.re) {
                     self.pending_spotify_lists = None;
                     self.state.spotify_lists = SpotifyListsState::Failed;
+                    self.dirty(&[shell::PAGE, shell::POPUPS]);
+                } else if self.pending_lastfm_start == Some(answer.re) {
+                    self.pending_lastfm_start = None;
+                    self.state.settings_ui.scrobble.lastfm_busy = false;
+                    self.state.settings_ui.scrobble.lastfm_note = Some(LastFmNote::from_code(&answer.error));
+                    self.dirty(&[shell::PAGE]);
+                } else if self.pending_lastfm_finish == Some(answer.re) {
+                    self.pending_lastfm_finish = None;
+                    self.state.settings_ui.scrobble.lastfm_busy = false;
+                    self.state.settings_ui.scrobble.lastfm_note = Some(LastFmNote::from_code(&answer.error));
+                    self.dirty(&[shell::PAGE]);
+                } else if self.pending_listenbrainz == Some(answer.re) {
+                    self.pending_listenbrainz = None;
+                    self.state.settings_ui.scrobble.listenbrainz_busy = false;
+                    self.state.settings_ui.scrobble.listenbrainz_note =
+                        Some(ListenBrainzNote::from_code(&answer.error));
                     self.dirty(&[shell::PAGE]);
                 } else if self.pending_edit_playlist == Some(answer.re) {
                     self.pending_edit_playlist = None;
@@ -2075,6 +2262,12 @@ impl App {
                     self.dirty(&[shell::PAGE]);
                 }
             }
+            Page::Settings if self.state.settings_page == SettingsPage::Integrations => {
+                if let Some(value) = read::<services::ScrobbleValue>(value) {
+                    self.state.scrobble = Some(value);
+                    self.dirty(&[shell::PAGE]);
+                }
+            }
             _ => {}
         }
     }
@@ -2191,6 +2384,12 @@ impl App {
                 if let Some(value) = read::<library::DownloadsValue>(value) {
                     self.state.downloads = Some(value);
                     self.dirty(&[shell::PAGE]);
+                }
+            }
+            sub if self.playlist_copy_sub == Some(sub) => {
+                if let Some(value) = read::<services::CopyValue>(value) {
+                    self.state.playlist_copy = Some(value);
+                    self.dirty(&[shell::POPUPS]);
                 }
             }
             PINS => {
@@ -3486,6 +3685,7 @@ pub fn run(args: Args) -> Result<(), String> {
         page_sub: None,
         downloads_sub: None,
         lyrics_sub: None,
+        playlist_copy_sub: None,
         page_more_asked: false,
         focus_search_box: false,
         next_req: 1,
@@ -3493,6 +3693,9 @@ pub fn run(args: Args) -> Result<(), String> {
         pending_edit_playlist: None,
         pending_spotify_lists: None,
         pending_translator_languages: None,
+        pending_lastfm_start: None,
+        pending_lastfm_finish: None,
+        pending_listenbrainz: None,
         changed: [false; shell::AREAS],
         ready: false,
         shown_sent: false,

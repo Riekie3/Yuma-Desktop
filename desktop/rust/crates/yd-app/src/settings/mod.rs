@@ -9,6 +9,7 @@
 pub mod account;
 pub mod appearance;
 pub mod content;
+pub mod integrations;
 pub mod lyrics;
 pub mod network;
 pub mod player;
@@ -99,6 +100,8 @@ pub struct SettingsUiState {
     pub translator_languages_asked: bool,
     /// Proxy and DNS-over-HTTPS draft form (saved only on Apply).
     pub network: network::NetworkForm,
+    /// Last.fm and ListenBrainz ephemeral credentials and sign-in progress.
+    pub scrobble: integrations::ScrobbleForm,
 }
 
 /// Typed lookup helpers over `State::settings_values`.
@@ -150,7 +153,8 @@ pub fn build_settings(state: &State) -> Node<Act> {
         SettingsPage::Network => network::build_network(state),
         SettingsPage::Accounts => account::build_accounts_page(state),
         SettingsPage::Storage => storage::build_storage(state),
-        // Remaining pages arrive in R6.5–R6.6.
+        SettingsPage::Integrations => integrations::build_integrations(state),
+        // Remaining page arrives in R6.6.
         _ => vec![yd_ui::controls::settings_section(active.title(texts), colors)],
     };
 

@@ -173,6 +173,12 @@ pub fn take(options: &Options, page: &str, file: &Path) -> Result<(), String> {
             | "account-two"
             | "account-synced"
             | "account-choose-playlists"
+            | "spotify-signed-out"
+            | "spotify-signed-in"
+            | "spotify-playlists"
+            | "spotify-playlists-failed"
+            | "playlist-copy-choose"
+            | "playlist-copy-report"
             | "lyrics-settings"
             | "language-arabic"
             | "language-chinese"
@@ -1665,6 +1671,12 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
             | "account-two"
             | "account-synced"
             | "account-choose-playlists"
+            | "spotify-signed-out"
+            | "spotify-signed-in"
+            | "spotify-playlists"
+            | "spotify-playlists-failed"
+            | "playlist-copy-choose"
+            | "playlist-copy-report"
             | "lyrics-settings"
             | "language-arabic"
             | "language-chinese"
@@ -1784,6 +1796,107 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
                             ticked: vec!["PLroad".into()],
                         },
                     ));
+                }
+            }
+            "spotify-signed-out"
+            | "spotify-signed-in"
+            | "spotify-playlists"
+            | "spotify-playlists-failed"
+            | "playlist-copy-choose"
+            | "playlist-copy-report" => {
+                use yd_bridge::services::{
+                    AccountsValue, CopyFailureRow, CopyValue, SpotifyList, SpotifyValue as SpAccount,
+                };
+
+                state.settings_page = crate::settings::SettingsPage::Integrations;
+                state.show_scrobbling = false;
+                if page == "spotify-signed-out" {
+                    state.spotify = Some(SpAccount { state: "signed_out".into(), name: None, picture: None });
+                } else {
+                    state.spotify = Some(SpAccount {
+                        state: "signed_in".into(),
+                        name: Some("Spotify Listener".into()),
+                        picture: None,
+                    });
+                }
+                match page {
+                    "spotify-playlists" => {
+                        state.spotify_lists = crate::pages::library::SpotifyListsState::Ready(vec![
+                            SpotifyList {
+                                id: "pl1".into(),
+                                name: "Morning Coffee".into(),
+                                owner: Some("Spotify Listener".into()),
+                                songs: Some(12),
+                                picture: None,
+                            },
+                            SpotifyList {
+                                id: "pl2".into(),
+                                name: "Night Drive".into(),
+                                owner: Some("Friend".into()),
+                                songs: Some(45),
+                                picture: None,
+                            },
+                        ]);
+                        let id = state.overlays.open_dialog(());
+                        state.dialog = Some((id, crate::pages::menus::DialogState::SpotifyPlaylists));
+                    }
+                    "spotify-playlists-failed" => {
+                        state.spotify_lists = crate::pages::library::SpotifyListsState::Failed;
+                        let id = state.overlays.open_dialog(());
+                        state.dialog = Some((id, crate::pages::menus::DialogState::SpotifyPlaylists));
+                    }
+                    "playlist-copy-choose" => {
+                        state.accounts = Some(AccountsValue {
+                            state: "signed_out".into(),
+                            id: None,
+                            accounts: Vec::new(),
+                        });
+                        state.playlist_copy = Some(CopyValue {
+                            state: "idle".into(),
+                            stage: None,
+                            completed: 0,
+                            total: 0,
+                            playlist_id: None,
+                            name: None,
+                            added: 0,
+                            failed: Vec::new(),
+                        });
+                        let id = state.overlays.open_dialog(());
+                        state.dialog = Some((
+                            id,
+                            crate::pages::menus::DialogState::PlaylistCopy {
+                                playlist_id: "pl1".into(),
+                                name: "Morning Coffee".into(),
+                                picture: None,
+                            },
+                        ));
+                    }
+                    "playlist-copy-report" => {
+                        state.playlist_copy = Some(CopyValue {
+                            state: "success".into(),
+                            stage: None,
+                            completed: 3,
+                            total: 3,
+                            playlist_id: Some("local-1".into()),
+                            name: Some("Morning Coffee".into()),
+                            added: 2,
+                            failed: vec![CopyFailureRow {
+                                title: "Missing Track".into(),
+                                artist: "Rare Band".into(),
+                                reason: "NO_MATCH".into(),
+                            }],
+                        });
+                        let id = state.overlays.open_dialog(());
+                        state.dialog = Some((
+                            id,
+                            crate::pages::menus::DialogState::PlaylistCopy {
+                                playlist_id: "pl1".into(),
+                                name: "Morning Coffee".into(),
+                                picture: None,
+                            },
+                        ));
+                    }
+                    _ => {}
                 }
             }
             "settings-appearance" => {

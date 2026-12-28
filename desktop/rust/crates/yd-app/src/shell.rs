@@ -20,7 +20,8 @@ use yd_bridge::messages::{
     RowsValue, SearchValue, SpotifyValue, Track,
 };
 use yd_bridge::services::{
-    AccountsValue, LyricsValue, SignInValue, SpotifyValue as SpotifyAccountValue, StorageValue, SyncValue,
+    AccountsValue, CopyValue, LyricsValue, ScrobbleValue, SignInValue, SpotifyValue as SpotifyAccountValue,
+    StorageValue, SyncValue,
 };
 use yd_ui::area::{Area, BuildCx, Host};
 use yd_ui::backdrop::Backdrop;
@@ -340,6 +341,25 @@ pub enum Act {
         name: String,
     },
     RemoveAccount(String),
+    ConfirmSpotifySignOut,
+    SpotifySignOut,
+    OpenSpotifyPlaylists,
+    OpenPlaylistCopy {
+        playlist_id: String,
+        name: String,
+        picture: Option<String>,
+    },
+    CopyStart {
+        destination: String,
+    },
+    CopyRetry,
+    CopyDismissAndClose,
+    LastFmSaveKeys,
+    LastFmConnect,
+    LastFmFinish,
+    LastFmSignOut,
+    ListenBrainzConnect,
+    ListenBrainzSignOut,
     RetrySpotifyPlaylists,
     HomeChip(String),
     HomeRefresh,
@@ -504,6 +524,12 @@ pub struct State {
     pub storage: Option<StorageValue>,
     /// True in the live app (shows Downloaded songs section on Storage settings).
     pub show_storage_downloads: bool,
+    /// Last.fm and ListenBrainz connection state (`services::Watch::Scrobble`).
+    pub scrobble: Option<ScrobbleValue>,
+    /// True in the live app (shows Last.fm, ListenBrainz and Scrobble rules on Integration).
+    pub show_scrobbling: bool,
+    /// Active playlist copy state (`services::Watch::PlaylistCopy`).
+    pub playlist_copy: Option<CopyValue>,
     pub notice: Option<NoticeValue>,
     pub notice_id: Option<PopupId>,
     pub dialog: Option<(PopupId, DialogState)>,
@@ -588,6 +614,9 @@ impl State {
             blocked_artists: None,
             storage: None,
             show_storage_downloads: true,
+            scrobble: None,
+            show_scrobbling: true,
+            playlist_copy: None,
             notice: None,
             notice_id: None,
             dialog: None,

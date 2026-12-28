@@ -303,4 +303,33 @@ class SettingsTopicTest {
             assertEquals("true", latest.value("useVisitorData").jsonPrimitive.content)
         }
     }
+
+    @Test
+    fun scrobbleSettingsRoundTripThroughBrain() {
+        Harness(temp.newFolder("r6_5")).use { harness ->
+            harness.start()
+            harness.call("""{"watch":"settings","sub":14}""")
+            val changes =
+                listOf(
+                    "lastfmScrobblingEnable" to "true",
+                    "lastfmUseNowPlaying" to "true",
+                    "scrobbleDelayPercent" to "0.7",
+                    "scrobbleMinSongDuration" to "20",
+                    "scrobbleDelaySeconds" to "120",
+                    "listenbrainz_enabled" to "true",
+                )
+            for ((key, value) in changes) {
+                harness.set(key, value)
+            }
+            val latest =
+                harness.await {
+                    it.sub() == 14 &&
+                        it.value("listenbrainz_enabled").jsonPrimitive.content == "true" &&
+                        it.value("scrobbleDelaySeconds").jsonPrimitive.content == "120"
+                }
+            for ((key, raw) in changes) {
+                assertEquals(key, raw.trim('"'), latest.value(key).jsonPrimitive.content)
+            }
+        }
+    }
 }
