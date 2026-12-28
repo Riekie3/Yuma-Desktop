@@ -332,4 +332,22 @@ class SettingsTopicTest {
             }
         }
     }
+
+    @Test
+    fun updatesAndOnboardingSettingsRoundTripThroughBrain() {
+        Harness(temp.newFolder("r6_6")).use { harness ->
+            harness.start()
+            harness.call("""{"watch":"settings","sub":15}""")
+            harness.set("desktopUpdateCheck", "false")
+            harness.set("onboarding_completed", "true")
+            val latest =
+                harness.await {
+                    it.sub() == 15 &&
+                        it.value("desktopUpdateCheck").jsonPrimitive.content == "false" &&
+                        it.value("onboarding_completed").jsonPrimitive.content == "true"
+                }
+            assertEquals("false", latest.value("desktopUpdateCheck").jsonPrimitive.content)
+            assertEquals("true", latest.value("onboarding_completed").jsonPrimitive.content)
+        }
+    }
 }

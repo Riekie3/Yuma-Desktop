@@ -179,11 +179,18 @@ pub fn take(options: &Options, page: &str, file: &Path) -> Result<(), String> {
             | "spotify-playlists-failed"
             | "playlist-copy-choose"
             | "playlist-copy-report"
+            | "settings-about-900"
+            | "setup-welcome"
+            | "setup-theme"
+            | "setup-sign-in"
             | "lyrics-settings"
             | "language-arabic"
             | "language-chinese"
     ) {
         return take_shell(options, page, file);
+    }
+    if matches!(page, "about-credits" | "about-licence") {
+        return take_about_standalone(options, page, file);
     }
     if page == "lyrics-panel-fake" {
         return take_lyrics_panel(options, page, file);
@@ -1677,6 +1684,10 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
             | "spotify-playlists-failed"
             | "playlist-copy-choose"
             | "playlist-copy-report"
+            | "settings-about-900"
+            | "setup-welcome"
+            | "setup-theme"
+            | "setup-sign-in"
             | "lyrics-settings"
             | "language-arabic"
             | "language-chinese"
@@ -1899,6 +1910,32 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
                     _ => {}
                 }
             }
+            "settings-about-900" => {
+                state.settings_page = crate::settings::SettingsPage::About;
+                state.about_version = None;
+                state.show_update_settings = false;
+            }
+            "setup-welcome" => {
+                state.setup_open = true;
+                state.setup_step = 0;
+                state.settings_values.insert("appLanguage".into(), json!("SYSTEM_DEFAULT"));
+            }
+            "setup-theme" => {
+                state.setup_open = true;
+                state.setup_step = 1;
+                state.settings_values.insert("darkMode".into(), json!("OFF"));
+                state.settings_values.insert("pureBlack".into(), json!(false));
+                state.settings_values.insert("dynamicTheme".into(), json!(true));
+            }
+            "setup-sign-in" => {
+                state.setup_open = true;
+                state.setup_step = 2;
+                state.accounts = Some(yd_bridge::services::AccountsValue {
+                    state: "signed_out".into(),
+                    id: None,
+                    accounts: Vec::new(),
+                });
+            }
             "settings-appearance" => {
                 state.settings_page = crate::settings::SettingsPage::Appearance;
                 state.settings_values.insert("appLanguage".into(), json!("SYSTEM_DEFAULT"));
@@ -2049,6 +2086,86 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
                 if state.full_player_open {
                     answer(&mut pictures);
                 }
+            }
+        },
+    )
+    .map_err(failed)?;
+    png::save(&picture, file).map_err(failed)
+}
+
+/// Standalone About view for `about-credits` and `about-licence` (matches `AboutSettingsTest`).
+fn take_about_standalone(options: &Options, page: &str, file: &Path) -> Result<(), String> {
+    struct AboutArea<'a> {
+        state: &'a State,
+        licence: bool,
+    }
+    impl yd_ui::area::Area for AboutArea<'_> {
+        type Action = crate::shell::Act;
+        fn build(&self, _cx: &BuildCx) -> yd_ui::node::Node<Self::Action> {
+            let colors = &self.state.colors;
+            let mut layers = vec![
+                yd_ui::node::Node::column(crate::settings::about::build_about(self.state))
+                    .padding(24.0)
+                    .background(colors.surface)
+                    .fill_width()
+                    .fill_height(),
+            ];
+            if self.licence {
+                layers.push(crate::pages::menus::dialog_overlay(
+                    &crate::pages::menus::DialogState::Licence,
+                    self.state,
+                ));
+            }
+            yd_ui::node::Node::stack(layers).fill_width().fill_height()
+        }
+    }
+
+    let failed = |error: yd_ui::Error| format!("{page}: {error}");
+    let toolkit = Toolkit::new().map_err(failed)?;
+    let texts = Texts::of(&options.language);
+    toolkit.set_language(texts.language(), texts.region());
+    let right_to_left = texts.right_to_left();
+    let colors = match options.theme.as_str() {
+        "light" => Colors::LIGHT,
+        _ => Colors::DARK,
+    };
+    let mut state = State::new(texts, colors);
+    state.settings_loaded = true;
+    state.about_version = Some("9.8.7".into());
+    state.show_update_settings = false;
+
+    let area = AboutArea { state: &state, licence: page == "about-licence" };
+    let cx = BuildCx {
+        window: options.size,
+        scale: options.scale,
+        right_to_left,
+        colors: state.colors,
+        animations: false,
+        software: options.software,
+    };
+    let mut host = Host::new();
+    let mut measurer = Measurer { toolkit: &toolkit, right_to_left };
+    host.update(&area, &cx, Rect::new(0.0, 0.0, options.size.width, options.size.height), &mut measurer);
+
+    let mut pictures = Pictures::new(|| {});
+    let picture = draw_picture(
+        &toolkit,
+        options.size.width,
+        options.size.height,
+        options.scale,
+        options.software,
+        |canvas| {
+            canvas.right_to_left = right_to_left;
+            canvas.clear(colors.surface);
+            if let (Some(tree), Some(placed)) = (host.tree(), host.placed()) {
+                let mut live = Live {
+                    now: Instant::now(),
+                    animations: false,
+                    pictures: Some(&mut pictures),
+                    ring: colors.primary,
+                    ..Live::still()
+                };
+                paint_live(canvas, tree, placed, &mut live, &mut |_, _, _| {});
             }
         },
     )

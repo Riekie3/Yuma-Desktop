@@ -429,7 +429,7 @@ impl Pictures {
         }
         let bitmap = Decoder::new()
             .ok()
-            .and_then(|decoder| decoder.decode_webp_bytes(bytes, px, fit))
+            .and_then(|decoder| decoder.decode_bytes(bytes, px, fit))
             .and_then(|picture| canvas.bitmap_from(&picture));
         self.statics.insert((key, px), bitmap.clone());
         bitmap

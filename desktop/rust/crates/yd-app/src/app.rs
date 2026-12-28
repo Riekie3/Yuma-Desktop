@@ -59,6 +59,7 @@ use crate::player::menus::{PlayerMenuKind, sleep_menu_entries, speed_menu_entrie
 use crate::player::queue::{QUEUE_LIST_KEY, apply_queue_move};
 use crate::seed::Seed;
 use crate::settings::SettingsPage;
+use crate::settings::about::UpdateCheckResult;
 use crate::settings::account::signin_problem_text;
 use crate::settings::appearance::{BLUR_RADIUS_SLIDER, blur_from_fraction};
 use crate::settings::integrations::{
@@ -70,6 +71,7 @@ use crate::settings::network::{
 };
 use crate::settings::player::{DEFAULT_SPONSORBLOCK_URL, SPONSORBLOCK_URL_BOX, normalize_sponsorblock_url};
 use crate::settings::rows::picker_menu_entries;
+use crate::settings::setup::SETUP_STEPS;
 use crate::shell::{self, Act, Page, State};
 use crate::shortcuts::{self, Shortcuts};
 use crate::texts::{Text, Texts};
@@ -91,6 +93,7 @@ const SYNC: u32 = 14;
 const SPOTIFY: u32 = 15;
 const NEWS: u32 = 16;
 const SIGNIN: u32 = 17;
+const UPDATE: u32 = 18;
 /// Dynamic per-page subscriptions start here and never reuse a number (Gate A #1).
 const FIRST_PAGE_SUB: u32 = 100;
 
@@ -202,6 +205,11 @@ struct App {
     pending_lastfm_start: Option<u32>,
     pending_lastfm_finish: Option<u32>,
     pending_listenbrainz: Option<u32>,
+    pending_update_check: Option<u32>,
+    /// True in automated runs (`--steps`, `--play`, `--fixtures`, `--gallery`): skip first-run setup.
+    unattended: bool,
+    /// True once `Ready` has decided whether first-run setup is needed.
+    setup_checked: bool,
     /// The areas that look different since the last event: only these are drawn again.
     changed: [bool; shell::AREAS],
     ready: bool,
@@ -489,6 +497,7 @@ impl App {
         self.watch(Watch::Services(services::Watch::SignIn { sub: SIGNIN }));
         self.watch(Watch::Services(services::Watch::Sync { sub: SYNC }));
         self.watch(Watch::Services(services::Watch::Spotify { sub: SPOTIFY }));
+        self.watch(Watch::Services(services::Watch::Update { sub: UPDATE }));
         self.watch(Watch::Page(messages::PageWatch::News { sub: NEWS }));
     }
 
@@ -551,7 +560,7 @@ impl App {
         if changed == [true; shell::AREAS] {
             return cx.invalidate(); // new colours: the ground behind the areas is new too
         }
-        if self.state.full_player_open {
+        if self.state.full_screen_covered() {
             if changed[shell::FULL_PLAYER] {
                 return cx.invalidate();
             }
@@ -823,6 +832,25 @@ impl App {
         let sub = self.fresh_sub();
         self.lyrics_sub = Some((sub, song.id.clone()));
         self.watch(messages::Watch::Services(services::Watch::Lyrics { sub, song: Box::new(song) }));
+    }
+
+    fn open_setup(&mut self) {
+        if self.state.setup_open {
+            return;
+        }
+        self.state.setup_open = true;
+        self.state.setup_step = 0;
+        self.ui.push_focus_trap(&mut areas(&mut self.hosts), shell::FULL_PLAYER);
+        self.dirty(&[shell::FULL_PLAYER, shell::BUTTONS, shell::POPUPS]);
+    }
+
+    fn close_setup(&mut self) {
+        if !self.state.setup_open {
+            return;
+        }
+        self.state.setup_open = false;
+        self.ui.pop_focus_trap(&mut areas(&mut self.hosts));
+        self.dirty_all();
     }
 
     fn open_full_player(&mut self) {
@@ -1289,7 +1317,7 @@ impl App {
                 self.state.settings_values.insert(key.clone(), Value::String(value.clone()));
                 self.command(Command::Set { key, value: Value::String(value) });
                 self.watch_page();
-                self.dirty(&[shell::PAGE]);
+                self.dirty(&[shell::PAGE, shell::FULL_PLAYER]);
             }
             Act::SetSettingBool { key, value } => {
                 let mut one = std::collections::BTreeMap::new();
@@ -1298,7 +1326,7 @@ impl App {
                 self.state.settings_values.insert(key.clone(), Value::Bool(value));
                 self.command(Command::Set { key, value: Value::Bool(value) });
                 self.watch_page();
-                self.dirty(&[shell::PAGE]);
+                self.dirty(&[shell::PAGE, shell::FULL_PLAYER]);
             }
             Act::SetSettingFloat { key, value } => {
                 self.state.settings_values.insert(key.clone(), json!(value));
@@ -1422,7 +1450,8 @@ impl App {
             Act::OpenSettingPicker { key, button_key, current, choices } => {
                 let entries = picker_menu_entries(&key, &choices, &current);
                 if !entries.is_empty() {
-                    let page_host = &self.hosts[shell::PAGE];
+                    let host_idx = if self.state.setup_open { shell::FULL_PLAYER } else { shell::PAGE };
+                    let page_host = &self.hosts[host_idx];
                     let btn_rect = page_host
                         .find(Key::from(button_key))
                         .and_then(|id| page_host.placed()?.find(id))
@@ -1751,6 +1780,39 @@ impl App {
                 self.command(Command::Services(services::Command::ListenBrainzSignOut));
                 self.dirty(&[shell::PAGE]);
             }
+            Act::OpenLicence => {
+                self.open_dialog(DialogState::Licence);
+            }
+            Act::UpdateCheckNow => {
+                let req = self.fresh_req();
+                self.pending_update_check = Some(req);
+                self.state.settings_ui.update_checking = true;
+                self.state.settings_ui.update_check_result = None;
+                self.send(ToBrain::Ask(Ask::Services(services::Ask::UpdateCheck { req })));
+                self.dirty(&[shell::PAGE]);
+            }
+            Act::UpdateDismiss => {
+                self.state.update_available = None;
+                self.command(Command::Services(services::Command::UpdateDismiss));
+                self.dirty(&[shell::PAGE]);
+            }
+            Act::SetupNext => {
+                if self.state.setup_step + 1 < SETUP_STEPS {
+                    self.state.setup_step += 1;
+                    self.dirty(&[shell::FULL_PLAYER]);
+                }
+            }
+            Act::SetupBack => {
+                if self.state.setup_step > 0 {
+                    self.state.setup_step -= 1;
+                    self.dirty(&[shell::FULL_PLAYER]);
+                }
+            }
+            Act::SetupFinish => {
+                self.state.settings_values.insert("onboarding_completed".into(), Value::Bool(true));
+                self.command(Command::Set { key: "onboarding_completed".into(), value: Value::Bool(true) });
+                self.close_setup();
+            }
             Act::RetrySpotifyPlaylists => {
                 self.state.spotify_lists = SpotifyListsState::Idle;
                 self.maybe_load_spotify_playlists();
@@ -1946,6 +2008,14 @@ impl App {
                 self.state.clock24 = ready.clock24;
                 self.settings(&ready.settings);
                 self.theme(&ready.theme);
+                if !self.unattended && !self.setup_checked {
+                    self.setup_checked = true;
+                    let done = ready.settings.values.get("onboarding_completed").and_then(Value::as_bool)
+                        == Some(true);
+                    if !done {
+                        self.open_setup();
+                    }
+                }
                 let at = usize::try_from(ready.queue.current_index).ok();
                 self.state.last = at.and_then(|at| ready.queue.tracks.get(at)).cloned();
                 self.song_changed();
@@ -1996,6 +2066,24 @@ impl App {
                     self.state.settings_ui.scrobble.listenbrainz_busy = false;
                     self.state.settings_ui.scrobble.listenbrainz_note = None;
                     self.dirty(&[shell::PAGE]);
+                } else if self.pending_update_check == Some(answer.re) {
+                    self.pending_update_check = None;
+                    self.state.settings_ui.update_checking = false;
+                    let result = match serde_json::from_value::<services::UpdateAnswer>(answer.v) {
+                        Ok(ans) if ans.result == "newer" => {
+                            if let Some(rel) = ans.release {
+                                let version = rel.version.clone();
+                                self.state.update_available = Some(rel);
+                                UpdateCheckResult::Newer(version)
+                            } else {
+                                UpdateCheckResult::Failed
+                            }
+                        }
+                        Ok(ans) if ans.result == "up_to_date" => UpdateCheckResult::UpToDate,
+                        _ => UpdateCheckResult::Failed,
+                    };
+                    self.state.settings_ui.update_check_result = Some(result);
+                    self.dirty(&[shell::PAGE]);
                 } else if self.pending_edit_playlist == Some(answer.re) {
                     self.pending_edit_playlist = None;
                     if let Ok(saved) = serde_json::from_value::<messages::SavedPlaylistValue>(answer.v) {
@@ -2038,6 +2126,11 @@ impl App {
                     self.state.settings_ui.scrobble.listenbrainz_busy = false;
                     self.state.settings_ui.scrobble.listenbrainz_note =
                         Some(ListenBrainzNote::from_code(&answer.error));
+                    self.dirty(&[shell::PAGE]);
+                } else if self.pending_update_check == Some(answer.re) {
+                    self.pending_update_check = None;
+                    self.state.settings_ui.update_checking = false;
+                    self.state.settings_ui.update_check_result = Some(UpdateCheckResult::Failed);
                     self.dirty(&[shell::PAGE]);
                 } else if self.pending_edit_playlist == Some(answer.re) {
                     self.pending_edit_playlist = None;
@@ -2449,17 +2542,23 @@ impl App {
             ACCOUNTS => {
                 if let Some(value) = read::<services::AccountsValue>(value) {
                     self.state.accounts = Some(value);
+                    self.dirty(&[shell::PAGE, shell::FULL_PLAYER]);
+                }
+            }
+            UPDATE => {
+                if let Some(value) = read::<services::UpdateValue>(value) {
+                    self.state.update_available = value.available;
                     self.dirty(&[shell::PAGE]);
                 }
             }
             SIGNIN => {
                 if let Some(value) = read::<services::SignInValue>(value) {
-                    let was_failed = self.state.signin.as_ref().is_some_and(|s| s.state == "failed");
+                    let was_active = self.state.signin.as_ref().is_some_and(|s| s.state != "failed");
                     let now_failed = value.state == "failed";
                     let problem = value.problem.clone();
                     let is_spotify = value.service == "spotify";
                     self.state.signin = Some(value);
-                    if now_failed && !was_failed {
+                    if now_failed && was_active {
                         let title = self.state.texts.get(Text::DesktopSignInFailed).to_owned();
                         let text = self
                             .state
@@ -2468,7 +2567,7 @@ impl App {
                             .to_owned();
                         self.open_dialog(DialogState::Alert { title, text });
                     }
-                    self.dirty(&[shell::PAGE, shell::POPUPS]);
+                    self.dirty(&[shell::PAGE, shell::POPUPS, shell::FULL_PLAYER]);
                 }
             }
             SYNC => {
@@ -2804,7 +2903,9 @@ impl App {
             return;
         }
         if let Input::Down { button: Button::Back, .. } = input {
-            if self.state.full_player_open {
+            if self.state.setup_open {
+                self.run(cx, Act::SetupBack);
+            } else if self.state.full_player_open {
                 self.close_full_player(cx);
             } else {
                 self.go_back();
@@ -2812,10 +2913,11 @@ impl App {
             cx.invalidate();
             return;
         }
-        if !self.state.overlays.has_modal() && self.bars(cx, input) {
+        if !self.state.setup_open && !self.state.overlays.has_modal() && self.bars(cx, input) {
             return;
         }
-        if !self.state.overlays.has_modal()
+        if !self.state.setup_open
+            && !self.state.overlays.has_modal()
             && let Input::Key { key, down, mods, .. } = input
         {
             let areas = &mut areas(&mut self.hosts);
@@ -3327,6 +3429,11 @@ impl App {
 
     fn drag_areas(&self, cx: &mut WindowCx) {
         let rects = shell::rects(self.window, self.state.queue_open, self.ui.right_to_left);
+        if self.state.setup_open {
+            let drag = vec![Rect::new(0.0, 0.0, self.window.width, 32.0)];
+            cx.set_drag_areas(&drag, &[rects[shell::BUTTONS]]);
+            return;
+        }
         if self.state.full_player_open {
             let drag = vec![Rect::new(0.0, 0.0, self.window.width, FULL_HEADER)];
             let mut holes = vec![rects[shell::BUTTONS]];
@@ -3482,8 +3589,9 @@ impl WindowHandler for Handler {
         // elsewhere count as gone, which gives up the questions for them.
         let everywhere = Rect::new(0.0, 0.0, app.window.width, app.window.height);
         let mut wants: Vec<Want> = Vec::new();
-        if app.state.full_player_open {
-            if let Some(url) = app.state.track().and_then(|t| t.thumbnail_url.as_deref())
+        if app.state.full_screen_covered() {
+            if app.state.full_player_open
+                && let Some(url) = app.state.track().and_then(|t| t.thumbnail_url.as_deref())
                 && !url.trim().is_empty()
             {
                 wants.push(Want { url: Rc::from(url), px: BACKDROP_PX });
@@ -3552,7 +3660,7 @@ impl WindowHandler for Handler {
             .hosts
             .iter()
             .enumerate()
-            .map(|(i, h)| if app.state.full_player_open && i < shell::FULL_PLAYER { &empty } else { h })
+            .map(|(i, h)| if app.state.full_screen_covered() && i < shell::FULL_PLAYER { &empty } else { h })
             .collect();
         let tree = build_tree("Yuma Desktop (Rust)", app.scale, &host_refs, &app.ui);
         app.last_access = Some(tree.clone());
@@ -3696,6 +3804,9 @@ pub fn run(args: Args) -> Result<(), String> {
         pending_lastfm_start: None,
         pending_lastfm_finish: None,
         pending_listenbrainz: None,
+        pending_update_check: None,
+        unattended: !args.steps.is_empty() || args.play.is_some() || args.fixtures.is_some() || args.gallery,
+        setup_checked: false,
         changed: [false; shell::AREAS],
         ready: false,
         shown_sent: false,

@@ -41,7 +41,7 @@ pub fn build_accounts_page(state: &State) -> Vec<Node<Act>> {
     rows
 }
 
-fn build_account_section(state: &State) -> Vec<Node<Act>> {
+pub fn build_account_section(state: &State) -> Vec<Node<Act>> {
     let texts = &state.texts;
     let colors = &state.colors;
     let busy = signin_busy(state.signin.as_ref());

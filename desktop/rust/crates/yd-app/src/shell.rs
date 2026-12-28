@@ -20,8 +20,8 @@ use yd_bridge::messages::{
     RowsValue, SearchValue, SpotifyValue, Track,
 };
 use yd_bridge::services::{
-    AccountsValue, CopyValue, LyricsValue, ScrobbleValue, SignInValue, SpotifyValue as SpotifyAccountValue,
-    StorageValue, SyncValue,
+    AccountsValue, CopyValue, LyricsValue, Release, ScrobbleValue, SignInValue,
+    SpotifyValue as SpotifyAccountValue, StorageValue, SyncValue,
 };
 use yd_ui::area::{Area, BuildCx, Host};
 use yd_ui::backdrop::Backdrop;
@@ -360,6 +360,12 @@ pub enum Act {
     LastFmSignOut,
     ListenBrainzConnect,
     ListenBrainzSignOut,
+    OpenLicence,
+    UpdateCheckNow,
+    UpdateDismiss,
+    SetupNext,
+    SetupBack,
+    SetupFinish,
     RetrySpotifyPlaylists,
     HomeChip(String),
     HomeRefresh,
@@ -530,6 +536,16 @@ pub struct State {
     pub show_scrobbling: bool,
     /// Active playlist copy state (`services::Watch::PlaylistCopy`).
     pub playlist_copy: Option<CopyValue>,
+    /// Newer release available for the update banner (`services::Watch::Update`).
+    pub update_available: Option<Release>,
+    /// Version string displayed on Settings > About (`None` hides the version line in shots).
+    pub about_version: Option<String>,
+    /// True in the live app (shows Updates section inside Settings > About).
+    pub show_update_settings: bool,
+    /// True while first-run setup covers the window (`onboarding_completed == false`).
+    pub setup_open: bool,
+    /// Active step of first-run setup (`0..3`).
+    pub setup_step: usize,
     pub notice: Option<NoticeValue>,
     pub notice_id: Option<PopupId>,
     pub dialog: Option<(PopupId, DialogState)>,
@@ -617,6 +633,11 @@ impl State {
             scrobble: None,
             show_scrobbling: true,
             playlist_copy: None,
+            update_available: None,
+            about_version: Some(env!("CARGO_PKG_VERSION").into()),
+            show_update_settings: true,
+            setup_open: false,
+            setup_step: 0,
             notice: None,
             notice_id: None,
             dialog: None,
@@ -645,6 +666,11 @@ impl State {
 
     pub fn volume(&self) -> f32 {
         self.player.as_ref().map_or(1.0, |player| player.volume).clamp(0.0, 1.0)
+    }
+
+    /// True when either first-run setup or the full player covers the entire window.
+    pub fn full_screen_covered(&self) -> bool {
+        self.setup_open || self.full_player_open
     }
 }
 
@@ -897,7 +923,11 @@ impl Area for PageArea<'_> {
             Page::Browse { id, params, .. } => build_browse(id, params.as_deref(), state, page_width),
             Page::Settings => build_settings(state),
         };
-        let all = vec![header, content.height(Length::Fill(1.0))];
+        let mut all = vec![header];
+        if let Some(banner) = crate::settings::about::build_update_banner(state) {
+            all.push(banner);
+        }
+        all.push(content.height(Length::Fill(1.0)));
         panel(colors, Node::column(all).fill_width().fill_height())
     }
 }
@@ -937,11 +967,12 @@ impl Area for PopupArea<'_> {
 
     fn build(&self, cx: &BuildCx) -> N {
         let state = self.0;
-        let colors = if state.full_player_open { &state.player_colors } else { &state.colors };
+        let colors =
+            if state.full_player_open && !state.setup_open { &state.player_colors } else { &state.colors };
         let bounds = Rect::new(0.0, 0.0, cx.window.width, cx.window.height);
         let mut layers = Vec::new();
         if let Some(notice) = &state.notice {
-            let area_rect = if state.full_player_open {
+            let area_rect = if state.full_screen_covered() {
                 bounds
             } else {
                 rects(cx.window, state.queue_open, cx.right_to_left)[PAGE]
@@ -981,6 +1012,9 @@ impl Area for FullPlayerArea<'_> {
     type Action = Act;
 
     fn build(&self, cx: &BuildCx) -> N {
+        if self.0.setup_open {
+            return crate::settings::setup::build_setup(self.0);
+        }
         if !self.0.full_player_open {
             return Node::stack(vec![]);
         }
@@ -1087,7 +1121,7 @@ pub fn draw_custom(canvas: &mut Canvas, id: CustomId, rect: Rect, state: &State,
 pub fn update(hosts: &mut [Host<Act>; AREAS], state: &State, cx: &BuildCx, text: &mut dyn MeasureText) {
     let rects = rects(cx.window, state.queue_open, cx.right_to_left);
     let [side, page, queue, bar, full_player, buttons, popups] = hosts;
-    if state.full_player_open {
+    if state.full_screen_covered() {
         full_player.update(&FullPlayerArea(state), cx, rects[FULL_PLAYER], text);
         buttons.update(&WindowButtons(state), cx, rects[BUTTONS], text);
         popups.update(&PopupArea(state), cx, rects[POPUPS], text);
@@ -1102,8 +1136,8 @@ pub fn update(hosts: &mut [Host<Act>; AREAS], state: &State, cx: &BuildCx, text:
     }
 }
 
-/// Draws the window: either the full player over its cached backdrop, or the normal shell over
-/// the window glow. Both the live window and `--shot` use this.
+/// Draws the window: either first-run setup, the full player over its cached backdrop, or the
+/// normal shell over the window glow. Both the live window and `--shot` use this.
 #[allow(clippy::too_many_arguments)]
 pub fn paint(
     canvas: &mut Canvas,
@@ -1118,6 +1152,26 @@ pub fn paint(
     backdrop: &mut Backdrop,
     ui: Option<&Interaction>,
 ) {
+    if state.setup_open {
+        canvas.clear(state.colors.surface);
+        for area in [FULL_PLAYER, BUTTONS, POPUPS] {
+            let host = &hosts[area];
+            let (Some(tree), Some(placed)) = (host.tree(), host.placed()) else { continue };
+            let mut live = Live {
+                now,
+                animations,
+                pictures: Some(&mut *pictures),
+                marks: ui.and_then(|ui| ui.marks(area)),
+                ring: state.colors.primary,
+                ..Live::still()
+            };
+            paint_live(canvas, tree, placed, &mut live, &mut |canvas, id, rect| {
+                draw_custom(canvas, id, rect, state, over_buttons);
+            });
+        }
+        return;
+    }
+
     if state.full_player_open {
         let cover = state.track().and_then(|t| t.thumbnail_url.as_deref());
         backdrop.draw(canvas, cover, blur, state.blur_radius, pictures, now);

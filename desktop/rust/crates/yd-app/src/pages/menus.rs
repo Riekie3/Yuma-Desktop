@@ -110,6 +110,7 @@ pub enum DialogState {
         name: String,
         picture: Option<String>,
     },
+    Licence,
 }
 
 /// Never prints pasted cookies (`Phase 6` secret-handling trap).
@@ -144,6 +145,7 @@ impl std::fmt::Debug for DialogState {
             Self::PlaylistCopy { playlist_id, name, .. } => {
                 f.debug_struct("PlaylistCopy").field("playlist_id", playlist_id).field("name", name).finish()
             }
+            Self::Licence => f.write_str("Licence"),
         }
     }
 }
@@ -509,7 +511,37 @@ pub fn dialog_overlay(dialog: &DialogState, state: &State) -> Node<Act> {
         }
         DialogState::SpotifyPlaylists => spotify_playlists_dialog(state, colors),
         DialogState::PlaylistCopy { .. } => playlist_copy_dialog(state, colors),
+        DialogState::Licence => licence_dialog(state, colors),
     }
+}
+
+fn licence_dialog(state: &State, colors: &Colors) -> Node<Act> {
+    let texts = &state.texts;
+    let lines = crate::settings::about::licence_lines();
+    let lines_for_row = lines;
+    let text_color = colors.on_surface;
+    let list = Node::list(
+        lines.len(),
+        18.0,
+        |i| yd_ui::node::Key::from(format!("lic-{i}")),
+        move |i| {
+            let line = lines_for_row.get(i).map(String::as_str).unwrap_or("");
+            Node::text(TextSpec::new(line, text::BODY_SMALL, text_color)).fill_width()
+        },
+    )
+    .key("licence-text")
+    .scroll_bar(colors.on_surface.with_alpha(0.25))
+    .width(Length::Fixed(520.0))
+    .height(Length::Fixed(420.0));
+    let close =
+        button(ButtonKind::Text, texts.get(Text::Close), None, true, Some(Act::DismissDialog), colors);
+    dialog_node(
+        Some(Rc::from(texts.get(Text::DesktopLicenceTitle))),
+        list,
+        vec![close],
+        Act::DismissDialog,
+        colors,
+    )
 }
 
 /// The most failed songs listed by name; the rest are counted (`PlaylistCopyDialog.kt`).

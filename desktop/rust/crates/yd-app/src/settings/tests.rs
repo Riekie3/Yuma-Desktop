@@ -601,3 +601,186 @@ fn spotify_playlist_copy_and_scrobbling_wipe_secrets_and_emit_expected_actions()
     assert_eq!(find_named(&copy_report, "Retry missing").unwrap().on.click, Some(Act::CopyRetry));
     assert_eq!(find_named(&copy_report, "Close").unwrap().on.click, Some(Act::CopyDismissAndClose));
 }
+
+#[test]
+fn updates_about_banner_and_first_run_setup_emit_expected_actions() {
+    use yd_bridge::services::{AccountsValue, Release};
+
+    use crate::pages::menus::{DialogState, dialog_overlay};
+    use crate::settings::about::{
+        OPEN_SOURCE_PARTS, SOURCE_URL, UpdateCheckResult, build_update_banner, contributors, licence_lines,
+    };
+    use crate::settings::setup::build_setup;
+
+    // 1. About page: version, disclaimer, updates, licence, source link, credits, Rust libs.
+    let mut state = State::new(Texts::of("en"), Colors::DARK);
+    state.settings_loaded = true;
+    state.settings_page = SettingsPage::About;
+    state.about_version = Some("2.0.0".into());
+    state.settings_values.insert("desktopUpdateCheck".into(), json!(true));
+    state.settings_ui.update_check_result = Some(UpdateCheckResult::UpToDate);
+
+    let about_tree = build_settings(&state);
+    let mut about_texts = Vec::new();
+    collect_texts(&about_tree, &mut about_texts);
+    assert!(about_texts.iter().any(|t| t.contains("2.0.0")));
+    assert!(
+        about_texts.iter().any(|t| t.contains("Unofficial, not affiliated with YouTube, Google or Spotify")),
+        "missing unofficial disclaimer"
+    );
+    for required in ["YumaPlayer", "ArchiveTune", "Metrolist", "SimpMusic"] {
+        assert!(about_texts.iter().any(|t| t.contains(required)), "missing required credit: {required}");
+    }
+    assert!(
+        OPEN_SOURCE_PARTS.iter().any(|(part, _)| part.contains("windows-rs") && part.contains("serde")),
+        "new Rust crates must be listed with licences"
+    );
+    assert!(
+        OPEN_SOURCE_PARTS.iter().any(|(part, _)| part.contains("AccessKit")),
+        "AccessKit must be listed with its licence"
+    );
+    assert!(
+        OPEN_SOURCE_PARTS.iter().any(|(part, _)| part.contains("webview2-com")),
+        "webview2-com must be listed with its licence"
+    );
+    assert!(!contributors().is_empty(), "bundled contributors.json must parse");
+    assert!(licence_lines().len() > 500, "bundled GPL-3.0 LICENSE must load");
+
+    assert_eq!(
+        find_named(&about_tree, "Check for updates").unwrap().on.click,
+        Some(Act::SetSettingBool { key: "desktopUpdateCheck".into(), value: false })
+    );
+    assert_eq!(find_named(&about_tree, "Check now").unwrap().on.click, Some(Act::UpdateCheckNow));
+    assert_eq!(find_named(&about_tree, "Read the licence").unwrap().on.click, Some(Act::OpenLicence));
+    assert_eq!(
+        find_named(&about_tree, "Source code").unwrap().on.click,
+        Some(Act::OpenLink(SOURCE_URL.into()))
+    );
+
+    // Licence dialog renders Close button.
+    let lic_dlg = dialog_overlay(&DialogState::Licence, &state);
+    assert_eq!(find_named(&lic_dlg, "Close").unwrap().on.click, Some(Act::DismissDialog));
+
+    // 2. UpdateBanner shows Download (HTTPS link) and Dismiss.
+    assert!(build_update_banner(&state).is_none());
+    state.update_available = Some(Release {
+        version: "2.1.0".into(),
+        url: "https://github.com/Riekie3/Yuma-Desktop/releases/tag/v2.1.0".into(),
+    });
+    let banner = build_update_banner(&state).expect("update banner");
+    assert_eq!(
+        find_named(&banner, "Download").unwrap().on.click,
+        Some(Act::OpenLink("https://github.com/Riekie3/Yuma-Desktop/releases/tag/v2.1.0".into()))
+    );
+    assert_eq!(find_named(&banner, "Dismiss").unwrap().on.click, Some(Act::UpdateDismiss));
+
+    // 3. First-run setup steps 0, 1, 2.
+    state.setup_open = true;
+    state.setup_step = 0;
+    state.settings_values.insert("appLanguage".into(), json!("SYSTEM_DEFAULT"));
+    let step0 = build_setup(&state);
+    assert_eq!(find_named(&step0, "Skip setup").unwrap().on.click, Some(Act::SetupFinish));
+    assert_eq!(find_named(&step0, "Next").unwrap().on.click, Some(Act::SetupNext));
+    assert!(matches!(
+        find_named(&step0, "System default").unwrap().on.click,
+        Some(Act::OpenSettingPicker { ref key, .. }) if key == "appLanguage"
+    ));
+
+    state.setup_step = 1;
+    state.settings_values.insert("darkMode".into(), json!("AUTO"));
+    state.settings_values.insert("pureBlack".into(), json!(false));
+    state.settings_values.insert("dynamicTheme".into(), json!(true));
+    let step1 = build_setup(&state);
+    assert_eq!(find_named(&step1, "Back").unwrap().on.click, Some(Act::SetupBack));
+    assert_eq!(find_named(&step1, "Next").unwrap().on.click, Some(Act::SetupNext));
+    assert_eq!(
+        find_named(&step1, "Pure black").unwrap().on.click,
+        Some(Act::SetSettingBool { key: "pureBlack".into(), value: true })
+    );
+
+    state.setup_step = 2;
+    state.accounts = Some(AccountsValue { state: "signed_out".into(), id: None, accounts: Vec::new() });
+    let step2 = build_setup(&state);
+    assert_eq!(find_named(&step2, "Back").unwrap().on.click, Some(Act::SetupBack));
+    assert_eq!(find_named(&step2, "Start listening").unwrap().on.click, Some(Act::SetupFinish));
+    assert_eq!(
+        find_named(&step2, "Paste cookie…").unwrap().on.click,
+        Some(Act::OpenPasteCookie { service: "youtube".into() })
+    );
+}
+
+#[test]
+fn every_kotlin_settings_key_has_a_rust_settings_row() {
+    use std::collections::BTreeMap;
+    use std::fs;
+    use std::path::Path;
+
+    let app_kt = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../app/src/main/kotlin/app/yumadesktop");
+    let pref_src = fs::read_to_string(app_kt.join("settings/PreferenceKeys.kt")).expect("PreferenceKeys.kt");
+    let audio_src = fs::read_to_string(app_kt.join("player/AudioOptions.kt")).expect("AudioOptions.kt");
+
+    // Extract every `val FooKey = ...PreferencesKey("wireName")` from PreferenceKeys.kt + AudioOptions.kt.
+    let mut key_map: BTreeMap<String, String> = BTreeMap::new();
+    for src in [&pref_src, &audio_src] {
+        for line in src.lines() {
+            let trimmed = line.trim();
+            if let Some(rest) = trimmed.strip_prefix("val ")
+                && let Some((name_part, rhs)) = rest.split_once('=')
+                && let Some(idx) = rhs.find("PreferencesKey(\"")
+            {
+                let after = &rhs[idx + "PreferencesKey(\"".len()..];
+                if let Some(end) = after.find('"') {
+                    let kotlin_name = name_part.trim().to_owned();
+                    let wire_name = after[..end].to_owned();
+                    key_map.insert(kotlin_name, wire_name);
+                }
+            }
+        }
+    }
+
+    // Collect every Kotlin key referenced anywhere in ui/settings/*.kt, ui/setup/*.kt, and lyrics/LyricsProviders.kt.
+    let mut kotlin_sources = String::new();
+    for dir in ["ui/settings", "ui/setup"] {
+        for entry in fs::read_dir(app_kt.join(dir)).expect("ui dir") {
+            let path = entry.expect("dir entry").path();
+            if path.extension().and_then(|e| e.to_str()) == Some("kt") {
+                kotlin_sources.push_str(&fs::read_to_string(path).expect("read kt"));
+                kotlin_sources.push('\n');
+            }
+        }
+    }
+    kotlin_sources
+        .push_str(&fs::read_to_string(app_kt.join("lyrics/LyricsProviders.kt")).expect("LyricsProviders.kt"));
+
+    // Read all Rust settings + app.rs sources.
+    let rust_settings_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/settings");
+    let mut rust_sources =
+        fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("src/app.rs")).expect("app.rs");
+    for entry in fs::read_dir(&rust_settings_dir).expect("rust settings dir") {
+        let path = entry.expect("dir entry").path();
+        if path.extension().and_then(|e| e.to_str()) == Some("rs")
+            && path.file_name().and_then(|n| n.to_str()) != Some("tests.rs")
+        {
+            rust_sources.push_str(&fs::read_to_string(path).expect("read rs"));
+            rust_sources.push('\n');
+        }
+    }
+
+    let mut checked = 0usize;
+    let mut missing = Vec::new();
+    for (kotlin_name, wire_name) in &key_map {
+        // Word-boundary check so short keys don't false-match substrings.
+        let used =
+            kotlin_sources.split(|c: char| !c.is_alphanumeric() && c != '_').any(|tok| tok == kotlin_name);
+        if used {
+            checked += 1;
+            let quoted = format!("\"{wire_name}\"");
+            if !rust_sources.contains(&quoted) {
+                missing.push(format!("{kotlin_name} ({wire_name})"));
+            }
+        }
+    }
+
+    assert!(checked >= 55, "expected at least 55 settings keys in Kotlin ui/settings, found {checked}");
+    assert!(missing.is_empty(), "Kotlin settings keys missing in Rust settings: {missing:?}");
+}

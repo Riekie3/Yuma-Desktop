@@ -743,6 +743,7 @@ pub fn dialog_node<A>(
         .fill_width()
         .fill_height()
         .background(colors.scrim.with_alpha(0.50))
+        .named("Close")
         .on_click(on_dismiss)
         .press_scale(1.0);
     Node::stack(vec![scrim, Node::stack(vec![card]).centre().fill_width().fill_height()])

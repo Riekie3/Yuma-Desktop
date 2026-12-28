@@ -626,7 +626,7 @@ Started at commit `38a52182`.
 - Existing tests changed: none.
 
 
-### R6.5 Spotify, playlist copy, Last.fm and ListenBrainz
+### R6.5 Spotify, playlist copy, Last.fm and ListenBrainz (commit c92b7a78)
 - Done when:
   - Compared against `ui/settings/{SpotifySettings,PlaylistCopyDialog,ScrobbleSettings}.kt` and `brain/topics/ServiceTopics.kt`:
     - Built `yd-app/src/settings/integrations.rs` (`ScrobbleForm`, `build_integrations`, `LastFmNote`, `ListenBrainzNote`) and `DialogState::{SpotifyPlaylists, PlaylistCopy}` in `pages/menus.rs`.
@@ -638,4 +638,26 @@ Started at commit `38a52182`.
 - Decisions: replaced `DialogState::SpotifyPlaylists` with `DialogState::PlaylistCopy` on clicking `"Copy to a playlist"` (sending `CopyDismiss` on open and close) rather than supporting stacked nested dialogs, matching `Overlays`'s single-dialog model cleanly.
 - Unsure: `yd-app/src/settings/integrations.rs` (`build_lastfm_section`): because `ScrobbleValue` sends `lastFmKeys: bool` (never the raw key/secret), `Connect to Last.fm` is enabled whenever `last_fm_keys == true` and both input drafts are empty; if the user starts typing new keys, they click `Save keys` first (which wipes the drafts and re-enables Connect). Worth trying with real Last.fm & ListenBrainz accounts on screen.
 - Not done or not tested: live Spotify sign-in, live playlist copy, live Last.fm browser auth, and live ListenBrainz scrobbling.
+- Existing tests changed: none.
+
+
+### R6.6 Updates, About, first-run setup, update banner & Phase 6 key coverage
+- Done when:
+  - Compared against `ui/settings/{AboutSettings,AboutCredits,UpdateSettings}.kt`, `ui/setup/SetupScreen.kt`, `ui/update/UpdateBanner.kt`, and `Main.kt`:
+    - Built `yd-app/src/settings/about.rs`: Updates (`desktopUpdateCheck`, `Ask::UpdateCheck`), About (bundled `yuma_app_icon.png` at 80×80, version, `"Unofficial, not affiliated with YouTube, Google or Spotify."`, bundled GPL-3.0 licence dialog via virtualized `Node::list`, source link `https://github.com/Riekie3/Yuma-Desktop`, all 8 credits including YumaPlayer, ArchiveTune, Metrolist and SimpMusic, team chips, bundled `contributors.json` filtered without bots, and all Kotlin/Java + new Rust crates (`windows-rs`, `windows-core`, `serde`, `serde_json`, `jni-sys`, `image-webp`, `roxmltree`, `accesskit`, `accesskit_windows`, `webview2-com`, `embed-resource`) + WebView2 with licences), and slim top-of-page `UpdateBanner` (`UPDATE = 18` global watch, Download via `open_https`, Dismiss via `UpdateDismiss`).
+    - Built `yd-app/src/settings/setup.rs`: 3-step `SetupScreen` (Welcome + `appearance::language_setting` + disclaimer, Looks + `appearance::theme_choices`, Sign-in + `account::build_account_section`), shown on interactive first run when `onboarding_completed != true` and skipped for unattended runs (`--steps`, `--play`, `--fixtures`, `--gallery`).
+    - Extended `yd-ui/src/decode.rs::decode_bytes` to decode in-memory PNG/JPEG via WIC in addition to WebP, and gave `yd-ui/src/popup.rs::dialog_node`'s scrim `.named("Close")`.
+    - Fixed `SIGNIN` topic handler in `app.rs` so an initial `"failed"` fixture on attach does not pop up an unsolicited Alert dialog at startup.
+  - Pictures compared & inspected via `compare.ps1`: opened all 6 (`about-credits`, `about-licence`, `settings-about-900`, `setup-welcome`, `setup-theme`, `setup-sign-in`). First look caught blank PNG app icon and right-aligned `Next` button sitting next to dots; fixed both and verified all 6 now match 1.5.0 closely (minor expected diffs: wrapped setup subtitles align left inside their centered text box; Rust's 3 window dots appear at top-right).
+  - Phase 6 key coverage script & test: `desktop/rust/tools/settings_keys.ps1` and `settings::tests::every_kotlin_settings_key_has_a_rust_settings_row` verify **64/64** Kotlin settings keys (`ui/settings/*.kt`, `ui/setup/*.kt`, `LyricsProviders.kt`) have a row in Rust (0 missing).
+  - Unit & real-brain round-trip tests pass: `settings::tests::updates_about_banner_and_first_run_setup_emit_expected_actions`, `every_kotlin_settings_key_has_a_rust_settings_row`, and `SettingsTopicTest.updatesAndOnboardingSettingsRoundTripThroughBrain`.
+  - `tools/names.ps1`: `ALL UIA NAMES OK` (108 shell UIA nodes including live `UpdateBanner`, 0 unnamed clickable controls).
+  - Full `check.ps1`: `ALL GREEN (Rust tests: 291, Kotlin tests: 460)`.
+- Decisions:
+  - Embedded `LICENSE`, `.github/contributors.json`, and `yuma_app_icon.png` into `yd-app` at compile time (`include_str!`/`include_bytes!`) so About works offline and in standalone builds with zero runtime file lookups.
+  - Reused `shell::FULL_PLAYER` area slot for `SetupScreen` via `State::full_screen_covered()`, keeping `shell::AREAS = 7` and hiding underlying shell pages from layout, paint, input and UIA while setup is open.
+- Unsure:
+  - `yd-app/src/app.rs` (`Ready` -> `open_setup`): `SetupScreen` skips unattended runs (`--steps`, `--play`, `--fixtures`, `--gallery`); verify interactively on a fresh `--data` folder on a real screen that all 3 steps, language dropdown, theme live preview, and Finish/Skip behave smoothly.
+  - `yd-app/src/settings/about.rs` (`OPEN_SOURCE_PARTS`): check licences of every transitive/direct Rust crate again before final release in Phase 8.
+- Not done or not tested: clicking `Source code`, credit links, contributor chips, or `UpdateBanner` Download in a real browser; walking through first-run setup on a real screen.
 - Existing tests changed: none.

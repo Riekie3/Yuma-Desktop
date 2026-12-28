@@ -6,6 +6,7 @@
 //! (max 640 dp wide). Every change saves immediately via `Command::Set` (except Network, which
 //! saves on Apply in R6.3).
 
+pub mod about;
 pub mod account;
 pub mod appearance;
 pub mod content;
@@ -14,6 +15,7 @@ pub mod lyrics;
 pub mod network;
 pub mod player;
 pub mod rows;
+pub mod setup;
 pub mod storage;
 
 #[cfg(test)]
@@ -102,6 +104,10 @@ pub struct SettingsUiState {
     pub network: network::NetworkForm,
     /// Last.fm and ListenBrainz ephemeral credentials and sign-in progress.
     pub scrobble: integrations::ScrobbleForm,
+    /// True while a manual "Check now" update request is in flight.
+    pub update_checking: bool,
+    /// Last result of clicking "Check now" on About > Updates.
+    pub update_check_result: Option<about::UpdateCheckResult>,
 }
 
 /// Typed lookup helpers over `State::settings_values`.
@@ -154,8 +160,7 @@ pub fn build_settings(state: &State) -> Node<Act> {
         SettingsPage::Accounts => account::build_accounts_page(state),
         SettingsPage::Storage => storage::build_storage(state),
         SettingsPage::Integrations => integrations::build_integrations(state),
-        // Remaining page arrives in R6.6.
-        _ => vec![yd_ui::controls::settings_section(active.title(texts), colors)],
+        SettingsPage::About => about::build_about(state),
     };
 
     let content_col = Node::column(rows).max_width(640.0).edges(0.0, 0.0, 0.0, 24.0).fill_width();

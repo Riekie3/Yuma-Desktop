@@ -72,9 +72,24 @@ impl Decoder {
         self.shrink(&source, px.max(1), fit).ok()
     }
 
-    /// Decodes a WebP picture from bytes already in memory.
-    pub fn decode_webp_bytes(&self, bytes: &[u8], px: u32, fit: Fit) -> Option<Picture> {
-        let source = self.webp(Cursor::new(bytes))?;
+    /// Decodes a WebP or WIC-supported picture (PNG, JPEG, …) from bytes already in memory.
+    pub fn decode_bytes(&self, bytes: &[u8], px: u32, fit: Fit) -> Option<Picture> {
+        let webp = bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP";
+        let source: IWICBitmapSource = if webp {
+            self.webp(Cursor::new(bytes))?
+        } else {
+            // SAFETY: `bytes` stays valid for the duration of `InitializeFromMemory` and
+            // `shrink`, which finishes reading all pixels before `stream` and `bytes` are dropped.
+            unsafe {
+                let stream = self.factory.CreateStream().ok()?;
+                stream.InitializeFromMemory(bytes).ok()?;
+                let decoder = self
+                    .factory
+                    .CreateDecoderFromStream(&stream, std::ptr::null(), WICDecodeMetadataCacheOnDemand)
+                    .ok()?;
+                decoder.GetFrame(0).ok()?.cast().ok()?
+            }
+        };
         self.shrink(&source, px.max(1), fit).ok()
     }
 
