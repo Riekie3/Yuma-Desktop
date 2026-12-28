@@ -9,8 +9,10 @@
 pub mod appearance;
 pub mod content;
 pub mod lyrics;
+pub mod network;
 pub mod player;
 pub mod rows;
+pub mod storage;
 
 #[cfg(test)]
 mod tests;
@@ -94,6 +96,8 @@ pub struct SettingsUiState {
     pub translator_languages: Vec<(String, String)>,
     /// True once `TranslatorLanguages` has been requested in this session.
     pub translator_languages_asked: bool,
+    /// Proxy and DNS-over-HTTPS draft form (saved only on Apply).
+    pub network: network::NetworkForm,
 }
 
 /// Typed lookup helpers over `State::settings_values`.
@@ -142,7 +146,9 @@ pub fn build_settings(state: &State) -> Node<Act> {
         SettingsPage::Content => content::build_content(state),
         SettingsPage::Player => player::build_player(state),
         SettingsPage::Lyrics => lyrics::build_lyrics(state),
-        // Remaining pages arrive in R6.3–R6.6.
+        SettingsPage::Network => network::build_network(state),
+        SettingsPage::Storage => storage::build_storage(state),
+        // Remaining pages arrive in R6.4–R6.6.
         _ => vec![yd_ui::controls::settings_section(active.title(texts), colors)],
     };
 

@@ -59,6 +59,9 @@ use crate::seed::Seed;
 use crate::settings::SettingsPage;
 use crate::settings::appearance::{BLUR_RADIUS_SLIDER, blur_from_fraction};
 use crate::settings::lyrics::move_provider_order;
+use crate::settings::network::{
+    DNS_CUSTOM_URL_BOX, PROXY_HOST_BOX, PROXY_PASS_BOX, PROXY_PORT_BOX, PROXY_USER_BOX,
+};
 use crate::settings::player::{DEFAULT_SPONSORBLOCK_URL, SPONSORBLOCK_URL_BOX, normalize_sponsorblock_url};
 use crate::settings::rows::picker_menu_entries;
 use crate::shell::{self, Act, Page, State};
@@ -328,6 +331,42 @@ impl App {
     }
 
     fn on_typed(&mut self, cx: &mut WindowCx, typed: yd_ui::interact::Typed) {
+        if typed.key == Some(Key::from(PROXY_HOST_BOX)) {
+            self.state.settings_ui.network.typed.host = typed.text.to_string();
+            self.state.settings_ui.network.just_saved = false;
+            self.dirty(&[shell::PAGE]);
+            return;
+        }
+        if typed.key == Some(Key::from(PROXY_PORT_BOX)) {
+            let digits: String = typed.text.chars().filter(char::is_ascii_digit).take(5).collect();
+            let changed = digits != typed.text.as_ref();
+            self.state.settings_ui.network.typed.port = digits;
+            self.state.settings_ui.network.just_saved = false;
+            if changed {
+                self.state.settings_ui.network.revision += 1;
+            }
+            self.dirty(&[shell::PAGE]);
+            return;
+        }
+        if typed.key == Some(Key::from(PROXY_USER_BOX)) {
+            self.state.settings_ui.network.typed.username = typed.text.to_string();
+            self.state.settings_ui.network.just_saved = false;
+            self.dirty(&[shell::PAGE]);
+            return;
+        }
+        if typed.key == Some(Key::from(PROXY_PASS_BOX)) {
+            self.state.settings_ui.network.password_input = typed.text.to_string();
+            self.state.settings_ui.network.password_edited = true;
+            self.state.settings_ui.network.just_saved = false;
+            self.dirty(&[shell::PAGE]);
+            return;
+        }
+        if typed.key == Some(Key::from(DNS_CUSTOM_URL_BOX)) {
+            self.state.settings_ui.network.typed.custom_url = typed.text.to_string();
+            self.state.settings_ui.network.just_saved = false;
+            self.dirty(&[shell::PAGE]);
+            return;
+        }
         if typed.key == Some(Key::from(SPONSORBLOCK_URL_BOX)) {
             let text = typed.text.to_string();
             self.state.settings_ui.sponsorblock_url = Some(text.clone());
@@ -602,6 +641,9 @@ impl App {
             Page::Settings if self.state.settings_page == SettingsPage::Content => {
                 Some(messages::Watch::Library(library::Watch::BlockedArtists { sub }))
             }
+            Page::Settings if self.state.settings_page == SettingsPage::Storage => {
+                Some(messages::Watch::Services(services::Watch::Storage { sub }))
+            }
             _ => None,
         }
     }
@@ -650,6 +692,9 @@ impl App {
             Page::Browse { .. } => self.state.browse = None,
             Page::Settings if self.state.settings_page == SettingsPage::Content => {
                 self.state.blocked_artists = None;
+            }
+            Page::Settings if self.state.settings_page == SettingsPage::Storage => {
+                self.state.storage = None;
             }
             _ => {}
         }
@@ -776,6 +821,9 @@ impl App {
     }
 
     fn page_changed(&mut self) {
+        if self.state.page != Page::Settings {
+            self.state.settings_ui.network.wipe_password();
+        }
         self.state.deep = self.back.len();
         if self.state.page == Page::Search
             && !self.state.search.as_ref().is_some_and(|p| p.value.as_ref().is_some_and(|v| v.show_results))
@@ -1154,6 +1202,9 @@ impl App {
             }
             Act::SelectSettingsPage(page) => {
                 if self.state.settings_page != page {
+                    if self.state.settings_page == SettingsPage::Network {
+                        self.state.settings_ui.network.wipe_password();
+                    }
                     self.state.settings_page = page;
                     self.maybe_load_translator_languages();
                     self.watch_page();
@@ -1211,6 +1262,91 @@ impl App {
                     confirm,
                     on_confirm: Box::new(Act::SearchForgetAll),
                 });
+            }
+            Act::NetworkToggleProxy(on) => {
+                self.state.settings_ui.network.typed.proxy_on = on;
+                self.state.settings_ui.network.just_saved = false;
+                self.dirty(&[shell::PAGE]);
+            }
+            Act::NetworkProxyType(kind) => {
+                self.state.settings_ui.network.typed.proxy_type = kind;
+                self.state.settings_ui.network.just_saved = false;
+                self.dirty(&[shell::PAGE]);
+            }
+            Act::NetworkToggleDns(on) => {
+                self.state.settings_ui.network.typed.dns_on = on;
+                self.state.settings_ui.network.just_saved = false;
+                self.dirty(&[shell::PAGE]);
+            }
+            Act::NetworkDnsProvider(provider) => {
+                self.state.settings_ui.network.typed.provider = provider;
+                self.state.settings_ui.network.just_saved = false;
+                self.dirty(&[shell::PAGE]);
+            }
+            Act::NetworkApply => {
+                let form = &mut self.state.settings_ui.network;
+                let vals = form.typed.clone();
+                let pw = form.take_password();
+                form.saved = vals.clone();
+                form.just_saved = true;
+
+                let port_val = vals.port.parse::<i32>().ok().map(|p| json!(p)).unwrap_or(Value::Null);
+                let host = vals.host.trim().to_owned();
+                let username = vals.username.trim().to_owned();
+                let custom_url = vals.custom_url.trim().to_owned();
+
+                self.command(Command::Set { key: "proxyEnabled".into(), value: json!(vals.proxy_on) });
+                self.command(Command::Set { key: "proxyType".into(), value: json!(vals.proxy_type) });
+                self.command(Command::Set { key: "proxyHost".into(), value: json!(host) });
+                self.command(Command::Set { key: "proxyPort".into(), value: port_val });
+                self.command(Command::Set { key: "proxyUsername".into(), value: json!(username) });
+                if let Some(password) = pw {
+                    self.command(Command::Set {
+                        key: "proxyPassword".into(),
+                        value: Value::String(password),
+                    });
+                }
+                self.command(Command::Set { key: "enableDnsOverHttps".into(), value: json!(vals.dns_on) });
+                self.command(Command::Set {
+                    key: "dnsOverHttpsProvider".into(),
+                    value: json!(vals.provider),
+                });
+                self.command(Command::Set { key: "customDnsUrl".into(), value: json!(custom_url) });
+                self.dirty(&[shell::PAGE]);
+            }
+            Act::ConfirmClearImageCache => {
+                let text = self.state.texts.get(Text::ClearImageCacheDialog).to_owned();
+                let confirm = self.state.texts.get(Text::ClearImageCache).to_owned();
+                self.open_dialog(DialogState::Confirm {
+                    text,
+                    confirm,
+                    on_confirm: Box::new(Act::ClearImageCache),
+                });
+            }
+            Act::ClearImageCache => {
+                self.close_dialog();
+                let keep = self.state.track().and_then(|t| t.thumbnail_url.clone());
+                self.pictures.trim(keep.as_deref());
+                self.command(Command::Covers(covers::Command::ClearPictures));
+                self.dirty(&[shell::PAGE]);
+            }
+            Act::ConfirmDownloadRemoveAll => {
+                let text = self.state.texts.get(Text::DesktopRemoveAllDownloadsConfirm).to_owned();
+                let confirm = self.state.texts.get(Text::DesktopRemoveAllDownloads).to_owned();
+                self.open_dialog(DialogState::Confirm {
+                    text,
+                    confirm,
+                    on_confirm: Box::new(Act::DownloadRemoveAll),
+                });
+            }
+            Act::DownloadRemoveAll => {
+                self.close_dialog();
+                self.command(Command::Library(library::Command::DownloadRemoveAll));
+            }
+            Act::OpenDataFolder => {
+                if let Some(folder) = self.state.storage.as_ref().map(|s| s.data_folder.as_str()) {
+                    let _ = yd_win::shell::open_folder(Path::new(folder));
+                }
             }
             Act::OpenSettingPicker { key, button_key, current, choices } => {
                 let entries = picker_menu_entries(&key, &choices, &current);
@@ -1500,6 +1636,7 @@ impl App {
         self.state.settings_values = settings.values.clone();
         self.state.settings_secrets_set = settings.secrets_set.clone();
         self.state.settings_loaded = true;
+        self.state.settings_ui.network.sync_from_settings(&settings.values);
         let off = |key: &str| settings.values.get(key).and_then(Value::as_bool).unwrap_or(false);
         self.animations = !off("disableAnimations");
         self.ui.set_animations(self.animations && yd_win::settings::animations());
@@ -1808,6 +1945,12 @@ impl App {
             Page::Settings if self.state.settings_page == SettingsPage::Content => {
                 if let Some(value) = read::<library::CardsValue>(value) {
                     self.state.blocked_artists = Some(value.cards);
+                    self.dirty(&[shell::PAGE]);
+                }
+            }
+            Page::Settings if self.state.settings_page == SettingsPage::Storage => {
+                if let Some(value) = read::<services::StorageValue>(value) {
+                    self.state.storage = Some(value);
                     self.dirty(&[shell::PAGE]);
                 }
             }

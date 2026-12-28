@@ -1,7 +1,9 @@
 // Yuma Desktop: unofficial desktop port of YumaPlayer.
 // GPL-3.0 License | Contributors: see git history
 
-//! Opening external HTTPS links in the user's default browser.
+//! Opening external HTTPS links and local data folders through Windows Shell.
+
+use std::path::Path;
 
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
@@ -31,6 +33,20 @@ pub fn open_https(url: &str) -> bool {
     // returns an `HINSTANCE` whose integer value > 32 indicates success.
     let result =
         unsafe { ShellExecuteW(None, w!("open"), &target, PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL) };
+    (result.0 as usize) > 32
+}
+
+/// Opens an existing local directory in File Explorer (`AppStorage.kt::openDataFolder`).
+/// Refuses non-directories so it can never execute a file.
+pub fn open_folder(path: &Path) -> bool {
+    if !path.is_dir() {
+        return false;
+    }
+    let target = HSTRING::from(path.as_os_str());
+    // SAFETY: `"explore"` and `target` are valid NUL-terminated UTF-16 strings for an existing
+    // directory verified above.
+    let result =
+        unsafe { ShellExecuteW(None, w!("explore"), &target, PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL) };
     (result.0 as usize) > 32
 }
 

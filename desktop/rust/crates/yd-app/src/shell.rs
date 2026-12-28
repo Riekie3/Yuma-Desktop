@@ -19,7 +19,9 @@ use yd_bridge::messages::{
     NoticeValue, PageValue, PlayerValue, PlaylistValue as OnlinePlaylistValue, QueueValue, ReleasesValue,
     RowsValue, SearchValue, SpotifyValue, Track,
 };
-use yd_bridge::services::{AccountsValue, LyricsValue, SpotifyValue as SpotifyAccountValue, SyncValue};
+use yd_bridge::services::{
+    AccountsValue, LyricsValue, SpotifyValue as SpotifyAccountValue, StorageValue, SyncValue,
+};
 use yd_ui::area::{Area, BuildCx, Host};
 use yd_ui::backdrop::Backdrop;
 use yd_ui::canvas::Canvas;
@@ -277,6 +279,16 @@ pub enum Act {
         delta: isize,
     },
     ConfirmClearSearchHistory,
+    NetworkToggleProxy(bool),
+    NetworkProxyType(String),
+    NetworkToggleDns(bool),
+    NetworkDnsProvider(String),
+    NetworkApply,
+    ConfirmClearImageCache,
+    ClearImageCache,
+    ConfirmDownloadRemoveAll,
+    DownloadRemoveAll,
+    OpenDataFolder,
     OpenSettingPicker {
         key: String,
         button_key: String,
@@ -462,6 +474,10 @@ pub struct State {
     pub settings_ui: SettingsUiState,
     /// Blocked artists watched while on Settings > Content (`library::Watch::BlockedArtists`).
     pub blocked_artists: Option<Vec<Card>>,
+    /// Storage usage and data folder path watched on Settings > Storage (`services::Watch::Storage`).
+    pub storage: Option<StorageValue>,
+    /// True in the live app (shows Downloaded songs section on Storage settings).
+    pub show_storage_downloads: bool,
     pub notice: Option<NoticeValue>,
     pub notice_id: Option<PopupId>,
     pub dialog: Option<(PopupId, DialogState)>,
@@ -543,6 +559,8 @@ impl State {
             settings_page: SettingsPage::Appearance,
             settings_ui: SettingsUiState::default(),
             blocked_artists: None,
+            storage: None,
+            show_storage_downloads: true,
             notice: None,
             notice_id: None,
             dialog: None,

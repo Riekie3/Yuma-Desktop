@@ -247,4 +247,42 @@ class SettingsTopicTest {
             }
         }
     }
+
+    @Test
+    fun networkAndStorageSettingsRoundTripThroughBrainAndKeepPasswordSecret() {
+        val data = temp.newFolder("r6_3")
+        Harness(data).use { harness ->
+            harness.start()
+            harness.call("""{"watch":"settings","sub":12}""")
+            val changes =
+                listOf(
+                    "proxyEnabled" to "true",
+                    "proxyType" to "\"SOCKS\"",
+                    "proxyHost" to "\"10.0.0.1\"",
+                    "proxyPort" to "1080",
+                    "proxyUsername" to "\"alice\"",
+                    "enableDnsOverHttps" to "true",
+                    "dnsOverHttpsProvider" to "\"Quad9\"",
+                    "customDnsUrl" to "\"https://dns.example/dns-query\"",
+                    "downloadAudioQuality" to "\"HIGH\"",
+                    "downloadLikedSongs" to "true",
+                    "maxImageCacheSize" to "512",
+                )
+            for ((key, value) in changes) {
+                harness.set(key, value)
+            }
+            harness.set("proxyPassword", "\"top-secret-pw\"")
+            val latest =
+                harness.await {
+                    it.sub() == 12 &&
+                        it.value("maxImageCacheSize").jsonPrimitive.content == "512" &&
+                        it.v()["secretsSet"]!!.jsonObject["proxyPassword"]!!.jsonPrimitive.content == "true"
+                }
+            for ((key, raw) in changes) {
+                assertEquals(key, raw.trim('"'), latest.value(key).jsonPrimitive.content)
+            }
+            assertFalse("password must never be echoed back", "top-secret-pw" in latest.toString())
+        }
+        assertFalse("password must never appear in log", "top-secret-pw" in File(data, "logs/yuma.log").readText())
+    }
 }

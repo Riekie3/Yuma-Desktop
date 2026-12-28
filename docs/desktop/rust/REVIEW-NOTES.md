@@ -582,7 +582,7 @@ Started at commit `38a52182`.
 - Existing tests changed: none.
 
 
-### R6.2 Player and Lyrics settings
+### R6.2 Player and Lyrics settings (commit 64a7b85a)
 - Done when:
   - Compared against `ui/settings/{PlayerSettings,LyricsSettings}.kt`, `sponsorblock/SponsorBlockModels.kt`, `lyrics/LyricsProviders.kt`, `player/AudioOptions.kt`, and `settings/PreferenceKeys.kt`:
     - Built `yd-app/src/settings/player.rs` (`build_player`, `normalize_sponsorblock_url`, `SPONSORBLOCK_CATEGORIES`): audio quality (disabled under `networkMetered`), low data mode, audio normalization, skip silence, crossfade (`0/3/5/8/12 s` on `desktopCrossfadeSeconds`), endless play (`autoLoadMore`), auto-skip on error, persistent queue, SponsorBlock toggle + 9 category chips (`sponsorBlockCategories` string set) + validated HTTPS API URL field (`sponsorBlockApiUrl`, saving `null` when equal to default), pause listen history + history duration (`5..60 s`), pause search history + Clear search history confirm dialog.
@@ -595,3 +595,17 @@ Started at commit `38a52182`.
 - Unsure: `yd-app/src/settings/player.rs::normalize_sponsorblock_url` validates HTTPS syntax in Rust without a full RFC 3986 URI parser; handles host/port/IPv6/userinfo/query/fragment/whitespace rejection cleanly.
 - Not done or not tested: typing a custom SponsorBlock URL and reordering lyrics providers live on screen.
 - Existing tests changed: updated `shot::tests::a_page_that_cannot_be_drawn_yet_writes_nothing` to use `"no-such-page-yet"` now that `"settings-player"` is implemented.
+
+
+### R6.3 Network and Storage settings
+- Done when:
+  - Compared against `ui/settings/{NetworkSettings,NetworkForm,StorageSettings,AppStorage}.kt`, `network/NetworkConfig.kt`, and `ui/images/Images.kt`:
+    - Built `yd-app/src/settings/network.rs` (`NetworkForm`, `NetworkValues`, `build_network`): buffered until Apply; Proxy toggle, HTTP/SOCKS5 type chips, host + 5-digit port, username + secret password field, DoH toggle (warning when proxy is also on), Cloudflare/Google/AdGuard/Quad9/Custom provider chips + Custom HTTPS URL field, incomplete validation & `"Saved"` status. Typed `proxyPassword` goes to the brain once on Apply (`take_password`) and is wiped immediately from Rust memory (and also wiped on leaving Network settings via `wipe_password`); `Debug` omits password.
+    - Built `yd-app/src/settings/storage.rs` (`size_text`, `build_storage`) and `yd-win/src/shell.rs::open_folder`: watches `services::Watch::Storage` while on Storage; Downloaded songs space/quality/`downloadLikedSongs`/Remove all confirm; Image cache usage/`maxImageCacheSize` (`128..1024 MB` + restart note when saved != active limit)/Clear image cache confirm (`covers::Command::ClearPictures` + `pictures.trim`); Data folder path + `Open folder` (`ShellExecuteW` `"explore"` on verified directory only).
+  - Pictures compared & inspected via `compare.ps1`: opened `settings-900` (Network) and `settings-storage` (Storage). Both match 1.5.0 closely (on `settings-900`, the saved password box intentionally stays empty rather than holding literal dots in Rust because `proxyPassword` never leaves the brain).
+  - Unit & real-brain round-trip tests pass: `settings::tests::network_form_wipes_password_and_storage_settings_emit_expected_actions` and `SettingsTopicTest.networkAndStorageSettingsRoundTripThroughBrainAndKeepPasswordSecret` (verifies all 11 non-secret Network & Storage keys round-trip, `secretsSet.proxyPassword == true`, and `"top-secret-pw"` never appears in topic output or `yuma.log`).
+  - Full `check.ps1`: `ALL GREEN (Rust tests: 287, Kotlin tests: 457)`. (First Gradle run hit an unrelated intermittent race in existing `ServiceTopicsTest.everyServiceTopicAnswers` line 176; immediate re-run passed all 457 Kotlin tests.)
+- Decisions: kept `NetworkApply` sending individual `Command::Set` messages using existing brain wire commands without altering brain wire schema.
+- Unsure: `yd-app/src/app.rs` (`Act::NetworkApply`): sending 8–9 sequential `Command::Set` messages triggers `NetworkConfig` rebuild per changed key in the brain (noted in session 2 handover); fast and safe offline, worth checking on a real proxy connection in Phase 7.
+- Not done or not tested: clicking `Open folder` in File Explorer on screen; applying a live proxy or DoH server against real network traffic.
+- Existing tests changed: none.

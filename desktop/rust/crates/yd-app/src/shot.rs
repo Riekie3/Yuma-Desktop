@@ -162,9 +162,11 @@ pub fn take(options: &Options, page: &str, file: &Path) -> Result<(), String> {
             | "lyrics-scrolled"
             | "lyrics-translated"
             | "karaoke-strip-900"
+            | "settings-900"
             | "settings-appearance"
             | "settings-content"
             | "settings-player"
+            | "settings-storage"
             | "lyrics-settings"
             | "language-arabic"
             | "language-chinese"
@@ -1646,9 +1648,11 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
     }
     if matches!(
         page,
-        "settings-appearance"
+        "settings-900"
+            | "settings-appearance"
             | "settings-content"
             | "settings-player"
+            | "settings-storage"
             | "lyrics-settings"
             | "language-arabic"
             | "language-chinese"
@@ -1664,6 +1668,33 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
         state.settings_values.insert("quickPicksDisplayMode".into(), json!("HERO"));
         state.settings_values.insert("disableAnimations".into(), json!(false));
         match page {
+            "settings-900" => {
+                state.settings_page = crate::settings::SettingsPage::Network;
+                state.settings_values.insert("proxyEnabled".into(), json!(true));
+                state.settings_values.insert("proxyType".into(), json!("SOCKS"));
+                state.settings_values.insert("proxyHost".into(), json!("10.0.0.1"));
+                state.settings_values.insert("proxyPort".into(), json!(1080));
+                state.settings_values.insert("proxyUsername".into(), json!(""));
+                state.settings_secrets_set.insert("proxyPassword".into(), true);
+                state.settings_values.insert("enableDnsOverHttps".into(), json!(true));
+                state.settings_values.insert("dnsOverHttpsProvider".into(), json!("Quad9"));
+                state.settings_values.insert("customDnsUrl".into(), json!(""));
+                state.settings_ui.network.sync_from_settings(&state.settings_values);
+                state.settings_ui.network.just_saved = true;
+                scroll_offset = Some(130.0);
+            }
+            "settings-storage" => {
+                state.settings_page = crate::settings::SettingsPage::Storage;
+                state.show_storage_downloads = false;
+                state.settings_values.insert("maxImageCacheSize".into(), json!(512));
+                state.storage = Some(yd_bridge::services::StorageValue {
+                    data_folder: r"C:\Users\example\AppData\Local\Temp\yuma-test".into(),
+                    picture_bytes: 3 * 1024 * 1024,
+                    picture_limit: 256 * 1024 * 1024,
+                    download_bytes: 0,
+                    free_bytes: 50_i64 * 1024 * 1024 * 1024,
+                });
+            }
             "settings-appearance" => {
                 state.settings_page = crate::settings::SettingsPage::Appearance;
                 state.settings_values.insert("appLanguage".into(), json!("SYSTEM_DEFAULT"));

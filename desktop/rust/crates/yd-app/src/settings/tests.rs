@@ -254,3 +254,94 @@ fn player_and_lyrics_settings_rows_emit_expected_actions_and_validate_rules() {
         Some(Act::SetSettingInt { key: "queue_lyrics_preload_count".into(), value: 5 })
     );
 }
+
+#[test]
+fn network_form_wipes_password_and_storage_settings_emit_expected_actions() {
+    use crate::settings::network::NetworkForm;
+    use crate::settings::storage::size_text;
+    use yd_bridge::services::StorageValue;
+
+    // size_text formatting matches AccountSettings.kt::sizeText.
+    assert_eq!(size_text(3 * 1024 * 1024), "3.0 MB");
+    assert_eq!(size_text(256 * 1024 * 1024), "256 MB");
+    assert_eq!(size_text(1024 * 1024 * 1024), "1024 MB");
+    assert_eq!(size_text(20_i64 * 1024 * 1024 * 1024), "20 GB");
+
+    // Password security: Debug never prints the password, and take_password wipes it from Rust.
+    let mut form = NetworkForm::default();
+    let mut state = State::new(Texts::of("en"), Colors::DARK);
+    state.settings_loaded = true;
+    state.settings_values.insert("proxyEnabled".into(), json!(true));
+    state.settings_values.insert("proxyType".into(), json!("HTTP"));
+    state.settings_values.insert("proxyHost".into(), json!("10.0.0.1"));
+    state.settings_values.insert("proxyPort".into(), json!(1080));
+    state.settings_values.insert("enableDnsOverHttps".into(), json!(true));
+    state.settings_values.insert("dnsOverHttpsProvider".into(), json!("Custom"));
+    state.settings_values.insert("customDnsUrl".into(), json!("http://not-https.example"));
+    form.sync_from_settings(&state.settings_values);
+    assert!(!form.proxy_incomplete());
+    assert!(form.dns_incomplete(), "custom DNS must require https://");
+
+    form.password_input = "super-secret-pass".into();
+    form.password_edited = true;
+    assert!(form.is_dirty());
+    assert!(!format!("{form:?}").contains("super-secret-pass"), "Debug must never log password");
+    assert_eq!(form.take_password().as_deref(), Some("super-secret-pass"));
+    assert!(form.password_input.is_empty(), "password must be gone from Rust after send");
+    assert!(!form.password_edited);
+    assert_eq!(form.take_password(), None);
+
+    // Network UI rows.
+    state.settings_page = SettingsPage::Network;
+    state.settings_ui.network = form;
+    state.settings_ui.network.typed.proxy_type = "SOCKS".into();
+    let net_tree = build_settings(&state);
+    assert_eq!(
+        find_named(&net_tree, "SOCKS5").unwrap().on.click,
+        Some(Act::NetworkProxyType("SOCKS".into()))
+    );
+    assert_eq!(
+        find_named(&net_tree, "Quad9").unwrap().on.click,
+        Some(Act::NetworkDnsProvider("Quad9".into()))
+    );
+    assert_eq!(find_named(&net_tree, "Apply").unwrap().on.click, Some(Act::NetworkApply));
+
+    // Storage UI rows.
+    state.settings_page = SettingsPage::Storage;
+    state.settings_values.insert("downloadAudioQuality".into(), json!("SAME"));
+    state.settings_values.insert("downloadLikedSongs".into(), json!(false));
+    state.settings_values.insert("maxImageCacheSize".into(), json!(512));
+    state.storage = Some(StorageValue {
+        data_folder: r"C:\Temp\yuma".into(),
+        picture_bytes: 3 * 1024 * 1024,
+        picture_limit: 256 * 1024 * 1024,
+        download_bytes: 42 * 1024 * 1024,
+        free_bytes: 20_i64 * 1024 * 1024 * 1024,
+    });
+    let storage_tree = build_settings(&state);
+    assert_eq!(
+        find_named(&storage_tree, "High").unwrap().on.click,
+        Some(Act::SetSettingString { key: "downloadAudioQuality".into(), value: "HIGH".into() })
+    );
+    assert_eq!(
+        find_named(&storage_tree, "Download songs I like").unwrap().on.click,
+        Some(Act::SetSettingBool { key: "downloadLikedSongs".into(), value: true })
+    );
+    assert_eq!(
+        find_named(&storage_tree, "Remove all downloads").unwrap().on.click,
+        Some(Act::ConfirmDownloadRemoveAll)
+    );
+    assert_eq!(
+        find_named(&storage_tree, "1024 MB").unwrap().on.click,
+        Some(Act::SetSettingInt { key: "maxImageCacheSize".into(), value: 1024 })
+    );
+    assert_eq!(
+        find_named(&storage_tree, "Clear image cache").unwrap().on.click,
+        Some(Act::ConfirmClearImageCache)
+    );
+    assert_eq!(find_named(&storage_tree, "Open folder").unwrap().on.click, Some(Act::OpenDataFolder));
+    let mut texts = Vec::new();
+    collect_texts(&storage_tree, &mut texts);
+    assert!(texts.iter().any(|t| t.contains("3.0 MB") && t.contains("256 MB")));
+    assert!(texts.iter().any(|t| t.contains("42 MB") && t.contains("20 GB")));
+}
