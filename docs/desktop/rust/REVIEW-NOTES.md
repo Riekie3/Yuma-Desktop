@@ -515,7 +515,7 @@ Started at commit `38a52182`.
 - Existing tests changed: added `queue-900` and `window-frame-queue` fixtures in `shot.rs` and marked `"m"` disliked in `dislike` to match `DislikeUiTest`.
 
 
-### R5.4 Lyrics panel
+### R5.4 Lyrics panel (commit 2e37ac3d)
 - Done when:
   - Compared against `ui/lyrics/LyricsPanel.kt` and `lyrics/LrcParser.kt`: built `yd-app/src/player/lyrics.rs` (`current_line`, `build_lyrics_panel`, `LYRICS_LIST_KEY`) covering empty/loading/not-found/found states, synced bold `HEADLINE_SMALL` vs plain `BODY_LARGE`, 300 ms lead, word-by-word lighting on timed lines, instrumental `• • •`, romanization (75%/35% alpha), translation in primary (100%/50% alpha), click-to-seek, floating `"Follow the song"` tonal pill, and bottom toolbar (translation status, Translate toggle, Refetch).
   - Populated `State::player_colors` from `ThemeValue.player` and `State::karaoke_strip` from `karaokeStrip` in `app.rs`.
@@ -525,4 +525,16 @@ Started at commit `38a52182`.
 - Decisions: rendered lyrics lines inside `Node::scroll` rather than fixed-height `Node::list` because wrapped lyrics + optional romanization + optional translation vary widely per line and songs typically have <100 lines.
 - Unsure: live lyrics topic watching, manual-scroll detection, and 5-second follow-pause timer connect once `FullPlayer` hosts `LyricsPanel` in R5.6.
 - Not done or not tested: side-by-side `lyrics-1400`, `lyrics-900`, `lyrics-japanese`, `lyrics-scrolled`, `lyrics-translated` (wired in R5.6).
+- Existing tests changed: none.
+
+
+### R5.5 Karaoke strip
+- Done when:
+  - Compared against both `lyrics/KaraokeStrip.kt` and `ui/lyrics/KaraokeStrip.kt`: built `yd-app/src/player/karaoke.rs` (`KaraokeWord`, `KaraokeView`, `karaoke_view`, `build_karaoke_strip`).
+  - Rendered and inspected `shots/new/karaoke-strip-fake.png` (invented lines only): `"Second line"` lit bright white bold, `"follows"` dimmed at 40% bold, `"And a third one"` dimmed centered below. Side-by-side `karaoke-strip-900` inside `FullPlayer` runs in R5.6.
+  - Unit test passes: `player::tests::karaoke_strip_lights_words_and_shows_next_line_like_150` (before-first-line preview, background word filtering, word lighting at timestamp, line-synced fallback, `karaokeStrip` setting and `synced` gating).
+  - Full `check.ps1`: `ALL GREEN (Rust tests: 282, Kotlin tests: 454)`.
+- Decisions: none.
+- Unsure: none.
+- Not done or not tested: side-by-side `karaoke-strip-900` (wired in R5.6); live word-by-word animation watched on screen.
 - Existing tests changed: none.

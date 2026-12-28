@@ -158,6 +158,9 @@ pub fn take(options: &Options, page: &str, file: &Path) -> Result<(), String> {
     if page == "lyrics-panel-fake" {
         return take_lyrics_panel(options, page, file);
     }
+    if page == "karaoke-strip-fake" {
+        return take_karaoke_strip(options, page, file);
+    }
     if page == "inputs" {
         return take_inputs(options, page, file);
     }
@@ -617,6 +620,116 @@ fn take_lyrics_panel(options: &Options, page: &str, file: &Path) -> Result<(), S
     let mut host = Host::new();
     let area = Rect::new(0.0, 0.0, options.size.width, options.size.height);
     host.update(&PanelArea(state), &cx, area, &mut Measurer { toolkit: &toolkit, right_to_left });
+    let (Some(tree), Some(placed)) = (host.tree(), host.placed()) else {
+        return Err(format!("{page}: nothing to draw"));
+    };
+    let mut pictures = Pictures::new(|| {});
+    let picture = draw_picture(
+        &toolkit,
+        options.size.width,
+        options.size.height,
+        options.scale,
+        options.software,
+        |canvas| {
+            canvas.right_to_left = right_to_left;
+            canvas.clear(Color::argb(0xFF0B_0B0F));
+            let mut live = Live { animations: false, pictures: Some(&mut pictures), ..Live::still() };
+            paint_live(canvas, tree, placed, &mut live, &mut |_, _, _| {});
+        },
+    )
+    .map_err(failed)?;
+    png::save(&picture, file).map_err(failed)
+}
+
+/// Standalone R5.5 KaraokeStrip preview (word-synced current line + dimmed next line).
+fn take_karaoke_strip(options: &Options, page: &str, file: &Path) -> Result<(), String> {
+    use yd_bridge::services::{LyricsLine, LyricsValue, LyricsWord};
+    use yd_ui::area::Area;
+    use yd_ui::node::Node;
+
+    struct StripArea(State);
+    impl Area for StripArea {
+        type Action = Act;
+        fn build(&self, cx: &BuildCx) -> Node<Act> {
+            let strip = crate::player::karaoke::build_karaoke_strip(&self.0, &cx.colors)
+                .unwrap_or_else(|| Node::stack(vec![]));
+            Node::stack(vec![strip]).centre().padding(16.0).fill_width().fill_height()
+        }
+    }
+
+    let failed = |error: yd_ui::Error| format!("{page}: {error}");
+    let toolkit = Toolkit::new().map_err(failed)?;
+    let texts = Texts::of(&options.language);
+    toolkit.set_language(texts.language(), texts.region());
+    let right_to_left = texts.right_to_left();
+    let cx = BuildCx {
+        window: options.size,
+        scale: options.scale,
+        colors: Colors::DARK,
+        right_to_left,
+        software: options.software,
+        animations: false,
+    };
+    let mut state = State::new(texts, cx.colors);
+    state.player = Some(PlayerValue {
+        status: "playing".into(),
+        shows_pause: true,
+        track: Some(Track {
+            id: "t1".into(),
+            title: "A Long Song".into(),
+            artists: "The Examples".into(),
+            thumbnail_url: None,
+            duration_seconds: Some(205),
+            explicit: false,
+            artist_list: Vec::new(),
+            album_id: None,
+            album_name: None,
+            is_video: false,
+        }),
+        problem: None,
+        volume: 1.0,
+        speed: 1.0,
+        liked: false,
+        disliked: false,
+        downloaded: false,
+        sleep: SleepValue { mode: "off".into(), remaining_ms: None },
+    });
+    state.elapsed_ms = 7_500;
+    state.lyrics = Some(LyricsValue {
+        id: "t1".into(),
+        state: "found".into(),
+        synced: true,
+        translating: "off".into(),
+        lines: vec![
+            LyricsLine {
+                time: 7_000,
+                text: "Second line follows".into(),
+                duration: 3_000,
+                instrumental: false,
+                agent: None,
+                words: Some(vec![
+                    LyricsWord { text: "Second ".into(), start: 7.0, end: 7.4, background: false },
+                    LyricsWord { text: "line ".into(), start: 7.4, end: 7.8, background: false },
+                    LyricsWord { text: "follows".into(), start: 7.8, end: 8.5, background: false },
+                ]),
+                translation: None,
+                romanized: None,
+            },
+            LyricsLine {
+                time: 10_000,
+                text: "And a third one".into(),
+                duration: 3_000,
+                instrumental: false,
+                agent: None,
+                words: None,
+                translation: None,
+                romanized: None,
+            },
+        ],
+    });
+    let mut host = Host::new();
+    let area = Rect::new(0.0, 0.0, options.size.width, options.size.height);
+    host.update(&StripArea(state), &cx, area, &mut Measurer { toolkit: &toolkit, right_to_left });
     let (Some(tree), Some(placed)) = (host.tree(), host.placed()) else {
         return Err(format!("{page}: nothing to draw"));
     };

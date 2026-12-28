@@ -477,3 +477,94 @@ fn lyrics_panel_timing_words_translation_romanization_and_follow_pause() {
     );
     assert_eq!(find_named(&panel, "Refetch").unwrap().on.click, Some(Act::LyricsSearchAgain));
 }
+
+#[test]
+fn karaoke_strip_lights_words_and_shows_next_line_like_150() {
+    use crate::player::karaoke::{KaraokeView, KaraokeWord, build_karaoke_strip, karaoke_view};
+    use yd_bridge::services::{LyricsLine, LyricsValue, LyricsWord};
+
+    let lines = vec![
+        LyricsLine {
+            time: 2_000,
+            text: "Hello world".into(),
+            duration: 3_000,
+            instrumental: false,
+            agent: None,
+            words: Some(vec![
+                LyricsWord { text: "Hello ".into(), start: 2.0, end: 2.5, background: false },
+                LyricsWord { text: "(bg)".into(), start: 2.2, end: 2.8, background: true },
+                LyricsWord { text: "world".into(), start: 3.0, end: 3.5, background: false },
+            ]),
+            translation: None,
+            romanized: None,
+        },
+        LyricsLine {
+            time: 6_000,
+            text: "Next line".into(),
+            duration: 2_000,
+            instrumental: false,
+            agent: None,
+            words: None,
+            translation: None,
+            romanized: None,
+        },
+    ];
+
+    // Before first line: current is empty, first line shows as `next`.
+    assert_eq!(
+        karaoke_view(&lines, 500),
+        Some(KaraokeView { current: Vec::new(), next: Some("Hello world".into()) })
+    );
+
+    // Mid-first-line: background word skipped; "Hello " lit, "world" still dim; next is "Next line".
+    assert_eq!(
+        karaoke_view(&lines, 2_500),
+        Some(KaraokeView {
+            current: vec![
+                KaraokeWord { text: "Hello ".into(), lit: true },
+                KaraokeWord { text: "world".into(), lit: false },
+            ],
+            next: Some("Next line".into()),
+        })
+    );
+
+    // Line-synced line (no words) lights whole line; no next line on last line.
+    assert_eq!(
+        karaoke_view(&lines, 6_500),
+        Some(KaraokeView { current: vec![KaraokeWord { text: "Next line".into(), lit: true }], next: None })
+    );
+
+    // build_karaoke_strip respects `karaoke_strip` setting and `synced` flag.
+    let colors = Colors::DARK;
+    let mut state = State::new(Texts::of("en"), colors);
+    state.player = Some(PlayerValue {
+        status: "playing".into(),
+        shows_pause: true,
+        track: Some(sample_track("t1", "Song", "Art")),
+        problem: None,
+        volume: 1.0,
+        speed: 1.0,
+        liked: false,
+        disliked: false,
+        downloaded: false,
+        sleep: SleepValue { mode: "off".into(), remaining_ms: None },
+    });
+    state.elapsed_ms = 2_500;
+    state.lyrics = Some(LyricsValue {
+        id: "t1".into(),
+        state: "found".into(),
+        synced: true,
+        translating: "off".into(),
+        lines,
+    });
+    let strip = build_karaoke_strip(&state, &colors).expect("synced karaoke strip built");
+    let mut texts = Vec::new();
+    collect_texts(&strip, &mut texts);
+    assert_eq!(texts, vec!["Hello ", "world", "Next line"]);
+
+    state.karaoke_strip = false;
+    assert!(build_karaoke_strip(&state, &colors).is_none());
+    state.karaoke_strip = true;
+    state.lyrics.as_mut().unwrap().synced = false;
+    assert!(build_karaoke_strip(&state, &colors).is_none());
+}
