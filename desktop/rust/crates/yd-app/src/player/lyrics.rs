@@ -6,6 +6,7 @@
 //! romanization (Latin letters), translation, refetch, and 5-second manual-scroll follow pause.
 
 use std::rc::Rc;
+use std::time::Duration;
 
 use yd_bridge::services::{LyricsLine, LyricsValue};
 use yd_ui::controls::{ButtonKind, button, circular_progress};
@@ -20,6 +21,8 @@ use crate::texts::{Text, Texts};
 pub const LYRICS_LIST_KEY: &str = "lyrics-list";
 /// A line lights up this long before its timestamp (`LyricsPanel.kt::LineLeadMs`).
 pub const LINE_LEAD_MS: i64 = 300;
+/// Manual scrolling pauses automatic following for this long (`LyricsPanel.kt::FollowAgainAfter`).
+pub const FOLLOW_AGAIN_AFTER: Duration = Duration::from_secs(5);
 const INSTRUMENTAL_MARK: &str = "• • •";
 
 /// The line being sung at `position_ms`, or `None` before the first line starts
@@ -41,6 +44,31 @@ pub fn current_line(lines: &[LyricsLine], position_ms: i64) -> Option<usize> {
     }
     let index = high.clamp(0, lines.len() as isize - 1) as usize;
     if index == 0 && lines[0].time >= target { None } else { Some(index) }
+}
+
+/// Returns `(active_line_index, lit_word_count)` for synced lyrics at `position_ms`. Used by the
+/// window tick to redraw lyrics only when a line or timed word actually changes.
+pub fn active_lyrics_mark(lyrics: &LyricsValue, position_ms: i64) -> (Option<usize>, usize) {
+    if lyrics.state != "found" || !lyrics.synced {
+        return (None, 0);
+    }
+    let idx = current_line(&lyrics.lines, position_ms);
+    let lit = idx.and_then(|i| lyrics.lines.get(i)).and_then(|line| line.words.as_ref()).map_or(0, |words| {
+        let seconds = position_ms as f64 / 1000.0;
+        words.iter().filter(|w| !w.background && seconds >= w.start).count()
+    });
+    (idx, lit)
+}
+
+/// True when the active synced line has multiple word timings that animate during playback.
+pub fn has_word_timings(lyrics: &LyricsValue, position_ms: i64) -> bool {
+    if lyrics.state != "found" || !lyrics.synced {
+        return false;
+    }
+    current_line(&lyrics.lines, position_ms)
+        .and_then(|i| lyrics.lines.get(i))
+        .and_then(|line| line.words.as_ref())
+        .is_some_and(|words| words.iter().filter(|w| !w.background).count() > 1)
 }
 
 /// Builds the lyrics panel using `colors` (always-dark player palette inside the full player)
@@ -214,7 +242,7 @@ fn bottom_toolbar(translating: &str, texts: &Texts, colors: &Colors) -> Node<Act
         _ => Node::stack(vec![]).width(Length::Fill(1.0)),
     };
     let on = translating != "off";
-    let translate_btn = Node::stack(vec![Node::icon(
+    let mut translate_btn = Node::stack(vec![Node::icon(
         IconId::Translate,
         20.0,
         if on { colors.primary } else { colors.on_surface },
@@ -227,6 +255,9 @@ fn bottom_toolbar(translating: &str, texts: &Texts, colors: &Colors) -> Node<Act
     .role(Role::Button)
     .selected(on)
     .on_click(Act::LyricsToggleTranslate(!on));
+    if on {
+        translate_btn = translate_btn.background(colors.primary.with_alpha(0.16));
+    }
 
     let refetch_btn = Node::stack(vec![Node::icon(IconId::Sync, 20.0, colors.on_surface)])
         .centre()

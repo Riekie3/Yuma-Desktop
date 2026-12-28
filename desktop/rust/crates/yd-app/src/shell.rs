@@ -19,6 +19,7 @@ use yd_bridge::messages::{
 };
 use yd_bridge::services::{AccountsValue, LyricsValue, SpotifyValue as SpotifyAccountValue, SyncValue};
 use yd_ui::area::{Area, BuildCx, Host};
+use yd_ui::backdrop::{Backdrop, DEFAULT_BLUR_RADIUS};
 use yd_ui::canvas::Canvas;
 use yd_ui::geometry::{Point, Rect, Size};
 use yd_ui::icons::IconId;
@@ -48,6 +49,7 @@ use crate::pages::playlists::{
 use crate::pages::search::build_search;
 use crate::pages::stats::{StatOption, StatsListKind, StatsUiState, build_stats, build_year_in_music};
 use crate::player::bar::build_player_bar;
+use crate::player::full::{PlayerPane, build_full_player};
 use crate::player::queue::build_queue_panel;
 use crate::texts::{Text, Texts};
 
@@ -66,9 +68,10 @@ pub const SIDEBAR: usize = 0;
 pub const PAGE: usize = 1;
 pub const QUEUE: usize = 2;
 pub const PLAYER_BAR: usize = 3;
-pub const BUTTONS: usize = 4;
-pub const POPUPS: usize = 5;
-pub const AREAS: usize = 6;
+pub const FULL_PLAYER: usize = 4;
+pub const BUTTONS: usize = 5;
+pub const POPUPS: usize = 6;
+pub const AREAS: usize = 7;
 
 /// The seek bar and the volume bar: drawn from the live values, without a new build.
 pub const SEEK: CustomId = CustomId(1);
@@ -157,6 +160,9 @@ pub enum Act {
     SleepAtSongEnd,
     SleepOff,
     OpenFullPlayer,
+    CloseFullPlayer,
+    SelectPlayerPane(PlayerPane),
+    OpenFullPage(Page),
     LyricsSeek(i64),
     LyricsFollow,
     LyricsToggleTranslate(bool),
@@ -405,6 +411,12 @@ pub struct State {
     /// Where the hand holds the seek bar, 0 to 1.
     pub scrub: Option<f32>,
     pub queue_open: bool,
+    /// True while the full-screen now-playing view covers the window.
+    pub full_player_open: bool,
+    /// Selected right pane when full player is narrower than 1200 dp.
+    pub player_pane: PlayerPane,
+    /// Backdrop blur radius in DIP (`blurRadius` setting).
+    pub blur_radius: f32,
     /// Current song's lyrics (`services::Watch::Lyrics`).
     pub lyrics: Option<LyricsValue>,
     /// True while synced lyrics automatically scroll along with playback.
@@ -480,6 +492,9 @@ impl State {
             duration_ms: 0,
             scrub: None,
             queue_open: false,
+            full_player_open: false,
+            player_pane: PlayerPane::Lyrics,
+            blur_radius: DEFAULT_BLUR_RADIUS,
             lyrics: None,
             lyrics_following: true,
             karaoke_strip: true,
@@ -524,12 +539,14 @@ pub fn rects(window: Size, queue_open: bool, right_to_left: bool) -> [Rect; AREA
         Rect::new(side + 2.0 * GAP, GAP, window.width - side - 3.0 * GAP - panel, top),
         Rect::new(window.width - GAP - PANEL, GAP, if queue_open { PANEL } else { 0.0 }, top),
         Rect::new(GAP, window.height - BAR - GAP, window.width - 2.0 * GAP, BAR),
+        Rect::new(0.0, 0.0, window.width, window.height),
         Rect::new(window.width - 80.0, 18.0, 60.0, 20.0),
         Rect::new(0.0, 0.0, window.width, window.height),
     ];
-    // The buttons stay at the right, as Windows' own do in this app; popups span the whole window.
+    // The buttons stay at the right, as Windows' own do in this app; full player and popups span
+    // the whole window.
     if right_to_left {
-        for rect in &mut all[..BUTTONS] {
+        for rect in &mut all[..FULL_PLAYER] {
             rect.x = window.width - rect.x - rect.width;
         }
     }
@@ -801,22 +818,27 @@ impl Area for PopupArea<'_> {
 
     fn build(&self, cx: &BuildCx) -> N {
         let state = self.0;
+        let colors = if state.full_player_open { &state.player_colors } else { &state.colors };
         let bounds = Rect::new(0.0, 0.0, cx.window.width, cx.window.height);
         let mut layers = Vec::new();
         if let Some(notice) = &state.notice {
-            let page_rect = rects(cx.window, state.queue_open, cx.right_to_left)[PAGE];
+            let area_rect = if state.full_player_open {
+                bounds
+            } else {
+                rects(cx.window, state.queue_open, cx.right_to_left)[PAGE]
+            };
             let positioned = Node::stack(vec![notice_bar(state, notice)])
                 .align_x(Align::Center)
                 .align_y(Align::End)
-                .size(page_rect.width, page_rect.height)
+                .size(area_rect.width, area_rect.height)
                 .padding(12.0)
-                .at(Point { x: page_rect.x, y: page_rect.y });
+                .at(Point { x: area_rect.x, y: area_rect.y });
             layers.push(positioned);
         }
         if !state.overlays.has_modal()
             && let Some((_, tip, anchor)) = state.overlays.tooltip()
         {
-            layers.push(tooltip_node(tip, anchor, bounds, cx.right_to_left, &state.colors));
+            layers.push(tooltip_node(tip, anchor, bounds, cx.right_to_left, colors));
         }
         if let Some((_, dialog)) = &state.dialog {
             layers.push(dialog_overlay(dialog, state));
@@ -825,12 +847,25 @@ impl Area for PopupArea<'_> {
             layers.extend(state.overlays.menu.build_nodes(
                 bounds,
                 cx.right_to_left,
-                &state.colors,
+                colors,
                 Act::DismissMenu(root_id),
                 Act::OpenSubmenu,
             ));
         }
         Node::stack(layers).fill_width().fill_height()
+    }
+}
+
+pub struct FullPlayerArea<'a>(pub &'a State);
+
+impl Area for FullPlayerArea<'_> {
+    type Action = Act;
+
+    fn build(&self, cx: &BuildCx) -> N {
+        if !self.0.full_player_open {
+            return Node::stack(vec![]);
+        }
+        build_full_player(self.0, cx.window)
     }
 }
 
@@ -886,7 +921,7 @@ impl Area for WindowButtons<'_> {
 /// Draws the seek bar, the volume bar and the round buttons. `over_buttons`: the mouse is over
 /// the three buttons, which then show their signs.
 pub fn draw_custom(canvas: &mut Canvas, id: CustomId, rect: Rect, state: &State, over_buttons: bool) {
-    let colors = &state.colors;
+    let colors = if state.full_player_open { &state.player_colors } else { &state.colors };
     if id == SEEK || id == VOLUME {
         let enabled = if id == SEEK { state.seek_enabled() } else { true };
         let part = if id == SEEK { state.seek_part() } else { state.volume() };
@@ -928,19 +963,28 @@ pub fn draw_custom(canvas: &mut Canvas, id: CustomId, rect: Rect, state: &State,
     }
 }
 
-/// Builds and places the parts that changed.
+/// Builds and places the parts that changed. When the full player is open, the pages underneath
+/// stay as they are without rebuilding (`AppShell.kt`).
 pub fn update(hosts: &mut [Host<Act>; AREAS], state: &State, cx: &BuildCx, text: &mut dyn MeasureText) {
     let rects = rects(cx.window, state.queue_open, cx.right_to_left);
-    let [side, page, queue, bar, buttons, popups] = hosts;
-    side.update(&Sidebar(state), cx, rects[SIDEBAR], text);
-    page.update(&PageArea(state), cx, rects[PAGE], text);
-    queue.update(&QueueArea(state), cx, rects[QUEUE], text);
-    bar.update(&PlayerBar(state), cx, rects[PLAYER_BAR], text);
-    buttons.update(&WindowButtons(state), cx, rects[BUTTONS], text);
-    popups.update(&PopupArea(state), cx, rects[POPUPS], text);
+    let [side, page, queue, bar, full_player, buttons, popups] = hosts;
+    if state.full_player_open {
+        full_player.update(&FullPlayerArea(state), cx, rects[FULL_PLAYER], text);
+        buttons.update(&WindowButtons(state), cx, rects[BUTTONS], text);
+        popups.update(&PopupArea(state), cx, rects[POPUPS], text);
+    } else {
+        side.update(&Sidebar(state), cx, rects[SIDEBAR], text);
+        page.update(&PageArea(state), cx, rects[PAGE], text);
+        queue.update(&QueueArea(state), cx, rects[QUEUE], text);
+        bar.update(&PlayerBar(state), cx, rects[PLAYER_BAR], text);
+        full_player.update(&FullPlayerArea(state), cx, Rect::default(), text);
+        buttons.update(&WindowButtons(state), cx, rects[BUTTONS], text);
+        popups.update(&PopupArea(state), cx, rects[POPUPS], text);
+    }
 }
 
-/// Draws the window: the glow, then the parts. The window and `--shot` both use it.
+/// Draws the window: either the full player over its cached backdrop, or the normal shell over
+/// the window glow. Both the live window and `--shot` use this.
 #[allow(clippy::too_many_arguments)]
 pub fn paint(
     canvas: &mut Canvas,
@@ -952,10 +996,33 @@ pub fn paint(
     now: Instant,
     animations: bool,
     pictures: &mut Pictures,
+    backdrop: &mut Backdrop,
     ui: Option<&Interaction>,
 ) {
+    if state.full_player_open {
+        let cover = state.track().and_then(|t| t.thumbnail_url.as_deref());
+        backdrop.draw(canvas, cover, blur, state.blur_radius, pictures, now);
+        for area in [FULL_PLAYER, BUTTONS, POPUPS] {
+            let host = &hosts[area];
+            let (Some(tree), Some(placed)) = (host.tree(), host.placed()) else { continue };
+            let mut live = Live {
+                now,
+                animations,
+                pictures: Some(&mut *pictures),
+                marks: ui.and_then(|ui| ui.marks(area)),
+                ring: state.player_colors.primary,
+                ..Live::still()
+            };
+            paint_live(canvas, tree, placed, &mut live, &mut |canvas, id, rect| {
+                draw_custom(canvas, id, rect, state, over_buttons);
+            });
+        }
+        return;
+    }
+
     glow(canvas, window, &state.colors, blur);
-    for (area, host) in hosts.iter().enumerate() {
+    for area in [SIDEBAR, PAGE, QUEUE, PLAYER_BAR, BUTTONS, POPUPS] {
+        let host = &hosts[area];
         let (Some(tree), Some(placed)) = (host.tree(), host.placed()) else { continue };
         let mut live = Live {
             now,

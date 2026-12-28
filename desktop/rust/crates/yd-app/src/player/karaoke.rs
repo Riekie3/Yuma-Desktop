@@ -101,6 +101,7 @@ fn strip_node(view: &KaraokeView, colors: &Colors) -> Node<Act> {
     }
 
     Node::column(rows)
+        .key("karaoke-strip")
         .align_x(Align::Center)
         .fill_width()
         .max_width(560.0)

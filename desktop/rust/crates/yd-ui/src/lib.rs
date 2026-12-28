@@ -6,6 +6,7 @@
 pub mod access;
 pub mod anim;
 pub mod area;
+pub mod backdrop;
 pub mod canvas;
 pub mod controls;
 pub mod decode;

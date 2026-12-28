@@ -15,6 +15,7 @@ use yd_bridge::messages::{
     SearchValue, SleepValue, SpotifyValue, Track,
 };
 use yd_ui::area::{BuildCx, Host};
+use yd_ui::backdrop::Backdrop;
 use yd_ui::geometry::{Rect, Size};
 use yd_ui::glass::Glass;
 use yd_ui::gpu::draw_picture;
@@ -152,6 +153,15 @@ pub fn take(options: &Options, page: &str, file: &Path) -> Result<(), String> {
             | "news-list-fake"
             | "news-article-fake"
             | "news-badge"
+            | "full-player-1400"
+            | "full-player-900"
+            | "full-player-no-blur"
+            | "lyrics-1400"
+            | "lyrics-900"
+            | "lyrics-japanese"
+            | "lyrics-scrolled"
+            | "lyrics-translated"
+            | "karaoke-strip-900"
     ) {
         return take_shell(options, page, file);
     }
@@ -1397,6 +1407,237 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
         state.page = Page::Library;
         state.deep = 1;
     }
+    if matches!(
+        page,
+        "full-player-1400"
+            | "full-player-900"
+            | "full-player-no-blur"
+            | "lyrics-1400"
+            | "lyrics-900"
+            | "lyrics-japanese"
+            | "lyrics-scrolled"
+            | "lyrics-translated"
+            | "karaoke-strip-900"
+    ) {
+        use yd_bridge::messages::TrackArtist;
+        use yd_bridge::services::{LyricsLine, LyricsValue, LyricsWord};
+
+        let sample_track = |id: &str, title: &str, artists: &str, dur: u32, pic: Option<String>| Track {
+            id: id.into(),
+            title: title.into(),
+            artists: artists.into(),
+            thumbnail_url: pic,
+            duration_seconds: Some(dur),
+            explicit: false,
+            artist_list: vec![TrackArtist { id: Some("UC1".into()), name: artists.into() }],
+            album_id: Some("MPRE1".into()),
+            album_name: Some("Harbour Light".into()),
+            is_video: false,
+        };
+        let cover = Some(format!("{PICTURE}1"));
+        let current = sample_track("s1", "Midnight Lantern", "The Paper Boats", 214, cover);
+        let q2 = sample_track("s2", "Quiet Pier", "The Paper Boats", 189, Some(format!("{PICTURE}2")));
+        let q3 = sample_track("s3", "Morning Ferry", "Linden", 242, Some(format!("{PICTURE}3")));
+
+        state.full_player_open = true;
+        state.player_colors = Colors::DARK;
+        state.elapsed_ms = if page == "karaoke-strip-900" { 7_500 } else { 42_000 };
+        state.duration_ms = 214_000;
+        state.player = Some(PlayerValue {
+            status: "playing".into(),
+            shows_pause: true,
+            track: Some(current.clone()),
+            problem: None,
+            volume: 0.72,
+            speed: 1.0,
+            liked: true,
+            disliked: false,
+            downloaded: false,
+            sleep: SleepValue { mode: "off".into(), remaining_ms: None },
+        });
+        state.marks.liked.insert("s1".into());
+        state.queue = Some(Rc::new(QueueValue {
+            entries: vec![
+                QueueEntry { key: 1, track: current },
+                QueueEntry { key: 2, track: q2 },
+                QueueEntry { key: 3, track: q3 },
+            ],
+            current_index: 0,
+            shuffled: false,
+            repeat: RepeatMode::Off,
+            has_next: true,
+            has_previous: false,
+        }));
+        state.player_pane = if page == "karaoke-strip-900" {
+            crate::player::full::PlayerPane::Queue
+        } else {
+            crate::player::full::PlayerPane::Lyrics
+        };
+        state.lyrics_following = page != "lyrics-scrolled";
+        state.karaoke_strip = true;
+
+        let lyrics_lines = match page {
+            "lyrics-japanese" => vec![
+                LyricsLine {
+                    time: 20_000,
+                    text: "君の名前を呼んだ".into(),
+                    duration: 15_000,
+                    instrumental: false,
+                    agent: None,
+                    words: None,
+                    translation: None,
+                    romanized: Some("kimi no namae o yon da".into()),
+                },
+                LyricsLine {
+                    time: 40_000,
+                    text: "夜空に星が光る".into(),
+                    duration: 15_000,
+                    instrumental: false,
+                    agent: None,
+                    words: None,
+                    translation: None,
+                    romanized: Some("yozora ni hoshi ga hikaru".into()),
+                },
+                LyricsLine {
+                    time: 60_000,
+                    text: "忘れないで".into(),
+                    duration: 15_000,
+                    instrumental: false,
+                    agent: None,
+                    words: None,
+                    translation: None,
+                    romanized: Some("wasure nai de".into()),
+                },
+            ],
+            "lyrics-translated" => vec![
+                LyricsLine {
+                    time: 20_000,
+                    text: "Lanterns drift across the bay".into(),
+                    duration: 15_000,
+                    instrumental: false,
+                    agent: None,
+                    words: None,
+                    translation: Some("Laternen treiben ueber die Bucht".into()),
+                    romanized: None,
+                },
+                LyricsLine {
+                    time: 40_000,
+                    text: "Silver water holds the night".into(),
+                    duration: 15_000,
+                    instrumental: false,
+                    agent: None,
+                    words: None,
+                    translation: Some("Silbernes Wasser haelt die Nacht".into()),
+                    romanized: None,
+                },
+                LyricsLine {
+                    time: 60_000,
+                    text: "Wait until the harbour wakes".into(),
+                    duration: 15_000,
+                    instrumental: false,
+                    agent: None,
+                    words: None,
+                    translation: Some("Warte bis der Hafen erwacht".into()),
+                    romanized: None,
+                },
+            ],
+            "karaoke-strip-900" => vec![
+                LyricsLine {
+                    time: 7_000,
+                    text: "Second line follows".into(),
+                    duration: 3_000,
+                    instrumental: false,
+                    agent: None,
+                    words: Some(vec![
+                        LyricsWord { text: "Second ".into(), start: 7.0, end: 7.4, background: false },
+                        LyricsWord { text: "line ".into(), start: 7.4, end: 7.8, background: false },
+                        LyricsWord { text: "follows".into(), start: 7.8, end: 8.5, background: false },
+                    ]),
+                    translation: None,
+                    romanized: None,
+                },
+                LyricsLine {
+                    time: 10_000,
+                    text: "And a third one".into(),
+                    duration: 3_000,
+                    instrumental: false,
+                    agent: None,
+                    words: None,
+                    translation: None,
+                    romanized: None,
+                },
+            ],
+            _ => vec![
+                LyricsLine {
+                    time: 10_000,
+                    text: "Soft wind over quiet water".into(),
+                    duration: 15_000,
+                    instrumental: false,
+                    agent: None,
+                    words: None,
+                    translation: None,
+                    romanized: None,
+                },
+                LyricsLine {
+                    time: 25_000,
+                    text: "Every window glows in amber".into(),
+                    duration: 15_000,
+                    instrumental: false,
+                    agent: None,
+                    words: None,
+                    translation: None,
+                    romanized: None,
+                },
+                LyricsLine {
+                    time: 40_000,
+                    text: "Walking home beneath the harbour lights".into(),
+                    duration: 15_000,
+                    instrumental: false,
+                    agent: None,
+                    words: None,
+                    translation: None,
+                    romanized: None,
+                },
+                LyricsLine {
+                    time: 58_000,
+                    text: "Keeping time with distant bells".into(),
+                    duration: 15_000,
+                    instrumental: false,
+                    agent: None,
+                    words: None,
+                    translation: None,
+                    romanized: None,
+                },
+                LyricsLine {
+                    time: 75_000,
+                    text: String::new(),
+                    duration: 10_000,
+                    instrumental: true,
+                    agent: None,
+                    words: None,
+                    translation: None,
+                    romanized: None,
+                },
+                LyricsLine {
+                    time: 90_000,
+                    text: "Morning comes across the quiet pier".into(),
+                    duration: 15_000,
+                    instrumental: false,
+                    agent: None,
+                    words: None,
+                    translation: None,
+                    romanized: None,
+                },
+            ],
+        };
+        state.lyrics = Some(LyricsValue {
+            id: "s1".into(),
+            state: "found".into(),
+            synced: true,
+            translating: if page == "lyrics-translated" { "done" } else { "off" }.into(),
+            lines: lyrics_lines,
+        });
+    }
     // Not in the old pictures: the song list and the queue, with the made-up library.
     if page == "shell-list" {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/library_songs.json");
@@ -1451,6 +1692,7 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
         shell::update(&mut hosts, &state, &cx, &mut Measurer { toolkit: &toolkit, right_to_left });
     }
     let mut pictures = Pictures::new(|| {});
+    let mut backdrop = Backdrop::default();
     let picture = draw_picture(
         &toolkit,
         options.size.width,
@@ -1459,9 +1701,27 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
         options.software,
         |canvas| {
             canvas.right_to_left = right_to_left;
-            let glass = !options.software;
+            let glass = !options.software && page != "full-player-no-blur";
             let now = Instant::now();
-            shell::paint(canvas, &hosts, &state, options.size, glass, false, now, false, &mut pictures, None);
+            let passes = if state.full_player_open { 2 } else { 1 };
+            for _ in 0..passes {
+                shell::paint(
+                    canvas,
+                    &hosts,
+                    &state,
+                    options.size,
+                    glass,
+                    false,
+                    now,
+                    false,
+                    &mut pictures,
+                    &mut backdrop,
+                    None,
+                );
+                if state.full_player_open {
+                    answer(&mut pictures);
+                }
+            }
         },
     )
     .map_err(failed)?;

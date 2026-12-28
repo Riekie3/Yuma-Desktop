@@ -568,3 +568,115 @@ fn karaoke_strip_lights_words_and_shows_next_line_like_150() {
     state.lyrics.as_mut().unwrap().synced = false;
     assert!(build_karaoke_strip(&state, &colors).is_none());
 }
+
+#[test]
+fn full_player_adapts_layout_at_1200_dp_and_controls_karaoke_strip_visibility() {
+    use crate::player::full::{PlayerPane, SIDE_BY_SIDE_FROM, build_full_player, side_by_side};
+    use crate::player::lyrics::{active_lyrics_mark, has_word_timings};
+    use yd_bridge::messages::TrackArtist;
+    use yd_bridge::services::{LyricsLine, LyricsValue, LyricsWord};
+
+    assert!(side_by_side(Size { width: SIDE_BY_SIDE_FROM, height: 800.0 }));
+    assert!(!side_by_side(Size { width: 1199.0, height: 800.0 }));
+
+    let mut state = State::new(Texts::of("en"), Colors::LIGHT);
+    state.player_colors = Colors::DARK;
+    state.full_player_open = true;
+    let mut track = sample_track("s1", "Harbour Night", "Paper Boats");
+    track.artist_list = vec![TrackArtist { id: Some("UC1".into()), name: "Paper Boats".into() }];
+    track.album_id = Some("MPRE1".into());
+    track.album_name = Some("Harbour Light".into());
+    state.player = Some(PlayerValue {
+        status: "playing".into(),
+        shows_pause: true,
+        track: Some(track.clone()),
+        problem: None,
+        volume: 0.8,
+        speed: 1.25,
+        liked: false,
+        disliked: false,
+        downloaded: false,
+        sleep: SleepValue { mode: "off".into(), remaining_ms: None },
+    });
+    state.queue = Some(Rc::new(QueueValue {
+        entries: vec![QueueEntry { key: 1, track }],
+        current_index: 0,
+        shuffled: false,
+        repeat: RepeatMode::Off,
+        has_next: false,
+        has_previous: false,
+    }));
+    state.elapsed_ms = 2_500;
+    state.duration_ms = 180_000;
+    let lyrics = LyricsValue {
+        id: "s1".into(),
+        state: "found".into(),
+        synced: true,
+        translating: "off".into(),
+        lines: vec![
+            LyricsLine {
+                time: 2_000,
+                text: "First line".into(),
+                duration: 2_000,
+                instrumental: false,
+                agent: None,
+                words: Some(vec![
+                    LyricsWord { text: "First ".into(), start: 2.0, end: 2.5, background: false },
+                    LyricsWord { text: "line".into(), start: 2.8, end: 3.5, background: false },
+                ]),
+                translation: None,
+                romanized: None,
+            },
+            LyricsLine {
+                time: 5_000,
+                text: "Second line".into(),
+                duration: 2_000,
+                instrumental: false,
+                agent: None,
+                words: None,
+                translation: None,
+                romanized: None,
+            },
+        ],
+    };
+    assert_eq!(active_lyrics_mark(&lyrics, 2_200), (Some(0), 1));
+    assert_eq!(active_lyrics_mark(&lyrics, 2_900), (Some(0), 2));
+    assert!(has_word_timings(&lyrics, 2_500));
+    assert!(!has_word_timings(&lyrics, 5_500));
+    state.lyrics = Some(lyrics);
+
+    // 1. Wide (>= 1200 dp): Lyrics & Queue side by side, no karaoke strip duplicate, artist/album links work.
+    let wide = build_full_player(&state, Size { width: 1400.0, height: 860.0 });
+    assert_eq!(find_named(&wide, "Close").unwrap().on.click, Some(Act::CloseFullPlayer));
+    assert_eq!(
+        find_named(&wide, "Paper Boats").unwrap().on.click,
+        Some(Act::OpenFullPage(crate::shell::Page::Artist { id: "UC1".into(), title: "Paper Boats".into() }))
+    );
+    assert_eq!(
+        find_named(&wide, "Harbour Light").unwrap().on.click,
+        Some(Act::OpenFullPage(crate::shell::Page::Album {
+            id: "MPRE1".into(),
+            title: "Harbour Light".into(),
+        }))
+    );
+    assert!(find_named(&wide, "Translate Lyrics").is_some());
+    assert!(find_named(&wide, "Queue").is_some());
+    fn has_key(node: &Node<Act>, target: &'static str) -> bool {
+        node.key == Some(yd_ui::node::Key::from(target)) || node.children.iter().any(|c| has_key(c, target))
+    }
+    assert!(!has_key(&wide, "karaoke-strip"), "wide layout must not duplicate lyrics panel");
+
+    // 2. Narrow (< 1200 dp) on Lyrics tab: switcher chips shown, karaoke strip still hidden.
+    state.player_pane = PlayerPane::Lyrics;
+    let narrow_lyrics = build_full_player(&state, Size { width: 900.0, height: 600.0 });
+    assert_eq!(
+        find_named(&narrow_lyrics, "Queue").unwrap().on.click,
+        Some(Act::SelectPlayerPane(PlayerPane::Queue))
+    );
+    assert!(!has_key(&narrow_lyrics, "karaoke-strip"), "karaoke strip hidden while lyrics tab visible");
+
+    // 3. Narrow (< 1200 dp) on Queue tab: karaoke strip IS shown above song name.
+    state.player_pane = PlayerPane::Queue;
+    let narrow_queue = build_full_player(&state, Size { width: 900.0, height: 860.0 });
+    assert!(has_key(&narrow_queue, "karaoke-strip"), "karaoke strip shown on queue tab");
+}

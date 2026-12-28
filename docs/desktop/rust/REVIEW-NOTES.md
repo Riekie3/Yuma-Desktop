@@ -528,7 +528,7 @@ Started at commit `38a52182`.
 - Existing tests changed: none.
 
 
-### R5.5 Karaoke strip
+### R5.5 Karaoke strip (commit f5f41909)
 - Done when:
   - Compared against both `lyrics/KaraokeStrip.kt` and `ui/lyrics/KaraokeStrip.kt`: built `yd-app/src/player/karaoke.rs` (`KaraokeWord`, `KaraokeView`, `karaoke_view`, `build_karaoke_strip`).
   - Rendered and inspected `shots/new/karaoke-strip-fake.png` (invented lines only): `"Second line"` lit bright white bold, `"follows"` dimmed at 40% bold, `"And a third one"` dimmed centered below. Side-by-side `karaoke-strip-900` inside `FullPlayer` runs in R5.6.
@@ -537,4 +537,29 @@ Started at commit `38a52182`.
 - Decisions: none.
 - Unsure: none.
 - Not done or not tested: side-by-side `karaoke-strip-900` (wired in R5.6); live word-by-word animation watched on screen.
+- Existing tests changed: none.
+
+
+### R5.6 Full player
+- Done when:
+  - Compared against `ui/player/FullPlayer.kt`, `ui/player/PlayerBackdrop.kt`, `ui/shell/AppShell.kt`, `ui/lyrics/LyricsPanel.kt`:
+    - Built `yd-ui/src/backdrop.rs` (`Backdrop`) and extended `yd-ui/src/pictures.rs` to compute and cache `palette::gradient` off-thread alongside `theme_color`. With blur enabled, blurs a 128 px cover once per `(url, blur_radius)` onto a cached `ID2D1Bitmap1` (dropped on `DeviceLost`) and draws aspect-filled + 60 % black scrim; with blur disabled or on software rendering, draws the 3-stop vertical gradient (`Night` = `#0B0B0F`, 45 % / 70 % / 100 %).
+    - Built `yd-app/src/player/full.rs` (`build_full_player`, `PlayerPane`, `SIDE_BY_SIDE_FROM = 1200.0`, `FULL_HEADER = 64.0`), added `shell::FULL_PLAYER` area (`shell::AREAS = 7`), and updated `shell.rs` + `app.rs` so hidden pages are never laid out, painted, hit-tested, or exposed to UIA while the full player is open, preserving underlying page scroll state.
+    - Wired live `services::Watch::Lyrics` (fresh `sub`, watched only while full player is open and visible; unwatched on close or minimise), manual-scroll detection on `"lyrics-list"` arming the 5 s `LYRICS_FOLLOW` timer, auto-scroll to active line at 1/3 viewport height, word-by-word dirty rect damage (`lyrics-line-{idx}` / `karaoke-strip`) with 100 ms tick only on word-synced playing lines, and shortcuts `Ctrl+L`, `Ctrl+Q`, `Ctrl+F`, `Alt+Left`, `Esc` (`shortcuts::escape`).
+  - Pictures compared & inspected via `compare.ps1`: opened all 9 PNGs (`full-player-1400`, `full-player-900`, `full-player-no-blur`, `lyrics-1400`, `lyrics-900`, `lyrics-japanese`, `lyrics-scrolled`, `lyrics-translated`, `karaoke-strip-900`). On first look noticed narrow `Lyrics`/`Queue` chips sat inside the translucent card, wide column headings used `TITLE_MEDIUM`, and active Translate button lacked its circular highlight; moved chips above the card, switched headings to `TITLE_LARGE`, added active circle tint, re-rendered and confirmed close visual match on all 9.
+  - Unit tests pass: `yd_ui::backdrop::tests::backdrop_blurs_once_per_cover_across_multiple_frames` and `player::tests::full_player_adapts_layout_at_1200_dp_and_controls_karaoke_strip_visibility`.
+  - Phase 5 hidden-desktop measurement (`measure.ps1 -Files -Songs 50 -Hold 30`, release `--features dev-tools`):
+    - `bar`: `0.401 %` PC CPU (`6.42 %` core, `1.0 fps`, `134 MB` WS)
+    - `lyrics`: `0.163 %` PC CPU (`2.60 %` core, `1.3 fps`, `134 MB` WS)
+    - `fullplayer`: `0.203 %` PC CPU (`3.24 %` core, `1.1 fps`, `134 MB` WS)
+    - `minimised`: `0.145 %` PC CPU (`2.31 %` core, `0.0 fps`)
+    - Clean exit (`closed by itself: True`, `exit code: 0`). All well below the 1 % PC CPU target.
+  - Full `check.ps1`: `ALL GREEN (Rust tests: 284, Kotlin tests: 454)`.
+- Decisions:
+  - Passed `&empty` `Host` for indices `0..shell::FULL_PLAYER` inside `App::accessibility` when `full_player_open` is true, keeping UIA `target.area` indices stable without exposing hidden sidebar/page nodes.
+  - Made `FullPlayer`'s root container solid to hit-testing via `.background(Color::argb(0x0000_0000))` and pushed a focus trap on `shell::FULL_PLAYER` so neither mouse nor Tab leaks underneath.
+- Unsure:
+  - `yd-app/src/app.rs` (`App::input` manual lyrics scroll detection): detects manual scroll by checking `Input::Wheel | Input::Move` delta `> 1.0` DIP against `last_lyrics_scroll`; worth verifying with a real mouse wheel & smooth-scroll glide on screen that glide inertia does not immediately re-trigger after clicking `"Follow the song"`.
+  - `yd-app/src/app.rs` (`App::tick` word-by-word partial rect damage): `hosts[shell::FULL_PLAYER].invalidate()` rebuilds the node tree when a word lights up, then calls `cx.invalidate_rect` on only the active line & karaoke strip rects; because `FULL_PLAYER`'s node tree is small, rebuilding takes < 1 ms, though real live word-synced songs should be observed on screen.
+- Not done or not tested: measuring live CPU with active word-by-word synced lyrics (seeded offline Opus tracks have `lyrics: not_found`); live visual/mouse/keyboard verification on screen.
 - Existing tests changed: none.

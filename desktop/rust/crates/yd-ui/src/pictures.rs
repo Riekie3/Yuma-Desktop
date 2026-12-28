@@ -83,7 +83,7 @@ enum Job {
 
 enum Done {
     Picture { url: String, px: u32, picture: Option<Picture> },
-    Colour { url: String, rgb: Option<u32> },
+    Colour { url: String, rgb: Option<u32>, gradient: Option<[u32; 2]> },
 }
 
 #[derive(Default)]
@@ -131,7 +131,14 @@ fn work(shared: &Shared, wake: &dyn Fn()) {
             }
             Job::Colour { url, path } => {
                 let small = decoder.as_ref().and_then(|d| d.decode(&path, palette::SAMPLE_SIZE, Fit::Inside));
-                Done::Colour { url, rgb: small.as_ref().map(palette::theme_color) }
+                let rgb = small.as_ref().map(palette::theme_color);
+                let gradient = small.as_ref().map(|p| {
+                    let g = palette::gradient(p, palette::DEFAULT);
+                    let first = g.first().copied().unwrap_or(palette::DEFAULT);
+                    let second = g.get(1).copied().unwrap_or(first);
+                    [first, second]
+                });
+                Done::Colour { url, rgb, gradient }
             }
         };
         queue = shared.lock();
@@ -151,6 +158,8 @@ pub struct Pictures {
     /// Questions for the colour of a cover, by their number.
     colour_asks: HashMap<u32, Rc<str>>,
     colours: Vec<(Rc<str>, u32)>,
+    /// Top two backdrop gradient colours per cover (`palette::gradient`).
+    gradients: HashMap<Rc<str>, [u32; 2]>,
     out: Vec<Out>,
     next_req: u32,
     /// What is on screen now: never thrown out for room.
@@ -174,6 +183,7 @@ impl Pictures {
             statics: HashMap::new(),
             colour_asks: HashMap::new(),
             colours: Vec::new(),
+            gradients: HashMap::new(),
             out: Vec::new(),
             next_req: 0,
             visible: HashSet::new(),
@@ -263,6 +273,19 @@ impl Pictures {
         std::mem::take(&mut self.colours)
     }
 
+    /// Cached top two backdrop gradient colours for `url`, if computed.
+    pub fn gradient(&self, url: &str) -> Option<[u32; 2]> {
+        self.gradients.get(url).copied()
+    }
+
+    /// Asks for colour/gradient extraction of `url` if not already cached or in flight.
+    pub fn ensure_colour(&mut self, url: Rc<str>) {
+        if self.gradients.contains_key(&url) || self.colour_asks.values().any(|u| *u == url) {
+            return;
+        }
+        self.ask_colour(url);
+    }
+
     /// The brain's answer to a question: the file, or nothing. An answer nobody waits for any
     /// more is dropped. Returns true when the number was one of ours.
     pub fn answered(&mut self, req: u32, path: Option<&str>) -> bool {
@@ -317,9 +340,14 @@ impl Pictures {
                         None => entry.state = State::Failed,
                     }
                 }
-                Done::Colour { url, rgb } => {
+                Done::Colour { url, rgb, gradient } => {
+                    let url: Rc<str> = url.into();
                     if let Some(rgb) = rgb {
-                        self.colours.push((url.into(), rgb));
+                        self.colours.push((url.clone(), rgb));
+                    }
+                    if let Some(grad) = gradient {
+                        self.gradients.insert(url, grad);
+                        new = true;
                     }
                 }
             }
@@ -439,6 +467,7 @@ impl Pictures {
             self.remove(&want);
         }
         self.visible.retain(|want| Some(&*want.url) == keep);
+        self.gradients.retain(|url, _| Some(url.as_ref()) == keep);
     }
 
     /// How many pictures are known, whatever their state.

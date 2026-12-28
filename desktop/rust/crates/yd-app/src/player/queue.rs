@@ -72,21 +72,20 @@ pub fn build_queue_panel(state: &State) -> Node<Act> {
         // Room for the window buttons, which sit over this corner (`QueuePanel.kt`).
         Node::gap_box(0.0, 32.0),
         header,
-        build_queue_list(state).height(Length::Fill(1.0)),
+        build_queue_list(state, colors).height(Length::Fill(1.0)),
     ])
     .fill_width()
     .fill_height()
 }
 
 /// Builds the virtualized, movable queue song list (or empty-queue message) (`QueuePanel.kt::QueueList`).
-pub fn build_queue_list(state: &State) -> Node<Act> {
-    let colors = &state.colors;
+pub fn build_queue_list(state: &State, colors: &Colors) -> Node<Act> {
     let texts = &state.texts;
     let Some(queue) = &state.queue else {
-        return empty_queue(state);
+        return empty_queue(state, colors);
     };
     if queue.entries.is_empty() {
-        return empty_queue(state);
+        return empty_queue(state, colors);
     }
 
     let queue_rc = queue.clone();
@@ -117,13 +116,10 @@ pub fn build_queue_list(state: &State) -> Node<Act> {
     .fill_width()
 }
 
-fn empty_queue(state: &State) -> Node<Act> {
-    let mut text_spec = TextSpec::new(
-        state.texts.get(Text::DesktopQueueEmpty),
-        text::BODY_MEDIUM,
-        state.colors.text_secondary,
-    )
-    .lines(0);
+fn empty_queue(state: &State, colors: &Colors) -> Node<Act> {
+    let mut text_spec =
+        TextSpec::new(state.texts.get(Text::DesktopQueueEmpty), text::BODY_MEDIUM, colors.text_secondary)
+            .lines(0);
     text_spec.align = Align::Center;
     Node::stack(vec![Node::text(text_spec).fill_width()]).centre().padding(24.0).fill_width()
 }

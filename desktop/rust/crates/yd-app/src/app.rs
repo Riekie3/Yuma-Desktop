@@ -22,6 +22,7 @@ use yd_bridge::messages::{
 use yd_bridge::{BrainFiles, Bridge, FakeBridge, StartOptions, covers, library, services};
 use yd_ui::access::{AccessAction, Action as AkAction, Tree as AccessTree, build_tree};
 use yd_ui::area::{BuildCx, Host};
+use yd_ui::backdrop::{BACKDROP_PX, Backdrop, DEFAULT_BLUR_RADIUS};
 use yd_ui::canvas::Canvas;
 use yd_ui::geometry::{Point, Rect, Size};
 use yd_ui::input::{Button, Input, key};
@@ -48,6 +49,10 @@ use crate::pages::playlists::{PLAYLIST_LIST_KEY, apply_playlist_move};
 use crate::pages::search::SEARCH_BOX;
 use crate::pages::stats::StatsListKind;
 use crate::player::bar::SeekGuard;
+use crate::player::full::{FULL_HEADER, PlayerPane, side_by_side};
+use crate::player::lyrics::{
+    FOLLOW_AGAIN_AFTER, LYRICS_LIST_KEY, active_lyrics_mark, current_line, has_word_timings,
+};
 use crate::player::menus::{PlayerMenuKind, sleep_menu_entries, speed_menu_entries};
 use crate::player::queue::{QUEUE_LIST_KEY, apply_queue_move};
 use crate::seed::Seed;
@@ -150,6 +155,7 @@ struct App {
     caret: Option<Rect>,
     keys: Shortcuts,
     pictures: Pictures,
+    backdrop: Backdrop,
     seed: Seed,
     link: Link,
     launched: Receiver<Result<Bridge, String>>,
@@ -167,6 +173,8 @@ struct App {
     page_sub: Option<(u32, Page, messages::Watch)>,
     /// Secondary subscription for the live downloads queue while viewing Downloads.
     downloads_sub: Option<u32>,
+    /// Live lyrics subscription `(sub, track_id)`, active only while full player is open & visible.
+    lyrics_sub: Option<(u32, String)>,
     page_more_asked: bool,
     focus_search_box: bool,
     next_req: u32,
@@ -190,6 +198,8 @@ struct App {
     seek_guard: SeekGuard,
     open_player_menu: Option<(yd_ui::popup::PopupId, PlayerMenuKind)>,
     scroll_queue_to_current: bool,
+    scroll_lyrics_to_current: bool,
+    last_lyrics_scroll: f32,
     window: Size,
     scale: f32,
     frames: u64,
@@ -407,10 +417,23 @@ impl App {
         if changed == [true; shell::AREAS] {
             return cx.invalidate(); // new colours: the ground behind the areas is new too
         }
+        if self.state.full_player_open {
+            if changed[shell::FULL_PLAYER] {
+                return cx.invalidate();
+            }
+            let rects = shell::rects(self.window, self.state.queue_open, self.ui.right_to_left);
+            for area in [shell::BUTTONS, shell::POPUPS] {
+                if changed[area] && rects[area].width > 0.0 {
+                    cx.invalidate_rect(rects[area]);
+                }
+            }
+            return;
+        }
         let rects = shell::rects(self.window, self.state.queue_open, self.ui.right_to_left);
-        for (rect, _) in rects.into_iter().zip(changed).filter(|(rect, changed)| *changed && rect.width > 0.0)
-        {
-            cx.invalidate_rect(rect);
+        for (area, (rect, is_changed)) in rects.into_iter().zip(changed).enumerate() {
+            if area != shell::FULL_PLAYER && is_changed && rect.width > 0.0 {
+                cx.invalidate_rect(rect);
+            }
         }
     }
 
@@ -614,12 +637,61 @@ impl App {
         }
     }
 
+    fn watch_lyrics(&mut self) {
+        let wanted =
+            (self.visible && self.state.full_player_open).then(|| self.state.track().cloned()).flatten();
+        if self.lyrics_sub.as_ref().map(|(_, id)| id.as_str())
+            == wanted.as_ref().map(|track| track.id.as_str())
+        {
+            return;
+        }
+        if let Some((old_sub, _)) = self.lyrics_sub.take() {
+            self.send(ToBrain::Unwatch(messages::Unwatch { unwatch: old_sub }));
+        }
+        let Some(song) = wanted else {
+            return;
+        };
+        if self.state.lyrics.as_ref().map(|l| l.id.as_str()) != Some(song.id.as_str()) {
+            self.state.lyrics = None;
+            self.state.lyrics_following = true;
+            self.last_lyrics_scroll = 0.0;
+        }
+        let sub = self.fresh_sub();
+        self.lyrics_sub = Some((sub, song.id.clone()));
+        self.watch(messages::Watch::Services(services::Watch::Lyrics { sub, song: Box::new(song) }));
+    }
+
+    fn open_full_player(&mut self) {
+        if self.state.full_player_open {
+            return;
+        }
+        self.state.full_player_open = true;
+        self.state.lyrics_following = true;
+        self.scroll_queue_to_current = true;
+        self.scroll_lyrics_to_current = true;
+        self.ui.push_focus_trap(&mut areas(&mut self.hosts), shell::FULL_PLAYER);
+        self.watch_lyrics();
+        self.dirty(&[shell::FULL_PLAYER, shell::BUTTONS, shell::POPUPS]);
+    }
+
+    fn close_full_player(&mut self, cx: &WindowCx) {
+        if !self.state.full_player_open {
+            return;
+        }
+        cx.kill_timer(LYRICS_FOLLOW);
+        self.state.full_player_open = false;
+        self.ui.pop_focus_trap(&mut areas(&mut self.hosts));
+        self.watch_lyrics();
+        self.dirty_all();
+    }
+
     fn dirty_all(&mut self) {
         self.dirty(&[
             shell::SIDEBAR,
             shell::PAGE,
             shell::QUEUE,
             shell::PLAYER_BAR,
+            shell::FULL_PLAYER,
             shell::BUTTONS,
             shell::POPUPS,
         ]);
@@ -731,11 +803,15 @@ impl App {
             Act::LyricsSeek(ms) => {
                 cx.kill_timer(LYRICS_FOLLOW);
                 self.state.lyrics_following = true;
+                self.scroll_lyrics_to_current = true;
                 self.seek_to(ms);
+                self.dirty(&[shell::FULL_PLAYER]);
             }
             Act::LyricsFollow => {
                 cx.kill_timer(LYRICS_FOLLOW);
                 self.state.lyrics_following = true;
+                self.scroll_lyrics_to_current = true;
+                self.dirty(&[shell::FULL_PLAYER]);
             }
             Act::LyricsToggleTranslate(on) => {
                 self.command(Command::Services(services::Command::Translate { on }));
@@ -747,8 +823,22 @@ impl App {
                     }));
                 }
             }
-            // Full player panel wired in R5.6.
-            Act::OpenFullPlayer => {}
+            Act::OpenFullPlayer => self.open_full_player(),
+            Act::CloseFullPlayer => self.close_full_player(cx),
+            Act::SelectPlayerPane(pane) => {
+                if self.state.player_pane != pane {
+                    self.state.player_pane = pane;
+                    match pane {
+                        PlayerPane::Lyrics => self.scroll_lyrics_to_current = self.state.lyrics_following,
+                        PlayerPane::Queue => self.scroll_queue_to_current = true,
+                    }
+                    self.dirty(&[shell::FULL_PLAYER]);
+                }
+            }
+            Act::OpenFullPage(page) => {
+                self.close_full_player(cx);
+                self.open(page);
+            }
             Act::PlayRow(index) => {
                 let tracks = self.state.songs.to_vec();
                 let index = i32::try_from(index).unwrap_or(0);
@@ -1228,11 +1318,34 @@ impl App {
             Key::PlayPause => self.run(cx, Act::PlayPause),
             Key::Back => self.go_back(),
             Key::Search => {
+                self.close_full_player(cx);
                 self.open(Page::Search);
                 self.focus_search_box = true;
                 self.dirty(&[shell::PAGE]);
             }
-            Key::Queue => self.run(cx, Act::Queue),
+            Key::Queue => {
+                if !self.state.full_player_open {
+                    self.run(cx, Act::Queue);
+                } else if !side_by_side(self.window) {
+                    let next = if self.state.player_pane == PlayerPane::Queue {
+                        PlayerPane::Lyrics
+                    } else {
+                        PlayerPane::Queue
+                    };
+                    self.run(cx, Act::SelectPlayerPane(next));
+                }
+            }
+            Key::Lyrics => {
+                let wide = side_by_side(self.window);
+                if self.state.full_player_open && (wide || self.state.player_pane == PlayerPane::Lyrics) {
+                    self.close_full_player(cx);
+                } else {
+                    self.state.player_pane = PlayerPane::Lyrics;
+                    self.open_full_player();
+                    self.dirty(&[shell::FULL_PLAYER]);
+                }
+            }
+            Key::ClosePlayer => self.close_full_player(cx),
             Key::Previous => self.run(cx, Act::Previous),
             Key::Next => self.run(cx, Act::Next),
             Key::SeekBy(by) => {
@@ -1247,10 +1360,8 @@ impl App {
                     player.volume = volume;
                 }
                 self.player(PlayerCommand::Volume { volume });
-                self.dirty(&[shell::PLAYER_BAR]);
+                self.dirty(&[shell::PLAYER_BAR, shell::FULL_PLAYER]);
             }
-            // The full player and the lyrics panel come in phase 5.
-            Key::ClosePlayer | Key::Lyrics => {}
         }
     }
 
@@ -1275,6 +1386,11 @@ impl App {
         self.animations = !off("disableAnimations");
         self.ui.set_animations(self.animations && yd_win::settings::animations());
         self.blur = !off("disableBlur");
+        self.state.blur_radius = settings
+            .values
+            .get("blurRadius")
+            .and_then(Value::as_f64)
+            .map_or(DEFAULT_BLUR_RADIUS, |v| (v as f32).clamp(1.0, 120.0));
         self.state.karaoke_strip =
             settings.values.get("karaokeStrip").and_then(Value::as_bool).unwrap_or(true);
         let mode = settings.values.get("quickPicksDisplayMode").and_then(Value::as_str).unwrap_or("HERO");
@@ -1609,6 +1725,7 @@ impl App {
                 self.song_changed();
                 if changed {
                     self.seek_guard.reset();
+                    self.watch_lyrics();
                     self.save();
                     self.dirty(&[shell::PAGE]);
                 }
@@ -1632,7 +1749,7 @@ impl App {
                         self.open_player_menu = None;
                     }
                 }
-                self.dirty(&[shell::PLAYER_BAR]);
+                self.dirty(&[shell::PLAYER_BAR, shell::FULL_PLAYER]);
             }
             POSITION => {
                 if let Some(pos) = read::<messages::PositionValue>(value)
@@ -1655,10 +1772,20 @@ impl App {
                     (cur, q.shuffled)
                 });
                 self.state.queue = next;
-                if self.state.queue_open && prev != after {
+                if (self.state.queue_open || self.state.full_player_open) && prev != after {
                     self.scroll_queue_to_current = true;
                 }
-                self.dirty(&[shell::QUEUE, shell::PLAYER_BAR]);
+                self.dirty(&[shell::QUEUE, shell::PLAYER_BAR, shell::FULL_PLAYER]);
+            }
+            sub if self.lyrics_sub.as_ref().is_some_and(|(s, _)| *s == sub) => {
+                if let Some(value) = read::<services::LyricsValue>(value) {
+                    self.state.lyrics = Some(value);
+                    if self.state.lyrics_following {
+                        self.scroll_lyrics_to_current = true;
+                    }
+                    self.dirty(&[shell::FULL_PLAYER]);
+                    self.tick(cx);
+                }
             }
             sub if self.page_sub.as_ref().is_some_and(|(s, _, _)| *s == sub) => {
                 self.page_topic(value);
@@ -1700,7 +1827,7 @@ impl App {
             SONG_MARKS => {
                 if let Some(value) = read::<library::SongMarksValue>(value) {
                     self.state.marks.apply(&value);
-                    self.dirty(&[shell::PAGE, shell::PLAYER_BAR]);
+                    self.dirty(&[shell::PAGE, shell::PLAYER_BAR, shell::FULL_PLAYER]);
                 }
             }
             EDITABLE_PLAYLISTS => {
@@ -1834,7 +1961,7 @@ impl App {
         }
     }
 
-    /// The window's own clock for the seek bar.
+    /// The window's own clock for the seek bar and synced lyrics.
     fn tick(&mut self, cx: &mut WindowCx) {
         let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64);
         let Some(position) = self.position else { return };
@@ -1846,24 +1973,74 @@ impl App {
         // With the new second is often enough, unless the bar would jump (a short song).
         let moved =
             (pixels(elapsed, duration) - pixels(self.state.elapsed_ms, self.state.duration_ms)).abs() >= 4;
-        if second || moved {
+
+        let (line_changed, word_changed, active_line) = if self.state.full_player_open
+            && self.visible
+            && let Some(lyrics) = &self.state.lyrics
+        {
+            let before = active_lyrics_mark(lyrics, self.state.elapsed_ms);
+            let after = active_lyrics_mark(lyrics, elapsed);
+            (before.0 != after.0, before.0 == after.0 && before.1 != after.1, after.0)
+        } else {
+            (false, false, None)
+        };
+
+        if second || moved || line_changed || word_changed {
             self.state.elapsed_ms = elapsed;
             self.state.duration_ms = duration;
-            if second {
+            if self.state.full_player_open {
+                if line_changed {
+                    if self.state.lyrics_following {
+                        self.scroll_lyrics_to_current = true;
+                    }
+                    self.dirty(&[shell::FULL_PLAYER]);
+                } else if second {
+                    self.dirty(&[shell::FULL_PLAYER]);
+                } else if word_changed {
+                    // Word-by-word lighting: rebuild the node tree and damage only the active
+                    // lyrics line and/or karaoke strip rect (`RUST-BUILD.md` Phase 5 trap).
+                    self.hosts[shell::FULL_PLAYER].invalidate();
+                    let mut damaged = false;
+                    if let Some(idx) = active_line
+                        && let Some(rect) = self.full_rect(Key::from(format!("lyrics-line-{idx}")))
+                    {
+                        cx.invalidate_rect(rect);
+                        damaged = true;
+                    }
+                    if let Some(rect) = self.full_rect("karaoke-strip") {
+                        cx.invalidate_rect(rect);
+                        damaged = true;
+                    }
+                    if !damaged {
+                        self.dirty(&[shell::FULL_PLAYER]);
+                    }
+                } else if let Some(bar) = bar {
+                    cx.invalidate_rect(bar);
+                }
+            } else if second {
                 self.dirty(&[shell::PLAYER_BAR]);
             } else if let Some(bar) = bar {
                 cx.invalidate_rect(bar);
             }
         }
         if position.playing && self.visible {
-            cx.set_timer(TICK, Duration::from_millis(250));
+            let word_sync = self.state.full_player_open
+                && self.state.lyrics.as_ref().is_some_and(|l| has_word_timings(l, elapsed));
+            let interval = if word_sync { 100 } else { 250 };
+            cx.set_timer(TICK, Duration::from_millis(interval));
         } else {
             cx.kill_timer(TICK);
         }
     }
 
     fn bar_rect(&self, key: &'static str) -> Option<Rect> {
-        let host = &self.hosts[shell::PLAYER_BAR];
+        let area = if self.state.full_player_open { shell::FULL_PLAYER } else { shell::PLAYER_BAR };
+        let host = &self.hosts[area];
+        Some(host.placed()?.find(host.find(key)?)?.rect)
+    }
+
+    fn full_rect(&self, key: impl Into<Key>) -> Option<Rect> {
+        let host = &self.hosts[shell::FULL_PLAYER];
         Some(host.placed()?.find(host.find(key)?)?.rect)
     }
 
@@ -1879,7 +2056,7 @@ impl App {
         let now_unix = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64);
         self.seek_guard.on_seek(ms, &mut self.position, &mut self.state.elapsed_ms, now_unix, Instant::now());
         self.player(PlayerCommand::Seek { ms });
-        self.dirty(&[shell::PLAYER_BAR]);
+        self.dirty(&[shell::PLAYER_BAR, shell::FULL_PLAYER]);
     }
 
     /// The seek and volume bars take the mouse themselves. True when they did.
@@ -1920,7 +2097,7 @@ impl App {
         if up {
             self.held = None;
         }
-        self.dirty(&[shell::PLAYER_BAR]);
+        self.dirty(&[shell::PLAYER_BAR, shell::FULL_PLAYER]);
         cx.invalidate();
         true
     }
@@ -2012,7 +2189,11 @@ impl App {
             return;
         }
         if let Input::Down { button: Button::Back, .. } = input {
-            self.go_back();
+            if self.state.full_player_open {
+                self.close_full_player(cx);
+            } else {
+                self.go_back();
+            }
             cx.invalidate();
             return;
         }
@@ -2026,13 +2207,18 @@ impl App {
             let context = shortcuts::Context {
                 typing: self.ui.typing(areas),
                 player: self.state.track().is_some(),
-                player_open: false,
+                player_open: self.state.full_player_open,
             };
             if let Some(command) = self.keys.key(key, down, mods, context) {
                 if let Some(command) = command {
                     self.shortcut(cx, command);
                     cx.invalidate();
                 }
+                return;
+            }
+            if let Some(command) = shortcuts::escape(key, down, context) {
+                self.shortcut(cx, command);
+                cx.invalidate();
                 return;
             }
         }
@@ -2068,10 +2254,24 @@ impl App {
                 && let Some(queue) = &mut self.state.queue
                 && let Some((key, over_key)) = apply_queue_move(Rc::make_mut(queue), moved.from, moved.to)
             {
-                self.dirty(&[shell::QUEUE, shell::PLAYER_BAR]);
+                self.dirty(&[shell::QUEUE, shell::PLAYER_BAR, shell::FULL_PLAYER]);
                 self.player(PlayerCommand::QueueMove { key, over_key });
                 cx.invalidate();
             }
+        }
+        // Manual scrolling inside synced lyrics pauses automatic following for 5 seconds.
+        if self.state.full_player_open
+            && self.state.lyrics_following
+            && self.state.lyrics.as_ref().is_some_and(|l| l.state == "found" && l.synced)
+            && matches!(input, Input::Wheel { .. } | Input::Move(_))
+            && let Some(offset) = self.lyrics_scroll_offset()
+            && (offset - self.last_lyrics_scroll).abs() > 1.0
+        {
+            self.last_lyrics_scroll = offset;
+            self.state.lyrics_following = false;
+            cx.set_timer(LYRICS_FOLLOW, FOLLOW_AGAIN_AFTER);
+            self.dirty(&[shell::FULL_PLAYER]);
+            cx.invalidate();
         }
         for act in answer.actions {
             if let Some(root_id) = self.state.overlays.menu.root_id()
@@ -2327,6 +2527,12 @@ impl App {
                 "next" => self.run(cx, Act::Next),
                 "like" => self.run(cx, Act::Like),
                 "queue" => self.run(cx, Act::Queue),
+                "fullplayer" => self.open_full_player(),
+                "closeplayer" => self.close_full_player(cx),
+                "pane" => {
+                    let pane = if value == "queue" { PlayerPane::Queue } else { PlayerPane::Lyrics };
+                    self.run(cx, Act::SelectPlayerPane(pane));
+                }
                 "minimise" => cx.minimise(),
                 "close" => cx.close(),
                 // Lets the measuring script know where the run is.
@@ -2402,12 +2608,72 @@ impl App {
         }
     }
 
+    fn lyrics_scroll_offset(&self) -> Option<f32> {
+        let host = &self.hosts[shell::FULL_PLAYER];
+        let id = host.find(LYRICS_LIST_KEY)?;
+        Some(host.placed()?.find(id)?.scroll?.offset)
+    }
+
     /// Builds and places what changed, and asks for the covers on screen.
     fn lay_out(&mut self, cx: &BuildCx) {
         let rects = shell::rects(cx.window, self.state.queue_open, cx.right_to_left);
         let toolkit = self.toolkit.clone();
         let mut text = Measurer { toolkit: &toolkit, right_to_left: cx.right_to_left };
         shell::update(&mut self.hosts, &self.state, cx, &mut text);
+
+        if self.state.full_player_open {
+            if self.scroll_queue_to_current {
+                self.scroll_queue_to_current = false;
+                if let Some(queue) = &self.state.queue
+                    && let Ok(index) = usize::try_from(queue.current_index)
+                    && index < queue.entries.len()
+                    && let Some(id) = self.hosts[shell::FULL_PLAYER].find(QUEUE_LIST_KEY)
+                {
+                    self.hosts[shell::FULL_PLAYER].show_item(id, index);
+                    self.hosts[shell::FULL_PLAYER].update(
+                        &shell::FullPlayerArea(&self.state),
+                        cx,
+                        rects[shell::FULL_PLAYER],
+                        &mut text,
+                    );
+                }
+            }
+            if self.scroll_lyrics_to_current {
+                self.scroll_lyrics_to_current = false;
+                if let Some(lyrics) = &self.state.lyrics
+                    && lyrics.state == "found"
+                    && lyrics.synced
+                    && let Some(idx) = current_line(&lyrics.lines, self.state.elapsed_ms)
+                {
+                    let host = &mut self.hosts[shell::FULL_PLAYER];
+                    let target = (|| {
+                        let list_id = host.find(LYRICS_LIST_KEY)?;
+                        let line_id = host.find(Key::from(format!("lyrics-line-{idx}")))?;
+                        let placed = host.placed()?;
+                        let list_p = placed.find(list_id)?;
+                        let scroll = list_p.scroll?;
+                        let line_p = placed.find(line_id)?;
+                        let content_y = (line_p.rect.y - list_p.rect.y) + scroll.offset;
+                        Some((list_id, (content_y - scroll.viewport / 3.0).max(0.0)))
+                    })();
+                    if let Some((list_id, offset)) = target {
+                        host.scroll_to(list_id, offset);
+                        self.last_lyrics_scroll = offset;
+                        host.update(
+                            &shell::FullPlayerArea(&self.state),
+                            cx,
+                            rects[shell::FULL_PLAYER],
+                            &mut text,
+                        );
+                    }
+                }
+            }
+            if let Some(offset) = self.lyrics_scroll_offset() {
+                self.last_lyrics_scroll = offset;
+            }
+            return;
+        }
+
         if crate::pages::items::sync_shelf_scroll(&self.hosts[shell::PAGE], &mut self.state) {
             self.hosts[shell::PAGE].invalidate();
             self.hosts[shell::PAGE].update(&shell::PageArea(&self.state), cx, rects[shell::PAGE], &mut text);
@@ -2441,6 +2707,15 @@ impl App {
 
     fn drag_areas(&self, cx: &mut WindowCx) {
         let rects = shell::rects(self.window, self.state.queue_open, self.ui.right_to_left);
+        if self.state.full_player_open {
+            let drag = vec![Rect::new(0.0, 0.0, self.window.width, FULL_HEADER)];
+            let mut holes = vec![rects[shell::BUTTONS]];
+            if let Some(close) = self.full_rect("full-player-close") {
+                holes.push(close);
+            }
+            cx.set_drag_areas(&drag, &holes);
+            return;
+        }
         let (side, page, queue) = (rects[shell::SIDEBAR], rects[shell::PAGE], rects[shell::QUEUE]);
         let mut drag = vec![
             Rect::new(side.x, side.y, side.width, 56.0),
@@ -2513,7 +2788,8 @@ impl WindowHandler for Handler {
                 cx.kill_timer(LYRICS_FOLLOW);
                 if !app.state.lyrics_following {
                     app.state.lyrics_following = true;
-                    app.dirty_all();
+                    app.scroll_lyrics_to_current = true;
+                    app.dirty(&[shell::FULL_PLAYER]);
                     cx.invalidate();
                 }
             }
@@ -2525,11 +2801,14 @@ impl WindowHandler for Handler {
                     cx.kill_timer(TRIM);
                     app.watch_position();
                     app.watch_page();
+                    app.watch_lyrics();
                     cx.invalidate();
                 } else {
                     cx.kill_timer(TICK);
+                    cx.kill_timer(LYRICS_FOLLOW);
                     app.send(ToBrain::Unwatch(messages::Unwatch { unwatch: POSITION }));
                     app.watch_page();
+                    app.watch_lyrics();
                     cx.set_timer(TRIM, TRIM_AFTER);
                 }
             }
@@ -2538,7 +2817,10 @@ impl WindowHandler for Handler {
                 app.ui.wheel_lines = yd_win::settings::wheel_lines();
                 app.command(Command::SystemTheme);
             }
-            WindowEvent::DeviceLost => app.pictures.lose_device(),
+            WindowEvent::DeviceLost => {
+                app.pictures.lose_device();
+                app.backdrop.lose_device();
+            }
             WindowEvent::Closing => app.close(),
             WindowEvent::Resized(_) | WindowEvent::ScaleChanged(_) => cx.invalidate(),
         }
@@ -2580,27 +2862,43 @@ impl WindowHandler for Handler {
         // elsewhere count as gone, which gives up the questions for them.
         let everywhere = Rect::new(0.0, 0.0, app.window.width, app.window.height);
         let mut wants: Vec<Want> = Vec::new();
-        for host in &app.hosts {
-            if let (Some(tree), Some(placed)) = (host.tree(), host.placed()) {
-                covers_on_screen(tree, placed, everywhere, canvas.scale(), &mut wants);
+        if app.state.full_player_open {
+            if let Some(url) = app.state.track().and_then(|t| t.thumbnail_url.as_deref())
+                && !url.trim().is_empty()
+            {
+                wants.push(Want { url: Rc::from(url), px: BACKDROP_PX });
             }
-        }
-        // R4.2: when idle, prefetch up to 4 covers from the next screen of the page so the first
-        // scroll starts with decoded pictures already on the device.
-        if !moving
-            && let (Some(tree), Some(placed)) =
-                (app.hosts[shell::PAGE].tree(), app.hosts[shell::PAGE].placed())
-        {
-            let page_rect = shell::rects(app.window, app.state.queue_open, app.ui.right_to_left)[shell::PAGE];
-            let mut ahead = Vec::new();
-            covers_ahead(tree, placed, page_rect, page_rect.height, canvas.scale(), &mut ahead);
-            let mut added = 0;
-            for want in ahead {
-                if !wants.contains(&want) {
-                    wants.push(want);
-                    added += 1;
-                    if added >= 4 {
-                        break;
+            for area in [shell::FULL_PLAYER, shell::POPUPS] {
+                let host = &app.hosts[area];
+                if let (Some(tree), Some(placed)) = (host.tree(), host.placed()) {
+                    covers_on_screen(tree, placed, everywhere, canvas.scale(), &mut wants);
+                }
+            }
+        } else {
+            for area in [shell::SIDEBAR, shell::PAGE, shell::QUEUE, shell::PLAYER_BAR, shell::POPUPS] {
+                let host = &app.hosts[area];
+                if let (Some(tree), Some(placed)) = (host.tree(), host.placed()) {
+                    covers_on_screen(tree, placed, everywhere, canvas.scale(), &mut wants);
+                }
+            }
+            // R4.2: when idle, prefetch up to 4 covers from the next screen of the page so the first
+            // scroll starts with decoded pictures already on the device.
+            if !moving
+                && let (Some(tree), Some(placed)) =
+                    (app.hosts[shell::PAGE].tree(), app.hosts[shell::PAGE].placed())
+            {
+                let page_rect =
+                    shell::rects(app.window, app.state.queue_open, app.ui.right_to_left)[shell::PAGE];
+                let mut ahead = Vec::new();
+                covers_ahead(tree, placed, page_rect, page_rect.height, canvas.scale(), &mut ahead);
+                let mut added = 0;
+                for want in ahead {
+                    if !wants.contains(&want) {
+                        wants.push(want);
+                        added += 1;
+                        if added >= 4 {
+                            break;
+                        }
                     }
                 }
             }
@@ -2617,6 +2915,7 @@ impl WindowHandler for Handler {
             now,
             app.animations,
             &mut app.pictures,
+            &mut app.backdrop,
             Some(&app.ui),
         );
         if moving {
@@ -2628,7 +2927,13 @@ impl WindowHandler for Handler {
 
     fn accessibility(&mut self) -> Option<AccessTree> {
         let app = &mut self.0;
-        let host_refs: Vec<&Host<Act>> = app.hosts.iter().collect();
+        let empty = Host::new();
+        let host_refs: Vec<&Host<Act>> = app
+            .hosts
+            .iter()
+            .enumerate()
+            .map(|(i, h)| if app.state.full_player_open && i < shell::FULL_PLAYER { &empty } else { h })
+            .collect();
         let tree = build_tree("Yuma Desktop (Rust)", app.scale, &host_refs, &app.ui);
         app.last_access = Some(tree.clone());
         Some(tree)
@@ -2746,6 +3051,7 @@ pub fn run(args: Args) -> Result<(), String> {
         caret: None,
         keys: Shortcuts::default(),
         pictures: Pictures::new(wake.clone()).first_req(COVER_REQS),
+        backdrop: Backdrop::default(),
         seed: Seed::default(),
         link: Link::None,
         launched,
@@ -2758,6 +3064,7 @@ pub fn run(args: Args) -> Result<(), String> {
         next_sub: FIRST_PAGE_SUB,
         page_sub: None,
         downloads_sub: None,
+        lyrics_sub: None,
         page_more_asked: false,
         focus_search_box: false,
         next_req: 1,
@@ -2779,6 +3086,8 @@ pub fn run(args: Args) -> Result<(), String> {
         seek_guard: SeekGuard::default(),
         open_player_menu: None,
         scroll_queue_to_current: false,
+        scroll_lyrics_to_current: false,
+        last_lyrics_scroll: 0.0,
         window: Size { width: 1200.0, height: 780.0 },
         scale: 1.0,
         frames: 0,
@@ -2988,6 +3297,7 @@ fn centre_of_in(hosts: &[Host<Act>; shell::AREAS], name: &str) -> Option<Point> 
             "page" => Some(shell::PAGE),
             "queue" => Some(shell::QUEUE),
             "bar" => Some(shell::PLAYER_BAR),
+            "full" => Some(shell::FULL_PLAYER),
             "buttons" => Some(shell::BUTTONS),
             "popups" => Some(shell::POPUPS),
             _ => None,

@@ -194,8 +194,7 @@ fn play_button(
 }
 
 /// Shuffle, previous, play/pause (with loading ring), next and repeat (`NowPlayingBar.kt::TransportRow`).
-pub fn transport_row(state: &State, large: bool) -> Node<Act> {
-    let colors = &state.colors;
+pub fn transport_row(state: &State, large: bool, colors: &Colors) -> Node<Act> {
     let texts = &state.texts;
     let track_present = state.track().is_some();
     let queue = state.queue.as_ref();
@@ -260,8 +259,7 @@ fn time_label(ms: i64, end_aligned: bool, secondary: Color) -> Node<Act> {
 }
 
 /// Position, seek slider and duration (`NowPlayingBar.kt::SeekRow`).
-pub fn seek_row(state: &State) -> Node<Act> {
-    let colors = &state.colors;
+pub fn seek_row(state: &State, colors: &Colors) -> Node<Act> {
     let texts = &state.texts;
     let enabled = state.seek_enabled();
     let shown = state.scrub.map_or(state.elapsed_ms, |part| (part as f64 * state.duration_ms as f64) as i64);
@@ -346,7 +344,7 @@ pub fn build_player_bar(state: &State, window_width: f32) -> Node<Act> {
     let info = Node::row(info_parts).align_y(Align::Center).width(Length::Fill(1.0));
 
     // Middle: TransportRow + SeekRow (up to 640 dp wide).
-    let middle = Node::column(vec![transport_row(state, false), seek_row(state)])
+    let middle = Node::column(vec![transport_row(state, false, colors), seek_row(state, colors)])
         .align_x(Align::Center)
         .padding_xy(12.0, 0.0)
         .width(Length::Fill(1.6));
