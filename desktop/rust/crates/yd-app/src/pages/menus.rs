@@ -27,6 +27,8 @@ const MUSIC_BASE: &str = "https://music.youtube.com";
 pub const DIALOG_NAME_INPUT: &str = "dialog-name-input";
 /// Input key used by the tag name field in `ManageTagsDialog`.
 pub const DIALOG_TAG_INPUT: &str = "dialog-tag-input";
+/// Input key used by the secret cookie field in `PasteCookieDialog`.
+pub const DIALOG_COOKIE_INPUT: &str = "dialog-cookie-input";
 
 /// Context-specific extra actions appended to a song's right-click menu.
 #[derive(Clone, Debug, PartialEq)]
@@ -58,7 +60,7 @@ pub enum AllSongsOp {
 }
 
 /// Active modal dialog shown in the `POPUPS` area.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub enum DialogState {
     AddToPlaylist {
         tracks: Vec<Track>,
@@ -85,6 +87,54 @@ pub enum DialogState {
         confirm: String,
         on_confirm: Box<Act>,
     },
+    Alert {
+        title: String,
+        text: String,
+    },
+    PasteCookie {
+        service: String,
+        title: String,
+        help: String,
+        /// Ephemeral draft; wiped immediately on submit or dismiss.
+        cookie: String,
+        revision: u64,
+    },
+    ChooseSyncPlaylists {
+        account_id: String,
+        ticked: Vec<String>,
+    },
+}
+
+/// Never prints pasted cookies (`Phase 6` secret-handling trap).
+impl std::fmt::Debug for DialogState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::PasteCookie { service, .. } => {
+                f.debug_struct("PasteCookie").field("service", service).finish_non_exhaustive()
+            }
+            Self::ChooseSyncPlaylists { account_id, ticked } => f
+                .debug_struct("ChooseSyncPlaylists")
+                .field("account_id", account_id)
+                .field("ticked", ticked)
+                .finish(),
+            Self::Alert { title, .. } => {
+                f.debug_struct("Alert").field("title", title).finish_non_exhaustive()
+            }
+            Self::Confirm { confirm, .. } => f.debug_struct("Confirm").field("confirm", confirm).finish(),
+            Self::AddToPlaylist { tracks } => {
+                f.debug_struct("AddToPlaylist").field("count", &tracks.len()).finish()
+            }
+            Self::CreatePlaylist { name, .. } => {
+                f.debug_struct("CreatePlaylist").field("name", name).finish()
+            }
+            Self::RenamePlaylist { id, name, .. } => {
+                f.debug_struct("RenamePlaylist").field("id", id).field("name", name).finish()
+            }
+            Self::ManageTags { playlist_id, .. } => {
+                f.debug_struct("ManageTags").field("playlist_id", playlist_id).finish()
+            }
+        }
+    }
 }
 
 /// Builds the right-click menu entries for `target`.
@@ -390,7 +440,124 @@ pub fn dialog_overlay(dialog: &DialogState, state: &State) -> Node<Act> {
             state,
             colors,
         ),
+        DialogState::Alert { title, text } => {
+            let body =
+                Node::text(TextSpec::new(text.as_str(), text::BODY_MEDIUM, colors.on_surface).lines(0))
+                    .width(Length::Fixed(380.0));
+            let close = button(
+                ButtonKind::Text,
+                texts.get(Text::Close),
+                None,
+                true,
+                Some(Act::DismissDialog),
+                colors,
+            );
+            dialog_node(Some(Rc::from(title.as_str())), body, vec![close], Act::DismissDialog, colors)
+        }
+        DialogState::PasteCookie { title, help, cookie, revision, .. } => {
+            let mut field = InputSpec::new(cookie.as_str(), colors);
+            field.label = Some(Rc::from(texts.get(Text::DesktopCookie)));
+            field.secret = true;
+            field.revision = *revision;
+            let body = Node::column(vec![
+                Node::text(TextSpec::new(help.as_str(), text::BODY_SMALL, colors.text_secondary).lines(0))
+                    .fill_width(),
+                Node::new(Kind::Input(field))
+                    .key(DIALOG_COOKIE_INPUT)
+                    .named(texts.get(Text::DesktopCookie))
+                    .fill_width(),
+            ])
+            .gap(12.0)
+            .width(Length::Fixed(420.0));
+            let cancel = button(
+                ButtonKind::Text,
+                texts.get(Text::Cancel),
+                None,
+                true,
+                Some(Act::DismissDialog),
+                colors,
+            );
+            let sign_in = button(
+                ButtonKind::Text,
+                texts.get(Text::DesktopSignIn),
+                None,
+                !cookie.trim().is_empty(),
+                Some(Act::SubmitPasteCookie),
+                colors,
+            );
+            dialog_node(
+                Some(Rc::from(title.as_str())),
+                body,
+                vec![cancel, sign_in],
+                Act::DismissDialog,
+                colors,
+            )
+        }
+        DialogState::ChooseSyncPlaylists { account_id, ticked } => {
+            choose_sync_playlists_dialog(account_id, ticked, state, colors)
+        }
     }
+}
+
+fn choose_sync_playlists_dialog(
+    account_id: &str,
+    ticked: &[String],
+    state: &State,
+    colors: &Colors,
+) -> Node<Act> {
+    let texts = &state.texts;
+    let playlists = state.sync.as_ref().map(|s| s.playlists.as_slice()).unwrap_or(&[]);
+    let help = if playlists.is_empty() {
+        texts.get(Text::DesktopChoosePlaylistsNone)
+    } else {
+        texts.get(Text::DesktopChoosePlaylistsHelp)
+    };
+    let mut rows = Vec::with_capacity(playlists.len());
+    for pl in playlists {
+        let is_ticked = ticked.iter().any(|id| id == &pl.browse_id);
+        rows.push(
+            Node::row(vec![
+                checkbox(is_ticked, true, None, None, colors),
+                Node::text(TextSpec::new(pl.name.as_str(), text::BODY_MEDIUM, colors.on_surface))
+                    .width(Length::Fill(1.0)),
+            ])
+            .gap(8.0)
+            .align_y(Align::Center)
+            .fill_width()
+            .padding_xy(4.0, 6.0)
+            .radius(8.0)
+            .hover(colors.on_surface.with_alpha(0.06))
+            .named(pl.name.as_str())
+            .role(Role::CheckBox)
+            .checked(is_ticked)
+            .on_click(Act::ToggleSyncPlaylist(pl.browse_id.clone()))
+            .press_scale(1.0),
+        );
+    }
+    let body = Node::column(vec![
+        Node::text(TextSpec::new(help, text::BODY_SMALL, colors.text_secondary).lines(0)).fill_width(),
+        Node::scroll(rows).key("sync-playlist-list").fill_width().max_height(320.0),
+    ])
+    .gap(8.0)
+    .width(Length::Fixed(420.0));
+
+    let cancel =
+        button(ButtonKind::Text, texts.get(Text::Cancel), None, true, Some(Act::DismissDialog), colors);
+    let save = button(
+        ButtonKind::Text,
+        texts.get(Text::Save),
+        None,
+        !playlists.is_empty(),
+        Some(Act::SaveSyncPlaylists(account_id.to_owned())),
+        colors,
+    );
+    dialog_node(
+        Some(Rc::from(texts.get(Text::DesktopChoosePlaylists))),
+        body,
+        vec![cancel, save],
+        Act::DismissDialog,
+        colors,
+    )
 }
 
 fn manage_tags_dialog(

@@ -167,6 +167,12 @@ pub fn take(options: &Options, page: &str, file: &Path) -> Result<(), String> {
             | "settings-content"
             | "settings-player"
             | "settings-storage"
+            | "settings-po-token"
+            | "account-signed-out"
+            | "account-signed-in"
+            | "account-two"
+            | "account-synced"
+            | "account-choose-playlists"
             | "lyrics-settings"
             | "language-arabic"
             | "language-chinese"
@@ -1653,6 +1659,12 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
             | "settings-content"
             | "settings-player"
             | "settings-storage"
+            | "settings-po-token"
+            | "account-signed-out"
+            | "account-signed-in"
+            | "account-two"
+            | "account-synced"
+            | "account-choose-playlists"
             | "lyrics-settings"
             | "language-arabic"
             | "language-chinese"
@@ -1694,6 +1706,85 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
                     download_bytes: 0,
                     free_bytes: 50_i64 * 1024 * 1024 * 1024,
                 });
+            }
+            "settings-po-token"
+            | "account-signed-out"
+            | "account-signed-in"
+            | "account-two"
+            | "account-synced"
+            | "account-choose-playlists" => {
+                use std::collections::BTreeMap;
+                use yd_bridge::services::{AccountRow, AccountsValue, SyncPlaylistRow, SyncValue};
+
+                state.settings_page = crate::settings::SettingsPage::Accounts;
+                let po_on = page == "settings-po-token";
+                state.settings_values.insert("webClientPoTokenEnabled".into(), json!(po_on));
+                state.settings_values.insert("useVisitorData".into(), json!(po_on));
+
+                let first = AccountRow {
+                    id: "acc1".into(),
+                    name: "Test Listener".into(),
+                    email: Some("listener@example.com".into()),
+                    handle: Some("@listener".into()),
+                    picture: None,
+                    active: page != "account-two",
+                    sync: matches!(page, "account-synced" | "account-choose-playlists"),
+                    playlists: vec!["PLroad".into()],
+                };
+                let second = AccountRow {
+                    id: "acc2".into(),
+                    name: "Second Listener".into(),
+                    email: Some("second@example.com".into()),
+                    handle: Some("@second".into()),
+                    picture: None,
+                    active: true,
+                    sync: false,
+                    playlists: Vec::new(),
+                };
+                state.accounts = Some(match page {
+                    "account-signed-out" | "settings-po-token" => {
+                        AccountsValue { state: "signed_out".into(), id: None, accounts: Vec::new() }
+                    }
+                    "account-two" => AccountsValue {
+                        state: "signed_in".into(),
+                        id: Some("acc2".into()),
+                        accounts: vec![second, first],
+                    },
+                    _ => AccountsValue {
+                        state: "signed_in".into(),
+                        id: Some("acc1".into()),
+                        accounts: vec![first],
+                    },
+                });
+                if matches!(page, "account-synced" | "account-choose-playlists") {
+                    let mut counts = BTreeMap::new();
+                    counts.insert("LIKED_SONGS".into(), 2);
+                    counts.insert("LIBRARY_SONGS".into(), 0);
+                    counts.insert("ALBUMS".into(), 0);
+                    counts.insert("ARTISTS".into(), 0);
+                    counts.insert("PLAYLISTS".into(), 1);
+                    state.sync = Some(SyncValue {
+                        state: "done".into(),
+                        part: None,
+                        counts,
+                        failed: Vec::new(),
+                        skipped: 0,
+                        playlists: vec![SyncPlaylistRow {
+                            browse_id: "PLroad".into(),
+                            name: "Playlist PLroad".into(),
+                        }],
+                    });
+                }
+                if page == "account-choose-playlists" {
+                    let id = state.overlays.open_dialog(());
+                    state.dialog = Some((
+                        id,
+                        crate::pages::menus::DialogState::ChooseSyncPlaylists {
+                            account_id: "acc1".into(),
+                            ticked: vec!["PLroad".into()],
+                        },
+                    ));
+                }
             }
             "settings-appearance" => {
                 state.settings_page = crate::settings::SettingsPage::Appearance;

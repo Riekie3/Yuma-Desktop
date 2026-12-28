@@ -6,6 +6,7 @@
 //! (max 640 dp wide). Every change saves immediately via `Command::Set` (except Network, which
 //! saves on Apply in R6.3).
 
+pub mod account;
 pub mod appearance;
 pub mod content;
 pub mod lyrics;
@@ -147,8 +148,9 @@ pub fn build_settings(state: &State) -> Node<Act> {
         SettingsPage::Player => player::build_player(state),
         SettingsPage::Lyrics => lyrics::build_lyrics(state),
         SettingsPage::Network => network::build_network(state),
+        SettingsPage::Accounts => account::build_accounts_page(state),
         SettingsPage::Storage => storage::build_storage(state),
-        // Remaining pages arrive in R6.4–R6.6.
+        // Remaining pages arrive in R6.5–R6.6.
         _ => vec![yd_ui::controls::settings_section(active.title(texts), colors)],
     };
 

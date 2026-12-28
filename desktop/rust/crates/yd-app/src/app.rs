@@ -42,7 +42,9 @@ use crate::pages::home::{QuickPicksMode, RollState, quick_picks_shelf_key};
 use crate::pages::library::{
     AutoPlaylistKind, DEFAULT_TAG_COLORS, LibraryTab, PlaylistSource, SpotifyListsState, sort_menu_entries,
 };
-use crate::pages::menus::{self, AllSongsOp, DIALOG_NAME_INPUT, DIALOG_TAG_INPUT, DialogState};
+use crate::pages::menus::{
+    self, AllSongsOp, DIALOG_COOKIE_INPUT, DIALOG_NAME_INPUT, DIALOG_TAG_INPUT, DialogState,
+};
 use crate::pages::news::NEWS_SEARCH_BOX;
 use crate::pages::online::artist_items_key;
 use crate::pages::playlists::{PLAYLIST_LIST_KEY, apply_playlist_move};
@@ -57,6 +59,7 @@ use crate::player::menus::{PlayerMenuKind, sleep_menu_entries, speed_menu_entrie
 use crate::player::queue::{QUEUE_LIST_KEY, apply_queue_move};
 use crate::seed::Seed;
 use crate::settings::SettingsPage;
+use crate::settings::account::signin_problem_text;
 use crate::settings::appearance::{BLUR_RADIUS_SLIDER, blur_from_fraction};
 use crate::settings::lyrics::move_provider_order;
 use crate::settings::network::{
@@ -84,6 +87,7 @@ const ACCOUNTS: u32 = 13;
 const SYNC: u32 = 14;
 const SPOTIFY: u32 = 15;
 const NEWS: u32 = 16;
+const SIGNIN: u32 = 17;
 /// Dynamic per-page subscriptions start here and never reuse a number (Gate A #1).
 const FIRST_PAGE_SUB: u32 = 100;
 
@@ -405,6 +409,16 @@ impl App {
             }
             return;
         }
+        if typed.key == Some(Key::from(DIALOG_COOKIE_INPUT)) {
+            if let Some((_, DialogState::PasteCookie { cookie, .. })) = &mut self.state.dialog {
+                *cookie = typed.text.to_string();
+                self.dirty(&[shell::POPUPS]);
+            }
+            if typed.submitted {
+                self.run(cx, Act::SubmitPasteCookie);
+            }
+            return;
+        }
         if typed.key == Some(Key::from(DIALOG_TAG_INPUT)) {
             if let Some((_, DialogState::ManageTags { name, .. })) = &mut self.state.dialog {
                 *name = typed.text.to_string();
@@ -442,6 +456,7 @@ impl App {
         self.watch(Watch::Library(library::Watch::EditablePlaylists { sub: EDITABLE_PLAYLISTS }));
         self.watch(Watch::Library(library::Watch::Tags { sub: TAGS }));
         self.watch(Watch::Services(services::Watch::Accounts { sub: ACCOUNTS }));
+        self.watch(Watch::Services(services::Watch::SignIn { sub: SIGNIN }));
         self.watch(Watch::Services(services::Watch::Sync { sub: SYNC }));
         self.watch(Watch::Services(services::Watch::Spotify { sub: SPOTIFY }));
         self.watch(Watch::Page(messages::PageWatch::News { sub: NEWS }));
@@ -1480,6 +1495,112 @@ impl App {
             Act::SyncNow => {
                 self.command(Command::Services(services::Command::SyncNow));
             }
+            Act::SyncEnabled { id, enabled } => {
+                self.command(Command::Services(services::Command::SyncEnabled { id, enabled }));
+            }
+            Act::OpenChooseSyncPlaylists { account_id, chosen } => {
+                self.open_dialog(DialogState::ChooseSyncPlaylists { account_id, ticked: chosen });
+            }
+            Act::ToggleSyncPlaylist(browse_id) => {
+                if let Some((_, DialogState::ChooseSyncPlaylists { ticked, .. })) = &mut self.state.dialog {
+                    if let Some(pos) = ticked.iter().position(|id| id == &browse_id) {
+                        ticked.remove(pos);
+                    } else {
+                        ticked.push(browse_id);
+                    }
+                    self.dirty(&[shell::POPUPS]);
+                }
+            }
+            Act::SaveSyncPlaylists(account_id) => {
+                let ids =
+                    if let Some((_, DialogState::ChooseSyncPlaylists { ticked, .. })) = &self.state.dialog {
+                        let valid: Vec<String> = self
+                            .state
+                            .sync
+                            .as_ref()
+                            .map(|s| s.playlists.iter().map(|p| p.browse_id.clone()).collect())
+                            .unwrap_or_default();
+                        ticked.iter().filter(|id| valid.contains(id)).cloned().collect()
+                    } else {
+                        Vec::new()
+                    };
+                self.close_dialog();
+                self.command(Command::Services(services::Command::SyncPlaylists { id: account_id, ids }));
+            }
+            Act::BrowserSignIn(_service) => {
+                // Browser sign-in via WebView2 is wired in R7.1 (`RUST-BUILD.md` R6.4).
+            }
+            Act::OpenPasteCookie { service } => {
+                let is_spotify = service == "spotify";
+                let title = self
+                    .state
+                    .texts
+                    .get(if is_spotify {
+                        Text::DesktopSpotifyPasteTitle
+                    } else {
+                        Text::DesktopPasteCookieTitle
+                    })
+                    .to_owned();
+                let help = self
+                    .state
+                    .texts
+                    .get(if is_spotify {
+                        Text::DesktopSpotifyPasteHelp
+                    } else {
+                        Text::DesktopPasteCookieHelp
+                    })
+                    .to_owned();
+                self.open_dialog(DialogState::PasteCookie {
+                    service,
+                    title,
+                    help,
+                    cookie: String::new(),
+                    revision: 1,
+                });
+            }
+            Act::SubmitPasteCookie => {
+                let submitted = match &mut self.state.dialog {
+                    Some((_, DialogState::PasteCookie { service, cookie, .. }))
+                        if !cookie.trim().is_empty() =>
+                    {
+                        Some((service.clone(), std::mem::take(cookie)))
+                    }
+                    _ => None,
+                };
+                if let Some((service, cookie)) = submitted {
+                    self.close_dialog();
+                    self.command(Command::Services(services::Command::SignInCookie { service, cookie }));
+                }
+            }
+            Act::SignInCancel => {
+                self.close_dialog();
+                self.command(Command::Services(services::Command::SignInCancel));
+            }
+            Act::ConfirmSignOut => {
+                let text = self.state.texts.get(Text::DesktopSignOutConfirm).to_owned();
+                let confirm = self.state.texts.get(Text::DesktopSignOut).to_owned();
+                self.open_dialog(DialogState::Confirm { text, confirm, on_confirm: Box::new(Act::SignOut) });
+            }
+            Act::SignOut => {
+                self.close_dialog();
+                self.command(Command::Services(services::Command::SignOut));
+            }
+            Act::SwitchAccount(id) => {
+                self.command(Command::Services(services::Command::SwitchAccount { id }));
+            }
+            Act::ConfirmRemoveAccount { id, name } => {
+                let text = self.state.texts.format(Text::DesktopRemoveAccountConfirm, &[&name]);
+                let confirm = self.state.texts.get(Text::RemoveAccount).to_owned();
+                self.open_dialog(DialogState::Confirm {
+                    text,
+                    confirm,
+                    on_confirm: Box::new(Act::RemoveAccount(id)),
+                });
+            }
+            Act::RemoveAccount(id) => {
+                self.close_dialog();
+                self.command(Command::Services(services::Command::RemoveAccount { id }));
+            }
             Act::RetrySpotifyPlaylists => {
                 self.state.spotify_lists = SpotifyListsState::Idle;
                 self.maybe_load_spotify_playlists();
@@ -2130,6 +2251,25 @@ impl App {
                 if let Some(value) = read::<services::AccountsValue>(value) {
                     self.state.accounts = Some(value);
                     self.dirty(&[shell::PAGE]);
+                }
+            }
+            SIGNIN => {
+                if let Some(value) = read::<services::SignInValue>(value) {
+                    let was_failed = self.state.signin.as_ref().is_some_and(|s| s.state == "failed");
+                    let now_failed = value.state == "failed";
+                    let problem = value.problem.clone();
+                    let is_spotify = value.service == "spotify";
+                    self.state.signin = Some(value);
+                    if now_failed && !was_failed {
+                        let title = self.state.texts.get(Text::DesktopSignInFailed).to_owned();
+                        let text = self
+                            .state
+                            .texts
+                            .get(signin_problem_text(problem.as_deref().unwrap_or(""), is_spotify))
+                            .to_owned();
+                        self.open_dialog(DialogState::Alert { title, text });
+                    }
+                    self.dirty(&[shell::PAGE, shell::POPUPS]);
                 }
             }
             SYNC => {

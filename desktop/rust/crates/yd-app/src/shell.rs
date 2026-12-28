@@ -20,7 +20,7 @@ use yd_bridge::messages::{
     RowsValue, SearchValue, SpotifyValue, Track,
 };
 use yd_bridge::services::{
-    AccountsValue, LyricsValue, SpotifyValue as SpotifyAccountValue, StorageValue, SyncValue,
+    AccountsValue, LyricsValue, SignInValue, SpotifyValue as SpotifyAccountValue, StorageValue, SyncValue,
 };
 use yd_ui::area::{Area, BuildCx, Host};
 use yd_ui::backdrop::Backdrop;
@@ -316,6 +316,30 @@ pub enum Act {
     TagSave,
     TagDelete(String),
     SyncNow,
+    SyncEnabled {
+        id: String,
+        enabled: bool,
+    },
+    OpenChooseSyncPlaylists {
+        account_id: String,
+        chosen: Vec<String>,
+    },
+    ToggleSyncPlaylist(String),
+    SaveSyncPlaylists(String),
+    BrowserSignIn(String),
+    OpenPasteCookie {
+        service: String,
+    },
+    SubmitPasteCookie,
+    SignInCancel,
+    ConfirmSignOut,
+    SignOut,
+    SwitchAccount(String),
+    ConfirmRemoveAccount {
+        id: String,
+        name: String,
+    },
+    RemoveAccount(String),
     RetrySpotifyPlaylists,
     HomeChip(String),
     HomeRefresh,
@@ -367,6 +391,8 @@ pub struct State {
     pub spotify_lists: SpotifyListsState,
     /// YouTube accounts state (`services::Watch::Accounts`).
     pub accounts: Option<AccountsValue>,
+    /// Active browser/cookie sign-in state (`services::Watch::SignIn`).
+    pub signin: Option<SignInValue>,
     /// Library sync state (`services::Watch::Sync`).
     pub sync: Option<SyncValue>,
     /// Optional song count displayed on the "My top" auto-playlist row.
@@ -503,6 +529,7 @@ impl State {
             spotify: None,
             spotify_lists: SpotifyListsState::Idle,
             accounts: None,
+            signin: None,
             sync: None,
             top_count: None,
             collection_songs: None,

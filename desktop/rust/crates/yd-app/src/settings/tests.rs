@@ -345,3 +345,105 @@ fn network_form_wipes_password_and_storage_settings_emit_expected_actions() {
     assert!(texts.iter().any(|t| t.contains("3.0 MB") && t.contains("256 MB")));
     assert!(texts.iter().any(|t| t.contains("42 MB") && t.contains("20 GB")));
 }
+
+#[test]
+fn accounts_sync_tokens_and_secret_cookie_dialog_work_without_browser_download_prompt() {
+    use std::collections::BTreeMap;
+    use yd_bridge::services::{AccountRow, AccountsValue, SyncPlaylistRow, SyncValue};
+
+    use crate::pages::menus::{DialogState, dialog_overlay};
+
+    let mut state = State::new(Texts::of("en"), Colors::DARK);
+    state.settings_loaded = true;
+    state.settings_page = SettingsPage::Accounts;
+    state.settings_values.insert("webClientPoTokenEnabled".into(), json!(false));
+    state.settings_values.insert("useVisitorData".into(), json!(false));
+
+    // 1. Signed out + PO Token switches.
+    state.accounts = Some(AccountsValue { state: "signed_out".into(), id: None, accounts: Vec::new() });
+    let out_tree = build_settings(&state);
+    assert_eq!(
+        find_named(&out_tree, "Sign in").unwrap().on.click,
+        Some(Act::BrowserSignIn("youtube".into()))
+    );
+    assert_eq!(
+        find_named(&out_tree, "Paste cookie…").unwrap().on.click,
+        Some(Act::OpenPasteCookie { service: "youtube".into() })
+    );
+    assert_eq!(
+        find_named(&out_tree, "Web Client PO Token").unwrap().on.click,
+        Some(Act::SetSettingBool { key: "webClientPoTokenEnabled".into(), value: true })
+    );
+    assert_eq!(
+        find_named(&out_tree, "Use Visitor Data").unwrap().on.click,
+        Some(Act::SetSettingBool { key: "useVisitorData".into(), value: true })
+    );
+
+    // 2. Signed in with two accounts + sync summary + choose playlists dialog.
+    let active = AccountRow {
+        id: "acc1".into(),
+        name: "Listener One".into(),
+        email: Some("one@example.com".into()),
+        handle: Some("@one".into()),
+        picture: None,
+        active: true,
+        sync: true,
+        playlists: vec!["PL1".into()],
+    };
+    let other = AccountRow {
+        id: "acc2".into(),
+        name: "Listener Two".into(),
+        email: None,
+        handle: None,
+        picture: None,
+        active: false,
+        sync: false,
+        playlists: Vec::new(),
+    };
+    state.accounts = Some(AccountsValue {
+        state: "signed_in".into(),
+        id: Some("acc1".into()),
+        accounts: vec![active, other],
+    });
+    let mut counts = BTreeMap::new();
+    counts.insert("LIKED_SONGS".into(), 5);
+    counts.insert("PLAYLISTS".into(), 1);
+    state.sync = Some(SyncValue {
+        state: "done".into(),
+        part: None,
+        counts,
+        failed: Vec::new(),
+        skipped: 0,
+        playlists: vec![SyncPlaylistRow { browse_id: "PL1".into(), name: "Road".into() }],
+    });
+    let in_tree = build_settings(&state);
+    let mut in_texts = Vec::new();
+    collect_texts(&in_tree, &mut in_texts);
+    assert!(
+        in_texts.iter().any(|t| t.contains('5') && t.contains('1')),
+        "sync summary must read uppercase brain count keys: {in_texts:?}"
+    );
+    assert_eq!(find_named(&in_tree, "Sign out").unwrap().on.click, Some(Act::ConfirmSignOut));
+    assert_eq!(
+        find_named(&in_tree, "Auto sync with account").unwrap().on.click,
+        Some(Act::SyncEnabled { id: "acc1".into(), enabled: false })
+    );
+    assert_eq!(find_named(&in_tree, "Sync now").unwrap().on.click, Some(Act::SyncNow));
+    assert_eq!(find_named(&in_tree, "Switch").unwrap().on.click, Some(Act::SwitchAccount("acc2".into())));
+    assert_eq!(
+        find_named(&in_tree, "Remove account").unwrap().on.click,
+        Some(Act::ConfirmRemoveAccount { id: "acc2".into(), name: "Listener Two".into() })
+    );
+
+    // 3. PasteCookie dialog Debug never logs cookie text.
+    let dlg = DialogState::PasteCookie {
+        service: "youtube".into(),
+        title: "Paste cookie".into(),
+        help: "Help".into(),
+        cookie: "SAPISID=secret-cookie-value".into(),
+        revision: 1,
+    };
+    assert!(!format!("{dlg:?}").contains("secret-cookie-value"), "Debug must never log pasted cookie");
+    let dlg_node = dialog_overlay(&dlg, &state);
+    assert_eq!(find_named(&dlg_node, "Sign in").unwrap().on.click, Some(Act::SubmitPasteCookie));
+}

@@ -597,7 +597,7 @@ Started at commit `38a52182`.
 - Existing tests changed: updated `shot::tests::a_page_that_cannot_be_drawn_yet_writes_nothing` to use `"no-such-page-yet"` now that `"settings-player"` is implemented.
 
 
-### R6.3 Network and Storage settings
+### R6.3 Network and Storage settings (commit 69541fe3)
 - Done when:
   - Compared against `ui/settings/{NetworkSettings,NetworkForm,StorageSettings,AppStorage}.kt`, `network/NetworkConfig.kt`, and `ui/images/Images.kt`:
     - Built `yd-app/src/settings/network.rs` (`NetworkForm`, `NetworkValues`, `build_network`): buffered until Apply; Proxy toggle, HTTP/SOCKS5 type chips, host + 5-digit port, username + secret password field, DoH toggle (warning when proxy is also on), Cloudflare/Google/AdGuard/Quad9/Custom provider chips + Custom HTTPS URL field, incomplete validation & `"Saved"` status. Typed `proxyPassword` goes to the brain once on Apply (`take_password`) and is wiped immediately from Rust memory (and also wiped on leaving Network settings via `wipe_password`); `Debug` omits password.
@@ -608,4 +608,19 @@ Started at commit `38a52182`.
 - Decisions: kept `NetworkApply` sending individual `Command::Set` messages using existing brain wire commands without altering brain wire schema.
 - Unsure: `yd-app/src/app.rs` (`Act::NetworkApply`): sending 8–9 sequential `Command::Set` messages triggers `NetworkConfig` rebuild per changed key in the brain (noted in session 2 handover); fast and safe offline, worth checking on a real proxy connection in Phase 7.
 - Not done or not tested: clicking `Open folder` in File Explorer on screen; applying a live proxy or DoH server against real network traffic.
+- Existing tests changed: none.
+
+
+### R6.4 Accounts, sync and tokens
+- Done when:
+  - Compared against `ui/settings/{AccountSettings,SyncSettings,TokenSettings}.kt` and `brain/topics/ServiceTopics.kt`:
+    - Built `yd-app/src/settings/account.rs` (`avatar`, `build_accounts_page`, `build_token_section`, `signin_busy`, `signin_progress`, `signin_problem_text`) and `DialogState::{Alert, PasteCookie, ChooseSyncPlaylists}` in `pages/menus.rs`.
+    - Removed the JCEF browser download question completely (Rust uses Windows WebView2; `Act::BrowserSignIn` is a placeholder notice until R7.1).
+    - Wired global `SIGNIN = 17` watch, YouTube account rows (active + saved accounts), Switch/Sign out/Remove account confirms, Paste cookie dialog (wipes typed cookie immediately on submit and redacts `Debug`), library sync toggle/Sync now/Choose playlists dialog/running progress/done summary (reading uppercase `LIKED_SONGS`/`LIBRARY_SONGS`/`ALBUMS`/`ARTISTS`/`PLAYLISTS` brain keys), and PO Token switches (`webClientPoTokenEnabled`, `useVisitorData`).
+  - Pictures compared & inspected via `compare.ps1`: opened all 6 (`account-signed-out`, `account-signed-in`, `account-two`, `account-synced`, `account-choose-playlists`, `settings-po-token`) — all 6 match 1.5.0 closely.
+  - Unit & real-brain round-trip tests pass: `settings::tests::accounts_sync_tokens_and_secret_cookie_dialog_work_without_browser_download_prompt` and `SettingsTopicTest.tokenSettingsRoundTripThroughBrain`.
+  - Full `check.ps1`: `ALL GREEN (Rust tests: 288, Kotlin tests: 458)`. (Note: an earlier Gradle run hit the same pre-existing intermittent race in `ServiceTopicsTest.everyServiceTopicAnswers` line 176; fixed uppercase `LIKED_SONGS` key matching before the final green run.)
+- Decisions: kept `Act::BrowserSignIn` showing a concise notice until R7.1 replaces `SignInBrowser.open` with WebView2 (calling the brain stand-in now would hit `TODO()`).
+- Unsure: `yd-app/src/settings/account.rs` (`signed_in_row`): `AccountRow` on the wire does not carry a `signedInWithCookie` vs browser flag, so it currently displays `"Signed in with a pasted cookie"`; revisit in R7.1 when browser sign-in is wired.
+- Not done or not tested: real YouTube sign-in, account switching, or live library sync (deferred to R7.1 / owner check).
 - Existing tests changed: none.

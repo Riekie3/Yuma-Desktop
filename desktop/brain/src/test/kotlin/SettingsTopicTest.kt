@@ -285,4 +285,22 @@ class SettingsTopicTest {
         }
         assertFalse("password must never appear in log", "top-secret-pw" in File(data, "logs/yuma.log").readText())
     }
+
+    @Test
+    fun tokenSettingsRoundTripThroughBrain() {
+        Harness(temp.newFolder("r6_4")).use { harness ->
+            harness.start()
+            harness.call("""{"watch":"settings","sub":13}""")
+            harness.set("webClientPoTokenEnabled", "true")
+            harness.set("useVisitorData", "true")
+            val latest =
+                harness.await {
+                    it.sub() == 13 &&
+                        it.value("webClientPoTokenEnabled").jsonPrimitive.content == "true" &&
+                        it.value("useVisitorData").jsonPrimitive.content == "true"
+                }
+            assertEquals("true", latest.value("webClientPoTokenEnabled").jsonPrimitive.content)
+            assertEquals("true", latest.value("useVisitorData").jsonPrimitive.content)
+        }
+    }
 }
