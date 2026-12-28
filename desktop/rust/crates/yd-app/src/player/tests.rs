@@ -255,3 +255,122 @@ fn speed_and_sleep_menus_match_player_menus_kt() {
     assert!(origin.y + size.height <= 532.0, "menu should open above player bar: {origin:?}");
     assert!(origin.x + size.width <= 900.0, "menu should stay inside 900px width: {origin:?}");
 }
+
+#[test]
+fn queue_panel_reorder_menu_disliked_dimming_and_auto_scroll() {
+    use crate::pages::menus::{MenuTarget, build_menu};
+    use crate::player::queue::{QUEUE_LIST_KEY, apply_queue_move, build_queue_panel};
+    use crate::shell::QueueArea;
+    use yd_ui::popup::MenuEntry;
+
+    let colors = Colors::DARK;
+    let mut state = State::new(Texts::of("en"), colors);
+    state.queue_open = true;
+
+    // 1. Empty queue message matches 1.5.0.
+    let empty = build_queue_panel(&state);
+    let mut empty_texts = Vec::new();
+    collect_texts(&empty, &mut empty_texts);
+    assert!(empty_texts.iter().any(|t| t.contains("The queue is empty")));
+    assert_eq!(find_named(&empty, "Close").unwrap().on.click, Some(Act::QueueClose));
+
+    // 2. apply_queue_move matches QueueManager.move (from=3 to=1: abcde -> adbce, current stays on a).
+    let mut q = QueueValue {
+        entries: ["a", "b", "c", "d", "e"]
+            .into_iter()
+            .zip(10..)
+            .map(|(id, key)| QueueEntry { key, track: sample_track(id, &format!("Song {id}"), "Art") })
+            .collect(),
+        current_index: 0,
+        shuffled: false,
+        repeat: RepeatMode::Off,
+        has_next: true,
+        has_previous: false,
+    };
+    let moved = apply_queue_move(&mut q, 3, 1).expect("valid move");
+    assert_eq!(moved, (13, 11));
+    let ids: String = q.entries.iter().map(|e| e.track.id.as_str()).collect();
+    assert_eq!(ids, "adbce");
+    assert_eq!(q.current_index, 0);
+
+    // Moving the current song (index 0 -> 2) moves current_index with it.
+    let moved2 = apply_queue_move(&mut q, 0, 2).expect("valid move");
+    assert_eq!(moved2, (10, 11));
+    assert_eq!(q.current_index, 2);
+    assert_eq!(q.entries[2].track.id, "a");
+
+    // 3. Queue song menu: queueActions=false omits Add to queue, adds Remove from queue,
+    //    and adds Play next (QueueMoveNext) ONLY for non-current rows.
+    let non_current_menu = build_menu(
+        &MenuTarget::QueueSong { track: Box::new(q.entries[0].track.clone()), key: 13, current: false },
+        &state,
+    );
+    assert!(
+        !non_current_menu
+            .iter()
+            .any(|e| matches!(e, MenuEntry::Item { action: Some(Act::AddToQueue(_)), .. }))
+    );
+    assert!(
+        non_current_menu
+            .iter()
+            .any(|e| matches!(e, MenuEntry::Item { action: Some(Act::QueueMoveNext(13)), .. }))
+    );
+    assert!(
+        non_current_menu
+            .iter()
+            .any(|e| matches!(e, MenuEntry::Item { action: Some(Act::QueueRemove(13)), .. }))
+    );
+
+    let current_menu = build_menu(
+        &MenuTarget::QueueSong { track: Box::new(q.entries[2].track.clone()), key: 10, current: true },
+        &state,
+    );
+    assert!(
+        !current_menu
+            .iter()
+            .any(|e| matches!(e, MenuEntry::Item { action: Some(Act::QueueMoveNext(_)), .. }))
+    );
+    assert!(
+        current_menu.iter().any(|e| matches!(e, MenuEntry::Item { action: Some(Act::QueueRemove(10)), .. }))
+    );
+
+    // 4. Layout + disliked dimming + auto-scroll to current song (item 30 of 40).
+    let entries: Vec<QueueEntry> = (0..40)
+        .map(|i| QueueEntry {
+            key: 100 + i as i64,
+            track: sample_track(&format!("s{i}"), &format!("Track {i}"), "Artist"),
+        })
+        .collect();
+    state.marks.disliked.insert("s29".into());
+    state.queue = Some(Rc::new(QueueValue {
+        entries,
+        current_index: 30,
+        shuffled: false,
+        repeat: RepeatMode::Off,
+        has_next: true,
+        has_previous: true,
+    }));
+    let toolkit = Toolkit::new().expect("toolkit");
+    let cx = BuildCx {
+        window: Size { width: 1100.0, height: 700.0 },
+        scale: 1.0,
+        colors,
+        right_to_left: false,
+        software: true,
+        animations: false,
+    };
+    let mut host = Host::new();
+    let mut meas = Measurer { toolkit: &toolkit, right_to_left: false };
+    let rect = Rect::new(752.0, 8.0, 340.0, 600.0);
+    host.update(&QueueArea(&state), &cx, rect, &mut meas);
+    let list_id = host.find(QUEUE_LIST_KEY).expect("queue-list");
+    host.show_item(list_id, 30);
+    host.update(&QueueArea(&state), &cx, rect, &mut meas);
+
+    let tree = host.tree().unwrap();
+    let row30 = find_named(tree, "Track 30").expect("current Track 30 scrolled into view");
+    assert_eq!(row30.access.selected, Some(true));
+    assert_eq!(row30.on.click, Some(Act::QueueSelect(130)));
+    let row29 = find_named(tree, "Track 29").expect("disliked Track 29 visible above Track 30");
+    assert!((row29.paint.opacity - 0.45).abs() < 0.01, "disliked non-current row must be 0.45 opacity");
+}

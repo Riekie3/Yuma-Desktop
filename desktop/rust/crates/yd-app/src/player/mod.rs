@@ -6,6 +6,7 @@
 
 pub mod bar;
 pub mod menus;
+pub mod queue;
 
 #[cfg(test)]
 mod tests;

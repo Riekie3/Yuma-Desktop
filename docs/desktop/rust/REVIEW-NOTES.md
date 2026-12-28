@@ -486,7 +486,7 @@ Started at commit `38a52182`.
 - Existing tests changed: updated `shot.rs`'s `player-bar-900` fixture to match `PlayerMenusUiTest.kt` (`speed: 1.5`, `sleep: song_end`, 2-song queue).
 
 
-### R5.2 Player menus and shortcuts
+### R5.2 Player menus and shortcuts (commit 30073efc)
 - Done when:
   - Compared against `ui/shell/PlayerMenus.kt` and `ui/shell/AppShell.kt` (note: 1.5.0's player bar has Speed and Sleep Timer menus only; audio quality lives in Settings R6.2): built `yd-app/src/player/menus.rs` (`speed_menu_entries`, `sleep_menu_title`, `sleep_menu_entries`, `PlayerMenuKind`).
   - Wired `OpenSpeedMenu`, `OpenSleepMenu`, `SetSpeed`, `SleepIn`, `SleepAtSongEnd`, `SleepOff` in `app.rs` anchored above the `"speed"` / `"sleep"` buttons (`Side::Above { gap: 4.0 }`), refreshing the open menu entries whenever `PLAYER` updates so the sleep countdown ticks live while open.
@@ -499,3 +499,17 @@ Started at commit `38a52182`.
 - Unsure: `Ctrl+L` (toggle lyrics) and `Esc` (close full player) are parsed in `shortcuts.rs` and become active in session 18 when the lyrics panel (R5.4) and full player (R5.6) are built.
 - Not done or not tested: real mouse/keyboard use of Speed and Sleep menus on screen.
 - Existing tests changed: none.
+
+
+### R5.3 Queue panel
+- Done when:
+  - Compared against `ui/queue/QueuePanel.kt` and `QueuePanelTest.kt`: built `yd-app/src/player/queue.rs` (`build_queue_panel`, `build_queue_list`, `apply_queue_move`, `QUEUE_LIST_KEY`) and removed temporary R2.7 queue/song helpers from `shell.rs`.
+  - Pictures compared and noted: ran `compare.ps1 -Only queue-900,window-frame-queue,dislike` and opened all 3 PNGs. On first look caught missing 12 dp right list padding and left-aligned empty-queue text; fixed both and added `"m"` to `dislike`'s disliked set, re-ran and confirmed all 3 now match 1.5.0 closely (window buttons + 32 dp top drag spacer, `Queue` + `X` header, centered empty-queue message, 56 dp rows with drag handles, 40 dp covers, `DownloadBadge`, current row primary highlight + Play icon, 0.45 opacity on disliked non-current rows, durations).
+  - Action, reorder, menu & auto-scroll test passes: `player::tests::queue_panel_reorder_menu_disliked_dimming_and_auto_scroll` (verifies empty state, `apply_queue_move` matching `QueueManager.move`, `MenuTarget::QueueSong` omitting `Add to queue` and showing `Play next` only on non-current rows + `Remove from queue`, 0.45 disliked opacity, and `Host::show_item` scrolling track 30 of 40 into view).
+  - Hidden `--steps` (`press:bar:Queue;press:queue:Close;state;close`) & `tools/names.ps1` (`ALL UIA NAMES OK`, 105 shell UIA nodes) pass.
+  - Full `check.ps1`: `ALL GREEN (Rust tests: 280, Kotlin tests: 454)`.
+- Decisions: split `build_queue_list` out of `build_queue_panel` so R5.6 (`FullPlayer`) can reuse the exact same list without the 32 dp window-button spacer or close header; added queue top 32 dp strip to `App::drag_areas` when open.
+- Unsure:
+  - `yd-app/src/app.rs` (`App::draw` `scroll_queue_to_current`): uses `Host::show_item(id, index)` when opened or when current/shuffled changes; verify on screen with a long queue whether opening the queue panel should scroll current to the top (`QueuePanel.kt::initialFirstVisibleItemIndex`) vs minimal scroll-into-view.
+- Not done or not tested: dragging queue rows with a real mouse on screen; right-clicking queue rows on screen.
+- Existing tests changed: added `queue-900` and `window-frame-queue` fixtures in `shot.rs` and marked `"m"` disliked in `dislike` to match `DislikeUiTest`.

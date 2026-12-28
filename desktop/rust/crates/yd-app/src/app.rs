@@ -49,6 +49,7 @@ use crate::pages::search::SEARCH_BOX;
 use crate::pages::stats::StatsListKind;
 use crate::player::bar::SeekGuard;
 use crate::player::menus::{PlayerMenuKind, sleep_menu_entries, speed_menu_entries};
+use crate::player::queue::{QUEUE_LIST_KEY, apply_queue_move};
 use crate::seed::Seed;
 use crate::shell::{self, Act, Page, State};
 use crate::shortcuts::{self, Shortcuts};
@@ -187,6 +188,7 @@ struct App {
     position: Option<messages::PositionValue>,
     seek_guard: SeekGuard,
     open_player_menu: Option<(yd_ui::popup::PopupId, PlayerMenuKind)>,
+    scroll_queue_to_current: bool,
     window: Size,
     scale: f32,
     frames: u64,
@@ -688,7 +690,16 @@ impl App {
             }
             Act::Queue => {
                 self.state.queue_open = !self.state.queue_open;
+                if self.state.queue_open {
+                    self.scroll_queue_to_current = true;
+                }
                 self.dirty(&[shell::PAGE, shell::QUEUE, shell::PLAYER_BAR]);
+            }
+            Act::QueueClose => {
+                if self.state.queue_open {
+                    self.state.queue_open = false;
+                    self.dirty(&[shell::PAGE, shell::QUEUE, shell::PLAYER_BAR]);
+                }
             }
             Act::OpenSpeedMenu => {
                 let speed = self.state.player.as_ref().map_or(1.0, |p| p.speed);
@@ -1158,6 +1169,8 @@ impl App {
                 self.command(Command::Page(PageCommand::SearchForgetAll));
             }
             Act::QueueSelect(key) => self.player(PlayerCommand::QueueSelect { key }),
+            Act::QueueRemove(key) => self.player(PlayerCommand::QueueRemove { key }),
+            Act::QueueMoveNext(key) => self.player(PlayerCommand::QueueMoveNext { key }),
             Act::Notice(n) => {
                 self.command(Command::NoticeAction { n });
                 if let Some(id) = self.state.notice_id.take() {
@@ -1603,7 +1616,21 @@ impl App {
                 }
             }
             QUEUE => {
-                self.state.queue = read(value).map(Rc::new);
+                let prev = self.state.queue.as_ref().map(|q| {
+                    let cur =
+                        usize::try_from(q.current_index).ok().and_then(|i| q.entries.get(i)).map(|e| e.key);
+                    (cur, q.shuffled)
+                });
+                let next = read::<messages::QueueValue>(value).map(Rc::new);
+                let after = next.as_ref().map(|q| {
+                    let cur =
+                        usize::try_from(q.current_index).ok().and_then(|i| q.entries.get(i)).map(|e| e.key);
+                    (cur, q.shuffled)
+                });
+                self.state.queue = next;
+                if self.state.queue_open && prev != after {
+                    self.scroll_queue_to_current = true;
+                }
                 self.dirty(&[shell::QUEUE, shell::PLAYER_BAR]);
             }
             sub if self.page_sub.as_ref().is_some_and(|(s, _, _)| *s == sub) => {
@@ -2001,15 +2028,23 @@ impl App {
         if let Some(typed) = answer.typed {
             self.on_typed(cx, typed);
         }
-        if let Some(moved) = answer.moved
-            && moved.key == Some(Key::from(PLAYLIST_LIST_KEY))
-            && let Page::Playlist { id, .. } = self.state.page.clone()
-            && let Some(playlist) = &mut self.state.local_playlist
-            && let Some((from, before)) = apply_playlist_move(&mut playlist.entries, moved.from, moved.to)
-        {
-            self.dirty(&[shell::PAGE]);
-            self.command(Command::Library(library::Command::PlaylistMove { id, from, before }));
-            cx.invalidate();
+        if let Some(moved) = answer.moved {
+            if moved.key == Some(Key::from(PLAYLIST_LIST_KEY))
+                && let Page::Playlist { id, .. } = self.state.page.clone()
+                && let Some(playlist) = &mut self.state.local_playlist
+                && let Some((from, before)) = apply_playlist_move(&mut playlist.entries, moved.from, moved.to)
+            {
+                self.dirty(&[shell::PAGE]);
+                self.command(Command::Library(library::Command::PlaylistMove { id, from, before }));
+                cx.invalidate();
+            } else if moved.key == Some(Key::from(QUEUE_LIST_KEY))
+                && let Some(queue) = &mut self.state.queue
+                && let Some((key, over_key)) = apply_queue_move(Rc::make_mut(queue), moved.from, moved.to)
+            {
+                self.dirty(&[shell::QUEUE, shell::PLAYER_BAR]);
+                self.player(PlayerCommand::QueueMove { key, over_key });
+                cx.invalidate();
+            }
         }
         for act in answer.actions {
             if let Some(root_id) = self.state.overlays.menu.root_id()
@@ -2351,6 +2386,24 @@ impl App {
             self.hosts[shell::PAGE].update(&shell::PageArea(&self.state), cx, rects[shell::PAGE], &mut text);
         }
 
+        if self.scroll_queue_to_current {
+            self.scroll_queue_to_current = false;
+            if self.state.queue_open
+                && let Some(queue) = &self.state.queue
+                && let Ok(index) = usize::try_from(queue.current_index)
+                && index < queue.entries.len()
+                && let Some(id) = self.hosts[shell::QUEUE].find(QUEUE_LIST_KEY)
+            {
+                self.hosts[shell::QUEUE].show_item(id, index);
+                self.hosts[shell::QUEUE].update(
+                    &shell::QueueArea(&self.state),
+                    cx,
+                    rects[shell::QUEUE],
+                    &mut text,
+                );
+            }
+        }
+
         let list = shell::list_key(&self.state.page);
         let Some(id) = self.hosts[shell::PAGE].find(list) else { return };
         if let Some(offset) = self.scroll_back.take() {
@@ -2361,11 +2414,14 @@ impl App {
 
     fn drag_areas(&self, cx: &mut WindowCx) {
         let rects = shell::rects(self.window, self.state.queue_open, self.ui.right_to_left);
-        let (side, page) = (rects[shell::SIDEBAR], rects[shell::PAGE]);
-        let drag = [
+        let (side, page, queue) = (rects[shell::SIDEBAR], rects[shell::PAGE], rects[shell::QUEUE]);
+        let mut drag = vec![
             Rect::new(side.x, side.y, side.width, 56.0),
             Rect::new(page.x, page.y, page.width, shell::HEADER),
         ];
+        if self.state.queue_open && queue.width > 0.0 {
+            drag.push(Rect::new(queue.x, queue.y, queue.width, 32.0));
+        }
         let mut holes = vec![rects[shell::BUTTONS]];
         let host = &self.hosts[shell::PAGE];
         if let Some(back) = host.find("back").and_then(|id| host.placed()?.find(id)) {
@@ -2687,6 +2743,7 @@ pub fn run(args: Args) -> Result<(), String> {
         position: None,
         seek_guard: SeekGuard::default(),
         open_player_menu: None,
+        scroll_queue_to_current: false,
         window: Size { width: 1200.0, height: 780.0 },
         scale: 1.0,
         frames: 0,

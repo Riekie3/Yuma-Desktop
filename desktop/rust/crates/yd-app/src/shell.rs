@@ -24,7 +24,7 @@ use yd_ui::geometry::{Point, Rect, Size};
 use yd_ui::icons::IconId;
 use yd_ui::interact::Interaction;
 use yd_ui::layout::MeasureText;
-use yd_ui::node::{Align, CoverSpec, CustomId, Fill, Key, Kind, Length, Node, ROUND, Role, TextSpec};
+use yd_ui::node::{Align, CustomId, Fill, Kind, Length, Node, ROUND, TextSpec};
 use yd_ui::paint::{Live, paint_live};
 use yd_ui::pictures::Pictures;
 use yd_ui::popup::{Overlays, PopupId, notice_node, tooltip_node};
@@ -48,6 +48,7 @@ use crate::pages::playlists::{
 use crate::pages::search::build_search;
 use crate::pages::stats::{StatOption, StatsListKind, StatsUiState, build_stats, build_year_in_music};
 use crate::player::bar::build_player_bar;
+use crate::player::queue::build_queue_panel;
 use crate::texts::{Text, Texts};
 
 pub const GAP: f32 = 8.0;
@@ -59,7 +60,6 @@ const COLLAPSE_BELOW: f32 = 1000.0;
 const BAR: f32 = 84.0;
 pub const HEADER: f32 = 72.0;
 const PANEL: f32 = 340.0;
-pub const ROW: f32 = 64.0;
 
 /// The areas, in the order they are drawn (the last is on top).
 pub const SIDEBAR: usize = 0;
@@ -149,6 +149,7 @@ pub enum Act {
     Like,
     Mute,
     Queue,
+    QueueClose,
     OpenSpeedMenu,
     OpenSleepMenu,
     SetSpeed(f32),
@@ -278,6 +279,8 @@ pub enum Act {
     SearchForget(String),
     SearchForgetAll,
     QueueSelect(i64),
+    QueueRemove(i64),
+    QueueMoveNext(i64),
     Notice(u32),
     DismissMenu(PopupId),
     OpenSubmenu(usize, usize),
@@ -587,16 +590,6 @@ fn icon_button(icon: IconId, size: f32, color: Color, colors: &Colors, name: &st
         .on_click(act)
 }
 
-fn cover(url: Option<&str>, size: f32, colors: &Colors) -> N {
-    Node::new(Kind::Cover(CoverSpec {
-        url: url.map(Rc::from),
-        background: colors.surface_container_highest,
-        icon: colors.text_secondary,
-    }))
-    .size(size, size)
-    .radius(10.0)
-}
-
 pub struct Sidebar<'a>(pub &'a State);
 
 impl Area for Sidebar<'_> {
@@ -700,30 +693,6 @@ impl Area for Sidebar<'_> {
     }
 }
 
-/// One song of a list: cover, title, artists.
-fn song_row(track: &Track, colors: &Colors, lit: bool, act: Act) -> N {
-    let title = if lit { colors.primary } else { colors.on_surface };
-    Node::row(vec![
-        cover(track.thumbnail_url.as_deref(), 48.0, colors),
-        Node::column(vec![
-            label(track.title.as_str(), text::BODY_LARGE, title).fill_width(),
-            label(track.artists.as_str(), text::BODY_SMALL, colors.text_secondary).fill_width(),
-        ])
-        .width(Length::Fill(1.0)),
-    ])
-    .gap(12.0)
-    .align_y(Align::Center)
-    .padding_xy(12.0, 0.0)
-    .fill_width()
-    .height(Length::Fixed(ROW))
-    .radius(10.0)
-    .hover(colors.on_surface.with_alpha(0.07))
-    .named(track.title.as_str())
-    .role(Role::ListItem)
-    .on_click(act)
-    .press_scale(1.0)
-}
-
 pub struct PageArea<'a>(pub &'a State);
 
 impl Area for PageArea<'_> {
@@ -779,11 +748,6 @@ impl Area for PageArea<'_> {
         let all = vec![header, content.height(Length::Fill(1.0))];
         panel(colors, Node::column(all).fill_width().fill_height())
     }
-}
-
-/// The thumb of a list's scroll bar.
-fn bar_color(colors: &Colors) -> Color {
-    colors.on_surface.with_alpha(0.25)
 }
 
 /// The key of the scrolling part of a page.
@@ -861,42 +825,10 @@ impl Area for QueueArea<'_> {
 
     fn build(&self, _cx: &BuildCx) -> N {
         let state = self.0;
-        let colors = &state.colors;
         if !state.queue_open {
             return Node::stack(vec![]);
         }
-        let head = Node::row(vec![label(state.texts.get(Text::Queue), text::TITLE_LARGE, colors.on_surface)])
-            .align_y(Align::Center)
-            .padding_xy(16.0, 0.0)
-            .fill_width()
-            .height(Length::Fixed(HEADER));
-        // The songs from the one playing on; the full queue is step R5.3.
-        let queue = state.queue.clone();
-        let from = queue.as_ref().map_or(0, |queue| usize::try_from(queue.current_index).unwrap_or(0));
-        let count = queue.as_ref().map_or(0, |queue| queue.entries.len().saturating_sub(from));
-        let keys = queue.clone();
-        let playing = *colors;
-        let list = Node::list(
-            count,
-            ROW,
-            move |at| {
-                let key = keys.as_ref().map_or(0, |queue| queue.entries[from + at].key);
-                Key::Number(key as u64)
-            },
-            move |at| match &queue {
-                Some(queue) => {
-                    let entry = &queue.entries[from + at];
-                    song_row(&entry.track, &playing, at == 0, Act::QueueSelect(entry.key))
-                }
-                None => Node::stack(vec![]),
-            },
-        )
-        .key("queue-list")
-        .named(state.texts.get(Text::Queue))
-        .scroll_bar(bar_color(colors))
-        .fill_width()
-        .height(Length::Fill(1.0));
-        panel(colors, Node::column(vec![head, list]).fill_width().fill_height())
+        panel(&state.colors, build_queue_panel(state))
     }
 }
 

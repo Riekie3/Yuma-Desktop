@@ -33,12 +33,15 @@ pub const DIALOG_TAG_INPUT: &str = "dialog-tag-input";
 pub enum ExtraMenuAction {
     RemoveFromPlaylist { playlist_id: String, entry_key: i64 },
     RemoveFromHistory { event: i64 },
+    QueueMoveNext(i64),
+    RemoveFromQueue(i64),
 }
 
 /// What a right-click menu was opened on.
 #[derive(Clone, Debug, PartialEq)]
 pub enum MenuTarget {
     Song { track: Box<Track>, extra: Vec<ExtraMenuAction> },
+    QueueSong { track: Box<Track>, key: i64, current: bool },
     Card { page: CardPage, id: String, title: String, picture: Option<String>, saved: bool },
     SpotifySong { id: String },
     SpotifyPlaylist { id: String },
@@ -87,7 +90,15 @@ pub enum DialogState {
 /// Builds the right-click menu entries for `target`.
 pub fn build_menu(target: &MenuTarget, state: &State) -> Vec<MenuEntry<Act>> {
     match target {
-        MenuTarget::Song { track, extra } => song_menu(track, extra, state),
+        MenuTarget::Song { track, extra } => song_menu(track, extra, true, state),
+        MenuTarget::QueueSong { track, key, current } => {
+            let mut extra = Vec::with_capacity(2);
+            if !*current {
+                extra.push(ExtraMenuAction::QueueMoveNext(*key));
+            }
+            extra.push(ExtraMenuAction::RemoveFromQueue(*key));
+            song_menu(track, &extra, false, state)
+        }
         MenuTarget::Card { page, id, title, picture, saved } => {
             card_menu(*page, id, title, picture.as_deref(), *saved, state)
         }
@@ -102,14 +113,21 @@ pub fn build_menu(target: &MenuTarget, state: &State) -> Vec<MenuEntry<Act>> {
     }
 }
 
-fn song_menu(track: &Track, extra: &[ExtraMenuAction], state: &State) -> Vec<MenuEntry<Act>> {
+fn song_menu(
+    track: &Track,
+    extra: &[ExtraMenuAction],
+    queue_actions: bool,
+    state: &State,
+) -> Vec<MenuEntry<Act>> {
     let texts = &state.texts;
     let mut entries = Vec::with_capacity(14);
     let single = vec![track.clone()];
 
-    // Queue actions
-    entries.push(MenuEntry::item(texts.get(Text::PlayNext), Act::PlayNext(single.clone())));
-    entries.push(MenuEntry::item(texts.get(Text::AddToQueue), Act::AddToQueue(single.clone())));
+    // Queue actions (omitted inside the queue panel itself, `QueuePanel.kt`).
+    if queue_actions {
+        entries.push(MenuEntry::item(texts.get(Text::PlayNext), Act::PlayNext(single.clone())));
+        entries.push(MenuEntry::item(texts.get(Text::AddToQueue), Act::AddToQueue(single.clone())));
+    }
 
     // Add to playlist
     entries.push(MenuEntry::item(texts.get(Text::AddToPlaylist), Act::OpenAddToPlaylist(single)));
@@ -162,6 +180,12 @@ fn song_menu(track: &Track, extra: &[ExtraMenuAction], state: &State) -> Vec<Men
             }
             ExtraMenuAction::RemoveFromHistory { event } => {
                 entries.push(MenuEntry::item(texts.get(Text::RemoveFromHistory), Act::HistoryRemove(*event)));
+            }
+            ExtraMenuAction::QueueMoveNext(key) => {
+                entries.push(MenuEntry::item(texts.get(Text::PlayNext), Act::QueueMoveNext(*key)));
+            }
+            ExtraMenuAction::RemoveFromQueue(key) => {
+                entries.push(MenuEntry::item(texts.get(Text::RemoveFromQueue), Act::QueueRemove(*key)));
             }
         }
     }

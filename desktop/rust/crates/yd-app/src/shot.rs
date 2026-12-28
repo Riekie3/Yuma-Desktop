@@ -114,6 +114,8 @@ pub fn take(options: &Options, page: &str, file: &Path) -> Result<(), String> {
             | "player-bar-900"
             | "player-speed-menu"
             | "player-sleep-menu"
+            | "queue-900"
+            | "window-frame-queue"
             | "shell-list"
             | "dislike"
             | "search-songs"
@@ -975,6 +977,7 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
         ];
         state.page = Page::Home;
         state.queue_open = true;
+        state.marks.disliked.insert("m".into());
         state.queue = Some(Rc::new(QueueValue {
             entries: tracks.iter().cloned().zip(0..).map(|(track, key)| QueueEntry { key, track }).collect(),
             current_index: 1,
@@ -1068,6 +1071,51 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
                 has_more: false,
             }),
         });
+    } else if page == "queue-900" {
+        let song = |id: &str| Track {
+            id: id.into(),
+            title: format!("Song {id}"),
+            artists: format!("Artist {id}"),
+            thumbnail_url: None,
+            duration_seconds: Some(200),
+            explicit: false,
+            artist_list: Vec::new(),
+            album_id: None,
+            album_name: None,
+            is_video: false,
+        };
+        let entries: Vec<QueueEntry> = ["a", "b", "c", "d", "e"]
+            .into_iter()
+            .zip(1..)
+            .map(|(id, key)| QueueEntry { key, track: song(id) })
+            .collect();
+        state.page = Page::Home;
+        state.queue_open = true;
+        state.player = Some(PlayerValue {
+            status: "playing".into(),
+            shows_pause: true,
+            track: Some(entries[1].track.clone()),
+            problem: None,
+            volume: 1.0,
+            speed: 1.0,
+            liked: false,
+            disliked: false,
+            downloaded: false,
+            sleep: SleepValue { mode: "off".into(), remaining_ms: None },
+        });
+        state.queue = Some(Rc::new(QueueValue {
+            entries,
+            current_index: 1,
+            shuffled: false,
+            repeat: RepeatMode::Off,
+            has_next: true,
+            has_previous: true,
+        }));
+        state.elapsed_ms = 70_000;
+        state.duration_ms = 200_000;
+    } else if page == "window-frame-queue" {
+        state.page = Page::Home;
+        state.queue_open = true;
     } else if matches!(page, "player-bar-900" | "player-speed-menu" | "player-sleep-menu") {
         let song = |id: &str| Track {
             id: id.into(),
