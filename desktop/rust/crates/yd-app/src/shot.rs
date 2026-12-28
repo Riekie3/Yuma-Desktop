@@ -162,6 +162,10 @@ pub fn take(options: &Options, page: &str, file: &Path) -> Result<(), String> {
             | "lyrics-scrolled"
             | "lyrics-translated"
             | "karaoke-strip-900"
+            | "settings-appearance"
+            | "settings-content"
+            | "language-arabic"
+            | "language-chinese"
     ) {
         return take_shell(options, page, file);
     }
@@ -1637,6 +1641,43 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
             translating: if page == "lyrics-translated" { "done" } else { "off" }.into(),
             lines: lyrics_lines,
         });
+    }
+    if matches!(page, "settings-appearance" | "settings-content" | "language-arabic" | "language-chinese") {
+        use serde_json::json;
+        state.page = Page::Settings;
+        state.deep = 1;
+        state.settings_loaded = true;
+        state.settings_values.insert("darkMode".into(), json!("AUTO"));
+        state.settings_values.insert("pureBlack".into(), json!(false));
+        state.settings_values.insert("dynamicTheme".into(), json!(true));
+        state.settings_values.insert("disableBlur".into(), json!(false));
+        state.settings_values.insert("quickPicksDisplayMode".into(), json!("HERO"));
+        state.settings_values.insert("disableAnimations".into(), json!(false));
+        match page {
+            "settings-appearance" => {
+                state.settings_page = crate::settings::SettingsPage::Appearance;
+                state.settings_values.insert("appLanguage".into(), json!("SYSTEM_DEFAULT"));
+                state.settings_values.insert("blurRadius".into(), json!(40.0));
+            }
+            "settings-content" => {
+                state.settings_page = crate::settings::SettingsPage::Content;
+                state.settings_values.insert("contentLanguage".into(), json!("ja"));
+                state.settings_values.insert("contentCountry".into(), json!("MY"));
+                state.settings_values.insert("hideExplicit".into(), json!(false));
+                state.settings_values.insert("hideVideo".into(), json!(false));
+            }
+            "language-arabic" => {
+                state.settings_page = crate::settings::SettingsPage::Appearance;
+                state.settings_values.insert("appLanguage".into(), json!("ar"));
+                state.settings_values.insert("blurRadius".into(), json!(24.0));
+            }
+            "language-chinese" => {
+                state.settings_page = crate::settings::SettingsPage::Appearance;
+                state.settings_values.insert("appLanguage".into(), json!("zh-CN"));
+                state.settings_values.insert("blurRadius".into(), json!(24.0));
+            }
+            _ => {}
+        }
     }
     // Not in the old pictures: the song list and the queue, with the made-up library.
     if page == "shell-list" {

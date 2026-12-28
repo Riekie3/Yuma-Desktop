@@ -540,7 +540,7 @@ Started at commit `38a52182`.
 - Existing tests changed: none.
 
 
-### R5.6 Full player
+### R5.6 Full player (commit e08f5a58)
 - Done when:
   - Compared against `ui/player/FullPlayer.kt`, `ui/player/PlayerBackdrop.kt`, `ui/shell/AppShell.kt`, `ui/lyrics/LyricsPanel.kt`:
     - Built `yd-ui/src/backdrop.rs` (`Backdrop`) and extended `yd-ui/src/pictures.rs` to compute and cache `palette::gradient` off-thread alongside `theme_color`. With blur enabled, blurs a 128 px cover once per `(url, blur_radius)` onto a cached `ID2D1Bitmap1` (dropped on `DeviceLost`) and draws aspect-filled + 60 % black scrim; with blur disabled or on software rendering, draws the 3-stop vertical gradient (`Night` = `#0B0B0F`, 45 % / 70 % / 100 %).
@@ -562,4 +562,21 @@ Started at commit `38a52182`.
   - `yd-app/src/app.rs` (`App::input` manual lyrics scroll detection): detects manual scroll by checking `Input::Wheel | Input::Move` delta `> 1.0` DIP against `last_lyrics_scroll`; worth verifying with a real mouse wheel & smooth-scroll glide on screen that glide inertia does not immediately re-trigger after clicking `"Follow the song"`.
   - `yd-app/src/app.rs` (`App::tick` word-by-word partial rect damage): `hosts[shell::FULL_PLAYER].invalidate()` rebuilds the node tree when a word lights up, then calls `cx.invalidate_rect` on only the active line & karaoke strip rects; because `FULL_PLAYER`'s node tree is small, rebuilding takes < 1 ms, though real live word-synced songs should be observed on screen.
 - Not done or not tested: measuring live CPU with active word-by-word synced lyrics (seeded offline Opus tracks have `lyrics: not_found`); live visual/mouse/keyboard verification on screen.
+- Existing tests changed: none.
+
+
+### R6.1 Settings frame, Appearance and Content
+- Done when:
+  - Compared against `ui/settings/{SettingsScreen,SettingsRows,AppearanceSettings,ContentSettings}.kt` and `youtube/ContentLocaleData.kt`:
+    - Built `yd-app/src/settings/{mod,rows,appearance,content,tests}.rs`: 180 dp left page rail listing all 9 `SettingsPage` tabs + per-page keyed max-640 dp scrollable right panel; Appearance (`appLanguage`, `darkMode`, `pureBlack`, `dynamicTheme`, `disableBlur`, `blurRadius` slider `4..=40 dp` disabled when blur off and saved on release via `Response::slid`, `quickPicksDisplayMode`, `disableAnimations`) and Content (`contentLanguage` 41 languages, `contentCountry` 35 countries, `hideExplicit`, `hideVideo`, live `library::Watch::BlockedArtists` + Unblock button).
+    - Made `yd-ui/src/popup.rs::MenuStack::build_nodes` wrap overflowing menus (> window height - 16 dp) in `Node::scroll` so 30–41 item language/country pickers scroll cleanly inside the window.
+    - Fixed `yd-ui/src/controls.rs::setting_texts` text width so CJK descriptions do not wrap prematurely.
+  - Pictures compared & inspected via `compare.ps1`: opened `settings-appearance`, `settings-content`, `language-arabic`, and `language-chinese`. All 4 match 1.5.0 closely in layout, spacing, Arabic RTL mirroring, and Chinese CJK typography (minor expected diffs: Rust lists all 9 settings pages including Account/Storage/Integration and News in the sidebar, and shows the full player bar).
+  - Unit & brain round-trip tests pass: `settings::tests::settings_frame_appearance_and_content_rows_emit_expected_actions` and `SettingsTopicTest.appearanceAndContentSettingsRoundTripThroughBrain` (writes all 12 Appearance & Content keys to the brain and verifies every value comes back on the `settings` topic).
+  - Full `check.ps1`: `ALL GREEN (Rust tests: 285, Kotlin tests: 455)`.
+- Decisions: kept `language_setting` and `theme_choices` as standalone reusable functions in `settings/appearance.rs` so R6.6 first-run setup reuses them directly.
+- Unsure:
+  - `yd-ui/src/popup.rs` (`MenuStack::build_nodes` scrollable menus): scrolling a 40-item dropdown with mouse wheel and arrow keys has not been tried live on screen.
+  - `yd-app/src/player/full.rs` (spotted during shot debug): in Arabic RTL, the `ExpandMore` close button at top-right of `FullPlayer` sits near the fixed top-right window dots; worth revisiting before Gate B.
+- Not done or not tested: dragging the blur slider or picking from the 41-language dropdown with a real mouse on screen.
 - Existing tests changed: none.

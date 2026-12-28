@@ -512,11 +512,15 @@ pub fn settings_section<A>(title: impl Into<Rc<str>>, colors: &Colors) -> Node<A
 
 /// `SettingTexts` of `SettingsRows.kt`: title (`bodyLarge`) and optional description (`bodySmall`).
 pub fn setting_texts<A>(title: impl Into<Rc<str>>, description: Option<Rc<str>>, colors: &Colors) -> Node<A> {
-    let mut parts = vec![Node::text(TextSpec::new(title, text::BODY_LARGE, colors.text_primary).lines(0))];
+    let mut parts =
+        vec![Node::text(TextSpec::new(title, text::BODY_LARGE, colors.text_primary).lines(0)).fill_width()];
     if let Some(description) = description {
-        parts.push(Node::text(TextSpec::new(description, text::BODY_SMALL, colors.text_secondary).lines(0)));
+        parts.push(
+            Node::text(TextSpec::new(description, text::BODY_SMALL, colors.text_secondary).lines(0))
+                .fill_width(),
+        );
     }
-    Node::column(parts).gap(2.0)
+    Node::column(parts).gap(2.0).fill_width()
 }
 
 /// `ToggleRow` of `SettingsRows.kt`: clicking anywhere on the row flips the switch.

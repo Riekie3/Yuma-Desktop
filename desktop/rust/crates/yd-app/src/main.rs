@@ -12,6 +12,7 @@ mod gallery;
 mod pages;
 mod player;
 mod seed;
+mod settings;
 mod shell;
 mod shortcuts;
 #[cfg(any(debug_assertions, feature = "dev-tools"))]

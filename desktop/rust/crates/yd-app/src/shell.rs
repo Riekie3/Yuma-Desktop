@@ -5,9 +5,11 @@
 //! The frame of the window: sidebar, page, side panel, now-playing bar and the three round
 //! buttons. Plain functions from [`State`] to nodes, and where each part lies.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 use std::time::Instant;
+
+use serde_json::Value;
 
 use yd_bridge::library::{
     DownloadsValue, HistoryValue, PlaylistCard, PlaylistValue as LocalPlaylistValue, StatsValue, TagsValue,
@@ -19,7 +21,7 @@ use yd_bridge::messages::{
 };
 use yd_bridge::services::{AccountsValue, LyricsValue, SpotifyValue as SpotifyAccountValue, SyncValue};
 use yd_ui::area::{Area, BuildCx, Host};
-use yd_ui::backdrop::{Backdrop, DEFAULT_BLUR_RADIUS};
+use yd_ui::backdrop::Backdrop;
 use yd_ui::canvas::Canvas;
 use yd_ui::geometry::{Point, Rect, Size};
 use yd_ui::icons::IconId;
@@ -51,6 +53,7 @@ use crate::pages::stats::{StatOption, StatsListKind, StatsUiState, build_stats, 
 use crate::player::bar::build_player_bar;
 use crate::player::full::{PlayerPane, build_full_player};
 use crate::player::queue::build_queue_panel;
+use crate::settings::{SettingsPage, SettingsUiState, build_settings};
 use crate::texts::{Text, Texts};
 
 pub const GAP: f32 = 8.0;
@@ -248,6 +251,7 @@ pub enum Act {
     },
     ToggleArtistDescription,
     SelectReleaseTab(ReleaseTab),
+    SelectSettingsPage(SettingsPage),
     SetSettingString {
         key: String,
         value: String,
@@ -255,6 +259,16 @@ pub enum Act {
     SetSettingBool {
         key: String,
         value: bool,
+    },
+    SetSettingFloat {
+        key: String,
+        value: f32,
+    },
+    OpenSettingPicker {
+        key: String,
+        button_key: String,
+        current: String,
+        choices: Vec<(String, String)>,
     },
     OpenSortMenu(SortTarget),
     SaveAlbum(String),
@@ -423,6 +437,18 @@ pub struct State {
     pub lyrics_following: bool,
     /// Two-line karaoke strip above song name in full player (`karaokeStrip` setting).
     pub karaoke_strip: bool,
+    /// Saved setting values from the brain (`SettingsValue.values`).
+    pub settings_values: BTreeMap<String, Value>,
+    /// Whether each secret setting is populated in the brain (`SettingsValue.secrets_set`).
+    pub settings_secrets_set: BTreeMap<String, bool>,
+    /// True once the initial `SETTINGS` topic or `Ready` event has populated settings.
+    pub settings_loaded: bool,
+    /// Active section on the Settings screen.
+    pub settings_page: SettingsPage,
+    /// Transient UI state for Settings controls (slider drags, etc.).
+    pub settings_ui: SettingsUiState,
+    /// Blocked artists watched while on Settings > Content (`library::Watch::BlockedArtists`).
+    pub blocked_artists: Option<Vec<Card>>,
     pub notice: Option<NoticeValue>,
     pub notice_id: Option<PopupId>,
     pub dialog: Option<(PopupId, DialogState)>,
@@ -494,10 +520,16 @@ impl State {
             queue_open: false,
             full_player_open: false,
             player_pane: PlayerPane::Lyrics,
-            blur_radius: DEFAULT_BLUR_RADIUS,
+            blur_radius: yd_ui::theme::dimens::BLUR_RADIUS_DEFAULT,
             lyrics: None,
             lyrics_following: true,
             karaoke_strip: true,
+            settings_values: BTreeMap::new(),
+            settings_secrets_set: BTreeMap::new(),
+            settings_loaded: false,
+            settings_page: SettingsPage::Appearance,
+            settings_ui: SettingsUiState::default(),
+            blocked_artists: None,
             notice: None,
             notice_id: None,
             dialog: None,
@@ -776,7 +808,7 @@ impl Area for PageArea<'_> {
             Page::NewReleases => build_new_releases(state),
             Page::Charts => build_charts(state, page_width),
             Page::Browse { id, params, .. } => build_browse(id, params.as_deref(), state, page_width),
-            _ => Node::stack(vec![]).fill_width(),
+            Page::Settings => build_settings(state),
         };
         let all = vec![header, content.height(Length::Fill(1.0))];
         panel(colors, Node::column(all).fill_width().fill_height())

@@ -594,7 +594,10 @@ impl<A: Clone> MenuStack<A> {
         );
         let shadow = Shadow { dx: 0.0, dy: 4.0, blur: 10.0, color: Color::argb(0x5500_0000) };
         for (level, menu) in self.levels.iter().enumerate() {
-            let size = menu.estimated_size();
+            let raw_size = menu.estimated_size();
+            let max_h = (bounds.height - 16.0).max(MENU_ROW_HEIGHT * 3.0);
+            let overflows = raw_size.height > max_h;
+            let size = Size { width: raw_size.width, height: raw_size.height.min(max_h) };
             let origin = place(menu.anchor, size, bounds, menu.side, rtl);
             let mut rows = Vec::with_capacity(menu.entries.len());
             for (index, entry) in menu.entries.iter().enumerate() {
@@ -675,9 +678,17 @@ impl<A: Clone> MenuStack<A> {
                     }
                 }
             }
-            let panel = Node::column(rows)
-                .key(menu.id.0)
-                .width(Length::Fixed(size.width))
+            let inner = if overflows {
+                Node::scroll(rows)
+                    .key(menu.id.0)
+                    .scroll_bar(colors.on_surface.with_alpha(0.25))
+                    .width(Length::Fixed(size.width))
+                    .height(Length::Fixed(size.height))
+                    .clip()
+            } else {
+                Node::column(rows).key(menu.id.0).width(Length::Fixed(size.width))
+            };
+            let panel = inner
                 .padding_xy(4.0, MENU_PAD_Y)
                 .background(colors.surface_container_highest)
                 .border(1.0, colors.outline_variant)

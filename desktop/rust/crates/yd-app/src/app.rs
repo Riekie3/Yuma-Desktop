@@ -22,7 +22,7 @@ use yd_bridge::messages::{
 use yd_bridge::{BrainFiles, Bridge, FakeBridge, StartOptions, covers, library, services};
 use yd_ui::access::{AccessAction, Action as AkAction, Tree as AccessTree, build_tree};
 use yd_ui::area::{BuildCx, Host};
-use yd_ui::backdrop::{BACKDROP_PX, Backdrop, DEFAULT_BLUR_RADIUS};
+use yd_ui::backdrop::{BACKDROP_PX, Backdrop};
 use yd_ui::canvas::Canvas;
 use yd_ui::geometry::{Point, Rect, Size};
 use yd_ui::input::{Button, Input, key};
@@ -56,6 +56,9 @@ use crate::player::lyrics::{
 use crate::player::menus::{PlayerMenuKind, sleep_menu_entries, speed_menu_entries};
 use crate::player::queue::{QUEUE_LIST_KEY, apply_queue_move};
 use crate::seed::Seed;
+use crate::settings::SettingsPage;
+use crate::settings::appearance::{BLUR_RADIUS_SLIDER, blur_from_fraction};
+use crate::settings::rows::picker_menu_entries;
 use crate::shell::{self, Act, Page, State};
 use crate::shortcuts::{self, Shortcuts};
 use crate::texts::{Text, Texts};
@@ -308,6 +311,19 @@ impl App {
         }
     }
 
+    fn on_slid(&mut self, cx: &mut WindowCx, slid: yd_ui::interact::Slid) {
+        if slid.key == Some(Key::from(BLUR_RADIUS_SLIDER)) {
+            let value = blur_from_fraction(slid.value);
+            if slid.finished {
+                self.state.settings_ui.blur_drag = None;
+                self.run(cx, Act::SetSettingFloat { key: "blurRadius".into(), value });
+            } else {
+                self.state.settings_ui.blur_drag = Some(value);
+                self.dirty(&[shell::PAGE]);
+            }
+        }
+    }
+
     fn on_typed(&mut self, cx: &mut WindowCx, typed: yd_ui::interact::Typed) {
         if typed.key == Some(Key::from(NEWS_SEARCH_BOX)) {
             let text = typed.text.to_string();
@@ -553,6 +569,9 @@ impl App {
                 params: params.clone(),
                 title: title.clone(),
             })),
+            Page::Settings if self.state.settings_page == SettingsPage::Content => {
+                Some(messages::Watch::Library(library::Watch::BlockedArtists { sub }))
+            }
             _ => None,
         }
     }
@@ -599,6 +618,9 @@ impl App {
             Page::Playlist { .. } => self.state.local_playlist = None,
             Page::NewReleases => self.state.release_tab = ReleaseTab::All,
             Page::Browse { .. } => self.state.browse = None,
+            Page::Settings if self.state.settings_page == SettingsPage::Content => {
+                self.state.blocked_artists = None;
+            }
             _ => {}
         }
         let sub = self.fresh_sub();
@@ -1099,10 +1121,18 @@ impl App {
                 self.state.release_tab = tab;
                 self.dirty(&[shell::PAGE]);
             }
+            Act::SelectSettingsPage(page) => {
+                if self.state.settings_page != page {
+                    self.state.settings_page = page;
+                    self.watch_page();
+                    self.dirty(&[shell::PAGE]);
+                }
+            }
             Act::SetSettingString { key, value } => {
                 let mut one = std::collections::BTreeMap::new();
                 one.insert(key.clone(), Value::String(value.clone()));
                 self.state.library_prefs.apply_settings(&one);
+                self.state.settings_values.insert(key.clone(), Value::String(value.clone()));
                 self.command(Command::Set { key, value: Value::String(value) });
                 self.watch_page();
                 self.dirty(&[shell::PAGE]);
@@ -1111,9 +1141,35 @@ impl App {
                 let mut one = std::collections::BTreeMap::new();
                 one.insert(key.clone(), Value::Bool(value));
                 self.state.library_prefs.apply_settings(&one);
+                self.state.settings_values.insert(key.clone(), Value::Bool(value));
                 self.command(Command::Set { key, value: Value::Bool(value) });
                 self.watch_page();
                 self.dirty(&[shell::PAGE]);
+            }
+            Act::SetSettingFloat { key, value } => {
+                self.state.settings_values.insert(key.clone(), json!(value));
+                if key == "blurRadius" {
+                    self.state.blur_radius = value;
+                }
+                self.command(Command::Set { key, value: json!(value) });
+                self.dirty(&[shell::PAGE, shell::FULL_PLAYER]);
+            }
+            Act::OpenSettingPicker { key, button_key, current, choices } => {
+                let entries = picker_menu_entries(&key, &choices, &current);
+                if !entries.is_empty() {
+                    let page_host = &self.hosts[shell::PAGE];
+                    let btn_rect = page_host
+                        .find(Key::from(button_key))
+                        .and_then(|id| page_host.placed()?.find(id))
+                        .map(|p| p.rect);
+                    let focused = self.ui.focused_rect(&mut areas(&mut self.hosts));
+                    let anchor = btn_rect
+                        .or(focused)
+                        .unwrap_or_else(|| Rect::new(self.pointer.x, self.pointer.y, 0.0, 0.0));
+                    self.state.overlays.open_menu(anchor, Side::Below { gap: 4.0 }, entries);
+                    self.ui.push_focus_trap(&mut areas(&mut self.hosts), shell::POPUPS);
+                    self.dirty(&[shell::POPUPS]);
+                }
             }
             Act::OpenSortMenu(target) => {
                 let (current, _) = self.state.library_prefs.current_sort(target);
@@ -1382,6 +1438,9 @@ impl App {
     }
 
     fn settings(&mut self, settings: &messages::SettingsValue) {
+        self.state.settings_values = settings.values.clone();
+        self.state.settings_secrets_set = settings.secrets_set.clone();
+        self.state.settings_loaded = true;
         let off = |key: &str| settings.values.get(key).and_then(Value::as_bool).unwrap_or(false);
         self.animations = !off("disableAnimations");
         self.ui.set_animations(self.animations && yd_win::settings::animations());
@@ -1390,7 +1449,7 @@ impl App {
             .values
             .get("blurRadius")
             .and_then(Value::as_f64)
-            .map_or(DEFAULT_BLUR_RADIUS, |v| (v as f32).clamp(1.0, 120.0));
+            .map_or(yd_ui::theme::dimens::BLUR_RADIUS_DEFAULT, |v| (v as f32).clamp(1.0, 120.0));
         self.state.karaoke_strip =
             settings.values.get("karaokeStrip").and_then(Value::as_bool).unwrap_or(true);
         let mode = settings.values.get("quickPicksDisplayMode").and_then(Value::as_str).unwrap_or("HERO");
@@ -1675,6 +1734,12 @@ impl App {
             Page::Browse { .. } => {
                 if let Some(page) = read::<messages::PageValue<messages::RowsValue>>(value) {
                     self.state.browse = Some(page);
+                    self.dirty(&[shell::PAGE]);
+                }
+            }
+            Page::Settings if self.state.settings_page == SettingsPage::Content => {
+                if let Some(value) = read::<library::CardsValue>(value) {
+                    self.state.blocked_artists = Some(value.cards);
                     self.dirty(&[shell::PAGE]);
                 }
             }
@@ -2241,6 +2306,10 @@ impl App {
         if let Some(typed) = answer.typed {
             self.on_typed(cx, typed);
         }
+        if let Some(slid) = answer.slid {
+            self.on_slid(cx, slid);
+            cx.invalidate();
+        }
         if let Some(moved) = answer.moved {
             if moved.key == Some(Key::from(PLAYLIST_LIST_KEY))
                 && let Page::Playlist { id, .. } = self.state.page.clone()
@@ -2281,6 +2350,7 @@ impl App {
                         | Act::DismissMenu(_)
                         | Act::OpenMenu(_)
                         | Act::OpenSortMenu(_)
+                        | Act::OpenSettingPicker { .. }
                         | Act::OpenSpeedMenu
                         | Act::OpenSleepMenu
                 )

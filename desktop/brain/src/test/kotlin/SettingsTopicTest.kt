@@ -152,4 +152,45 @@ class SettingsTopicTest {
         }
         assertEquals(before, Locale.getDefault())
     }
+
+    @Test
+    fun appearanceAndContentSettingsRoundTripThroughBrain() {
+        val before = Locale.getDefault()
+        try {
+            Harness(temp.newFolder("r6_1")).use { harness ->
+                harness.start()
+                harness.call("""{"watch":"settings","sub":10}""")
+                val changes =
+                    listOf(
+                        "appLanguage" to "\"ja\"",
+                        "darkMode" to "\"ON\"",
+                        "pureBlack" to "true",
+                        "dynamicTheme" to "false",
+                        "disableBlur" to "true",
+                        "blurRadius" to "32.0",
+                        "quickPicksDisplayMode" to "\"CARD\"",
+                        "disableAnimations" to "true",
+                        "contentLanguage" to "\"ja\"",
+                        "contentCountry" to "\"MY\"",
+                        "hideExplicit" to "true",
+                        "hideVideo" to "true",
+                    )
+                for ((key, value) in changes) {
+                    harness.set(key, value)
+                }
+                val expectedLast =
+                    harness.await {
+                        it.sub() == 10 &&
+                            it.value("hideVideo").jsonPrimitive.content == "true" &&
+                            it.value("blurRadius").jsonPrimitive.content == "32.0"
+                    }
+                for ((key, raw) in changes) {
+                    val expected = raw.trim('"')
+                    assertEquals(key, expected, expectedLast.value(key).jsonPrimitive.content)
+                }
+            }
+        } finally {
+            Locale.setDefault(before)
+        }
+    }
 }
