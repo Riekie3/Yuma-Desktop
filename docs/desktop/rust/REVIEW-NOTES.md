@@ -501,7 +501,7 @@ Started at commit `38a52182`.
 - Existing tests changed: none.
 
 
-### R5.3 Queue panel
+### R5.3 Queue panel (commit 03d91b38)
 - Done when:
   - Compared against `ui/queue/QueuePanel.kt` and `QueuePanelTest.kt`: built `yd-app/src/player/queue.rs` (`build_queue_panel`, `build_queue_list`, `apply_queue_move`, `QUEUE_LIST_KEY`) and removed temporary R2.7 queue/song helpers from `shell.rs`.
   - Pictures compared and noted: ran `compare.ps1 -Only queue-900,window-frame-queue,dislike` and opened all 3 PNGs. On first look caught missing 12 dp right list padding and left-aligned empty-queue text; fixed both and added `"m"` to `dislike`'s disliked set, re-ran and confirmed all 3 now match 1.5.0 closely (window buttons + 32 dp top drag spacer, `Queue` + `X` header, centered empty-queue message, 56 dp rows with drag handles, 40 dp covers, `DownloadBadge`, current row primary highlight + Play icon, 0.45 opacity on disliked non-current rows, durations).
@@ -513,3 +513,16 @@ Started at commit `38a52182`.
   - `yd-app/src/app.rs` (`App::draw` `scroll_queue_to_current`): uses `Host::show_item(id, index)` when opened or when current/shuffled changes; verify on screen with a long queue whether opening the queue panel should scroll current to the top (`QueuePanel.kt::initialFirstVisibleItemIndex`) vs minimal scroll-into-view.
 - Not done or not tested: dragging queue rows with a real mouse on screen; right-clicking queue rows on screen.
 - Existing tests changed: added `queue-900` and `window-frame-queue` fixtures in `shot.rs` and marked `"m"` disliked in `dislike` to match `DislikeUiTest`.
+
+
+### R5.4 Lyrics panel
+- Done when:
+  - Compared against `ui/lyrics/LyricsPanel.kt` and `lyrics/LrcParser.kt`: built `yd-app/src/player/lyrics.rs` (`current_line`, `build_lyrics_panel`, `LYRICS_LIST_KEY`) covering empty/loading/not-found/found states, synced bold `HEADLINE_SMALL` vs plain `BODY_LARGE`, 300 ms lead, word-by-word lighting on timed lines, instrumental `• • •`, romanization (75%/35% alpha), translation in primary (100%/50% alpha), click-to-seek, floating `"Follow the song"` tonal pill, and bottom toolbar (translation status, Translate toggle, Refetch).
+  - Populated `State::player_colors` from `ThemeValue.player` and `State::karaoke_strip` from `karaokeStrip` in `app.rs`.
+  - Rendered and inspected `shots/new/lyrics-panel-fake.png` (invented lines only): layout, active/inactive alphas, Japanese + romanization + translation, instrumental dots, `"Follow the song"` pill, and toolbar icons match `shots/old/lyrics-{japanese,translated,scrolled}.png` closely. Full side-by-side `lyrics-*` comparisons inside `FullPlayer` run in R5.6.
+  - Action & timing test passes: `player::tests::lyrics_panel_timing_words_translation_romanization_and_follow_pause`.
+  - Full `check.ps1`: `ALL GREEN (Rust tests: 281, Kotlin tests: 454)`.
+- Decisions: rendered lyrics lines inside `Node::scroll` rather than fixed-height `Node::list` because wrapped lyrics + optional romanization + optional translation vary widely per line and songs typically have <100 lines.
+- Unsure: live lyrics topic watching, manual-scroll detection, and 5-second follow-pause timer connect once `FullPlayer` hosts `LyricsPanel` in R5.6.
+- Not done or not tested: side-by-side `lyrics-1400`, `lyrics-900`, `lyrics-japanese`, `lyrics-scrolled`, `lyrics-translated` (wired in R5.6).
+- Existing tests changed: none.

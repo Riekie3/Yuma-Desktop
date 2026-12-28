@@ -81,6 +81,7 @@ const STEP: u32 = 4;
 const CARET: u32 = 5;
 const TIP: u32 = 6;
 const ROLL: u32 = 7;
+const LYRICS_FOLLOW: u32 = 8;
 /// Questions about covers are numbered from here on.
 const COVER_REQS: u32 = 1_000_000;
 
@@ -727,6 +728,25 @@ impl App {
             Act::SleepIn(minutes) => self.player(PlayerCommand::SleepIn { minutes }),
             Act::SleepAtSongEnd => self.player(PlayerCommand::SleepAtSongEnd),
             Act::SleepOff => self.player(PlayerCommand::SleepOff),
+            Act::LyricsSeek(ms) => {
+                cx.kill_timer(LYRICS_FOLLOW);
+                self.state.lyrics_following = true;
+                self.seek_to(ms);
+            }
+            Act::LyricsFollow => {
+                cx.kill_timer(LYRICS_FOLLOW);
+                self.state.lyrics_following = true;
+            }
+            Act::LyricsToggleTranslate(on) => {
+                self.command(Command::Services(services::Command::Translate { on }));
+            }
+            Act::LyricsSearchAgain => {
+                if let Some(song) = self.state.track().cloned() {
+                    self.command(Command::Services(services::Command::LyricsSearchAgain {
+                        song: Box::new(song),
+                    }));
+                }
+            }
             // Full player panel wired in R5.6.
             Act::OpenFullPlayer => {}
             Act::PlayRow(index) => {
@@ -1242,6 +1262,11 @@ impl App {
                 self.state.colors.set(name, color);
             }
         }
+        for (name, value) in &theme.player {
+            if let Some(color) = Color::parse(value) {
+                self.state.player_colors.set(name, color);
+            }
+        }
         self.dirty_all();
     }
 
@@ -1250,6 +1275,8 @@ impl App {
         self.animations = !off("disableAnimations");
         self.ui.set_animations(self.animations && yd_win::settings::animations());
         self.blur = !off("disableBlur");
+        self.state.karaoke_strip =
+            settings.values.get("karaokeStrip").and_then(Value::as_bool).unwrap_or(true);
         let mode = settings.values.get("quickPicksDisplayMode").and_then(Value::as_str).unwrap_or("HERO");
         self.state.quick_picks_mode = QuickPicksMode::from_setting(mode);
         self.state.library_prefs.apply_settings(&settings.values);
@@ -2482,6 +2509,14 @@ impl WindowHandler for Handler {
                 }
             }
             WindowEvent::Timer(ROLL) => app.tick_roll(cx),
+            WindowEvent::Timer(LYRICS_FOLLOW) => {
+                cx.kill_timer(LYRICS_FOLLOW);
+                if !app.state.lyrics_following {
+                    app.state.lyrics_following = true;
+                    app.dirty_all();
+                    cx.invalidate();
+                }
+            }
             WindowEvent::Timer(_) => {}
             WindowEvent::Visible(visible) => {
                 app.visible = visible;

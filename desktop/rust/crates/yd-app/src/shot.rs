@@ -155,6 +155,9 @@ pub fn take(options: &Options, page: &str, file: &Path) -> Result<(), String> {
     ) {
         return take_shell(options, page, file);
     }
+    if page == "lyrics-panel-fake" {
+        return take_lyrics_panel(options, page, file);
+    }
     if page == "inputs" {
         return take_inputs(options, page, file);
     }
@@ -502,6 +505,131 @@ fn take_items_showcase(options: &Options, page: &str, file: &Path) -> Result<(),
         |canvas| {
             canvas.right_to_left = right_to_left;
             canvas.clear(cx.colors.surface);
+            let mut live = Live { animations: false, pictures: Some(&mut pictures), ..Live::still() };
+            paint_live(canvas, tree, placed, &mut live, &mut |_, _, _| {});
+        },
+    )
+    .map_err(failed)?;
+    png::save(&picture, file).map_err(failed)
+}
+
+/// Standalone R5.4 LyricsPanel preview (synced + romanization + translation + Follow button).
+fn take_lyrics_panel(options: &Options, page: &str, file: &Path) -> Result<(), String> {
+    use yd_bridge::services::{LyricsLine, LyricsValue};
+    use yd_ui::area::Area;
+    use yd_ui::node::Node;
+
+    struct PanelArea(State);
+    impl Area for PanelArea {
+        type Action = Act;
+        fn build(&self, cx: &BuildCx) -> Node<Act> {
+            crate::player::lyrics::build_lyrics_panel(&self.0, cx.window.height, &cx.colors)
+        }
+    }
+
+    let failed = |error: yd_ui::Error| format!("{page}: {error}");
+    let toolkit = Toolkit::new().map_err(failed)?;
+    let texts = Texts::of(&options.language);
+    toolkit.set_language(texts.language(), texts.region());
+    let right_to_left = texts.right_to_left();
+    let cx = BuildCx {
+        window: options.size,
+        scale: options.scale,
+        colors: Colors::DARK,
+        right_to_left,
+        software: options.software,
+        animations: false,
+    };
+    let mut state = State::new(texts, cx.colors);
+    state.player = Some(PlayerValue {
+        status: "playing".into(),
+        shows_pause: true,
+        track: Some(Track {
+            id: "t1".into(),
+            title: "A Long Song".into(),
+            artists: "The Examples".into(),
+            thumbnail_url: None,
+            duration_seconds: Some(205),
+            explicit: false,
+            artist_list: Vec::new(),
+            album_id: None,
+            album_name: None,
+            is_video: false,
+        }),
+        problem: None,
+        volume: 1.0,
+        speed: 1.0,
+        liked: false,
+        disliked: false,
+        downloaded: false,
+        sleep: SleepValue { mode: "off".into(), remaining_ms: None },
+    });
+    state.elapsed_ms = 2_000;
+    state.lyrics_following = false;
+    state.lyrics = Some(LyricsValue {
+        id: "t1".into(),
+        state: "found".into(),
+        synced: true,
+        translating: "done".into(),
+        lines: vec![
+            LyricsLine {
+                time: 500,
+                text: "君の名前を呼んだ".into(),
+                duration: 1_500,
+                instrumental: false,
+                agent: None,
+                words: None,
+                translation: Some("Called your name".into()),
+                romanized: Some("kimi no namae o yon da".into()),
+            },
+            LyricsLine {
+                time: 2_000,
+                text: "夜空に星が光る".into(),
+                duration: 2_000,
+                instrumental: false,
+                agent: None,
+                words: None,
+                translation: Some("Stars shine in the night sky".into()),
+                romanized: Some("yozora ni hoshi ga hikaru".into()),
+            },
+            LyricsLine {
+                time: 4_000,
+                text: "忘れないで".into(),
+                duration: 2_000,
+                instrumental: false,
+                agent: None,
+                words: None,
+                translation: Some("Do not forget".into()),
+                romanized: Some("wasure nai de".into()),
+            },
+            LyricsLine {
+                time: 6_000,
+                text: String::new(),
+                duration: 2_000,
+                instrumental: true,
+                agent: None,
+                words: None,
+                translation: None,
+                romanized: None,
+            },
+        ],
+    });
+    let mut host = Host::new();
+    let area = Rect::new(0.0, 0.0, options.size.width, options.size.height);
+    host.update(&PanelArea(state), &cx, area, &mut Measurer { toolkit: &toolkit, right_to_left });
+    let (Some(tree), Some(placed)) = (host.tree(), host.placed()) else {
+        return Err(format!("{page}: nothing to draw"));
+    };
+    let mut pictures = Pictures::new(|| {});
+    let picture = draw_picture(
+        &toolkit,
+        options.size.width,
+        options.size.height,
+        options.scale,
+        options.software,
+        |canvas| {
+            canvas.right_to_left = right_to_left;
+            canvas.clear(Color::argb(0xFF0B_0B0F));
             let mut live = Live { animations: false, pictures: Some(&mut pictures), ..Live::still() };
             paint_live(canvas, tree, placed, &mut live, &mut |_, _, _| {});
         },

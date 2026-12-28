@@ -374,3 +374,106 @@ fn queue_panel_reorder_menu_disliked_dimming_and_auto_scroll() {
     let row29 = find_named(tree, "Track 29").expect("disliked Track 29 visible above Track 30");
     assert!((row29.paint.opacity - 0.45).abs() < 0.01, "disliked non-current row must be 0.45 opacity");
 }
+
+#[test]
+fn lyrics_panel_timing_words_translation_romanization_and_follow_pause() {
+    use crate::player::lyrics::{build_lyrics_panel, current_line};
+    use yd_bridge::services::{LyricsLine, LyricsValue, LyricsWord};
+
+    let colors = Colors::DARK;
+    let mut state = State::new(Texts::of("en"), colors);
+
+    // 1. Nothing playing -> "Nothing playing".
+    let empty = build_lyrics_panel(&state, 600.0, &colors);
+    let mut texts = Vec::new();
+    collect_texts(&empty, &mut texts);
+    assert!(texts.contains(&"Nothing playing"));
+
+    // 2. Loading & Not found -> loading indicator, then Retry button.
+    let track = sample_track("t1", "A Long Song", "The Examples");
+    state.player = Some(PlayerValue {
+        status: "playing".into(),
+        shows_pause: true,
+        track: Some(track),
+        problem: None,
+        volume: 1.0,
+        speed: 1.0,
+        liked: false,
+        disliked: false,
+        downloaded: false,
+        sleep: SleepValue { mode: "off".into(), remaining_ms: None },
+    });
+    state.lyrics = Some(LyricsValue {
+        id: "t1".into(),
+        state: "loading".into(),
+        synced: false,
+        translating: "off".into(),
+        lines: Vec::new(),
+    });
+    let loading = build_lyrics_panel(&state, 600.0, &colors);
+    fn has_progress(node: &Node<Act>) -> bool {
+        matches!(node.kind, Kind::Progress(_)) || node.children.iter().any(has_progress)
+    }
+    assert!(has_progress(&loading));
+
+    state.lyrics.as_mut().unwrap().state = "not_found".into();
+    let none = build_lyrics_panel(&state, 600.0, &colors);
+    assert_eq!(find_named(&none, "Retry").unwrap().on.click, Some(Act::LyricsSearchAgain));
+
+    // 3. current_line matches LrcParser + 300 ms lead, returning None before first line.
+    let lines = vec![
+        LyricsLine {
+            time: 1_000,
+            text: "First line".into(),
+            duration: 3_000,
+            instrumental: false,
+            agent: None,
+            words: Some(vec![
+                LyricsWord { text: "First ".into(), start: 1.0, end: 2.0, background: false },
+                LyricsWord { text: "line".into(), start: 2.0, end: 3.0, background: false },
+            ]),
+            translation: Some("Erste Zeile".into()),
+            romanized: Some("faasuto".into()),
+        },
+        LyricsLine {
+            time: 5_000,
+            text: "".into(),
+            duration: 2_000,
+            instrumental: true,
+            agent: None,
+            words: None,
+            translation: None,
+            romanized: None,
+        },
+    ];
+    assert_eq!(current_line(&lines, 699), None, "before 1000 - 300ms lead");
+    assert_eq!(current_line(&lines, 701), Some(0), "within 300ms lead");
+    assert_eq!(current_line(&lines, 4_701), Some(1));
+
+    // 4. Found synced lyrics with romanization, translation, click-to-seek, translate toggle,
+    //    and "Follow the song" button when manual scroll paused following.
+    state.elapsed_ms = 1_500;
+    state.lyrics_following = false;
+    state.lyrics = Some(LyricsValue {
+        id: "t1".into(),
+        state: "found".into(),
+        synced: true,
+        translating: "done".into(),
+        lines,
+    });
+    let panel = build_lyrics_panel(&state, 600.0, &colors);
+    let mut found_texts = Vec::new();
+    collect_texts(&panel, &mut found_texts);
+    assert!(found_texts.contains(&"First "));
+    assert!(found_texts.contains(&"line"));
+    assert!(found_texts.contains(&"faasuto"));
+    assert!(found_texts.contains(&"Erste Zeile"));
+    assert!(found_texts.contains(&"• • •"));
+    assert_eq!(find_named(&panel, "First line").unwrap().on.click, Some(Act::LyricsSeek(1_000)));
+    assert_eq!(find_named(&panel, "Follow the song").unwrap().on.click, Some(Act::LyricsFollow));
+    assert_eq!(
+        find_named(&panel, "Translate Lyrics").unwrap().on.click,
+        Some(Act::LyricsToggleTranslate(false))
+    );
+    assert_eq!(find_named(&panel, "Refetch").unwrap().on.click, Some(Act::LyricsSearchAgain));
+}

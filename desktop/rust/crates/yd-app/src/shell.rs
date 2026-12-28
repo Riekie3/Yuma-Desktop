@@ -17,7 +17,7 @@ use yd_bridge::messages::{
     NoticeValue, PageValue, PlayerValue, PlaylistValue as OnlinePlaylistValue, QueueValue, ReleasesValue,
     RowsValue, SearchValue, SpotifyValue, Track,
 };
-use yd_bridge::services::{AccountsValue, SpotifyValue as SpotifyAccountValue, SyncValue};
+use yd_bridge::services::{AccountsValue, LyricsValue, SpotifyValue as SpotifyAccountValue, SyncValue};
 use yd_ui::area::{Area, BuildCx, Host};
 use yd_ui::canvas::Canvas;
 use yd_ui::geometry::{Point, Rect, Size};
@@ -157,6 +157,10 @@ pub enum Act {
     SleepAtSongEnd,
     SleepOff,
     OpenFullPlayer,
+    LyricsSeek(i64),
+    LyricsFollow,
+    LyricsToggleTranslate(bool),
+    LyricsSearchAgain,
     /// A row of the library's songs.
     PlayRow(usize),
     PlayTracks {
@@ -291,6 +295,8 @@ pub enum Act {
 pub struct State {
     pub texts: Texts,
     pub colors: Colors,
+    /// Always-dark colour scheme for the full player (`ThemeValue.player`).
+    pub player_colors: Colors,
     pub page: Page,
     /// How many pages lie under this one.
     pub deep: usize,
@@ -399,6 +405,12 @@ pub struct State {
     /// Where the hand holds the seek bar, 0 to 1.
     pub scrub: Option<f32>,
     pub queue_open: bool,
+    /// Current song's lyrics (`services::Watch::Lyrics`).
+    pub lyrics: Option<LyricsValue>,
+    /// True while synced lyrics automatically scroll along with playback.
+    pub lyrics_following: bool,
+    /// Two-line karaoke strip above song name in full player (`karaokeStrip` setting).
+    pub karaoke_strip: bool,
     pub notice: Option<NoticeValue>,
     pub notice_id: Option<PopupId>,
     pub dialog: Option<(PopupId, DialogState)>,
@@ -410,6 +422,7 @@ impl State {
         Self {
             texts,
             colors,
+            player_colors: Colors::DARK,
             page: Page::Home,
             deep: 0,
             songs: Rc::default(),
@@ -467,6 +480,9 @@ impl State {
             duration_ms: 0,
             scrub: None,
             queue_open: false,
+            lyrics: None,
+            lyrics_following: true,
+            karaoke_strip: true,
             notice: None,
             notice_id: None,
             dialog: None,
