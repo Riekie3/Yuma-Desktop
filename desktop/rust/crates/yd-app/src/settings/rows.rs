@@ -7,7 +7,7 @@
 use std::rc::Rc;
 
 use yd_ui::controls::{chip_row, filter_chip, picker_row, setting_texts, slider, toggle_row};
-use yd_ui::node::{Align, Length, Node, TextSpec};
+use yd_ui::node::{Align, InputSpec, Kind, Length, Node, TextSpec};
 use yd_ui::popup::MenuEntry;
 use yd_ui::theme::{Colors, text};
 
@@ -143,4 +143,25 @@ pub fn slider_setting(
         .gap(4.0)
         .padding_xy(0.0, 10.0)
         .fill_width()
+}
+
+/// `Field` of `SettingsRows.kt`: single-line outlined text field with label and optional secret
+/// masking (password/token dots).
+pub fn setting_field(
+    box_key: &'static str,
+    value: &str,
+    revision: u64,
+    label: &str,
+    secret: bool,
+    error: bool,
+    colors: &Colors,
+) -> Node<Act> {
+    let mut spec = InputSpec::new(value, colors);
+    spec.label = Some(label.into());
+    spec.revision = revision;
+    spec.secret = secret;
+    if error {
+        spec.error = Some("".into());
+    }
+    Node::new(Kind::Input(spec)).key(box_key).named(label).fill_width().edges(0.0, 6.0, 0.0, 4.0)
 }

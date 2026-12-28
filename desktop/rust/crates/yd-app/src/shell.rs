@@ -264,6 +264,19 @@ pub enum Act {
         key: String,
         value: f32,
     },
+    SetSettingInt {
+        key: String,
+        value: i32,
+    },
+    SetSettingStrings {
+        key: String,
+        values: Vec<String>,
+    },
+    MoveLyricsProvider {
+        id: String,
+        delta: isize,
+    },
+    ConfirmClearSearchHistory,
     OpenSettingPicker {
         key: String,
         button_key: String,

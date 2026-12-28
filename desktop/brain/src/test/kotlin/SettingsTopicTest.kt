@@ -193,4 +193,58 @@ class SettingsTopicTest {
             Locale.setDefault(before)
         }
     }
+
+    @Test
+    fun playerAndLyricsSettingsRoundTripThroughBrain() {
+        Harness(temp.newFolder("r6_2")).use { harness ->
+            harness.start()
+            harness.call("""{"watch":"settings","sub":11}""")
+            val changes =
+                listOf(
+                    "audioQuality" to "\"HIGH\"",
+                    "networkMetered" to "true",
+                    "audioNormalization" to "false",
+                    "skipSilence" to "true",
+                    "desktopCrossfadeSeconds" to "5",
+                    "autoLoadMore" to "false",
+                    "autoSkipNextOnError" to "false",
+                    "persistentQueue" to "false",
+                    "sponsorBlockEnabled" to "false",
+                    "sponsorBlockApiUrl" to "\"https://sb.example.org\"",
+                    "pauseListenHistory" to "true",
+                    "historyDuration" to "45",
+                    "pauseSearchHistory" to "true",
+                    "karaokeStrip" to "false",
+                    "enableBetterLyrics" to "false",
+                    "enableYouLyPlusLyrics" to "false",
+                    "enableLrclib" to "false",
+                    "enableKugou" to "false",
+                    "enableSimpMusicLyrics" to "false",
+                    "enableUnisonLyrics" to "false",
+                    "lyricsProviderOrder" to "\"YOULY_PLUS,BETTER_LYRICS,LRCLIB,KUGOU,SIMPMUSIC,UNISON\"",
+                    "lyricsRomanizeJapanese" to "false",
+                    "lyricsRomanizeKorean" to "false",
+                    "lyricsRomanizeChinese" to "false",
+                    "lyricsRomanizeHindi" to "false",
+                    "lyricsRomanizeOtherLanguages" to "false",
+                    "translateLyrics" to "true",
+                    "translatorTargetLang" to "\"de\"",
+                    "preload_queue_lyrics_enabled" to "false",
+                    "queue_lyrics_preload_count" to "7",
+                )
+            for ((key, value) in changes) {
+                harness.set(key, value)
+            }
+            harness.set("sponsorBlockCategories", """["intro","sponsor"]""")
+            val latest =
+                harness.await {
+                    it.sub() == 11 &&
+                        it.value("queue_lyrics_preload_count").jsonPrimitive.content == "7" &&
+                        it.value("sponsorBlockCategories").toString() == """["intro","sponsor"]"""
+                }
+            for ((key, raw) in changes) {
+                assertEquals(key, raw.trim('"'), latest.value(key).jsonPrimitive.content)
+            }
+        }
+    }
 }

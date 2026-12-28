@@ -565,7 +565,7 @@ Started at commit `38a52182`.
 - Existing tests changed: none.
 
 
-### R6.1 Settings frame, Appearance and Content
+### R6.1 Settings frame, Appearance and Content (commit 57140653)
 - Done when:
   - Compared against `ui/settings/{SettingsScreen,SettingsRows,AppearanceSettings,ContentSettings}.kt` and `youtube/ContentLocaleData.kt`:
     - Built `yd-app/src/settings/{mod,rows,appearance,content,tests}.rs`: 180 dp left page rail listing all 9 `SettingsPage` tabs + per-page keyed max-640 dp scrollable right panel; Appearance (`appLanguage`, `darkMode`, `pureBlack`, `dynamicTheme`, `disableBlur`, `blurRadius` slider `4..=40 dp` disabled when blur off and saved on release via `Response::slid`, `quickPicksDisplayMode`, `disableAnimations`) and Content (`contentLanguage` 41 languages, `contentCountry` 35 countries, `hideExplicit`, `hideVideo`, live `library::Watch::BlockedArtists` + Unblock button).
@@ -580,3 +580,18 @@ Started at commit `38a52182`.
   - `yd-app/src/player/full.rs` (spotted during shot debug): in Arabic RTL, the `ExpandMore` close button at top-right of `FullPlayer` sits near the fixed top-right window dots; worth revisiting before Gate B.
 - Not done or not tested: dragging the blur slider or picking from the 41-language dropdown with a real mouse on screen.
 - Existing tests changed: none.
+
+
+### R6.2 Player and Lyrics settings
+- Done when:
+  - Compared against `ui/settings/{PlayerSettings,LyricsSettings}.kt`, `sponsorblock/SponsorBlockModels.kt`, `lyrics/LyricsProviders.kt`, `player/AudioOptions.kt`, and `settings/PreferenceKeys.kt`:
+    - Built `yd-app/src/settings/player.rs` (`build_player`, `normalize_sponsorblock_url`, `SPONSORBLOCK_CATEGORIES`): audio quality (disabled under `networkMetered`), low data mode, audio normalization, skip silence, crossfade (`0/3/5/8/12 s` on `desktopCrossfadeSeconds`), endless play (`autoLoadMore`), auto-skip on error, persistent queue, SponsorBlock toggle + 9 category chips (`sponsorBlockCategories` string set) + validated HTTPS API URL field (`sponsorBlockApiUrl`, saving `null` when equal to default), pause listen history + history duration (`5..60 s`), pause search history + Clear search history confirm dialog.
+    - Built `yd-app/src/settings/lyrics.rs` (`build_lyrics`, `deserialize_provider_order`, `move_provider_order`): karaoke strip toggle, 6 lyrics providers with enable toggles & Up/Down priority buttons (`lyricsProviderOrder` with legacy migration), 5 romanization toggles, translate toggle + `services::Ask::TranslatorLanguages` target picker (`translatorTargetLang`), queue lyrics preloading toggle & `1..=10` count chips (`preload_queue_lyrics_enabled`, `queue_lyrics_preload_count`).
+    - Added reusable `setting_field` helper in `settings/rows.rs`.
+  - Pictures compared & inspected via `compare.ps1`: opened `settings-player` and `lyrics-settings`. Both match 1.5.0 closely in row order, chip states, SponsorBlock URL field, provider switch & arrow alignment, and spacing.
+  - Unit & real-brain round-trip tests pass: `settings::tests::player_and_lyrics_settings_rows_emit_expected_actions_and_validate_rules` and `SettingsTopicTest.playerAndLyricsSettingsRoundTripThroughBrain` (caught and fixed 5 exact `PreferenceKeys.kt` wire names: `networkMetered`, `desktopCrossfadeSeconds`, `enableLrclib`, `preload_queue_lyrics_enabled`, `queue_lyrics_preload_count`; writes all 31 Player & Lyrics keys and reads every one back from the brain).
+  - Full `check.ps1`: `ALL GREEN (Rust tests: 286, Kotlin tests: 456)`.
+- Decisions: kept SponsorBlock API URL live-saved while typing valid HTTPS URLs (and saving `null` for the default URL) matching `PlayerSettings.kt::SponsorBlockServer`.
+- Unsure: `yd-app/src/settings/player.rs::normalize_sponsorblock_url` validates HTTPS syntax in Rust without a full RFC 3986 URI parser; handles host/port/IPv6/userinfo/query/fragment/whitespace rejection cleanly.
+- Not done or not tested: typing a custom SponsorBlock URL and reordering lyrics providers live on screen.
+- Existing tests changed: updated `shot::tests::a_page_that_cannot_be_drawn_yet_writes_nothing` to use `"no-such-page-yet"` now that `"settings-player"` is implemented.

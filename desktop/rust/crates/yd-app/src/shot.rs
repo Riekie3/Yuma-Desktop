@@ -164,6 +164,8 @@ pub fn take(options: &Options, page: &str, file: &Path) -> Result<(), String> {
             | "karaoke-strip-900"
             | "settings-appearance"
             | "settings-content"
+            | "settings-player"
+            | "lyrics-settings"
             | "language-arabic"
             | "language-chinese"
     ) {
@@ -1642,7 +1644,15 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
             lines: lyrics_lines,
         });
     }
-    if matches!(page, "settings-appearance" | "settings-content" | "language-arabic" | "language-chinese") {
+    if matches!(
+        page,
+        "settings-appearance"
+            | "settings-content"
+            | "settings-player"
+            | "lyrics-settings"
+            | "language-arabic"
+            | "language-chinese"
+    ) {
         use serde_json::json;
         state.page = Page::Settings;
         state.deep = 1;
@@ -1665,6 +1675,43 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
                 state.settings_values.insert("contentCountry".into(), json!("MY"));
                 state.settings_values.insert("hideExplicit".into(), json!(false));
                 state.settings_values.insert("hideVideo".into(), json!(false));
+            }
+            "settings-player" => {
+                state.settings_page = crate::settings::SettingsPage::Player;
+                state.settings_values.insert("audioQuality".into(), json!("AUTO"));
+                state.settings_values.insert("networkMetered".into(), json!(false));
+                state.settings_values.insert("audioNormalization".into(), json!(true));
+                state.settings_values.insert("skipSilence".into(), json!(false));
+                state.settings_values.insert("desktopCrossfadeSeconds".into(), json!(0));
+                state.settings_values.insert("autoLoadMore".into(), json!(true));
+                state.settings_values.insert("autoSkipNextOnError".into(), json!(true));
+                state.settings_values.insert("persistentQueue".into(), json!(true));
+                state.settings_values.insert("sponsorBlockEnabled".into(), json!(true));
+                state.settings_values.insert("sponsorBlockCategories".into(), json!(["intro"]));
+                state.settings_values.insert("sponsorBlockApiUrl".into(), json!("https://sponsor.ajay.app"));
+                scroll_offset = Some(380.0);
+            }
+            "lyrics-settings" => {
+                state.settings_page = crate::settings::SettingsPage::Lyrics;
+                state.settings_values.insert("karaokeStrip".into(), json!(true));
+                state.settings_values.insert(
+                    "lyricsProviderOrder".into(),
+                    json!("BETTER_LYRICS,YOULY_PLUS,KUGOU,LRCLIB,SIMPMUSIC,UNISON"),
+                );
+                state.settings_values.insert("enableBetterLyrics".into(), json!(true));
+                state.settings_values.insert("enableYouLyPlusLyrics".into(), json!(true));
+                state.settings_values.insert("enableKugou".into(), json!(false));
+                state.settings_values.insert("enableLrclib".into(), json!(true));
+                state.settings_values.insert("enableSimpMusicLyrics".into(), json!(true));
+                state.settings_values.insert("enableUnisonLyrics".into(), json!(true));
+                state.settings_values.insert("lyricsRomanizeJapanese".into(), json!(true));
+                state.settings_values.insert("lyricsRomanizeKorean".into(), json!(true));
+                state.settings_values.insert("lyricsRomanizeChinese".into(), json!(true));
+                state.settings_values.insert("lyricsRomanizeHindi".into(), json!(true));
+                state.settings_values.insert("lyricsRomanizeOtherLanguages".into(), json!(true));
+                state.settings_values.insert("translateLyrics".into(), json!(false));
+                state.settings_values.insert("preload_queue_lyrics_enabled".into(), json!(true));
+                state.settings_values.insert("queue_lyrics_preload_count".into(), json!(3));
             }
             "language-arabic" => {
                 state.settings_page = crate::settings::SettingsPage::Appearance;
@@ -1726,11 +1773,16 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
         hosts[shell::PAGE].invalidate();
         shell::update(&mut hosts, &state, &cx, &mut Measurer { toolkit: &toolkit, right_to_left });
     }
-    if let Some(offset) = scroll_offset
-        && let Some(id) = hosts[shell::PAGE].find(shell::list_key(&state.page))
-    {
-        hosts[shell::PAGE].scroll_to(id, offset);
-        shell::update(&mut hosts, &state, &cx, &mut Measurer { toolkit: &toolkit, right_to_left });
+    if let Some(offset) = scroll_offset {
+        let key = if state.page == Page::Settings {
+            yd_ui::node::Key::from(format!("settings-list-{}", state.settings_page.key()))
+        } else {
+            yd_ui::node::Key::from(shell::list_key(&state.page))
+        };
+        if let Some(id) = hosts[shell::PAGE].find(key) {
+            hosts[shell::PAGE].scroll_to(id, offset);
+            shell::update(&mut hosts, &state, &cx, &mut Measurer { toolkit: &toolkit, right_to_left });
+        }
     }
     let mut pictures = Pictures::new(|| {});
     let mut backdrop = Backdrop::default();
@@ -1816,7 +1868,7 @@ mod tests {
     fn a_page_that_cannot_be_drawn_yet_writes_nothing() {
         let file = std::env::temp_dir().join("yd-no-such-page.png");
         let _ = std::fs::remove_file(&file);
-        take(&read("").expect("options"), "settings-player", &file).expect("no error");
+        take(&read("").expect("options"), "no-such-page-yet", &file).expect("no error");
         assert!(!file.exists());
     }
 }

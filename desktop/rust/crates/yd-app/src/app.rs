@@ -58,6 +58,8 @@ use crate::player::queue::{QUEUE_LIST_KEY, apply_queue_move};
 use crate::seed::Seed;
 use crate::settings::SettingsPage;
 use crate::settings::appearance::{BLUR_RADIUS_SLIDER, blur_from_fraction};
+use crate::settings::lyrics::move_provider_order;
+use crate::settings::player::{DEFAULT_SPONSORBLOCK_URL, SPONSORBLOCK_URL_BOX, normalize_sponsorblock_url};
 use crate::settings::rows::picker_menu_entries;
 use crate::shell::{self, Act, Page, State};
 use crate::shortcuts::{self, Shortcuts};
@@ -184,6 +186,7 @@ struct App {
     pending_all_songs: HashMap<u32, AllSongsOp>,
     pending_edit_playlist: Option<u32>,
     pending_spotify_lists: Option<u32>,
+    pending_translator_languages: Option<u32>,
     /// The areas that look different since the last event: only these are drawn again.
     changed: [bool; shell::AREAS],
     ready: bool,
@@ -325,6 +328,21 @@ impl App {
     }
 
     fn on_typed(&mut self, cx: &mut WindowCx, typed: yd_ui::interact::Typed) {
+        if typed.key == Some(Key::from(SPONSORBLOCK_URL_BOX)) {
+            let text = typed.text.to_string();
+            self.state.settings_ui.sponsorblock_url = Some(text.clone());
+            if let Some(usable) = normalize_sponsorblock_url(&text) {
+                let value = if usable == DEFAULT_SPONSORBLOCK_URL {
+                    Value::Null
+                } else {
+                    Value::String(usable.clone())
+                };
+                self.state.settings_values.insert("sponsorBlockApiUrl".into(), Value::String(usable));
+                self.command(Command::Set { key: "sponsorBlockApiUrl".into(), value });
+            }
+            self.dirty(&[shell::PAGE]);
+            return;
+        }
         if typed.key == Some(Key::from(NEWS_SEARCH_BOX)) {
             let text = typed.text.to_string();
             if text != self.state.news_query {
@@ -388,6 +406,18 @@ impl App {
         self.watch(Watch::Services(services::Watch::Sync { sub: SYNC }));
         self.watch(Watch::Services(services::Watch::Spotify { sub: SPOTIFY }));
         self.watch(Watch::Page(messages::PageWatch::News { sub: NEWS }));
+    }
+
+    fn maybe_load_translator_languages(&mut self) {
+        if self.state.page == Page::Settings
+            && self.state.settings_page == SettingsPage::Lyrics
+            && !self.state.settings_ui.translator_languages_asked
+        {
+            self.state.settings_ui.translator_languages_asked = true;
+            let req = self.fresh_req();
+            self.pending_translator_languages = Some(req);
+            self.send(ToBrain::Ask(Ask::Services(services::Ask::TranslatorLanguages { req })));
+        }
     }
 
     fn maybe_load_spotify_playlists(&mut self) {
@@ -761,6 +791,7 @@ impl App {
                 self.command(Command::Page(PageCommand::NewsRead));
             }
         }
+        self.maybe_load_translator_languages();
         self.watch_page();
         self.dirty(&[shell::SIDEBAR, shell::PAGE]);
     }
@@ -1124,6 +1155,7 @@ impl App {
             Act::SelectSettingsPage(page) => {
                 if self.state.settings_page != page {
                     self.state.settings_page = page;
+                    self.maybe_load_translator_languages();
                     self.watch_page();
                     self.dirty(&[shell::PAGE]);
                 }
@@ -1153,6 +1185,32 @@ impl App {
                 }
                 self.command(Command::Set { key, value: json!(value) });
                 self.dirty(&[shell::PAGE, shell::FULL_PLAYER]);
+            }
+            Act::SetSettingInt { key, value } => {
+                self.state.settings_values.insert(key.clone(), json!(value));
+                self.command(Command::Set { key, value: json!(value) });
+                self.dirty(&[shell::PAGE]);
+            }
+            Act::SetSettingStrings { key, values } => {
+                self.state.settings_values.insert(key.clone(), json!(values));
+                self.command(Command::Set { key, value: json!(values) });
+                self.dirty(&[shell::PAGE]);
+            }
+            Act::MoveLyricsProvider { id, delta } => {
+                let raw = self.state.settings_values.get("lyricsProviderOrder").and_then(Value::as_str);
+                let next = move_provider_order(raw, &id, delta);
+                self.state.settings_values.insert("lyricsProviderOrder".into(), Value::String(next.clone()));
+                self.command(Command::Set { key: "lyricsProviderOrder".into(), value: Value::String(next) });
+                self.dirty(&[shell::PAGE]);
+            }
+            Act::ConfirmClearSearchHistory => {
+                let text = self.state.texts.get(Text::ClearSearchHistoryConfirm).to_owned();
+                let confirm = self.state.texts.get(Text::ClearSearchHistory).to_owned();
+                self.open_dialog(DialogState::Confirm {
+                    text,
+                    confirm,
+                    on_confirm: Box::new(Act::SearchForgetAll),
+                });
             }
             Act::OpenSettingPicker { key, button_key, current, choices } => {
                 let entries = picker_menu_entries(&key, &choices, &current);
@@ -1332,6 +1390,7 @@ impl App {
                 self.command(Command::Page(PageCommand::SearchForget { query }));
             }
             Act::SearchForgetAll => {
+                self.close_dialog();
                 self.command(Command::Page(PageCommand::SearchForgetAll));
             }
             Act::QueueSelect(key) => self.player(PlayerCommand::QueueSelect { key }),
@@ -1493,7 +1552,14 @@ impl App {
                 }
             }
             FromBrain::Answer(answer) => {
-                if self.pending_spotify_lists == Some(answer.re) {
+                if self.pending_translator_languages == Some(answer.re) {
+                    self.pending_translator_languages = None;
+                    if let Ok(list) = serde_json::from_value::<services::LanguagesAnswer>(answer.v) {
+                        self.state.settings_ui.translator_languages =
+                            list.languages.into_iter().map(|l| (l.code, l.name)).collect();
+                        self.dirty(&[shell::PAGE]);
+                    }
+                } else if self.pending_spotify_lists == Some(answer.re) {
                     self.pending_spotify_lists = None;
                     if let Ok(lists) = serde_json::from_value::<services::SpotifyListsAnswer>(answer.v) {
                         self.state.spotify_lists = SpotifyListsState::Ready(lists.playlists);
@@ -1522,7 +1588,9 @@ impl App {
                 }
             }
             FromBrain::AnswerError(answer) => {
-                if self.pending_spotify_lists == Some(answer.re) {
+                if self.pending_translator_languages == Some(answer.re) {
+                    self.pending_translator_languages = None;
+                } else if self.pending_spotify_lists == Some(answer.re) {
                     self.pending_spotify_lists = None;
                     self.state.spotify_lists = SpotifyListsState::Failed;
                     self.dirty(&[shell::PAGE]);
@@ -3141,6 +3209,7 @@ pub fn run(args: Args) -> Result<(), String> {
         pending_all_songs: HashMap::new(),
         pending_edit_playlist: None,
         pending_spotify_lists: None,
+        pending_translator_languages: None,
         changed: [false; shell::AREAS],
         ready: false,
         shown_sent: false,

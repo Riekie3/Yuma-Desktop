@@ -8,6 +8,8 @@
 
 pub mod appearance;
 pub mod content;
+pub mod lyrics;
+pub mod player;
 pub mod rows;
 
 #[cfg(test)]
@@ -84,6 +86,14 @@ impl SettingsPage {
 pub struct SettingsUiState {
     /// Live drag value for the blur intensity slider (`4.0..=40.0`), cleared once released.
     pub blur_drag: Option<f32>,
+    /// Uncommitted SponsorBlock API URL text while editing.
+    pub sponsorblock_url: Option<String>,
+    /// Revision counter for the SponsorBlock URL text box.
+    pub sponsorblock_url_rev: u64,
+    /// Available translator languages fetched via `services::Ask::TranslatorLanguages`.
+    pub translator_languages: Vec<(String, String)>,
+    /// True once `TranslatorLanguages` has been requested in this session.
+    pub translator_languages_asked: bool,
 }
 
 /// Typed lookup helpers over `State::settings_values`.
@@ -97,6 +107,17 @@ pub fn setting_bool(values: &BTreeMap<String, Value>, key: &str, default: bool) 
 
 pub fn setting_f32(values: &BTreeMap<String, Value>, key: &str, default: f32) -> f32 {
     values.get(key).and_then(Value::as_f64).map_or(default, |v| v as f32)
+}
+
+pub fn setting_i32(values: &BTreeMap<String, Value>, key: &str, default: i32) -> i32 {
+    values.get(key).and_then(Value::as_i64).map_or(default, |v| v as i32)
+}
+
+pub fn setting_str_set(values: &BTreeMap<String, Value>, key: &str, default: &[&str]) -> Vec<String> {
+    match values.get(key).and_then(Value::as_array) {
+        Some(arr) => arr.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect(),
+        None => default.iter().map(|s| (*s).to_owned()).collect(),
+    }
 }
 
 /// Builds the full Settings screen (`SettingsScreen.kt::SettingsScreen`).
@@ -119,7 +140,9 @@ pub fn build_settings(state: &State) -> Node<Act> {
     let rows = match active {
         SettingsPage::Appearance => appearance::build_appearance(state),
         SettingsPage::Content => content::build_content(state),
-        // Remaining pages arrive in R6.2–R6.6.
+        SettingsPage::Player => player::build_player(state),
+        SettingsPage::Lyrics => lyrics::build_lyrics(state),
+        // Remaining pages arrive in R6.3–R6.6.
         _ => vec![yd_ui::controls::settings_section(active.title(texts), colors)],
     };
 
