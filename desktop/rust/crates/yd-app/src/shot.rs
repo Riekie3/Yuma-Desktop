@@ -1079,17 +1079,27 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
             album_name: None,
             is_video: false,
         };
+        let a = song("a");
+        let b = song("b");
+        state.queue = Some(Rc::new(QueueValue {
+            entries: vec![QueueEntry { key: 1, track: a.clone() }, QueueEntry { key: 2, track: b }],
+            current_index: 0,
+            shuffled: false,
+            repeat: RepeatMode::Off,
+            has_next: true,
+            has_previous: false,
+        }));
         state.player = Some(PlayerValue {
             status: "playing".into(),
             shows_pause: true,
-            track: Some(song("a")),
+            track: Some(a),
             problem: None,
             volume: 1.0,
-            speed: 1.0,
+            speed: 1.5,
             liked: false,
             disliked: false,
             downloaded: false,
-            sleep: SleepValue { mode: "off".into(), remaining_ms: None },
+            sleep: SleepValue { mode: "song_end".into(), remaining_ms: None },
         });
         state.duration_ms = 200_000;
     } else {

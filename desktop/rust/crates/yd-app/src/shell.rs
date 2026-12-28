@@ -15,7 +15,7 @@ use yd_bridge::library::{
 use yd_bridge::messages::{
     AlbumValue, ArticleValue, ArtistValue, Card, CardPage, ExploreValue, HomeValue, ItemsValue, NewsValue,
     NoticeValue, PageValue, PlayerValue, PlaylistValue as OnlinePlaylistValue, QueueValue, ReleasesValue,
-    RepeatMode, RowsValue, SearchValue, SpotifyValue, Track,
+    RowsValue, SearchValue, SpotifyValue, Track,
 };
 use yd_bridge::services::{AccountsValue, SpotifyValue as SpotifyAccountValue, SyncValue};
 use yd_ui::area::{Area, BuildCx, Host};
@@ -35,7 +35,6 @@ use crate::pages::MarksStore;
 use crate::pages::explore::{ReleaseTab, build_browse, build_charts, build_explore, build_new_releases};
 use crate::pages::history::build_history;
 use crate::pages::home::{QuickPicksMode, RollState, build_home};
-use crate::pages::items::{dislike_button, like_button};
 use crate::pages::library::{
     AutoPlaylistKind, LibraryPrefs, SortTarget, SpotifyListsState, build_auto_playlist, build_collection,
     build_library,
@@ -48,6 +47,7 @@ use crate::pages::playlists::{
 };
 use crate::pages::search::build_search;
 use crate::pages::stats::{StatOption, StatsListKind, StatsUiState, build_stats, build_year_in_music};
+use crate::player::bar::build_player_bar;
 use crate::texts::{Text, Texts};
 
 pub const GAP: f32 = 8.0;
@@ -149,6 +149,9 @@ pub enum Act {
     Like,
     Mute,
     Queue,
+    OpenSpeedMenu,
+    OpenSleepMenu,
+    OpenFullPlayer,
     /// A row of the library's songs.
     PlayRow(usize),
     PlayTracks {
@@ -475,6 +478,12 @@ impl State {
     pub fn seek_part(&self) -> f32 {
         let live = if self.duration_ms > 0 { self.elapsed_ms as f32 / self.duration_ms as f32 } else { 0.0 };
         self.scrub.unwrap_or(live).clamp(0.0, 1.0)
+    }
+
+    /// True when the seek bar can be dragged or clicked (`NowPlayingBar.kt::SeekRow`).
+    pub fn seek_enabled(&self) -> bool {
+        let loading = self.player.as_ref().is_some_and(|p| p.status == "loading");
+        self.track().is_some() && !loading && self.duration_ms > 0
     }
 
     pub fn volume(&self) -> f32 {
@@ -899,152 +908,7 @@ impl Area for PlayerBar<'_> {
     type Action = Act;
 
     fn build(&self, cx: &BuildCx) -> N {
-        let state = self.0;
-        let colors = &state.colors;
-        let texts = &state.texts;
-        let secondary = colors.text_secondary;
-        let track = state.track();
-        let mut info = vec![cover(track.and_then(|t| t.thumbnail_url.as_deref()), 56.0, colors)];
-        match track {
-            None => info.push(label(texts.get(Text::TogetherPlaybackEmpty), text::BODY_MEDIUM, secondary)),
-            Some(track) => {
-                let problem = state.player.as_ref().and_then(|p| p.problem.as_deref());
-                let under = match problem.map(problem_text) {
-                    Some(text_of) => {
-                        TextSpec::new(texts.get(text_of), text::BODY_SMALL, colors.error).lines(2)
-                    }
-                    None => TextSpec::new(track.artists.as_str(), text::BODY_SMALL, secondary),
-                };
-                info.push(Node::column(vec![
-                    label(track.title.as_str(), text::BODY_LARGE, colors.on_surface),
-                    Node::text(under),
-                ]));
-                let liked = state.marks.is_liked(&track.id) || state.player.as_ref().is_some_and(|p| p.liked);
-                let disliked =
-                    state.marks.is_disliked(&track.id) || state.player.as_ref().is_some_and(|p| p.disliked);
-                info.push(like_button(track, liked, true, texts, colors));
-                info.push(dislike_button(track, disliked, texts, colors));
-            }
-        }
-        let info = Node::row(info).gap(12.0).align_y(Align::Center).width(Length::Fill(1.0));
-
-        let queue = state.queue.as_ref();
-        let shuffled = queue.is_some_and(|q| q.shuffled);
-        let repeat = queue.map_or(RepeatMode::Off, |q| q.repeat);
-        let lit = |on: bool| if on { colors.primary } else { colors.on_surface_variant };
-        let pause = state.player.as_ref().is_some_and(|p| p.shows_pause);
-        let play = Node::stack(vec![Node::icon(
-            if pause { IconId::Pause } else { IconId::Play },
-            24.0,
-            colors.on_primary,
-        )])
-        .centre()
-        .size(40.0, 40.0)
-        .radius(ROUND)
-        .background(colors.primary)
-        .named(texts.get(if pause { Text::WidgetPause } else { Text::Play }))
-        .on_click(Act::PlayPause);
-        let repeat_icon = if repeat == RepeatMode::One { IconId::RepeatOne } else { IconId::Repeat };
-        let repeat_name = match repeat {
-            RepeatMode::Off => Text::RepeatModeOff,
-            RepeatMode::All => Text::RepeatModeAll,
-            RepeatMode::One => Text::RepeatModeOne,
-        };
-        let transport = Node::row(vec![
-            icon_button(IconId::Shuffle, 36.0, lit(shuffled), colors, texts.get(Text::Shuffle), Act::Shuffle),
-            icon_button(
-                IconId::SkipPrevious,
-                36.0,
-                colors.on_surface,
-                colors,
-                texts.get(Text::WidgetPrevious),
-                Act::Previous,
-            ),
-            play,
-            icon_button(IconId::SkipNext, 36.0, colors.on_surface, colors, texts.get(Text::Next), Act::Next),
-            icon_button(
-                repeat_icon,
-                36.0,
-                lit(repeat != RepeatMode::Off),
-                colors,
-                texts.get(repeat_name),
-                Act::Repeat,
-            ),
-        ])
-        .gap(8.0)
-        .align_y(Align::Center);
-        let time = |ms: i64| label(clock(ms), text::LABEL_SMALL, secondary);
-        let shown =
-            state.scrub.map_or(state.elapsed_ms, |part| (part as f64 * state.duration_ms as f64) as i64);
-        let seek = Node::row(vec![
-            time(shown),
-            Node::new(Kind::Custom(SEEK))
-                .key("seek")
-                .named(texts.get(Text::DesktopSeek))
-                .role(Role::Slider)
-                .width(Length::Fill(1.0))
-                .height(Length::Fixed(16.0)),
-            time(state.duration_ms),
-        ])
-        .gap(8.0)
-        .align_y(Align::Center)
-        .fill_width()
-        .max_width(640.0);
-        let middle = Node::column(vec![transport, seek])
-            .align_x(Align::Center)
-            .gap(2.0)
-            .padding_xy(12.0, 0.0)
-            .width(Length::Fill(1.6));
-
-        let mut right = vec![
-            icon_button(
-                IconId::QueueMusic,
-                36.0,
-                lit(state.queue_open),
-                colors,
-                texts.get(Text::Queue),
-                Act::Queue,
-            ),
-            icon_button(
-                if state.volume() == 0.0 { IconId::VolumeOff } else { IconId::VolumeUp },
-                36.0,
-                colors.on_surface_variant,
-                colors,
-                texts.get(Text::Volume),
-                Act::Mute,
-            ),
-        ];
-        let wide = if collapsed(cx.window) { 56.0 } else { 90.0 };
-        right.push(
-            Node::new(Kind::Custom(VOLUME))
-                .key("volume")
-                .named(texts.get(Text::Volume))
-                .role(Role::Slider)
-                .size(wide, 16.0),
-        );
-        let right = Node::row(right)
-            .gap(4.0)
-            .align_y(Align::Center)
-            .arrange(yd_ui::node::Arrange::End)
-            .width(Length::Fill(1.0));
-
-        let all = Node::row(vec![info, middle, right])
-            .align_y(Align::Center)
-            .padding_xy(14.0, 0.0)
-            .fill_width()
-            .fill_height();
-        panel(colors, all)
-    }
-}
-
-fn problem_text(problem: &str) -> Text {
-    match problem {
-        "bot_check" => Text::DesktopErrorBotCheck,
-        "sign_in_required" => Text::DesktopErrorSignIn,
-        "unavailable" => Text::DesktopErrorUnavailable,
-        "network" => Text::DesktopErrorNetwork,
-        "no_stream" => Text::DesktopErrorNoStream,
-        _ => Text::DesktopErrorPlayer,
+        panel(&self.0.colors, build_player_bar(self.0, cx.window.width))
     }
 }
 
@@ -1072,14 +936,21 @@ impl Area for WindowButtons<'_> {
 pub fn draw_custom(canvas: &mut Canvas, id: CustomId, rect: Rect, state: &State, over_buttons: bool) {
     let colors = &state.colors;
     if id == SEEK || id == VOLUME {
+        let enabled = if id == SEEK { state.seek_enabled() } else { true };
         let part = if id == SEEK { state.seek_part() } else { state.volume() };
-        let line = Rect::new(rect.x + 6.0, rect.y + rect.height / 2.0 - 2.0, rect.width - 12.0, 4.0);
-        canvas.fill_round_rect(line, 2.0, colors.primary.with_alpha(0.3));
+        let track_color =
+            if enabled { colors.primary.with_alpha(0.3) } else { colors.on_surface.with_alpha(0.12) };
+        let fill_color = if enabled { colors.primary } else { colors.on_surface.with_alpha(0.38) };
+        let line =
+            Rect::new(rect.x + 6.0, rect.y + rect.height / 2.0 - 2.0, (rect.width - 12.0).max(0.0), 4.0);
+        canvas.fill_round_rect(line, 2.0, track_color);
         let done = line.width * part;
         let from = if canvas.right_to_left { line.x + line.width - done } else { line.x };
-        canvas.fill_round_rect(Rect::new(from, line.y, done, line.height), 2.0, colors.primary);
+        if done > 0.5 {
+            canvas.fill_round_rect(Rect::new(from, line.y, done, line.height), 2.0, fill_color);
+        }
         let knob = if canvas.right_to_left { line.x + line.width - done } else { line.x + done };
-        canvas.fill_round_rect(Rect::new(knob - 6.0, line.y - 4.0, 12.0, 12.0), 6.0, colors.primary);
+        canvas.fill_round_rect(Rect::new(knob - 6.0, line.y - 4.0, 12.0, 12.0), 6.0, fill_color);
         return;
     }
     let Some(which) = DOTS.iter().position(|dot| *dot == id) else { return };

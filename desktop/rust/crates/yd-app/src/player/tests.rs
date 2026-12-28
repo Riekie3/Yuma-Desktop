@@ -1,0 +1,191 @@
+// Yuma Desktop: unofficial desktop port of YumaPlayer.
+// GPL-3.0 License | Contributors: see git history
+
+//! Tests for Phase 5 player bar, menus, shortcuts and queue panel.
+
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+
+use yd_bridge::messages::{
+    PlayerValue, PositionValue, QueueEntry, QueueValue, RepeatMode, SleepValue, Track,
+};
+use yd_ui::area::{BuildCx, Host};
+use yd_ui::geometry::{Rect, Size};
+use yd_ui::node::{Kind, Node};
+use yd_ui::text::Measurer;
+use yd_ui::theme::Colors;
+use yd_ui::toolkit::Toolkit;
+
+use crate::player::bar::{SeekGuard, build_player_bar, speed_label};
+use crate::shell::{Act, PlayerBar, State};
+use crate::texts::Texts;
+
+fn sample_track(id: &str, title: &str, artist: &str) -> Track {
+    Track {
+        id: id.into(),
+        title: title.into(),
+        artists: artist.into(),
+        thumbnail_url: None,
+        duration_seconds: Some(200),
+        explicit: false,
+        artist_list: Vec::new(),
+        album_id: None,
+        album_name: None,
+        is_video: false,
+    }
+}
+
+fn find_named<'a>(node: &'a Node<Act>, name: &str) -> Option<&'a Node<Act>> {
+    if node.access.name.as_deref() == Some(name) {
+        return Some(node);
+    }
+    node.children.iter().find_map(|c| find_named(c, name))
+}
+
+fn collect_texts<'a>(node: &'a Node<Act>, out: &mut Vec<&'a str>) {
+    if let Kind::Text(spec) = &node.kind {
+        out.push(&spec.text);
+    }
+    for child in &node.children {
+        collect_texts(child, out);
+    }
+}
+
+#[test]
+fn now_playing_bar_disabled_states_loading_ring_marks_and_900px_layout() {
+    let colors = Colors::DARK;
+    let mut state = State::new(Texts::of("en"), colors);
+
+    // 1. Nothing playing: Previous, Play, Next and Seek are disabled; shows "Nothing playing".
+    let empty_bar = build_player_bar(&state, 900.0);
+    let mut texts = Vec::new();
+    collect_texts(&empty_bar, &mut texts);
+    assert!(texts.contains(&"Nothing playing"));
+    for label in ["Previous", "Play", "Next"] {
+        let btn = find_named(&empty_bar, label).unwrap_or_else(|| panic!("missing {label}"));
+        assert!(btn.access.disabled, "{label} must be disabled when nothing is playing");
+        assert!(btn.on.click.is_none(), "{label} must not emit click when disabled");
+    }
+    assert!(find_named(&empty_bar, "Seek").unwrap().access.disabled);
+
+    // 2. Playing with speed 1.5x, active sleep timer, shuffled, and download states.
+    let a = sample_track("a", "Paper Boats", "Linden");
+    let b = sample_track("b", "Slow River", "Maren");
+    state.queue = Some(Rc::new(QueueValue {
+        entries: vec![QueueEntry { key: 1, track: a.clone() }, QueueEntry { key: 2, track: b }],
+        current_index: 0,
+        shuffled: true,
+        repeat: RepeatMode::One,
+        has_next: true,
+        has_previous: false,
+    }));
+    state.player = Some(PlayerValue {
+        status: "playing".into(),
+        shows_pause: true,
+        track: Some(a.clone()),
+        problem: None,
+        volume: 0.0,
+        speed: 1.5,
+        liked: true,
+        disliked: false,
+        downloaded: false,
+        sleep: SleepValue { mode: "song_end".into(), remaining_ms: None },
+    });
+    state.duration_ms = 200_000;
+
+    let bar = build_player_bar(&state, 900.0);
+    assert_eq!(speed_label(1.0), "1×");
+    assert_eq!(speed_label(1.5), "1.5×");
+    assert_eq!(speed_label(0.75), "0.75×");
+
+    let mut bar_texts = Vec::new();
+    collect_texts(&bar, &mut bar_texts);
+    assert!(bar_texts.contains(&"1.5×"), "non-1x speed must render label, saw {bar_texts:?}");
+    assert!(find_named(&bar, "Shuffle is on").is_some(), "active shuffle label matches 1.5.0");
+    assert!(find_named(&bar, "Repeat current song").is_some());
+    assert!(find_named(&bar, "Unmute").is_some(), "muted volume shows Unmute");
+    assert_eq!(find_named(&bar, "Playback Speed").unwrap().on.click, Some(Act::OpenSpeedMenu));
+    assert_eq!(find_named(&bar, "Sleep timer").unwrap().on.click, Some(Act::OpenSleepMenu));
+    assert_eq!(find_named(&bar, "Now Playing").unwrap().on.click, Some(Act::OpenFullPlayer));
+    assert_eq!(find_named(&bar, "Download").unwrap().on.click, Some(Act::DownloadTracks(vec![a.clone()])));
+
+    // Failed download button retries; done download button removes.
+    state.marks.waiting.insert("a".into(), (yd_bridge::library::MarkState::Failed, None));
+    let failed_bar = build_player_bar(&state, 1200.0);
+    assert_eq!(
+        find_named(&failed_bar, "Download failed").unwrap().on.click,
+        Some(Act::DownloadResume(vec!["a".into()]))
+    );
+    state.marks.waiting.clear();
+    state.marks.downloaded.insert("a".into());
+    let done_bar = build_player_bar(&state, 1200.0);
+    assert_eq!(
+        find_named(&done_bar, "Downloaded").unwrap().on.click,
+        Some(Act::DownloadRemove(vec!["a".into()]))
+    );
+
+    // 3. Loading state: shows loading indicator and disables seek slider.
+    state.player.as_mut().unwrap().status = "loading".into();
+    let loading_bar = build_player_bar(&state, 1200.0);
+    assert!(find_named(&loading_bar, "Loading the song").is_some());
+    assert!(find_named(&loading_bar, "Seek").unwrap().access.disabled);
+
+    // 4. Layout at 900x600: volume slider stays >= 60 dp wide and inside the 900 dp window.
+    state.player.as_mut().unwrap().status = "playing".into();
+    let toolkit = Toolkit::new().expect("toolkit");
+    let cx = BuildCx {
+        window: Size { width: 900.0, height: 600.0 },
+        scale: 1.0,
+        colors,
+        right_to_left: false,
+        software: true,
+        animations: false,
+    };
+    let mut host = Host::new();
+    let mut meas = Measurer { toolkit: &toolkit, right_to_left: false };
+    let rect = Rect::new(8.0, 508.0, 884.0, 84.0);
+    host.update(&PlayerBar(&state), &cx, rect, &mut meas);
+    let vol_id = host.find("volume").expect("volume slider");
+    let vol_rect = host.placed().unwrap().find(vol_id).unwrap().rect;
+    assert!(vol_rect.width >= 60.0, "volume slider too narrow at 900px: {vol_rect:?}");
+    assert!(vol_rect.right() <= 900.0, "volume slider overflowed 900px: {vol_rect:?}");
+}
+
+#[test]
+fn seek_guard_prevents_flick_back_until_brain_confirms_seek() {
+    let mut guard = SeekGuard::default();
+    let t0 = Instant::now();
+    let mut pos = Some(PositionValue {
+        position_ms: 10_000,
+        duration_ms: Some(200_000),
+        at_ms: 1_000_000,
+        speed: 1.0,
+        playing: true,
+    });
+    let mut elapsed = 10_000;
+
+    // User clicks at 100s -> optimistic update immediately moves position to 100s.
+    guard.on_seek(100_000, &mut pos, &mut elapsed, 1_000_500, t0);
+    assert_eq!(elapsed, 100_000);
+    assert_eq!(pos.unwrap().position_ms, 100_000);
+
+    // Stale pre-seek report from brain (10.2s) 100ms later is rejected.
+    let stale = PositionValue {
+        position_ms: 10_200,
+        duration_ms: Some(200_000),
+        at_ms: 1_000_600,
+        speed: 1.0,
+        playing: true,
+    };
+    assert!(!guard.accept(&stale, t0 + Duration::from_millis(100)));
+
+    // Confirmation near target (100.3s) is accepted and disarms the guard.
+    let landed = PositionValue {
+        position_ms: 100_300,
+        duration_ms: Some(200_000),
+        at_ms: 1_000_700,
+        speed: 1.0,
+        playing: true,
+    };
+    assert!(guard.accept(&landed, t0 + Duration::from_millis(200)));
+}

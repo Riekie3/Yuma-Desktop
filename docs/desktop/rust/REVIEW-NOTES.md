@@ -456,7 +456,7 @@ Started at commit `38a52182`.
 - Existing tests changed: none.
 
 
-### F12 Re-measure 20,000-row virtualized list in `MIDWAY.md`
+### F12 Re-measure 20,000-row virtualized list in `MIDWAY.md` (commit 48728090)
 - Done when:
   - Re-ran `cargo test --manifest-path desktop\rust\Cargo.toml --release -p yd-ui --test list frames -- --ignored --nocapture` on the current build:
     - `scrolling: 8989 frames, middle 0.41 ms, 99 of 100 under 0.65 ms, worst 1.98 ms`
@@ -468,3 +468,19 @@ Started at commit `38a52182`.
 - Unsure: none.
 - Not done or not tested: no code change in F12 (doc/measurement update only).
 - Existing tests changed: none.
+
+
+### R5.1 The whole now-playing bar
+- Done when:
+  - Compared line-by-line against `ui/shell/NowPlayingBar.kt` and `ui/library/DownloadControls.kt`: built `yd-app/src/player/bar.rs` (`build_player_bar`, `transport_row`, `seek_row`, `speed_button`, `sleep_button`, `speed_label`, `SeekGuard`) and `pages/items.rs::download_button`.
+  - Pictures compared and noted: ran `compare.ps1 -Only player-bar-900,dislike,shell-900,shell-1400` and opened all 4 PNGs. Transport spacing (4 dp), quiet `text_secondary` off-state shuffle/repeat, disabled grey Play/Prev/Next/Seek when idle, right-side `1.5×` / active Sleep timer / Queue / Open full player / Mute / compact Volume slider match 1.5.0 closely at both 900 px and 1200–1400 px. Noted: on `player-bar-900`, Rust always renders Like/Dislike/Download buttons (which real 1.5.0 does too, whereas Compose's `PlayerMenusUiTest` passed null library/downloads), leaving ~58 dp for the title so `Song a` elides to `Song...`.
+  - Action & layout tests pass: `player::tests::now_playing_bar_disabled_states_loading_ring_marks_and_900px_layout` (checks disabled idle buttons, loading ring, download states, labels, and `vol_rect.width >= 60.0 && vol_rect.right() <= 900.0`) and `player::tests::seek_guard_prevents_flick_back_until_brain_confirms_seek` (Gate A #7).
+  - `tools/names.ps1`: `ALL UIA NAMES OK` (105 shell UIA nodes, 0 unnamed clickable controls).
+  - Full `check.ps1`: `ALL GREEN (Rust tests: 278, Kotlin tests: 454)`.
+- Decisions:
+  - Kept right-side icon buttons at 34 dp width below 1000 px (36 dp otherwise) so all 5 buttons plus a `>= 60 dp` volume slider always fit inside 900 px (`PlayerMenusUiTest`).
+  - Closed Gate A #7 with `SeekGuard`: optimistic `PositionValue` update on seek + 1.5 s stale-report drop for pre-seek `POSITION` packets > 1.5 s from the target, reset on track change.
+- Unsure:
+  - `yd-app/src/player/bar.rs` (`build_player_bar`): at 900 px with Like, Dislike, and Download all present, a short title like `Song a` elides to `Song...`; matches 1.5.0's real runtime when all three buttons are active, though worth checking visually on screen at 900 px.
+- Not done or not tested: dragging seek/volume sliders with a real mouse on screen; watching the 48 dp circular loading indicator animate live during slow network load.
+- Existing tests changed: updated `shot.rs`'s `player-bar-900` fixture to match `PlayerMenusUiTest.kt` (`speed: 1.5`, `sleep: song_end`, 2-song queue).

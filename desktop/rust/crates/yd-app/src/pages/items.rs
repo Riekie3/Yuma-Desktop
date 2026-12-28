@@ -140,6 +140,40 @@ pub fn dislike_button(track: &Track, disliked: bool, texts: &Texts, colors: &Col
         .on_click(Act::ToggleDislike(Box::new(track.clone())))
 }
 
+/// Download / remove / retry button of a song (`DownloadControls.kt::DownloadButton`).
+pub fn download_button(
+    track: &Track,
+    mark: Option<DownloadMark>,
+    texts: &Texts,
+    colors: &Colors,
+) -> Node<Act> {
+    let (child, label, act) = match mark {
+        None => (
+            Node::icon(IconId::Download, 18.0, colors.text_secondary),
+            texts.get(Text::ActionDownload).to_owned(),
+            Act::DownloadTracks(vec![track.clone()]),
+        ),
+        Some(DownloadMark::Failed) => (
+            mark_icon(DownloadMark::Failed, 18.0, texts, colors),
+            download_mark_label(DownloadMark::Failed, texts),
+            Act::DownloadResume(vec![track.id.clone()]),
+        ),
+        Some(other) => (
+            mark_icon(other, 18.0, texts, colors),
+            download_mark_label(other, texts),
+            Act::DownloadRemove(vec![track.id.clone()]),
+        ),
+    };
+    Node::stack(vec![child])
+        .centre()
+        .size(36.0, 36.0)
+        .radius(ROUND)
+        .hover(colors.on_surface.with_alpha(0.08))
+        .named(label)
+        .role(Role::Button)
+        .on_click(act)
+}
+
 /// Options for [`track_row`] (`TrackRow.kt`).
 pub struct TrackRowOptions {
     pub playing: bool,

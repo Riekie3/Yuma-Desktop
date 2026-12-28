@@ -47,6 +47,7 @@ use crate::pages::online::artist_items_key;
 use crate::pages::playlists::{PLAYLIST_LIST_KEY, apply_playlist_move};
 use crate::pages::search::SEARCH_BOX;
 use crate::pages::stats::StatsListKind;
+use crate::player::bar::SeekGuard;
 use crate::seed::Seed;
 use crate::shell::{self, Act, Page, State};
 use crate::shortcuts::{self, Shortcuts};
@@ -183,6 +184,7 @@ struct App {
     /// The seek bar or the volume bar is held.
     held: Option<yd_ui::node::CustomId>,
     position: Option<messages::PositionValue>,
+    seek_guard: SeekGuard,
     window: Size,
     scale: f32,
     frames: u64,
@@ -686,6 +688,8 @@ impl App {
                 self.state.queue_open = !self.state.queue_open;
                 self.dirty(&[shell::PAGE, shell::QUEUE, shell::PLAYER_BAR]);
             }
+            // Menus wired in R5.2; full player panel wired in R5.6.
+            Act::OpenSpeedMenu | Act::OpenSleepMenu | Act::OpenFullPlayer => {}
             Act::PlayRow(index) => {
                 let tracks = self.state.songs.to_vec();
                 let index = i32::try_from(index).unwrap_or(0);
@@ -1171,8 +1175,10 @@ impl App {
             Key::Previous => self.run(cx, Act::Previous),
             Key::Next => self.run(cx, Act::Next),
             Key::SeekBy(by) => {
-                let ms = (self.state.elapsed_ms + by).clamp(0, self.state.duration_ms.max(0));
-                self.player(PlayerCommand::Seek { ms });
+                if self.state.seek_enabled() {
+                    let ms = (self.state.elapsed_ms + by).clamp(0, self.state.duration_ms.max(0));
+                    self.seek_to(ms);
+                }
             }
             Key::VolumeBy(by) => {
                 let volume = (self.state.volume() + by).clamp(0.0, 1.0);
@@ -1530,14 +1536,19 @@ impl App {
                 let changed = before != self.state.track().map(|track| track.id.clone());
                 self.song_changed();
                 if changed {
+                    self.seek_guard.reset();
                     self.save();
                     self.dirty(&[shell::PAGE]);
                 }
                 self.dirty(&[shell::PLAYER_BAR]);
             }
             POSITION => {
-                self.position = read(value);
-                self.tick(cx);
+                if let Some(pos) = read::<messages::PositionValue>(value)
+                    && self.seek_guard.accept(&pos, Instant::now())
+                {
+                    self.position = Some(pos);
+                    self.tick(cx);
+                }
             }
             QUEUE => {
                 self.state.queue = read(value).map(Rc::new);
@@ -1757,12 +1768,20 @@ impl App {
         if self.ui.right_to_left { 1.0 - part } else { part }
     }
 
+    /// Sends a seek command and updates local clock optimistically so the bar does not flick back.
+    fn seek_to(&mut self, ms: i64) {
+        let now_unix = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64);
+        self.seek_guard.on_seek(ms, &mut self.position, &mut self.state.elapsed_ms, now_unix, Instant::now());
+        self.player(PlayerCommand::Seek { ms });
+        self.dirty(&[shell::PLAYER_BAR]);
+    }
+
     /// The seek and volume bars take the mouse themselves. True when they did.
     fn bars(&mut self, cx: &mut WindowCx, input: Input) -> bool {
         match input {
             Input::Down { button: Button::Left, at, .. } => {
                 let on = |key| self.bar_rect(key).is_some_and(|rect| rect.contains(at));
-                if on("seek") && self.state.duration_ms > 0 {
+                if on("seek") && self.state.seek_enabled() {
                     self.held = Some(shell::SEEK);
                 } else if on("volume") {
                     self.held = Some(shell::VOLUME);
@@ -1783,8 +1802,7 @@ impl App {
             self.state.scrub = (!up).then_some(part);
             if up {
                 let ms = (part as f64 * self.state.duration_ms as f64) as i64;
-                self.player(PlayerCommand::Seek { ms });
-                self.state.elapsed_ms = ms;
+                self.seek_to(ms);
             }
         } else {
             let volume = self.part("volume", self.pointer);
@@ -2605,6 +2623,7 @@ pub fn run(args: Args) -> Result<(), String> {
         over_buttons: false,
         held: None,
         position: None,
+        seek_guard: SeekGuard::default(),
         window: Size { width: 1200.0, height: 780.0 },
         scale: 1.0,
         frames: 0,
