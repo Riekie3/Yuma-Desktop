@@ -140,3 +140,81 @@ One commit each, with a test that fails before the fix.
 ### Go or no-go
 
 **Go for session 17 when F1 to F12 are done and the owner has run the program once by hand.** Nobody has yet clicked anything in it, and no online page has been loaded from the real YouTube. The rest of this review follows; phase 5 need not wait for it, phase 7 must.
+
+## Opus review, part 2 (2026-12-30, on `b3795e50`)
+
+Everything built in sessions 10 to 20 and "16b" (`38a52182..b3795e50`), against the plan, `RUST-BUILD.md` and the Kotlin files of 1.5.0. Hidden windows only, no sound, no sign-in, no search and no song asked of YouTube (each measuring run did load Home, as the program does when it opens).
+
+### Processor use
+
+**The rise to 6.42 % of a core was not real.** That run held each state for 30 s, starting right after the program had opened, while Java was still warming up. The same, unchanged program (`b3795e50`) measured with longer holds gave 2.8 to 3.0 %.
+
+Method, the same before and after: release build with `dev-tools`, `measure.ps1 -Files -Hold 60`, 5,000 made-up songs, 30 silent Opus files of 4 minutes, hidden window; play, go to Home, wait 20 s, then hold each state 60 s and count the processor time of the whole process.
+
+| Share of one core (memory: working set) | Target | 28 Dec (30 s holds) | Before (`b3795e50`) | After |
+|---|---|---|---|---|
+| Playing, only the bar (3 holds) | 2.5 % | 6.42 % | 2.88 / 3.01 / 2.77 % | 2.58 / 2.58 / 2.11 % |
+| Playing, full player with line lyrics | 2.5 % | 3.24 % | 2.38 % | 2.33 % |
+| Playing, full player with word-timed lyrics | 2.5 % | never measured | | 2.11 % (2.3 pictures a second) |
+| Playing, minimised | 1.5 % | 2.31 % | 1.43 % | 1.53 / 2.14 % (two runs) |
+| Memory while playing | 170 MB | 134 MB | 145 to 148 MB | 146 to 151 MB |
+
+**Read this with care:** the same state differs by about half a percent from one hold to the next, so "before" and "after" are the same within the noise, and no fix here aimed at the processor. Playing is at the target, not safely under it; minimised is at or a little over it. "After" was measured on `d22de71e`; the commit after it changes no behaviour. **Not measured again:** memory at the start, memory after 15 skips, paused, and the time until the window shows.
+
+Word-timed lyrics: 60 made-up lines of 8 words, two words a second. Word times are read from TTML lyrics only; `measure.ps1 -Files -Words` (new) makes them. `state` in the log now says how many lines have timed words.
+
+Where the time goes while playing: about 1.6 % of a core is the sound itself (libmpv's threads), 0.3 to 0.8 % the window's thread (one frame a second, for the clock), the rest Java. No timer, watched topic or redraw was found that runs without need: minimised draws no frame at all.
+
+### Found and fixed
+
+New: tests of the whole program on a hidden window (`yd-app/src/flow_tests.rs`). The first nine were run on the old code: 0 of 9 passed. The tests for 11 and 12 were run with the old behaviour put back: both failed. The tests for 8, 9, 10, 13 and 14 were written with the fix and were **not** run against the old code. "Looks" was seen in the pictures and has no test.
+
+1. **The keyboard stayed locked** after one dialog had replaced another, or a menu a menu: nothing outside could be reached by keyboard.
+2. **Escape** closed the playlist copy and the Last.fm sign-in without ending them in the brain.
+3. **Late answers**: a page that learned its title was loaded a second time; a list asked for on one page could open its question over the next.
+4. **A failed sign-in** was only said the first time.
+5. **Lyrics**: turning the wheel did not stop the following; following again jumped where 1.5.0 glides.
+6. **Paste and copy from the menu of a text box** changed the box on screen but not what the program knew: a cookie or name pasted with the mouse was not saved.
+7. **The proxy** was saved as 8 or 9 messages, and the brain built its connection anew for each; now it is one (`set_all`).
+8. **"Signed in with a pasted cookie"** was shown for everyone. The brain now says how each account signed in (YouTube Music and Spotify).
+9. **Menus of cards** (albums, artists, playlists, on Home, Search, Library and pinned) lacked most choices of `Menus.kt`: play, play next, add to queue, add to playlist, download, copy link, edit, and more. All there now, in the same order. Rows of a Spotify playlist and pinned playlists had no menu.
+10. **Full player**: artist and album were not links to the library pages for songs that are only on this PC.
+11. **A menu longer than the window** (languages, countries) lit the wrong row under the mouse, and the arrow keys moved to rows that could not be seen.
+12. **A screen reader's "press"** clicked at a place on screen, so it could press whatever lay on top. It now presses the control itself. "Set value" was offered but did nothing; it is no longer offered.
+13. **Every row of a song list carried its own copy of the whole list** (speed): a playlist of 1,000 songs was copied for every row that came into view. The rows now share it.
+14. **Arabic**: the three window buttons lay on the app's name and, in the full player, by its close button. They now go to the other side, as in 1.5.0 (looks, and a test).
+15. Outlined buttons were pink with a bright edge (grey in 1.5.0); the names under About were filled pills; the welcome text of the first run was not centred; the sidebar drew a letter instead of the app's icon (looks).
+
+### Checked and found in order
+
+- **Secrets**: cookie, proxy password, Last.fm keys and ListenBrainz token are dots in their boxes, keep no undo list, reach a screen reader only as dots, are emptied on sending, closing and leaving, and are in no log (a message that cannot be read is logged by kind of error only).
+- **Links**: only `https`, checked in one place (`yd_win::shell::open_https`), also those in news.
+- **Compared with their Kotlin files**: now-playing bar, speed and sleep menus, queue, lyrics, karaoke strip, every settings page, setup, About with all credits and the "unofficial" sentence, stats, history, news, home. No text of 1.5.0 is missing except those of the browser download (R7).
+- **`backdrop.rs`**: one blur per cover, dropped with the graphics device; memory does not grow.
+- **Pictures**: 67 of 68 pairs made again and looked at. `account-download-question` has no new picture: it shows the browser download, which 2.0 does not have.
+
+Word-by-word lighting in the lyrics panel is kept: the build plan asks for it (R5.4), although 1.5.0 lights whole lines there.
+
+### Fix list ("session 20b")
+
+None of these stops session 21. One commit each, with a test where it can be tested.
+
+| # | What | Where |
+|---|---|---|
+| N1 | Online playlists, albums and Spotify playlists build **every** row at once; with thousands of songs that is slow and takes memory. Make them a `Node::list` with the header as its first row, as the library lists are | `pages/playlists.rs`, `pages/online.rs`, `pages/explore.rs` |
+| N2 | The queue list copies the queue and the marks at every rebuild; share them (`Rc`) like `Songs` in `shell.rs` | `player/queue.rs` |
+| N3 | Cards of the Library's Albums tab: "View artist" and "Block" are missing (the list does not carry the artists), "Save" is offered also for albums without an entry of their own, and "Copy link" gives a `/browse/` address instead of the album's playlist | `LibraryTopics.kt`, `pages/menus.rs` |
+| N4 | The width of a menu is guessed at 7.8 px a letter: too narrow for Chinese and Japanese. Measure the text | `yd-ui/src/popup.rs::estimated_size` |
+| N5 | The dark area behind a dialog is called "Close" in English for screen readers, in every language | `yd-ui/src/popup.rs` |
+| N6 | The explicit badge needs a name in the app's language for screen readers (`desktop_explicit`) | `pages/items.rs` |
+| N7 | Looks: rows of chips and headings stand a few pixels closer together than in 1.5.0 (Stats, Explore, Settings); the slider in Settings is thin, in 1.5.0 it is Material's thick one; "24 dp" is written the other way round in Arabic | `settings/rows.rs`, `controls.rs`, pages |
+
+### Still open from before
+
+A nested event in the WebView (R7.1), a Java that does not start closes the program without a word (R7.5), the queue at a Windows sign-out (R7.4), `Need` answered with nothing, and "Sign in" with the browser does nothing yet (R7.1).
+
+**Not checked:** a real sign-in, a real proxy, real Last.fm, ListenBrainz or Spotify, streaming from YouTube, sound, a real mouse, keyboard or screen reader on a visible window.
+
+### Go or no-go
+
+**Go for session 21.** `check.ps1`: ALL GREEN (Rust tests: 304, Kotlin tests: 462), 2026-12-30 on `3ce0eed5`. The faults that would have hurt a sign-in (failures said only once, a pasted cookie lost, the wrong "signed in with" text, the locked keyboard) are fixed, and the way of the secrets is clean. The fix list can be done before or after. The owner should first use the program by hand once: nobody has.
