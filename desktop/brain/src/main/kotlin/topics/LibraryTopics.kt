@@ -5,6 +5,10 @@
 // What ui/library, ui/history and ui/stats ask of the services (step R1.6).
 package app.yumadesktop.brain.topics
 
+import app.yumadesktop.player.TrackArtist
+import app.yumadesktop.data.db.entities.Album
+import app.yumadesktop.data.db.entities.ArtistEntity
+import app.yumadesktop.data.db.entities.AlbumEntity
 import app.yumadesktop.brain.*
 import app.yumadesktop.data.db.entities.Artist
 import app.yumadesktop.data.db.entities.Playlist
@@ -126,8 +130,17 @@ internal class LibraryTopics(
                     combine(
                         library.browse.albums(watch.sort, watch.descending, watch.filter),
                         library.bookmarks.savedAlbumIds.onStart { emit(emptySet()) },
-                    ) { albums, saved ->
-                        albums.map { albumCard(it.id, it.title, it.thumbnailUrl, it.songCount, it.id in saved) }
+                        database.allAlbumsForDownloads(),
+                        library.browse.songs(SongFilter.LIBRARY, SongSortType.CREATE_DATE, true),
+                    ) { albums, saved, entries, librarySongs ->
+                        // An album's own entry, when it has one; else its artists are those of its songs.
+                        val byId = entries.associateBy { it.album.id }
+                        val songArtists = librarySongs.groupBy { it.song.albumId }
+                        albums.map { album ->
+                            val entry = byId[album.id]
+                            val artists = entry?.artists.orEmpty().ifEmpty { songArtists[album.id]?.firstOrNull()?.artists.orEmpty() }
+                            albumCard(album.id, album.title, album.thumbnailUrl, album.songCount, album.id in saved, entry?.album, artists)
+                        }
                     },
                 )
             is WatchLibraryArtists ->
@@ -192,8 +205,10 @@ internal class LibraryTopics(
                     combine(
                         library.speedDial.items,
                         library.bookmarks.savedAlbumIds.onStart { emit(emptySet()) },
-                    ) { items, saved ->
-                        PinsValue(items.map { pinCard(it, saved) })
+                        database.allAlbumsForDownloads(),
+                    ) { items, saved, entries ->
+                        val byId = entries.associateBy { it.album.id }
+                        PinsValue(items.map { pinCard(it, saved, byId) })
                     },
                 )
             is WatchBlockedArtists ->
@@ -416,6 +431,8 @@ internal class LibraryTopics(
                                                 it.album.thumbnailUrl,
                                                 it.album.songCount,
                                                 it.album.bookmarkedAt != null,
+                                                it.album,
+                                                it.artists,
                                             ),
                                             it.songCountListened ?: 0,
                                             listenedTime(it.timeListened ?: 0),
@@ -434,6 +451,7 @@ internal class LibraryTopics(
     private fun pinCard(
         item: SpeedDialItem,
         savedAlbums: Set<String>,
+        entries: Map<String, Album>,
     ): PinCard =
         PinCard(
             item.pin.type.value,
@@ -449,6 +467,8 @@ internal class LibraryTopics(
                         item.album.thumbnailUrl,
                         item.album.songCount,
                         item.album.id in savedAlbums,
+                        entries[item.album.id]?.album,
+                        entries[item.album.id]?.artists.orEmpty(),
                     )
                 is SpeedDialItem.OfArtist -> artistCard(item.artist)
                 is SpeedDialItem.OfPlaylist ->
@@ -461,8 +481,15 @@ internal class LibraryTopics(
         title: String,
         picture: String?,
         songs: Int,
-        saved: Boolean = false,
-    ) = card(id, CardKind.ALBUM, title, count(songs), picture, Click.Open(CardPage.LIBRARY_ALBUM, id), saved = saved)
+        saved: Boolean,
+        entry: AlbumEntity?,
+        artists: List<ArtistEntity>,
+    ) = card(id, CardKind.ALBUM, title, count(songs), picture, Click.Open(CardPage.LIBRARY_ALBUM, id), saved = saved).copy(
+        artists = artists.map { TrackArtist(it.id, it.name) },
+        // Without an entry of its own there is nothing to save (`Menus.kt::AlbumMenu`).
+        editable = entry == null,
+        link = entry?.playlistId?.let { "https://music.youtube.com/playlist?list=$it" },
+    )
 
     private fun artistCard(artist: Artist) =
         card(

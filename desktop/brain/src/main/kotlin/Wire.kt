@@ -440,7 +440,8 @@ data class Card(
     val click: Click,
     /** An album's artists, for its menu. */
     val artists: List<TrackArtist> = emptyList(),
-    /** The account's own online playlist: it is in the library already. */
+    /** The account's own online playlist: it is in the library already. A library album without
+     *  an entry of its own: there is nothing to save. */
     val editable: Boolean = false,
     /** Its page on YouTube Music, where the id alone does not say it. */
     val link: String? = null,

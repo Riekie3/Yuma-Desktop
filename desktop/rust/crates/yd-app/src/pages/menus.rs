@@ -325,7 +325,7 @@ fn card_menu(card: &CardTarget, state: &State) -> Vec<MenuEntry<Act>> {
 
     let save = match card.page {
         CardPage::Playlist => None,
-        CardPage::OnlinePlaylist if card.editable => None,
+        CardPage::OnlinePlaylist | CardPage::LibraryAlbum if card.editable => None,
         CardPage::LibraryAlbum => Some(Act::SaveAlbum(id.to_owned())),
         CardPage::LibraryArtist => Some(Act::SaveArtist(id.to_owned())),
         _ => Some(Act::PageSave(songs.clone())),
