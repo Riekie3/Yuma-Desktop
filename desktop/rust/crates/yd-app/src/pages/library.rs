@@ -25,7 +25,7 @@ use crate::pages::items::{
 };
 use crate::pages::menus::MenuTarget;
 use crate::pages::{DownloadMark, format_line};
-use crate::shell::{Act, Page, State};
+use crate::shell::{Act, Page, Songs, State};
 use crate::texts::{Text, Texts};
 
 /// Special Spotify playlist id for the user's liked songs (`SpotifyWeb.kt::SPOTIFY_LIKED_ID`).
@@ -882,7 +882,7 @@ pub fn build_downloads_list(state: &State, list_key: &'static str) -> Node<Act> 
                     track,
                     TrackRowOptions {
                         playing: lit,
-                        on_click: Some(Act::PlayTracks { tracks: (*tracks_rc).clone(), index: i }),
+                        on_click: Some(Act::PlayTracks { tracks: Songs(tracks_rc.clone()), index: i }),
                         ..TrackRowOptions::default()
                     },
                     &snapshot,
@@ -1477,13 +1477,14 @@ pub fn play_buttons(tracks: &[Track], end: Vec<Node<Act>>, state: &State) -> Nod
     let colors = &state.colors;
     let texts = &state.texts;
     let can_play = !tracks.is_empty();
+    let songs = Songs::from(tracks.to_vec());
     let mut row = vec![
         button(
             ButtonKind::Filled,
             texts.get(Text::Play),
             Some(IconId::Play),
             can_play,
-            can_play.then(|| Act::PlayTracks { tracks: tracks.to_vec(), index: 0 }),
+            can_play.then(|| Act::PlayTracks { tracks: songs.clone(), index: 0 }),
             colors,
         ),
         button(
@@ -1491,7 +1492,7 @@ pub fn play_buttons(tracks: &[Track], end: Vec<Node<Act>>, state: &State) -> Nod
             texts.get(Text::Shuffle),
             Some(IconId::Shuffle),
             can_play,
-            can_play.then(|| Act::ShufflePlayTracks(tracks.to_vec())),
+            can_play.then(|| Act::ShufflePlayTracks(songs.clone())),
             colors,
         ),
     ];
@@ -1540,7 +1541,7 @@ pub fn song_list(
             let act = if use_play_row {
                 Act::PlayRow(at)
             } else {
-                Act::PlayTracks { tracks: (*click_tracks).clone(), index: at }
+                Act::PlayTracks { tracks: Songs(click_tracks.clone()), index: at }
             };
             track_row(
                 track,
@@ -1688,7 +1689,7 @@ pub fn build_disliked_list(state: &State) -> Node<Act> {
                 TrackRowOptions {
                     playing: lit,
                     trailing: Some(trailing),
-                    on_click: Some(Act::PlayTracks { tracks: vec![track.clone()], index: 0 }),
+                    on_click: Some(Act::PlayTracks { tracks: vec![track.clone()].into(), index: 0 }),
                     ..TrackRowOptions::default()
                 },
                 &snapshot,

@@ -264,7 +264,7 @@ fn rows_cards_marks_and_dialogs_build_cleanly() {
     let res = result_row(&cards[1], &cards, &state);
     assert_eq!(
         res.on.click,
-        Some(Act::PlayTracks { tracks: vec![sample_track("s1"), sample_track("s2")], index: 1 })
+        Some(Act::PlayTracks { tracks: vec![sample_track("s1"), sample_track("s2")].into(), index: 1 })
     );
     let card_node = item_card(&cards[0], &cards, 160.0, &state);
     assert!(card_node.on.click.is_some());
@@ -863,8 +863,8 @@ fn library_tabs_collections_auto_playlists_and_disliked_emit_expected_actions() 
     // 4. CollectionScreen (LibraryAlbum / LibraryArtist)
     state.collection_songs = Some(Rc::new(songs.songs.clone()));
     let col_tree = build_collection(&state);
-    assert!(find_action(&col_tree, &Act::PlayTracks { tracks: songs.songs.clone(), index: 0 }));
-    assert!(find_action(&col_tree, &Act::ShufflePlayTracks(songs.songs.clone())));
+    assert!(find_action(&col_tree, &Act::PlayTracks { tracks: songs.songs.clone().into(), index: 0 }));
+    assert!(find_action(&col_tree, &Act::ShufflePlayTracks(songs.songs.clone().into())));
 
     // 5. AutoPlaylist (My top with period chips + Disliked with single-song play & remove dislike)
     state.library_prefs.top_period = TopPeriod::Week;
@@ -874,7 +874,7 @@ fn library_tabs_collections_auto_playlists_and_disliked_emit_expected_actions() 
         &top_tree,
         &Act::SetSettingString { key: "desktopTopPeriod".into(), value: "YEAR".into() }
     ));
-    assert!(find_action(&top_tree, &Act::PlayTracks { tracks: songs.songs.clone(), index: 0 }));
+    assert!(find_action(&top_tree, &Act::PlayTracks { tracks: songs.songs.clone().into(), index: 0 }));
 
     let mut unnamed = sample_track("old-one");
     unnamed.title.clear();
@@ -1185,7 +1185,7 @@ fn downloads_page_emits_queue_and_downloaded_actions() {
         found_remove_f1 |= find_action(&row, &Act::DownloadRemove(vec!["f1".into()]));
         found_play_d1 |= find_action(
             &row,
-            &Act::PlayTracks { tracks: vec![sample_track("d1"), sample_track("d2")], index: 0 },
+            &Act::PlayTracks { tracks: vec![sample_track("d1"), sample_track("d2")].into(), index: 0 },
         );
     }
     assert!(
@@ -1360,7 +1360,10 @@ fn history_page_groups_days_deduplicates_play_queue_and_emits_remove_and_clear()
     assert_eq!(spec.count, 5);
     // Play row 1 (event 30, song b) queues deduplicated [b, a] starting at index 0 and shows its time of day.
     let first_play = (spec.row)(1);
-    assert!(find_action(&first_play, &Act::PlayTracks { tracks: vec![tb.clone(), ta.clone()], index: 0 }));
+    assert!(find_action(
+        &first_play,
+        &Act::PlayTracks { tracks: vec![tb.clone(), ta.clone()].into(), index: 0 }
+    ));
     fn has_text<A>(node: &yd_ui::node::Node<A>, wanted: &str) -> bool {
         if let yd_ui::node::Kind::Text(spec) = &node.kind
             && spec.text.as_ref() == wanted
@@ -1372,7 +1375,7 @@ fn history_page_groups_days_deduplicates_play_queue_and_emits_remove_and_clear()
     assert!(has_text(&first_play, "14:30"), "HistoryRow should render localized time of day");
     // Play row 2 (event 20, song a) queues [b, a] starting at index 1.
     let second_play = (spec.row)(2);
-    assert!(find_action(&second_play, &Act::PlayTracks { tracks: vec![tb.clone(), ta], index: 1 }));
+    assert!(find_action(&second_play, &Act::PlayTracks { tracks: vec![tb.clone(), ta].into(), index: 1 }));
     // Song menu with RemoveFromHistory emits Act::HistoryRemove(30).
     let menu = build_menu(
         &MenuTarget::Song {
@@ -1444,7 +1447,7 @@ fn stats_and_year_in_music_emit_expected_actions_and_format_helpers() {
     let ytree = build_year_in_music(&state, 960.0);
     assert!(find_action(&ytree, &Act::YearSelect(2025)));
     let top5: Vec<Track> = stats.songs.iter().take(5).map(|s| s.song.clone()).collect();
-    assert!(find_action(&ytree, &Act::PlayTracks { tracks: top5, index: 0 }));
+    assert!(find_action(&ytree, &Act::PlayTracks { tracks: top5.into(), index: 0 }));
 }
 
 #[test]
@@ -2039,4 +2042,26 @@ fn the_menus_of_cards_have_every_choice_of_1_5_0() {
         assert!(copy.contains(&label.to_owned()), "{label} in {copy:?}");
     }
     assert!(!labels(CardPage::Playlist, "LP1", false, None).contains(&"Copy link".to_owned()));
+}
+
+/// Every row of a list can play the whole list: they share it, or a playlist of a thousand songs
+/// would be copied for every row that scrolls by.
+#[test]
+fn rows_share_the_songs_they_play() {
+    let mut state = State::new(Texts::of("en"), Colors::DARK);
+    let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+    let mut playlist: yd_bridge::library::PlaylistValue =
+        serde_json::from_slice(&std::fs::read(fixtures.join("playlist.json")).unwrap()).unwrap();
+    let again = playlist.entries[0].clone();
+    playlist.entries.push(again);
+    state.local_playlist = Some(playlist);
+    let tree = crate::pages::playlists::build_local_playlist("LPseed1", &state);
+    let Some(yd_ui::node::Kind::List(list)) = tree.children.iter().map(|c| &c.kind).nth(1) else {
+        panic!("a list under the header")
+    };
+    let songs = |at: usize| match (list.row)(at).on.click {
+        Some(Act::PlayTracks { tracks, .. }) => tracks.0,
+        other => panic!("{other:?}"),
+    };
+    assert!(std::rc::Rc::ptr_eq(&songs(0), &songs(1)));
 }

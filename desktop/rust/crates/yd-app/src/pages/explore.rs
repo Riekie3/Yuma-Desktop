@@ -15,7 +15,7 @@ use crate::pages::items::{
     page_loading, shelf, song_shelf, track_row,
 };
 use crate::pages::{format_part, target_page};
-use crate::shell::{Act, Page, State};
+use crate::shell::{Act, Page, Songs, State};
 use crate::texts::Text;
 
 /// Release type filter tab on the New Releases page (`ExploreScreens.kt::ReleaseTab`).
@@ -277,7 +277,7 @@ pub fn build_browse(id: &str, params: Option<&str>, state: &State, viewport_widt
     if browse.rows.len() == 1 {
         let only = &browse.rows[0];
         if only.as_songs {
-            let tracks = card_tracks(&only.items);
+            let tracks = Songs::from(card_tracks(&only.items));
             let playing = state.track().map(|t| t.id.as_str());
             let mut rows = vec![
                 Node::stack(vec![page_buttons(vec![
@@ -358,7 +358,7 @@ fn build_row_section(key: &str, row: &RowValue, viewport_width: f32, state: &Sta
                 texts.get(Text::PlayAll),
                 None,
                 true,
-                Some(Act::PlayTracks { tracks, index: 0 }),
+                Some(Act::PlayTracks { tracks: tracks.into(), index: 0 }),
                 colors,
             ));
         }

@@ -127,8 +127,9 @@ impl Tree {
             if !n.enabled {
                 node.set_disabled();
             } else if matches!(n.role, AccessRole::TextInput | AccessRole::Slider) {
+                // Typing and the arrow keys change the value; "set value" is not offered, as
+                // nothing answers it.
                 node.add_action(Action::Focus);
-                node.add_action(Action::SetValue);
             } else if n.clickable {
                 node.add_action(Action::Focus);
                 node.add_action(Action::Click);

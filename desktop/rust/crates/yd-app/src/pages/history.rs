@@ -17,7 +17,7 @@ use yd_ui::theme::text;
 
 use crate::pages::items::{TRACK_ROW_HEIGHT, TrackRowOptions, empty_list, track_row};
 use crate::pages::menus::ExtraMenuAction;
-use crate::shell::{Act, State};
+use crate::shell::{Act, Songs, State};
 use crate::texts::{Text, Texts};
 
 const DAY_HEADER_HEIGHT: f32 = 36.0;
@@ -120,7 +120,7 @@ pub fn build_history(state: &State) -> Node<Act> {
                     TrackRowOptions {
                         playing: playing.as_deref() == Some(play.song.id.as_str()),
                         trailing: time_node,
-                        on_click: Some(Act::PlayTracks { tracks: (*unique_tracks).clone(), index: pos }),
+                        on_click: Some(Act::PlayTracks { tracks: Songs(unique_tracks.clone()), index: pos }),
                         extra_menu: vec![ExtraMenuAction::RemoveFromHistory { event: play.event }],
                         ..TrackRowOptions::default()
                     },

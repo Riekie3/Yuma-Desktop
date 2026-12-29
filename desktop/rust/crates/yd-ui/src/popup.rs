@@ -249,6 +249,11 @@ pub struct OpenMenu<A> {
     pub parent_row: Option<usize>,
 }
 
+/// The most height a menu takes in a window.
+fn most_height(bounds: Rect) -> f32 {
+    (bounds.height - 16.0).max(MENU_ROW_HEIGHT * 3.0)
+}
+
 impl<A> OpenMenu<A> {
     /// Approximate visual size of this menu panel, for placement against window edges.
     pub fn estimated_size(&self) -> Size {
@@ -270,6 +275,17 @@ impl<A> OpenMenu<A> {
             .clamp(MENU_MIN_WIDTH, MENU_MAX_WIDTH);
         let height = MENU_PAD_Y * 2.0 + self.entries.iter().map(MenuEntry::height).sum::<f32>();
         Size { width: widest, height }
+    }
+
+    /// What of the menu fits in the window; a longer one scrolls.
+    pub fn shown_size(&self, bounds: Rect) -> Size {
+        let whole = self.estimated_size();
+        Size { width: whole.width, height: whole.height.min(most_height(bounds)) }
+    }
+
+    /// The menu is longer than the window: its rows scroll.
+    pub fn scrolls(&self, bounds: Rect) -> bool {
+        self.estimated_size().height > most_height(bounds)
     }
 
     /// Rectangle of row `index` inside the placed menu panel.
@@ -387,7 +403,7 @@ impl<A: Clone> MenuStack<A> {
             MenuEntry::Item { enabled: true, submenu, .. } if !submenu.is_empty() => submenu.clone(),
             _ => return None,
         };
-        let size = menu.estimated_size();
+        let size = menu.shown_size(bounds);
         let origin = place(menu.anchor, size, bounds, menu.side, rtl);
         let anchor = menu.row_rect(origin, size.width, row);
         self.levels.truncate(level + 1);
@@ -414,11 +430,19 @@ impl<A: Clone> MenuStack<A> {
         }
         // Check from topmost submenu down to root so overlapping borders prefer the child level.
         for level in (0..self.levels.len()).rev() {
-            let size = self.levels[level].estimated_size();
+            let size = self.levels[level].shown_size(bounds);
             let origin = place(self.levels[level].anchor, size, bounds, self.levels[level].side, rtl);
             let panel = Rect::new(origin.x, origin.y, size.width, size.height);
             if !panel.contains(point) {
                 continue;
+            }
+            if self.levels[level].scrolls(bounds) {
+                // Which row lies under the mouse depends on the scrolling: the row lights up by
+                // itself (its hover colour), and the keys start afresh from there.
+                let changed = self.levels.len() > level + 1 || self.levels[level].highlighted.is_some();
+                self.levels.truncate(level + 1);
+                self.levels[level].highlighted = None;
+                return changed;
             }
             let row = (0..self.levels[level].entries.len())
                 .find(|&i| self.levels[level].row_rect(origin, size.width, i).contains(point));
@@ -452,6 +476,16 @@ impl<A: Clone> MenuStack<A> {
             return true;
         }
         false
+    }
+
+    /// Where a menu that scrolls has to be, coming from `offset`, to show the row the keys are on:
+    /// the key of its panel and the new offset. `None`: nothing to move.
+    pub fn reveal(&self, bounds: Rect, offset: impl Fn(u64) -> f32) -> Option<(u64, f32)> {
+        let menu = self.levels.last().filter(|menu| menu.scrolls(bounds))?;
+        let row = menu.row_rect(Point { x: 0.0, y: 0.0 }, 0.0, menu.highlighted?);
+        let now = offset(menu.id.0);
+        let to = now.max(row.bottom() + MENU_PAD_Y - menu.shown_size(bounds).height).min(row.y - MENU_PAD_Y);
+        ((to - now).abs() > 0.5).then_some((menu.id.0, to.max(0.0)))
     }
 
     /// Closes the menu with `id` (and any submenus above it). Returns false if `id` is stale.
@@ -594,10 +628,8 @@ impl<A: Clone> MenuStack<A> {
         );
         let shadow = Shadow { dx: 0.0, dy: 4.0, blur: 10.0, color: Color::argb(0x5500_0000) };
         for (level, menu) in self.levels.iter().enumerate() {
-            let raw_size = menu.estimated_size();
-            let max_h = (bounds.height - 16.0).max(MENU_ROW_HEIGHT * 3.0);
-            let overflows = raw_size.height > max_h;
-            let size = Size { width: raw_size.width, height: raw_size.height.min(max_h) };
+            let overflows = menu.scrolls(bounds);
+            let size = menu.shown_size(bounds);
             let origin = place(menu.anchor, size, bounds, menu.side, rtl);
             let mut rows = Vec::with_capacity(menu.entries.len());
             for (index, entry) in menu.entries.iter().enumerate() {

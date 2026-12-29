@@ -22,7 +22,7 @@ use crate::pages::items::{
 };
 use crate::pages::library::tag_chip;
 use crate::pages::menus::{ExtraMenuAction, MenuTarget};
-use crate::shell::{Act, State};
+use crate::shell::{Act, Songs, State};
 use crate::texts::Text;
 
 /// Key of the movable list on an own playlist page (matched in `Response::moved`).
@@ -331,7 +331,7 @@ pub fn build_local_playlist(id: &str, state: &State) -> Node<Act> {
                 TrackRowOptions {
                     playing: playing.as_deref() == Some(entry.song.id.as_str()),
                     leading: Some(handle),
-                    on_click: Some(Act::PlayTracks { tracks: (*all_tracks).clone(), index: at }),
+                    on_click: Some(Act::PlayTracks { tracks: Songs(all_tracks.clone()), index: at }),
                     extra_menu: vec![ExtraMenuAction::RemoveFromPlaylist {
                         playlist_id: playlist_id.clone(),
                         entry_key: entry.key,
@@ -361,13 +361,14 @@ fn local_playlist_header(
     let colors = &state.colors;
     let texts = &state.texts;
     let can_play = !tracks.is_empty();
+    let songs = Songs::from(tracks.to_vec());
     let pinned = state.pinned.contains(&("playlist".into(), id.to_owned()));
 
     let mut btns = vec![
         page_button(
             texts.get(Text::PlayAll),
             IconId::Play,
-            Act::PlayTracks { tracks: tracks.to_vec(), index: 0 },
+            Act::PlayTracks { tracks: songs.clone(), index: 0 },
             true,
             can_play,
             colors,
@@ -375,7 +376,7 @@ fn local_playlist_header(
         page_button(
             texts.get(Text::Shuffle),
             IconId::Shuffle,
-            Act::ShufflePlayTracks(tracks.to_vec()),
+            Act::ShufflePlayTracks(songs.clone()),
             false,
             can_play,
             colors,

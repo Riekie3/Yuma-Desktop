@@ -354,6 +354,31 @@ fn textbox_right_click_requests_edit_menu_and_tooltip_waits_for_delay() {
     assert_eq!(notice.access.name.as_deref(), Some("Track disliked"));
 }
 
+/// The list of languages is longer than most windows: it scrolls, so the place of a row on screen is
+/// not its place in the list.
+#[test]
+fn a_menu_longer_than_the_window_lights_the_right_row() {
+    let mut overlays: Overlays<Act, ()> = Overlays::default();
+    let entries = (0..41).map(|n| MenuEntry::item(format!("Language {n}"), Act::MenuItem(n))).collect();
+    let _ = overlays.open_menu(Rect::new(40.0, 40.0, 0.0, 0.0), Side::Point, entries);
+    let menu = &overlays.menu.levels()[0];
+    let size = menu.shown_size(WIN);
+    assert!(size.height < WIN.height && menu.scrolls(WIN));
+    let origin = place(menu.anchor, size, WIN, menu.side, false);
+    // The mouse never lights a row by the place it would have without scrolling.
+    overlays.hover_menu(Point { x: origin.x + 20.0, y: origin.y + size.height - 20.0 }, WIN, false);
+    assert_eq!(overlays.menu.levels()[0].highlighted, None);
+    // The keys bring the row they are on into view.
+    assert_eq!(overlays.menu.reveal(WIN, |_| 0.0), None);
+    overlays.menu_key(key::END, Mods::default(), WIN, false);
+    let (_, last) = overlays.menu.reveal(WIN, |_| 0.0).expect("scrolls down");
+    let whole = overlays.menu.levels()[0].estimated_size().height;
+    assert!((last - (whole - size.height)).abs() < 1.0, "{last} of {whole}");
+    assert_eq!(overlays.menu.reveal(WIN, |_| last), None, "in view already");
+    overlays.menu_key(key::HOME, Mods::default(), WIN, false);
+    assert_eq!(overlays.menu.reveal(WIN, |_| last).map(|(_, to)| to), Some(0.0));
+}
+
 #[test]
 fn menu_hover_opens_switches_and_closes_submenus() {
     let mut overlays: Overlays<Act, ()> = Overlays::default();

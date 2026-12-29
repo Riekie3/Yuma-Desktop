@@ -20,7 +20,7 @@ use yd_ui::theme::{Color, Colors, dimens, text};
 
 use crate::pages::items::{ShelfHeader, card_cover, empty_list, item_card, shelf, song_shelf};
 use crate::pages::{format_part, target_page};
-use crate::shell::{Act, Page, State};
+use crate::shell::{Act, Page, Songs, State};
 use crate::texts::Text;
 
 const SPEED_DIAL_WIDTH: f32 = 140.0;
@@ -237,7 +237,7 @@ fn tracks_from_cards(cards: &[Card]) -> Vec<Track> {
         .collect()
 }
 
-fn play_all_button(tracks: Vec<Track>, state: &State) -> Node<Act> {
+fn play_all_button(tracks: Songs, state: &State) -> Node<Act> {
     button(
         ButtonKind::Text,
         state.texts.get(Text::PlayAll),
@@ -264,7 +264,7 @@ fn quick_picks_section(cards: &[Card], viewport_width: f32, state: &State) -> No
 
     let hero = mode == QuickPicksMode::Hero;
     let cover_size = if hero { HERO_COVER } else { CARD_COVER };
-    let tracks = tracks_from_cards(cards);
+    let tracks = Songs::from(tracks_from_cards(cards));
     let lit = state.roll.lit_index(tracks.len());
     let now_playing = state.track().map(|t| t.id.as_str());
 
@@ -391,7 +391,7 @@ fn song_block_with_play_all(
     let mut header = ShelfHeader::new(title);
     header.on_title_click = on_title_click;
     if !tracks.is_empty() {
-        header.actions.push(play_all_button(tracks, state));
+        header.actions.push(play_all_button(tracks.into(), state));
     }
     song_shelf(key, header, cards, 4, viewport_width, state)
 }

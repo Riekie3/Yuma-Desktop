@@ -1207,11 +1207,13 @@ impl App {
             }
             Act::PlayTracks { tracks, index } => {
                 if !tracks.is_empty() {
+                    let tracks = Rc::unwrap_or_clone(tracks.0);
                     let index = i32::try_from(index).unwrap_or(0);
                     self.player(PlayerCommand::Play { tracks, index });
                 }
             }
-            Act::ShufflePlayTracks(mut tracks) => {
+            Act::ShufflePlayTracks(tracks) => {
+                let mut tracks = Rc::unwrap_or_clone(tracks.0);
                 if !tracks.is_empty() {
                     let mut seed =
                         SystemTime::now().duration_since(UNIX_EPOCH).map_or(1u64, |d| d.as_nanos() as u64);
@@ -3011,6 +3013,7 @@ impl App {
                     match self.state.overlays.menu_key(pressed, mods, bounds, self.ui.right_to_left) {
                         MenuKey::Ignored => {}
                         MenuKey::Updated | MenuKey::ClosedSubmenu => {
+                            self.show_menu_row();
                             self.dirty(&[shell::POPUPS]);
                             cx.invalidate();
                             return;
@@ -3031,6 +3034,7 @@ impl App {
                     }
                 }
                 Input::Char(ch) if self.state.overlays.menu.letter(ch) => {
+                    self.show_menu_row();
                     self.dirty(&[shell::POPUPS]);
                     cx.invalidate();
                     return;
@@ -3164,7 +3168,29 @@ impl App {
             self.dirty(&[shell::FULL_PLAYER]);
             cx.invalidate();
         }
-        for act in answer.actions {
+        self.act_on(cx, answer.actions);
+        // Keep tooltip timer in sync with hover state.
+        if self.ui.hovered_tooltip().is_some() && !self.state.overlays.has_modal() {
+            cx.set_timer(TIP, TOOLTIP_DELAY);
+        } else {
+            cx.kill_timer(TIP);
+            if let Some((id, _, _)) = self.state.overlays.tooltip()
+                && self.state.overlays.close_tooltip(id)
+            {
+                self.dirty(&[shell::POPUPS]);
+                cx.invalidate();
+            }
+        }
+        if answer.redraw {
+            cx.invalidate();
+        }
+        self.maybe_load_more();
+        cx.set_cursor(self.ui.cursor());
+    }
+
+    /// Does what was clicked; a choice in a menu closes it first.
+    fn act_on(&mut self, cx: &mut WindowCx, actions: Vec<Act>) {
+        for act in actions {
             if let Some(root_id) = self.state.overlays.menu.root_id()
                 && !matches!(
                     act,
@@ -3184,23 +3210,18 @@ impl App {
             self.run(cx, act);
             cx.invalidate();
         }
-        // Keep tooltip timer in sync with hover state.
-        if self.ui.hovered_tooltip().is_some() && !self.state.overlays.has_modal() {
-            cx.set_timer(TIP, TOOLTIP_DELAY);
-        } else {
-            cx.kill_timer(TIP);
-            if let Some((id, _, _)) = self.state.overlays.tooltip()
-                && self.state.overlays.close_tooltip(id)
-            {
-                self.dirty(&[shell::POPUPS]);
-                cx.invalidate();
-            }
+    }
+
+    /// Scrolls a menu longer than the window to the row the keys are on.
+    fn show_menu_row(&mut self) {
+        let bounds = Rect::new(0.0, 0.0, self.window.width, self.window.height);
+        let host = &mut self.hosts[shell::POPUPS];
+        let offset = |key| host.find(Key::Number(key)).map_or(0.0, |id| host.state(id).scroll);
+        if let Some((key, to)) = self.state.overlays.menu.reveal(bounds, offset)
+            && let Some(id) = host.find(Key::Number(key))
+        {
+            self.ui.glide_to(host, shell::POPUPS, id, to, Instant::now());
         }
-        if answer.redraw {
-            cx.invalidate();
-        }
-        self.maybe_load_more();
-        cx.set_cursor(self.ui.cursor());
     }
 
     fn quick_picks_tracks(&self) -> Vec<Track> {
@@ -3868,14 +3889,9 @@ impl WindowHandler for Handler {
                 }
             }
             AkAction::Click => {
-                let rect = app
-                    .hosts
-                    .get(target.area)
-                    .and_then(|host| host.placed()?.find(target.id))
-                    .map(|placed| placed.rect);
-                if let Some(rect) = rect {
-                    let at = Point { x: rect.x + rect.width / 2.0, y: rect.y + rect.height / 2.0 };
-                    app.click(cx, at);
+                // Not a click with the mouse: the control may be scrolled away or under another.
+                if let Some(act) = app.ui.click_of(&mut areas(&mut app.hosts), target) {
+                    app.act_on(cx, vec![act]);
                 }
             }
             _ => {}

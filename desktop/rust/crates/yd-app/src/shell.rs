@@ -165,6 +165,30 @@ impl Page {
     }
 }
 
+/// The songs a click plays. Every row of a list holds the whole list, so it is shared, not copied.
+#[derive(Clone, Debug)]
+pub struct Songs(pub Rc<Vec<Track>>);
+
+impl PartialEq for Songs {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.0, &other.0) || self.0 == other.0
+    }
+}
+
+impl From<Vec<Track>> for Songs {
+    fn from(songs: Vec<Track>) -> Self {
+        Self(Rc::new(songs))
+    }
+}
+
+impl std::ops::Deref for Songs {
+    type Target = Vec<Track>;
+
+    fn deref(&self) -> &Vec<Track> {
+        &self.0
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Act {
     Go(Page),
@@ -198,10 +222,10 @@ pub enum Act {
     /// A row of the library's songs.
     PlayRow(usize),
     PlayTracks {
-        tracks: Vec<Track>,
+        tracks: Songs,
         index: usize,
     },
-    ShufflePlayTracks(Vec<Track>),
+    ShufflePlayTracks(Songs),
     PlayNext(Vec<Track>),
     AddToQueue(Vec<Track>),
     ToggleLike(Box<Track>),

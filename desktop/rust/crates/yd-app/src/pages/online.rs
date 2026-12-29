@@ -15,7 +15,7 @@ use crate::pages::items::{
     page_button, page_buttons, page_failed, page_loading, shelf, track_row,
 };
 use crate::pages::{format_duration, format_part, target_page, text_by_name};
-use crate::shell::{Act, Page, State};
+use crate::shell::{Act, Page, Songs, State};
 use crate::texts::Text;
 
 const ALBUM_COVER: f32 = 220.0;
@@ -207,7 +207,7 @@ pub fn build_artist(id: &str, state: &State, viewport_width: f32) -> Node<Act> {
 
     // "From your library" section (`ArtistScreen.kt`)
     if !artist.library.is_empty() {
-        let lib_tracks = card_tracks(&artist.library);
+        let lib_tracks = Songs::from(card_tracks(&artist.library));
         rows.push(navigation_title(
             texts.get(Text::DesktopFromYourLibrary),
             None,
@@ -251,7 +251,7 @@ pub fn build_artist(id: &str, state: &State, viewport_width: f32) -> Node<Act> {
                 );
             }
             rows.push(Node::row(head).align_y(Align::Center).fill_width());
-            let tracks = card_tracks(&section.items);
+            let tracks = Songs::from(card_tracks(&section.items));
             for (idx, track) in tracks.iter().take(SONGS_SHOWN).enumerate() {
                 let row = track_row(
                     track,

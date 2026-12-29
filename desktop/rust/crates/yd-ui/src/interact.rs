@@ -502,6 +502,15 @@ impl Interaction {
         true
     }
 
+    /// What a click on `target` does, wherever it lies: also scrolled away or under something else.
+    /// `None`: nothing, or it cannot be clicked now.
+    pub fn click_of<A: Clone + PartialEq>(&self, areas: Areas<A>, target: Target) -> Option<A> {
+        if self.focus_trapped().is_some_and(|area| area != target.area) {
+            return None;
+        }
+        find(areas, target)?.into_iter().next()?.on.click
+    }
+
     /// Gives the keyboard to the box with this key. False: there is none.
     pub fn focus_box<A: Clone + PartialEq>(&mut self, areas: Areas<A>, key: impl Into<Key>) -> bool {
         let Some(target) = self.box_of(areas, &key.into()) else { return false };

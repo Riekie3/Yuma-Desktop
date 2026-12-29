@@ -17,7 +17,7 @@ use yd_ui::theme::{Color, Colors, text};
 use crate::pages::items::{
     TRACK_ROW_HEIGHT, TrackRowOptions, card_click_action, card_cover, empty_list, track_row,
 };
-use crate::shell::{Act, Page, State};
+use crate::shell::{Act, Page, Songs, State};
 use crate::texts::{Plural, Text, Texts};
 
 const STATS_CONTENT_WIDTH: f32 = 920.0;
@@ -190,7 +190,8 @@ pub fn build_stats(state: &State, page_width: f32) -> Node<Act> {
     if !stats.songs.is_empty() {
         sections.push(wide(stats_heading(texts.get(Text::TopSongs), colors), inner_w));
         let limit = if ui.all_songs { LONG_LIST } else { SHORT_LIST };
-        let tracks: Vec<Track> = stats.songs.iter().take(LONG_LIST).map(|s| s.song.clone()).collect();
+        let tracks: Songs =
+            stats.songs.iter().take(LONG_LIST).map(|s| s.song.clone()).collect::<Vec<_>>().into();
         let playing = state.track().map(|t| t.id.as_str());
         for (pos, played) in stats.songs.iter().take(limit).enumerate() {
             sections.push(wide(build_song_line(pos, played, &tracks, playing, state), inner_w));
@@ -329,7 +330,7 @@ fn build_highlights(stats: &StatsValue, texts: &Texts, colors: &Colors) -> Optio
     if let Some(song) = stats.songs.first() {
         let plays_text = texts.plural(Plural::NTime, u64::from(song.plays), &[&song.plays]);
         let detail = format!("{plays_text} • {}", song.time);
-        let act = Some(Act::PlayTracks { tracks: vec![song.song.clone()], index: 0 });
+        let act = Some(Act::PlayTracks { tracks: vec![song.song.clone()].into(), index: 0 });
         cards.push(
             highlight_card(
                 texts.get(Text::StatsFavouriteSong),
@@ -527,7 +528,7 @@ fn rank_node(position: usize, colors: &Colors) -> Node<Act> {
 fn build_song_line(
     position: usize,
     played: &RankedSong,
-    tracks: &[Track],
+    tracks: &Songs,
     playing: Option<&str>,
     state: &State,
 ) -> Node<Act> {
@@ -546,7 +547,7 @@ fn build_song_line(
             playing: playing == Some(played.song.id.as_str()),
             leading: Some(rank_node(position, colors)),
             trailing: Some(trailing),
-            on_click: Some(Act::PlayTracks { tracks: tracks.to_vec(), index: position }),
+            on_click: Some(Act::PlayTracks { tracks: tracks.clone(), index: position }),
             ..TrackRowOptions::default()
         },
         state,
@@ -838,7 +839,7 @@ pub fn build_year_in_music(state: &State, page_width: f32) -> Node<Act> {
         .hover(RECAP_CREAM.with_alpha(0.9))
         .named(texts.get(Text::PlayAll))
         .role(Role::Button)
-        .on_click(Act::PlayTracks { tracks, index: 0 });
+        .on_click(Act::PlayTracks { tracks: tracks.into(), index: 0 });
         song_items.push(Node::row(vec![play_all_btn]));
         let songs_fill = Fill::Vertical(Rc::from([(0.0, RECAP_RED_DEEP), (1.0, RECAP_BLACK)]));
         sections.push(recap_card(inner_w, songs_fill, song_items));

@@ -391,3 +391,24 @@ fn the_network_form_is_saved_in_one_message() {
         assert_eq!(sent[0]["values"]["proxyEnabled"], json!(true));
     });
 }
+
+/// A screen reader presses what it names, not what happens to lie at that place.
+#[test]
+fn a_screen_reader_presses_the_control_itself() {
+    bench(|b| {
+        b.sent();
+        b.with(|app, cx| {
+            let tree = build_tree("t", 1.0, &app.hosts.iter().collect::<Vec<_>>(), &app.ui);
+            let next = tree.nodes.iter().find(|n| n.name == "Shuffle" && n.clickable).expect("shuffle");
+            let target = tree.target_of(next.id).unwrap();
+            // Something else lies over the bar: a menu.
+            app.run(cx, Act::OpenSpeedMenu);
+            app.ui.pop_focus_trap(&mut areas(&mut app.hosts));
+            let act = app.ui.click_of(&mut areas(&mut app.hosts), target);
+            assert_eq!(act, Some(Act::Shuffle));
+            app.act_on(cx, vec![act.unwrap()]);
+            assert!(!app.state.overlays.menu.is_open());
+        });
+        assert!(b.sent().iter().any(|m| m.to_string().contains("shuffle")));
+    });
+}

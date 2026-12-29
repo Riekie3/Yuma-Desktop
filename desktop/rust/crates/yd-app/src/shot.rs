@@ -493,7 +493,7 @@ fn take_items_showcase(options: &Options, page: &str, file: &Path) -> Result<(),
             let mut btns = vec![page_button(
                 "Play",
                 IconId::Play,
-                Act::PlayTracks { tracks: tracks.clone(), index: 0 },
+                Act::PlayTracks { tracks: tracks.clone().into(), index: 0 },
                 true,
                 true,
                 colors,

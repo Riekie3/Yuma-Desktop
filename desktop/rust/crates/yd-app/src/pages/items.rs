@@ -277,7 +277,7 @@ pub fn card_click_action(card: &Card, siblings: &[Card]) -> Option<Act> {
             } else {
                 play_list_from_cards(siblings, &track.id)
             };
-            Some(Act::PlayTracks { tracks, index })
+            Some(Act::PlayTracks { tracks: tracks.into(), index })
         }
         Click::Open { .. } => card_open_page(card).map(Act::Go),
     }
