@@ -180,8 +180,8 @@ fn track_and_card_links_distinguish_local_and_online_pages() {
 fn song_menu_contains_all_expected_actions_and_respects_marks() {
     let mut state = State::new(Texts::of("en"), Colors::DARK);
     let track = sample_track("s1");
-    state.marks.liked.insert("s1".into());
-    state.marks.waiting.insert("s1".into(), (MarkState::Failed, None));
+    std::rc::Rc::make_mut(&mut state.marks).liked.insert("s1".into());
+    std::rc::Rc::make_mut(&mut state.marks).waiting.insert("s1".into(), (MarkState::Failed, None));
     state.pinned.insert(("song".into(), "s1".into()));
 
     let entries = build_menu(&MenuTarget::Song { track: Box::new(track.clone()), extra: Vec::new() }, &state);
@@ -233,9 +233,9 @@ fn collection_menu_and_download_all_buttons_emit_all_songs_actions() {
 
     let tracks = vec![sample_track("t1"), sample_track("t2")];
     assert_eq!(download_all_buttons(&tracks, None, true, &state).len(), 1);
-    state.marks.downloaded.insert("t1".into());
+    std::rc::Rc::make_mut(&mut state.marks).downloaded.insert("t1".into());
     assert_eq!(download_all_buttons(&tracks, None, true, &state).len(), 2);
-    state.marks.downloaded.insert("t2".into());
+    std::rc::Rc::make_mut(&mut state.marks).downloaded.insert("t2".into());
     assert_eq!(download_all_buttons(&tracks, None, true, &state).len(), 1);
 }
 
@@ -243,7 +243,7 @@ fn collection_menu_and_download_all_buttons_emit_all_songs_actions() {
 fn rows_cards_marks_and_dialogs_build_cleanly() {
     let mut state = State::new(Texts::of("en"), Colors::DARK);
     let track = sample_track("s1");
-    state.marks.waiting.insert("s1".into(), (MarkState::Running, Some(50)));
+    std::rc::Rc::make_mut(&mut state.marks).waiting.insert("s1".into(), (MarkState::Running, Some(50)));
     assert!(download_badge("s1", &state.marks, &state.texts, &state.colors).is_some());
     assert!(download_badge("s2", &state.marks, &state.texts, &state.colors).is_none());
 
@@ -358,7 +358,7 @@ fn home_builds_all_modes_chips_shelves_and_actions() {
     assert!(!find_action(&filtered_tree, &Act::QuickPicksRoll));
 
     // Failed state offers Retry and, when songs are downloaded, Downloaded shortcut.
-    state.marks.downloaded.insert("h1".into());
+    std::rc::Rc::make_mut(&mut state.marks).downloaded.insert("h1".into());
     state.home = Some(PageValue { loading: false, failed: true, loading_more: false, value: None });
     let failed_tree = build_home(&state, 950.0);
     assert!(find_action(&failed_tree, &Act::HomeRefresh));
@@ -546,7 +546,7 @@ fn search_page_builds_history_suggestions_tabs_results_and_errors() {
     }
 
     // 4. Failed search shows Retry and Downloaded shortcut when songs are downloaded
-    state.marks.downloaded.insert("d1".into());
+    std::rc::Rc::make_mut(&mut state.marks).downloaded.insert("d1".into());
     state.search = Some(PageValue {
         loading: false,
         failed: true,

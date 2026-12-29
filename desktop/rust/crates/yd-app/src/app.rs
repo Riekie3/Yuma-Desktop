@@ -2686,7 +2686,7 @@ impl App {
             }
             SONG_MARKS => {
                 if let Some(value) = read::<library::SongMarksValue>(value) {
-                    self.state.marks.apply(&value);
+                    std::rc::Rc::make_mut(&mut self.state.marks).apply(&value);
                     self.dirty(&[shell::PAGE, shell::PLAYER_BAR, shell::FULL_PLAYER]);
                 }
             }

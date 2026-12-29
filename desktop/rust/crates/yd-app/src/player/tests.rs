@@ -110,14 +110,14 @@ fn now_playing_bar_disabled_states_loading_ring_marks_and_900px_layout() {
     assert_eq!(find_named(&bar, "Download").unwrap().on.click, Some(Act::DownloadTracks(vec![a.clone()])));
 
     // Failed download button retries; done download button removes.
-    state.marks.waiting.insert("a".into(), (yd_bridge::library::MarkState::Failed, None));
+    std::rc::Rc::make_mut(&mut state.marks).waiting.insert("a".into(), (yd_bridge::library::MarkState::Failed, None));
     let failed_bar = build_player_bar(&state, 1200.0);
     assert_eq!(
         find_named(&failed_bar, "Download failed").unwrap().on.click,
         Some(Act::DownloadResume(vec!["a".into()]))
     );
-    state.marks.waiting.clear();
-    state.marks.downloaded.insert("a".into());
+    std::rc::Rc::make_mut(&mut state.marks).waiting.clear();
+    std::rc::Rc::make_mut(&mut state.marks).downloaded.insert("a".into());
     let done_bar = build_player_bar(&state, 1200.0);
     assert_eq!(
         find_named(&done_bar, "Downloaded").unwrap().on.click,
@@ -341,7 +341,7 @@ fn queue_panel_reorder_menu_disliked_dimming_and_auto_scroll() {
             track: sample_track(&format!("s{i}"), &format!("Track {i}"), "Artist"),
         })
         .collect();
-    state.marks.disliked.insert("s29".into());
+    std::rc::Rc::make_mut(&mut state.marks).disliked.insert("s29".into());
     state.queue = Some(Rc::new(QueueValue {
         entries,
         current_index: 30,

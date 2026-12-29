@@ -537,7 +537,7 @@ fn take_items_showcase(options: &Options, page: &str, file: &Path) -> Result<(),
         animations: false,
     };
     let mut state = State::new(texts, cx.colors);
-    state.marks.downloaded.insert("s2".into());
+    std::rc::Rc::make_mut(&mut state.marks).downloaded.insert("s2".into());
     let mut host = Host::new();
     let area = Rect::new(0.0, 0.0, options.size.width, options.size.height);
     host.update(&Showcase(state), &cx, area, &mut Measurer { toolkit: &toolkit, right_to_left });
@@ -1042,8 +1042,8 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
             stopped: None,
         });
         let done = vec![mk("songAlpha", "Alpha"), mk("songBravo", "Bravo")];
-        state.marks.downloaded.insert("songAlpha".into());
-        state.marks.downloaded.insert("songBravo".into());
+        std::rc::Rc::make_mut(&mut state.marks).downloaded.insert("songAlpha".into());
+        std::rc::Rc::make_mut(&mut state.marks).downloaded.insert("songBravo".into());
         state.auto_songs = Some(Rc::new(done));
     } else if matches!(page, "library-playlists" | "library-playlists-grid" | "manage-tags-dialog") {
         let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
@@ -1065,7 +1065,7 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
         } else {
             crate::pages::library::LibraryViewType::List
         };
-        state.marks.liked.insert("s1".into());
+        std::rc::Rc::make_mut(&mut state.marks).liked.insert("s1".into());
         state.top_count = Some(2);
         state.tags = tags;
         state.library_playlists = Some(playlists.cards);
@@ -1270,7 +1270,7 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
         ];
         state.page = Page::Home;
         state.queue_open = true;
-        state.marks.disliked.insert("m".into());
+        std::rc::Rc::make_mut(&mut state.marks).disliked.insert("m".into());
         state.queue = Some(Rc::new(QueueValue {
             entries: tracks.iter().cloned().zip(0..).map(|(track, key)| QueueEntry { key, track }).collect(),
             current_index: 1,
@@ -1312,8 +1312,7 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
             }
             if let Some(third) = val.items.get_mut(2) {
                 third.explicit = true;
-                state
-                    .marks
+                std::rc::Rc::make_mut(&mut state.marks)
                     .waiting
                     .insert(third.id.clone(), (yd_bridge::library::MarkState::Running, Some(45)));
             }
@@ -1497,7 +1496,7 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
             downloaded: false,
             sleep: SleepValue { mode: "off".into(), remaining_ms: None },
         });
-        state.marks.liked.insert("s1".into());
+        std::rc::Rc::make_mut(&mut state.marks).liked.insert("s1".into());
         state.queue = Some(Rc::new(QueueValue {
             entries: vec![
                 QueueEntry { key: 1, track: current },

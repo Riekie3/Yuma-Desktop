@@ -496,7 +496,7 @@ pub struct State {
     /// All speed dial pins as `(kind, id)`, e.g. `("SONG", "abc")`.
     pub pinned: HashSet<(String, String)>,
     /// Live liked, disliked and download marks from `SongMarks`.
-    pub marks: MarksStore,
+    pub marks: std::rc::Rc<MarksStore>,
     /// Editable playlists for the "Add to playlist" dialog.
     pub editable_playlists: Vec<Card>,
     /// Pinned speed dial items shown on Home.
@@ -633,7 +633,7 @@ impl State {
             shelf_scroll: HashMap::new(),
             pins: Vec::new(),
             pinned: HashSet::new(),
-            marks: MarksStore::default(),
+            marks: Default::default(),
             editable_playlists: Vec::new(),
             speed_dial: Vec::new(),
             home: None,
