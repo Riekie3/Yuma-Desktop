@@ -18,6 +18,7 @@ use yd_ui::icons::IconId;
 use yd_ui::node::{Align, Arrange, Key, Length, Node, ROUND, Role, TextSpec};
 use yd_ui::theme::{Colors, dimens, text};
 
+use crate::pages::menus::CardTarget;
 use crate::pages::menus::{ExtraMenuAction, MenuTarget};
 use crate::pages::{
     DownloadMark, MarksStore, card_open_page, format_duration, format_line, play_list_from_cards,
@@ -286,13 +287,16 @@ pub fn card_click_action(card: &Card, siblings: &[Card]) -> Option<Act> {
 pub fn card_menu_target(card: &Card) -> MenuTarget {
     match &card.click {
         Click::Play { track } => MenuTarget::Song { track: track.clone(), extra: Vec::new() },
-        Click::Open { page, id } => MenuTarget::Card {
+        Click::Open { page, id } => MenuTarget::Card(CardTarget {
             page: *page,
             id: id.clone(),
             title: card.title.clone(),
             picture: card.picture.clone(),
             saved: card.saved,
-        },
+            artists: card.artists.clone(),
+            editable: card.editable,
+            link: card.link.clone(),
+        }),
     }
 }
 

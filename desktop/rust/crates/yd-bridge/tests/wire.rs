@@ -59,6 +59,7 @@ const FILES: &[&str] = &[
     "to-brain/do.reply.json",
     "to-brain/do.seed.json",
     "to-brain/do.set.json",
+    "to-brain/do.set_all.json",
     "to-brain/do.shown.json",
     "to-brain/do.stop.json",
     "to-brain/do.system_theme.json",

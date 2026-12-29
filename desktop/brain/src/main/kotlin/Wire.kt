@@ -8,6 +8,7 @@ package app.yumadesktop.brain
 
 import app.yumadesktop.player.SavedQueue
 import app.yumadesktop.player.Track
+import app.yumadesktop.player.TrackArtist
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
@@ -68,6 +69,13 @@ sealed interface Command {
     data class Set(
         val key: String,
         val value: JsonElement,
+    ) : Command
+
+    /** Saves several settings in one step, or none of them when one is refused. */
+    @Serializable
+    @SerialName("set_all")
+    data class SetAll(
+        val values: Map<String, JsonElement>,
     ) : Command
 
     /** The colour the window read from the cover playing, `#AARRGGBB`; null when there is none. */
@@ -430,4 +438,10 @@ data class Card(
     val saved: Boolean = false,
     val downloaded: Boolean,
     val click: Click,
+    /** An album's artists, for its menu. */
+    val artists: List<TrackArtist> = emptyList(),
+    /** The account's own online playlist: it is in the library already. */
+    val editable: Boolean = false,
+    /** Its page on YouTube Music, where the id alone does not say it. */
+    val link: String? = null,
 )

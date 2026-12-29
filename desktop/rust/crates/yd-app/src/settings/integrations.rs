@@ -199,7 +199,7 @@ fn build_spotify_section(state: &State) -> Vec<Node<Act>> {
                         Node::column(vec![
                             Node::text(TextSpec::new(name, text::BODY_LARGE, colors.on_surface)),
                             Node::text(TextSpec::new(
-                                texts.get(Text::DesktopSignedInCookie),
+                                texts.get(super::account::signed_in_how(sp.browser)),
                                 text::BODY_SMALL,
                                 colors.text_secondary,
                             )),

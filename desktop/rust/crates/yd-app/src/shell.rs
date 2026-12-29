@@ -15,9 +15,9 @@ use yd_bridge::library::{
     DownloadsValue, HistoryValue, PlaylistCard, PlaylistValue as LocalPlaylistValue, StatsValue, TagsValue,
 };
 use yd_bridge::messages::{
-    AlbumValue, ArticleValue, ArtistValue, Card, CardPage, ExploreValue, HomeValue, ItemsValue, NewsValue,
-    NoticeValue, PageValue, PlayerValue, PlaylistValue as OnlinePlaylistValue, QueueValue, ReleasesValue,
-    RowsValue, SearchValue, SpotifyValue, Track,
+    AlbumValue, ArticleValue, ArtistValue, Card, ExploreValue, HomeValue, ItemsValue, NewsValue, NoticeValue,
+    PageValue, PlayerValue, PlaylistValue as OnlinePlaylistValue, QueueValue, ReleasesValue, RowsValue,
+    SearchValue, SpotifyValue, Track,
 };
 use yd_bridge::services::{
     AccountsValue, CopyValue, LyricsValue, Release, ScrobbleValue, SignInValue,
@@ -113,6 +113,28 @@ pub enum Page {
 }
 
 impl Page {
+    /// The same page, whatever title it was opened with: it learns the right one while it loads.
+    pub fn is_same(&self, other: &Self) -> bool {
+        let named = |page: &Self| {
+            let mut page = page.clone();
+            if let Self::Album { title, .. }
+            | Self::Artist { title, .. }
+            | Self::ArtistItems { title, .. }
+            | Self::OnlinePlaylist { title, .. }
+            | Self::SpotifyPlaylist { title, .. }
+            | Self::Browse { title, .. }
+            | Self::Playlist { title, .. }
+            | Self::LibraryAlbum { title, .. }
+            | Self::LibraryArtist { title, .. }
+            | Self::NewsArticle { title, .. } = &mut page
+            {
+                title.clear();
+            }
+            page
+        };
+        named(self) == named(other)
+    }
+
     pub fn title(&self, texts: &Texts) -> String {
         let text = match self {
             Self::Home => Text::Home,
@@ -780,7 +802,7 @@ impl Area for Sidebar<'_> {
         let small = collapsed(cx.window);
         let news_unread = state.news.as_ref().and_then(|feed| feed.value.as_ref()).is_some_and(|v| v.unread);
         let item_with_badge = |page: Page, icon: IconId, badge: bool| {
-            let selected = state.page == page
+            let selected = state.page.is_same(&page)
                 || (page == Page::Stats && state.page == Page::YearInMusic)
                 || (page == Page::News && matches!(state.page, Page::NewsArticle { .. }));
             let color = if selected { colors.primary } else { colors.on_surface_variant };
@@ -857,15 +879,8 @@ impl Area for Sidebar<'_> {
             }
         }
         all.extend(state.pins.iter().map(|(id, title)| {
-            item(Page::Playlist { id: id.clone(), title: title.clone() }, IconId::QueueMusic).on_menu(
-                Act::OpenMenu(MenuTarget::Card {
-                    page: CardPage::Playlist,
-                    id: id.clone(),
-                    title: title.clone(),
-                    picture: None,
-                    saved: false,
-                }),
-            )
+            item(Page::Playlist { id: id.clone(), title: title.clone() }, IconId::QueueMusic)
+                .on_menu(Act::OpenMenu(MenuTarget::PinnedPlaylist { id: id.clone() }))
         }));
         panel(colors, Node::scroll(all).key("pins").gap(2.0).padding(12.0).fill_width().fill_height())
     }

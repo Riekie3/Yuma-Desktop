@@ -40,14 +40,44 @@ pub enum ExtraMenuAction {
     RemoveFromQueue(i64),
 }
 
+/// An album, an artist or a playlist, wherever its card stands.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CardTarget {
+    pub page: CardPage,
+    pub id: String,
+    pub title: String,
+    pub picture: Option<String>,
+    pub saved: bool,
+    pub artists: Vec<TrackArtist>,
+    pub editable: bool,
+    pub link: Option<String>,
+}
+
 /// What a right-click menu was opened on.
 #[derive(Clone, Debug, PartialEq)]
 pub enum MenuTarget {
-    Song { track: Box<Track>, extra: Vec<ExtraMenuAction> },
-    QueueSong { track: Box<Track>, key: i64, current: bool },
-    Card { page: CardPage, id: String, title: String, picture: Option<String>, saved: bool },
-    SpotifySong { id: String },
-    SpotifyPlaylist { id: String },
+    Song {
+        track: Box<Track>,
+        extra: Vec<ExtraMenuAction>,
+    },
+    QueueSong {
+        track: Box<Track>,
+        key: i64,
+        current: bool,
+    },
+    Card(CardTarget),
+    /// A pinned playlist in the sidebar (`PinMenu.kt`).
+    PinnedPlaylist {
+        id: String,
+    },
+    /// A song of the Spotify playlist `list`.
+    SpotifySong {
+        list: String,
+        id: String,
+    },
+    SpotifyPlaylist {
+        id: String,
+    },
 }
 
 /// Pending action waiting for `Ask::AllSongs` from the brain.
@@ -57,7 +87,10 @@ pub enum AllSongsOp {
     AddToQueue,
     AddToPlaylist,
     Download,
+    RemoveDownloads,
     RemoveDownloadsConfirm,
+    /// Likes what is not liked yet.
+    Like,
 }
 
 /// Active modal dialog shown in the `POPUPS` area.
@@ -162,13 +195,27 @@ pub fn build_menu(target: &MenuTarget, state: &State) -> Vec<MenuEntry<Act>> {
             extra.push(ExtraMenuAction::RemoveFromQueue(*key));
             song_menu(track, &extra, false, state)
         }
-        MenuTarget::Card { page, id, title, picture, saved } => {
-            card_menu(*page, id, title, picture.as_deref(), *saved, state)
+        MenuTarget::Card(card) => card_menu(card, state),
+        MenuTarget::PinnedPlaylist { id } => {
+            let mut entries = Vec::with_capacity(1);
+            add_pin_choice(&mut entries, "playlist", id, None, state);
+            entries
         }
-        MenuTarget::SpotifySong { id } => vec![MenuEntry::item(
-            state.texts.get(Text::CopyLink),
-            Act::CopyLink(format!("https://open.spotify.com/track/{id}")),
-        )],
+        MenuTarget::SpotifySong { list, id } => {
+            let texts = &state.texts;
+            let page = format!("spotify_song:{list}/{id}");
+            let mut entries = Vec::with_capacity(5);
+            add_all_songs_choices(&mut entries, &page, texts);
+            entries.push(MenuEntry::item(
+                texts.get(Text::ActionLike),
+                Act::AllSongs { page, op: AllSongsOp::Like },
+            ));
+            entries.push(MenuEntry::item(
+                texts.get(Text::CopyLink),
+                Act::CopyLink(format!("https://open.spotify.com/track/{id}")),
+            ));
+            entries
+        }
         MenuTarget::SpotifyPlaylist { id } => vec![MenuEntry::item(
             state.texts.get(Text::CopyLink),
             Act::CopyLink(format!("https://open.spotify.com/playlist/{id}")),
@@ -258,90 +305,88 @@ fn song_menu(
     entries
 }
 
-fn card_menu(
-    page: CardPage,
-    id: &str,
-    title: &str,
-    _picture: Option<&str>,
-    saved: bool,
-    state: &State,
-) -> Vec<MenuEntry<Act>> {
+/// The menu of something that stands for several songs (`Menus.kt::CollectionMenu`), in its order.
+fn card_menu(card: &CardTarget, state: &State) -> Vec<MenuEntry<Act>> {
     let texts = &state.texts;
-    let mut entries = Vec::new();
-    match page {
-        CardPage::Album => {
-            let key = format!("album:{id}");
-            add_all_songs_choices(&mut entries, &key, true, texts);
+    let id = card.id.as_str();
+    let mut entries = Vec::with_capacity(12);
+    let source = match card.page {
+        CardPage::Album => "album",
+        CardPage::Artist => "artist",
+        CardPage::OnlinePlaylist => "playlist",
+        CardPage::LibraryAlbum => "library_album",
+        CardPage::LibraryArtist => "library_artist",
+        CardPage::Playlist => "library_playlist",
+    };
+    let songs = format!("{source}:{id}");
+    let online = matches!(card.page, CardPage::Album | CardPage::Artist | CardPage::OnlinePlaylist);
+    let artist = matches!(card.page, CardPage::Artist | CardPage::LibraryArtist);
+    add_all_songs_choices(&mut entries, &songs, texts);
+
+    let save = match card.page {
+        CardPage::Playlist => None,
+        CardPage::OnlinePlaylist if card.editable => None,
+        CardPage::LibraryAlbum => Some(Act::SaveAlbum(id.to_owned())),
+        CardPage::LibraryArtist => Some(Act::SaveArtist(id.to_owned())),
+        _ => Some(Act::PageSave(songs.clone())),
+    };
+    if let Some(save) = save {
+        let label = match (artist, card.saved) {
+            (true, true) => Text::DesktopUnsubscribe,
+            (true, false) => Text::Subscribe,
+            (false, true) => Text::RemoveFromLibrary,
+            (false, false) => Text::AddToLibrary,
+        };
+        entries.push(MenuEntry::item(texts.get(label), save));
+    }
+    if !artist {
+        entries.push(MenuEntry::item(
+            texts.get(Text::DesktopDownloadAll),
+            Act::AllSongs { page: songs.clone(), op: AllSongsOp::Download },
+        ));
+        if !online {
             entries.push(MenuEntry::item(
-                texts.get(Text::CopyLink),
-                Act::CopyLink(format!("{MUSIC_BASE}/browse/{id}")),
+                texts.get(Text::DesktopRemoveDownloads),
+                Act::AllSongs { page: songs, op: AllSongsOp::RemoveDownloads },
             ));
-        }
-        CardPage::Artist => {
-            entries.push(MenuEntry::item(
-                texts.get(Text::CopyLink),
-                Act::CopyLink(format!("{MUSIC_BASE}/channel/{id}")),
-            ));
-            let self_artist = vec![TrackArtist { id: Some(id.to_owned()), name: title.to_owned() }];
-            add_block_choices(&mut entries, &self_artist, texts);
-        }
-        CardPage::OnlinePlaylist => {
-            let key = format!("playlist:{id}");
-            add_all_songs_choices(&mut entries, &key, true, texts);
-            entries.push(MenuEntry::item(
-                texts.get(Text::CopyLink),
-                Act::CopyLink(format!("{MUSIC_BASE}/playlist?list={id}")),
-            ));
-        }
-        CardPage::LibraryAlbum => {
-            let label = if saved { Text::RemoveFromLibrary } else { Text::AddToLibrary };
-            entries.push(MenuEntry::item(texts.get(label), Act::SaveAlbum(id.to_owned())));
-            if id.starts_with("MPRE") {
-                entries.push(MenuEntry::item(
-                    texts.get(Text::CopyLink),
-                    Act::CopyLink(format!("{MUSIC_BASE}/browse/{id}")),
-                ));
-            }
-            add_pin_choice(&mut entries, "album", id, None, state);
-        }
-        CardPage::LibraryArtist => {
-            let label = if saved { Text::DesktopUnsubscribe } else { Text::Subscribe };
-            entries.push(MenuEntry::item(texts.get(label), Act::SaveArtist(id.to_owned())));
-            if !id.starts_with("LA") {
-                entries.push(MenuEntry::item(
-                    texts.get(Text::CopyLink),
-                    Act::CopyLink(format!("{MUSIC_BASE}/channel/{id}")),
-                ));
-            }
-            add_pin_choice(&mut entries, "artist", id, None, state);
-            let self_artist = vec![TrackArtist { id: Some(id.to_owned()), name: title.to_owned() }];
-            add_block_choices(&mut entries, &self_artist, texts);
-        }
-        CardPage::Playlist => {
-            add_pin_choice(&mut entries, "playlist", id, None, state);
         }
     }
+    let itself = [TrackArtist { id: Some(id.to_owned()), name: card.title.clone() }];
+    let artists: &[TrackArtist] = if artist { &itself } else { &card.artists };
+    add_page_choices(&mut entries, artists, None, texts);
+
+    let link = match card.page {
+        CardPage::Album => Some(format!("{MUSIC_BASE}/browse/{id}")),
+        CardPage::LibraryAlbum => id.starts_with("MPRE").then(|| format!("{MUSIC_BASE}/browse/{id}")),
+        CardPage::Artist => Some(format!("{MUSIC_BASE}/channel/{id}")),
+        // An artist added on this computer has no page to link to.
+        CardPage::LibraryArtist => (!id.starts_with("LA")).then(|| format!("{MUSIC_BASE}/channel/{id}")),
+        CardPage::OnlinePlaylist => Some(format!("{MUSIC_BASE}/playlist?list={id}")),
+        CardPage::Playlist => None,
+    };
+    if let Some(link) = card.link.clone().or(link) {
+        entries.push(MenuEntry::item(texts.get(Text::CopyLink), Act::CopyLink(link)));
+    }
+    let pin = match card.page {
+        CardPage::LibraryAlbum => Some("album"),
+        CardPage::LibraryArtist => Some("artist"),
+        CardPage::Playlist => Some("playlist"),
+        _ => None,
+    };
+    if let Some(kind) = pin {
+        add_pin_choice(&mut entries, kind, id, None, state);
+    }
+    add_block_choices(&mut entries, artists, texts);
     entries
 }
 
-fn add_all_songs_choices(entries: &mut Vec<MenuEntry<Act>>, page_key: &str, keep: bool, texts: &Texts) {
-    entries.push(MenuEntry::item(
-        texts.get(Text::PlayNext),
-        Act::AllSongs { page: page_key.to_owned(), op: AllSongsOp::PlayNext },
-    ));
-    entries.push(MenuEntry::item(
-        texts.get(Text::AddToQueue),
-        Act::AllSongs { page: page_key.to_owned(), op: AllSongsOp::AddToQueue },
-    ));
-    entries.push(MenuEntry::item(
-        texts.get(Text::AddToPlaylist),
-        Act::AllSongs { page: page_key.to_owned(), op: AllSongsOp::AddToPlaylist },
-    ));
-    if keep {
-        entries.push(MenuEntry::item(
-            texts.get(Text::DesktopDownloadAll),
-            Act::AllSongs { page: page_key.to_owned(), op: AllSongsOp::Download },
-        ));
+fn add_all_songs_choices(entries: &mut Vec<MenuEntry<Act>>, page: &str, texts: &Texts) {
+    for (label, op) in [
+        (Text::PlayNext, AllSongsOp::PlayNext),
+        (Text::AddToQueue, AllSongsOp::AddToQueue),
+        (Text::AddToPlaylist, AllSongsOp::AddToPlaylist),
+    ] {
+        entries.push(MenuEntry::item(texts.get(label), Act::AllSongs { page: page.to_owned(), op }));
     }
 }
 

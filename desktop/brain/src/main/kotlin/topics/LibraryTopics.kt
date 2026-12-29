@@ -7,6 +7,7 @@ package app.yumadesktop.brain.topics
 
 import app.yumadesktop.brain.*
 import app.yumadesktop.data.db.entities.Artist
+import app.yumadesktop.data.db.entities.Playlist
 import app.yumadesktop.data.db.entities.Song
 import app.yumadesktop.data.db.entities.TagEntity
 import app.yumadesktop.download.DownloadItem
@@ -140,7 +141,7 @@ internal class LibraryTopics(
                         PlaylistsValue(
                             all.filter { only == null || it.id in only }.map {
                                 PlaylistCard(
-                                    playlistCard(it.id, it.title, it.thumbnails.firstOrNull(), it.songCount),
+                                    playlistCard(it),
                                     it.thumbnails.take(4),
                                     it.playlist.browseId,
                                 )
@@ -181,7 +182,7 @@ internal class LibraryTopics(
             is WatchEditablePlaylists ->
                 cards(
                     library.playlists.editable.map { all ->
-                        all.map { playlistCard(it.id, it.title, it.thumbnails.firstOrNull(), it.songCount) }
+                        all.map { playlistCard(it) }
                     },
                 )
             is WatchTags -> send(TagsValue.serializer(), tags())
@@ -451,7 +452,7 @@ internal class LibraryTopics(
                     )
                 is SpeedDialItem.OfArtist -> artistCard(item.artist)
                 is SpeedDialItem.OfPlaylist ->
-                    item.playlist.let { playlistCard(it.id, it.title, it.thumbnails.firstOrNull(), it.songCount) }
+                    item.playlist.let { playlistCard(it) }
             },
         )
 
@@ -474,12 +475,15 @@ internal class LibraryTopics(
             saved = artist.artist.bookmarkedAt != null,
         )
 
-    private fun playlistCard(
-        id: String,
-        title: String,
-        picture: String?,
-        songs: Int,
-    ) = card(id, CardKind.PLAYLIST, title, count(songs), picture, Click.Open(CardPage.PLAYLIST, id))
+    private fun playlistCard(playlist: Playlist) =
+        card(
+            playlist.id,
+            CardKind.PLAYLIST,
+            playlist.title,
+            count(playlist.songCount),
+            playlist.thumbnails.firstOrNull(),
+            Click.Open(CardPage.PLAYLIST, playlist.id),
+        ).copy(link = playlist.playlist.browseId?.let { "https://music.youtube.com/playlist?list=$it" })
 
     private fun count(songs: Int) = listOf(LinePart.Word("desktop_song_count", listOf(songs.toString())))
 

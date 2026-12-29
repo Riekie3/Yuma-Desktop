@@ -1,0 +1,8 @@
+{
+    "do": "set_all",
+    "values": {
+        "proxyEnabled": true,
+        "proxyHost": "proxy.invalid",
+        "proxyPort": null
+    }
+}

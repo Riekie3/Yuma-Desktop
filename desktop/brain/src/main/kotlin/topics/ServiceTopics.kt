@@ -8,6 +8,7 @@ package app.yumadesktop.brain.topics
 
 import app.yumadesktop.youtube.AccountState
 import app.yumadesktop.account.SignInController
+import app.yumadesktop.account.SignInMethod
 import app.yumadesktop.brain.*
 import app.yumadesktop.download.DownloadStore
 import app.yumadesktop.brain.Covers
@@ -95,6 +96,7 @@ internal class ServiceTopics(
                                     AccountRow(
                                         it.id, it.profile.name, it.profile.email, it.profile.channelHandle,
                                         it.profile.thumbnailUrl, it.isActive, it.ytmSync, it.selectedPlaylists.sorted(),
+                                        it.profile.method == SignInMethod.BROWSER,
                                     )
                                 },
                         )
@@ -130,9 +132,15 @@ internal class ServiceTopics(
                     SpotifyValue.serializer(),
                     spotify.state.map { state ->
                         when (state) {
-                            SpotifyState.Unknown -> SpotifyValue("unknown", null, null)
-                            SpotifyState.SignedOut -> SpotifyValue("signed_out", null, null)
-                            is SpotifyState.SignedIn -> SpotifyValue("signed_in", state.profile.name, state.profile.avatarUrl)
+                            SpotifyState.Unknown -> SpotifyValue("unknown", null, null, false)
+                            SpotifyState.SignedOut -> SpotifyValue("signed_out", null, null, false)
+                            is SpotifyState.SignedIn -> 
+                                SpotifyValue(
+                                    "signed_in",
+                                    state.profile.name,
+                                    state.profile.avatarUrl,
+                                    state.profile.method == SignInMethod.BROWSER,
+                                )
                         }
                     },
                 )

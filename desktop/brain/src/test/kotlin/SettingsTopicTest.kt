@@ -249,6 +249,28 @@ class SettingsTopicTest {
     }
 
     @Test
+    fun severalSettingsAreSavedInOneStepOrNotAtAll() {
+        val data = temp.newFolder("set_all")
+        Harness(data).use { harness ->
+            harness.start()
+            harness.call("""{"watch":"settings","sub":5}""")
+            harness.await { it.sub() == 5 }
+            harness.call("""{"do":"set_all","values":{"proxyEnabled":true,"proxyHost":"proxy.invalid","proxyPort":8080,"proxyPassword":"top-secret-pw"}}""")
+            // The first value that comes after it already has all of it.
+            val next = harness.await { it.sub() == 5 && it.value("proxyEnabled").jsonPrimitive.content == "true" }
+            assertEquals("proxy.invalid", next.value("proxyHost").jsonPrimitive.content)
+            assertEquals("8080", next.value("proxyPort").jsonPrimitive.content)
+            assertEquals("true", next.v()["secretsSet"]!!.jsonObject["proxyPassword"]!!.jsonPrimitive.content)
+
+            harness.call("""{"do":"set_all","values":{"proxyHost":"other.invalid","proxyPort":"not a number"}}""")
+            harness.set("pureBlack", "true")
+            val after = harness.await { it.sub() == 5 && it.value("pureBlack").jsonPrimitive.content == "true" }
+            assertEquals("proxy.invalid", after.value("proxyHost").jsonPrimitive.content)
+        }
+        assertFalse("top-secret-pw" in File(data, "logs/yuma.log").readText())
+    }
+
+    @Test
     fun networkAndStorageSettingsRoundTripThroughBrainAndKeepPasswordSecret() {
         val data = temp.newFolder("r6_3")
         Harness(data).use { harness ->

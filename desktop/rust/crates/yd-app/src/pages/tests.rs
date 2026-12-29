@@ -19,7 +19,7 @@ use crate::pages::items::{
     ShelfHeader, TrackRowOptions, download_all_buttons, download_badge, item_card, like_button, result_row,
     shelf, song_shelf, track_row,
 };
-use crate::pages::menus::{AllSongsOp, DialogState, MenuTarget, build_menu, dialog_overlay};
+use crate::pages::menus::{AllSongsOp, CardTarget, DialogState, MenuTarget, build_menu, dialog_overlay};
 use crate::pages::{
     DownloadMark, MarksStore, artist_page, card_open_page, format_duration, format_line, track_album_page,
 };
@@ -69,6 +69,9 @@ fn sample_song_card(id: &str) -> Card {
         saved: false,
         downloaded: false,
         click: Click::Play { track: Box::new(track) },
+        artists: Vec::new(),
+        editable: false,
+        link: None,
     }
 }
 
@@ -163,6 +166,9 @@ fn track_and_card_links_distinguish_local_and_online_pages() {
         saved: false,
         downloaded: false,
         click: Click::Open { page: CardPage::Album, id: "MPRE9".into() },
+        artists: Vec::new(),
+        editable: false,
+        link: None,
     };
     assert_eq!(
         card_open_page(&album_card),
@@ -204,13 +210,16 @@ fn song_menu_contains_all_expected_actions_and_respects_marks() {
 fn collection_menu_and_download_all_buttons_emit_all_songs_actions() {
     let mut state = State::new(Texts::of("en"), Colors::DARK);
     let entries = build_menu(
-        &MenuTarget::Card {
+        &MenuTarget::Card(CardTarget {
             page: CardPage::Album,
             id: "MPRE5".into(),
             title: "Night Tides".into(),
             picture: None,
             saved: false,
-        },
+            artists: Vec::new(),
+            editable: false,
+            link: None,
+        }),
         &state,
     );
     let has_play_next = entries.iter().any(|entry| {
@@ -690,8 +699,8 @@ fn online_spotify_and_own_playlists_emit_expected_actions() {
     let tree = build_spotify_playlist("SP1", &state);
     assert!(find_action(&tree, &Act::PlaySource { source: "spotify:SP1".into(), index: 0, shuffle: false }));
     assert!(find_action(&tree, &Act::PlaySource { source: "spotify:SP1".into(), index: -1, shuffle: true }));
-    let sp_menu = build_menu(&MenuTarget::SpotifySong { id: "s1".into() }, &state);
-    assert_eq!(sp_menu.len(), 1);
+    let sp_menu = build_menu(&MenuTarget::SpotifySong { list: "SP1".into(), id: "s1".into() }, &state);
+    assert_eq!(sp_menu.len(), 5);
 
     // Own local playlist (rename, delete, pin, remove from playlist menu)
     let local: LocalPlaylistValue =
@@ -925,6 +934,9 @@ fn library_scroll_with_real_covers() {
             saved: false,
             downloaded: false,
             click: Click::Open { page: CardPage::LibraryAlbum, id: format!("MPRE{i:04}") },
+            artists: Vec::new(),
+            editable: false,
+            link: None,
         })
         .collect();
 
@@ -1027,8 +1039,12 @@ fn playlists_tab_tags_pins_and_manage_tags_dialog_emit_expected_actions() {
     state.library_prefs.tab = LibraryTab::Playlists;
     state.library_playlists = Some(playlists.cards);
     state.tags = tags;
-    state.spotify =
-        Some(SpotifyValue { state: "signed_in".into(), name: Some("Listener".into()), picture: None });
+    state.spotify = Some(SpotifyValue {
+        state: "signed_in".into(),
+        name: Some("Listener".into()),
+        picture: None,
+        browser: true,
+    });
     state.spotify_lists = SpotifyListsState::Ready(vec![SpotifyList {
         id: "37i9".into(),
         name: "Spotify road trip".into(),
@@ -1080,13 +1096,15 @@ fn playlists_tab_tags_pins_and_manage_tags_dialog_emit_expected_actions() {
             active: true,
             sync: true,
             playlists: vec![],
+            browser: false,
         }],
     });
     let yt_tree = build_library(&state);
     assert!(find_action(&yt_tree, &Act::SyncNow));
 
     state.library_prefs.playlist_source = PlaylistSource::Spotify;
-    state.spotify = Some(SpotifyValue { state: "signed_out".into(), name: None, picture: None });
+    state.spotify =
+        Some(SpotifyValue { state: "signed_out".into(), name: None, picture: None, browser: false });
     let sp_out = build_library(&state);
     assert!(find_action(&sp_out, &Act::Go(Page::Settings)));
 
@@ -1552,6 +1570,9 @@ fn synced_editable_youtube_playlist_belongs_to_youtube_and_shows_source_label() 
         saved: false,
         downloaded: false,
         click: Click::Open { page: CardPage::Playlist, id: id.into() },
+        artists: Vec::new(),
+        editable: false,
+        link: None,
     };
 
     let device_card = make_card("LPdev", "On PC Mix");
@@ -1613,43 +1634,55 @@ fn saved_album_and_artist_menus_show_remove_and_unsubscribe() {
             .collect()
     };
 
-    let unsaved_album = labels(MenuTarget::Card {
+    let unsaved_album = labels(MenuTarget::Card(CardTarget {
         page: CardPage::LibraryAlbum,
         id: "MPRE1".into(),
         title: "A".into(),
         picture: None,
         saved: false,
-    });
+        artists: Vec::new(),
+        editable: false,
+        link: None,
+    }));
     assert!(unsaved_album.contains(&"Add to library".to_owned()), "{unsaved_album:?}");
     assert!(!unsaved_album.contains(&"Remove from library".to_owned()));
 
-    let saved_album = labels(MenuTarget::Card {
+    let saved_album = labels(MenuTarget::Card(CardTarget {
         page: CardPage::LibraryAlbum,
         id: "MPRE1".into(),
         title: "A".into(),
         picture: None,
         saved: true,
-    });
+        artists: Vec::new(),
+        editable: false,
+        link: None,
+    }));
     assert!(saved_album.contains(&"Remove from library".to_owned()), "{saved_album:?}");
     assert!(!saved_album.contains(&"Add to library".to_owned()));
 
-    let unsaved_artist = labels(MenuTarget::Card {
+    let unsaved_artist = labels(MenuTarget::Card(CardTarget {
         page: CardPage::LibraryArtist,
         id: "UC1".into(),
         title: "B".into(),
         picture: None,
         saved: false,
-    });
+        artists: Vec::new(),
+        editable: false,
+        link: None,
+    }));
     assert!(unsaved_artist.contains(&"Subscribe".to_owned()), "{unsaved_artist:?}");
     assert!(!unsaved_artist.contains(&"Unsubscribe".to_owned()));
 
-    let saved_artist = labels(MenuTarget::Card {
+    let saved_artist = labels(MenuTarget::Card(CardTarget {
         page: CardPage::LibraryArtist,
         id: "UC1".into(),
         title: "B".into(),
         picture: None,
         saved: true,
-    });
+        artists: Vec::new(),
+        editable: false,
+        link: None,
+    }));
     assert!(saved_artist.contains(&"Unsubscribe".to_owned()), "{saved_artist:?}");
     assert!(!saved_artist.contains(&"Subscribe".to_owned()));
 }
@@ -1956,4 +1989,54 @@ fn library_chips_spacing_borders_and_collection_covers_match_150() {
     let cover =
         row.children.iter().find(|n| matches!(n.kind, Kind::Cover(_))).expect("cover in CollectionRow");
     assert!(!cover.paint.cover_border, "CollectionRow 48dp cover should not draw an edge");
+}
+
+/// `ui/items/Menus.kt::CollectionMenu`: the same choices in the same order, for every kind of card.
+#[test]
+fn the_menus_of_cards_have_every_choice_of_1_5_0() {
+    let state = State::new(Texts::of("en"), Colors::DARK);
+    let labels = |page: CardPage, id: &str, editable: bool, link: Option<&str>| -> Vec<String> {
+        let card = CardTarget {
+            page,
+            id: id.into(),
+            title: "Linden".into(),
+            picture: None,
+            saved: false,
+            artists: vec![yd_bridge::messages::TrackArtist { id: Some("UC9".into()), name: "Linden".into() }],
+            editable,
+            link: link.map(Into::into),
+        };
+        build_menu(&MenuTarget::Card(card), &state)
+            .into_iter()
+            .filter_map(|e| match e {
+                MenuEntry::Item { label, .. } => Some(label.to_string()),
+                _ => None,
+            })
+            .collect()
+    };
+    let start = ["Play next", "Add to queue", "Add to playlist"];
+    let is = |got: Vec<String>, rest: &[&str]| assert_eq!(got, [&start[..], rest].concat());
+    is(
+        labels(CardPage::Album, "MPRE1", false, None),
+        &["Add to library", "Download all", "View artist", "Copy link", "Block Linden"],
+    );
+    is(
+        labels(CardPage::Artist, "UC9", false, None),
+        &["Subscribe", "View artist", "Copy link", "Block Linden"],
+    );
+    is(
+        labels(CardPage::OnlinePlaylist, "PL1", false, None),
+        &["Add to library", "Download all", "View artist", "Copy link", "Block Linden"],
+    );
+    let own = labels(CardPage::OnlinePlaylist, "PL1", true, None);
+    assert!(!own.contains(&"Add to library".to_owned()), "{own:?}");
+    is(
+        labels(CardPage::LibraryArtist, "LA1", false, None),
+        &["Subscribe", "View artist", "Pin to speed dial", "Block Linden"],
+    );
+    let copy = labels(CardPage::Playlist, "LP1", false, Some("https://music.youtube.com/playlist?list=PL1"));
+    for label in ["Download all", "Remove downloads", "Copy link", "Pin to speed dial"] {
+        assert!(copy.contains(&label.to_owned()), "{label} in {copy:?}");
+    }
+    assert!(!labels(CardPage::Playlist, "LP1", false, None).contains(&"Copy link".to_owned()));
 }

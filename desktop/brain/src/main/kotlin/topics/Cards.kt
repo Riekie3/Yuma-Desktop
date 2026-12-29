@@ -19,6 +19,7 @@ import app.yumadesktop.data.db.entities.Song
 import app.yumadesktop.library.ContentFilter
 import app.yumadesktop.library.toTrack
 import app.yumadesktop.player.Track
+import app.yumadesktop.player.TrackArtist
 import app.yumadesktop.player.toTrack
 import re.muwmix.yuma.innertube.models.AlbumItem
 import re.muwmix.yuma.innertube.models.AlbumReleaseType
@@ -34,6 +35,7 @@ internal data class Marks(
     val downloaded: Set<String>,
     val savedAlbums: Set<String> = emptySet(),
     val subscribedArtists: Set<String> = emptySet(),
+    val savedPlaylists: Set<String> = emptySet(),
 ) {
     fun cards(items: List<YTItem>): List<Card> = filter.apply(items).map(::card)
 
@@ -51,7 +53,7 @@ internal data class Marks(
                     CardPage.ALBUM,
                     item.explicit,
                     saved = item.browseId in savedAlbums,
-                )
+                ).copy(artists = item.artists.orEmpty().map { TrackArtist(it.id, it.name) }, link = item.shareLink)
             is ArtistItem ->
                 open(
                     item.id,
@@ -70,7 +72,8 @@ internal data class Marks(
                     texts(item.author?.name, item.songCountText),
                     item.thumbnail,
                     CardPage.ONLINE_PLAYLIST,
-                )
+                    saved = item.id in savedPlaylists,
+                ).copy(editable = item.isEditable)
         }
 
     /** A song as a card; a click plays its row from here. */

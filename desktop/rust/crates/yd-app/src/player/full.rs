@@ -23,7 +23,7 @@ use crate::player::bar::{problem_text, seek_row, sleep_button, speed_button, tra
 use crate::player::karaoke::build_karaoke_strip;
 use crate::player::lyrics::build_lyrics_panel;
 use crate::player::queue::build_queue_list;
-use crate::shell::{Act, Page, State, VOLUME};
+use crate::shell::{Act, State, VOLUME};
 use crate::texts::Text;
 
 /// Window width from which Lyrics and Queue sit side by side (`Dimens.kt::PlayerPanesSideBySideFrom`).
@@ -63,15 +63,15 @@ pub fn build_full_player(state: &State, window: Size) -> Node<Act> {
 
     let header = Node::row(vec![
         close_btn,
-        Node::gap_box(12.0, 0.0),
-        Node::text(TextSpec::new(texts.get(Text::NowPlaying), text::TITLE_MEDIUM, colors.on_surface)),
+        Node::gap_box(8.0, 0.0),
+        Node::text(TextSpec::new(texts.get(Text::NowPlaying), text::TITLE_MEDIUM, colors.text_secondary)),
     ])
     .align_y(Align::Center)
-    .padding_xy(16.0, 0.0)
+    .padding_xy(24.0, 0.0)
     .fill_width()
     .height(Length::Fixed(FULL_HEADER));
 
-    let pane_height = (window.height - FULL_HEADER - 20.0).max(200.0);
+    let pane_height = (window.height - FULL_HEADER - 24.0).max(200.0);
     let body = if wide {
         let lyrics_card = panel_card(
             vec![
@@ -98,8 +98,8 @@ pub fn build_full_player(state: &State, window: Size) -> Node<Act> {
         let main = main_column(state, window, true, false, colors).width(Length::Fill(1.2)).fill_height();
 
         Node::row(vec![main, lyrics_card, queue_card])
-            .gap(20.0)
-            .edges(24.0, 0.0, 24.0, 20.0)
+            .gap(24.0)
+            .edges(24.0, 0.0, 24.0, 24.0)
             .fill_width()
             .height(Length::Fill(1.0))
     } else {
@@ -141,8 +141,8 @@ pub fn build_full_player(state: &State, window: Size) -> Node<Act> {
         let right_col = Node::column(vec![chips, pane_card]).gap(4.0).width(Length::Fill(1.1)).fill_height();
 
         Node::row(vec![main, right_col])
-            .gap(20.0)
-            .edges(24.0, 0.0, 24.0, 20.0)
+            .gap(24.0)
+            .edges(24.0, 0.0, 24.0, 24.0)
             .fill_width()
             .height(Length::Fill(1.0))
     };
@@ -166,11 +166,11 @@ fn main_column(state: &State, window: Size, wide: bool, show_karaoke: bool, colo
     let karaoke = if show_karaoke { build_karaoke_strip(state, colors) } else { None };
 
     // Size the square cover to fit comfortably above the controls at both 900x600 and 1400x860.
-    let avail_h = (window.height - FULL_HEADER - 20.0).max(200.0);
+    let avail_h = (window.height - FULL_HEADER - 24.0).max(200.0);
     let avail_w = if wide {
-        (window.width - 48.0 - 40.0) * (1.2 / 3.2)
+        (window.width - 48.0 - 48.0) * (1.2 / 3.2)
     } else {
-        (window.width - 48.0 - 20.0) * (1.0 / 2.1)
+        (window.width - 48.0 - 24.0) * (1.0 / 2.1)
     };
     let controls_h = 260.0 + if karaoke.is_some() { 76.0 } else { 0.0 };
     let cover_side = (avail_h - controls_h).min(avail_w).clamp(140.0, LARGEST_COVER);
@@ -242,12 +242,12 @@ fn song_names_row(track: &Track, state: &State, colors: &Colors) -> Node<Act> {
             let mut node = Node::text(TextSpec::new(artist.name.as_str(), text::BODY_LARGE, secondary))
                 .radius(4.0)
                 .press_scale(1.0);
-            if let Some(id) = &artist.id {
+            if let Some(page) = crate::pages::artist_page(artist) {
                 node = node
                     .hover(colors.on_surface.with_alpha(0.08))
                     .named(artist.name.as_str())
                     .role(Role::Button)
-                    .on_click(Act::OpenFullPage(Page::Artist { id: id.clone(), title: artist.name.clone() }));
+                    .on_click(Act::OpenFullPage(page));
             }
             links.push(node);
         }
@@ -258,19 +258,17 @@ fn song_names_row(track: &Track, state: &State, colors: &Colors) -> Node<Act> {
         );
     }
 
-    if let (Some(album_id), Some(album_name)) =
-        (track.album_id.as_deref(), track.album_name.as_deref().filter(|s| !s.is_empty()))
-    {
+    if let (Some(page), Some(album_name)) = (
+        crate::pages::track_album_page(track),
+        track.album_name.as_deref().filter(|name| !name.trim().is_empty()),
+    ) {
         meta.push(
             Node::text(TextSpec::new(album_name, text::BODY_LARGE, secondary))
                 .radius(4.0)
                 .hover(colors.on_surface.with_alpha(0.08))
                 .named(album_name)
                 .role(Role::Button)
-                .on_click(Act::OpenFullPage(Page::Album {
-                    id: album_id.to_owned(),
-                    title: album_name.to_owned(),
-                }))
+                .on_click(Act::OpenFullPage(page))
                 .press_scale(1.0),
         );
     }

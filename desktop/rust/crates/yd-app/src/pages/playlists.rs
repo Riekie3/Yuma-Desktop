@@ -269,7 +269,10 @@ pub fn build_spotify_playlist(id: &str, state: &State) -> Node<Act> {
             item =
                 item.trailing(vec![Node::text(TextSpec::new(dur, text::LABEL_SMALL, colors.text_secondary))]);
         }
-        rows.push(item.build(colors).on_menu(Act::OpenMenu(MenuTarget::SpotifySong { id: song.id.clone() })));
+        rows.push(
+            item.build(colors)
+                .on_menu(Act::OpenMenu(MenuTarget::SpotifySong { list: id.to_owned(), id: song.id.clone() })),
+        );
     }
     rows.push(Node::gap_box(0.0, 24.0));
     Node::scroll(rows).key("page-list").scroll_bar(colors.on_surface.with_alpha(0.25)).fill_width()

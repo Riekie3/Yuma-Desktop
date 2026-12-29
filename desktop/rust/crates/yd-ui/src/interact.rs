@@ -556,6 +556,30 @@ impl Interaction {
         true
     }
 
+    /// Lets a scroll container glide to `offset`, or puts it there when animations are off.
+    pub fn glide_to<A: Clone + PartialEq>(
+        &mut self,
+        host: &mut Host<A>,
+        area: usize,
+        id: Id,
+        offset: f32,
+        now: Instant,
+    ) {
+        let target = Target { area, id };
+        if self.animations {
+            let how = Motion::Approach { tau: SCROLL_TAU };
+            self.scrolls.to(target, host.state(id).scroll, offset, how, 0.5, now);
+        } else {
+            self.scrolls.stop(target);
+            host.scroll_to(id, offset);
+        }
+    }
+
+    /// The mouse has taken the scroll bar of the container `id`.
+    pub fn holds_scroll_bar(&self, area: usize, id: Id) -> bool {
+        self.press.as_ref().is_some_and(|press| press.bar.is_some() && press.target == Target { area, id })
+    }
+
     /// Runs an entry of a box's menu on the box with the keyboard.
     pub fn command<A: Clone + PartialEq>(&mut self, areas: Areas<A>, command: EditCommand) -> Response<A> {
         let mut answer = Response::default();

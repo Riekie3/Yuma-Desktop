@@ -238,7 +238,8 @@ internal class Topics(
             is PageCommand -> pageTopics.command(command)
             is Command.Reply -> needs[command.req]?.complete(command.v) // a late reply is dropped
             is Command.Echo -> echo.value = command.text
-            is Command.Set -> set(command.key, command.value)
+            is Command.Set -> set(mapOf(command.key to command.value))
+            is Command.SetAll -> set(command.values)
             is LibraryCommand -> library.command(command)
             is ServiceCommand -> services.command(command)
             is CoverCommand -> covers.command(command)
@@ -271,17 +272,21 @@ internal class Topics(
         }
     }
 
-    private fun set(
-        name: String,
-        value: JsonElement,
-    ) {
-        when (val change = changeOf(name, value)) {
-            is Change.Refused -> Log.w(TAG, "\"set $name\" refused: ${change.why}")
-            is Change.Save -> {
-                if (name == AppLanguageKey.name) app.useLanguage((value.takeUnless { it is JsonNull })?.jsonPrimitive?.content)
-                // Undispatched: takes its place in the line of saves at once, in the order asked.
-                app.scope.launch(start = CoroutineStart.UNDISPATCHED) { app.settings.edit(change.into) }
+    /** One edit for all: half a proxy must not be used. */
+    private fun set(values: Map<String, JsonElement>) {
+        val changes =
+            values.map { (name, value) ->
+                when (val change = changeOf(name, value)) {
+                    is Change.Refused -> return Log.w(TAG, "\"set $name\" refused: ${change.why}")
+                    is Change.Save -> change.into
+                }
             }
+        values[AppLanguageKey.name]?.let { value ->
+            app.useLanguage((value.takeUnless { it is JsonNull })?.jsonPrimitive?.content)
+        }
+        // Undispatched: takes its place in the line of saves at once, in the order asked.
+        app.scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            app.settings.edit { preferences -> changes.forEach { it(preferences) } }
         }
     }
 

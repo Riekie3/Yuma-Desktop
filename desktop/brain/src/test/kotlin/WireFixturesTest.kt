@@ -76,6 +76,7 @@ class WireFixturesTest {
             Command.TestGc(50),
             Command.TestNeed("please"),
             Command.Set("blurRadius", JsonPrimitive(12.5f)),
+            Command.SetAll(mapOf("proxyEnabled" to JsonPrimitive(true), "proxyHost" to JsonPrimitive("proxy.invalid"), "proxyPort" to JsonNull)),
             Command.Seed("#FF336699"),
             Command.SystemTheme,
             Command.NoticeAction(4),

@@ -108,6 +108,9 @@ fn settings_frame_appearance_and_content_rows_emit_expected_actions() {
         saved: false,
         downloaded: false,
         click: Click::Open { page: CardPage::LibraryArtist, id: "UC99".into() },
+        artists: Vec::new(),
+        editable: false,
+        link: None,
     }]);
 
     let content_tree = build_settings(&state);
@@ -389,6 +392,7 @@ fn accounts_sync_tokens_and_secret_cookie_dialog_work_without_browser_download_p
         active: true,
         sync: true,
         playlists: vec!["PL1".into()],
+        browser: false,
     };
     let other = AccountRow {
         id: "acc2".into(),
@@ -399,6 +403,7 @@ fn accounts_sync_tokens_and_secret_cookie_dialog_work_without_browser_download_p
         active: false,
         sync: false,
         playlists: Vec::new(),
+        browser: true,
     };
     state.accounts = Some(AccountsValue {
         state: "signed_in".into(),
@@ -424,6 +429,12 @@ fn accounts_sync_tokens_and_secret_cookie_dialog_work_without_browser_download_p
         "sync summary must read uppercase brain count keys: {in_texts:?}"
     );
     assert_eq!(find_named(&in_tree, "Sign out").unwrap().on.click, Some(Act::ConfirmSignOut));
+    assert!(in_texts.contains(&"Signed in with a pasted cookie"), "{in_texts:?}");
+    state.accounts.as_mut().unwrap().accounts[0].browser = true;
+    let mut browser_texts = Vec::new();
+    let browser_tree = build_settings(&state);
+    collect_texts(&browser_tree, &mut browser_texts);
+    assert!(!browser_texts.contains(&"Signed in with a pasted cookie"), "{browser_texts:?}");
     assert_eq!(
         find_named(&in_tree, "Auto sync with account").unwrap().on.click,
         Some(Act::SyncEnabled { id: "acc1".into(), enabled: false })
@@ -484,8 +495,12 @@ fn spotify_playlist_copy_and_scrobbling_wipe_secrets_and_emit_expected_actions()
     let mut state = State::new(Texts::of("en"), Colors::DARK);
     state.settings_loaded = true;
     state.settings_page = SettingsPage::Integrations;
-    state.spotify =
-        Some(SpAccount { state: "signed_in".into(), name: Some("Spotify Listener".into()), picture: None });
+    state.spotify = Some(SpAccount {
+        state: "signed_in".into(),
+        name: Some("Spotify Listener".into()),
+        picture: None,
+        browser: false,
+    });
     state.scrobble = Some(ScrobbleValue {
         last_fm_keys: true,
         last_fm_user: Some("lfm_user".into()),

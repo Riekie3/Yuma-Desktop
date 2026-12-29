@@ -69,6 +69,10 @@ pub enum Command {
         key: String,
         value: Value,
     },
+    /// Saves several settings in one step, or none when one of them is refused.
+    SetAll {
+        values: std::collections::BTreeMap<String, Value>,
+    },
     /// The colour read from the cover playing, `#AARRGGBB`; `None` when there is none.
     Seed {
         color: Option<String>,
@@ -558,4 +562,13 @@ pub struct Card {
     pub saved: bool,
     pub downloaded: bool,
     pub click: Click,
+    /// An album's artists, for its menu.
+    #[serde(default)]
+    pub artists: Vec<TrackArtist>,
+    /// The account's own online playlist: it is in the library already.
+    #[serde(default)]
+    pub editable: bool,
+    /// Its page on YouTube Music, where the id alone does not say it.
+    #[serde(default)]
+    pub link: Option<String>,
 }

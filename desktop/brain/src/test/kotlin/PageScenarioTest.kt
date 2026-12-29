@@ -215,6 +215,24 @@ class PageScenarioTest {
         assertEquals(6, answer["v"]!!.jsonObject["songs"]!!.jsonArray.size)
     }
 
+    /** ui/items/Menus.kt: a card's menu works before its page was ever opened. */
+    @Test
+    fun aCardsMenuQueuesAndSavesWithoutThePage() {
+        start()
+        fun songs(
+            req: Int,
+            page: String,
+        ): Int {
+            brain.call("""{"ask":"all_songs","req":$req,"page":"$page"}""")
+            return brain.await { it["re"]?.jsonPrimitive?.int == req }["v"]!!.jsonObject["songs"]!!.jsonArray.size
+        }
+        doIt("page_save", ""","page":"album:MPREx"""")
+        val album = watch("album", ""","id":"MPREx"""")
+        loaded(album) { it.value()!!.flag("saved") }
+        assertTrue(songs(21, "artist:UCx") > 0)
+        assertEquals(songs(22, "album:MPREx"), songs(23, "library_album:MPREx"))
+    }
+
     @Test
     fun aFailedPageIsRetriedAndAPlaylistReadsOn() {
         start()

@@ -659,6 +659,28 @@ fn full_player_adapts_layout_at_1200_dp_and_controls_karaoke_strip_visibility() 
             title: "Harbour Light".into(),
         }))
     );
+    // An artist and an album known only on this computer open the library's own pages (TrackLinks.kt).
+    let saved = state.player.clone();
+    if let Some(track) = state.player.as_mut().and_then(|p| p.track.as_mut()) {
+        track.artist_list[0].id = Some("LA7".into());
+        track.album_id = Some("LB7".into());
+    }
+    let local = build_full_player(&state, Size { width: 1400.0, height: 860.0 });
+    assert_eq!(
+        find_named(&local, "Paper Boats").unwrap().on.click,
+        Some(Act::OpenFullPage(crate::shell::Page::LibraryArtist {
+            id: "LA7".into(),
+            title: "Paper Boats".into(),
+        }))
+    );
+    assert_eq!(
+        find_named(&local, "Harbour Light").unwrap().on.click,
+        Some(Act::OpenFullPage(crate::shell::Page::LibraryAlbum {
+            id: "LB7".into(),
+            title: "Harbour Light".into(),
+        }))
+    );
+    state.player = saved;
     assert!(find_named(&wide, "Translate Lyrics").is_some());
     assert!(find_named(&wide, "Queue").is_some());
     fn has_key(node: &Node<Act>, target: &'static str) -> bool {

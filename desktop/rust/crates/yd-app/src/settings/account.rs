@@ -115,6 +115,11 @@ pub fn build_account_section(state: &State) -> Vec<Node<Act>> {
     rows
 }
 
+/// The line under an account's name: how it was signed in.
+pub(super) fn signed_in_how(browser: bool) -> Text {
+    if browser { Text::DesktopSignedInBrowser } else { Text::DesktopSignedInCookie }
+}
+
 fn signed_in_row(account: &AccountRow, texts: &Texts, colors: &Colors) -> Node<Act> {
     let mut info =
         vec![Node::text(TextSpec::new(account.name.as_str(), text::BODY_LARGE, colors.on_surface))];
@@ -122,7 +127,7 @@ fn signed_in_row(account: &AccountRow, texts: &Texts, colors: &Colors) -> Node<A
         info.push(Node::text(TextSpec::new(detail, text::BODY_SMALL, colors.text_secondary)));
     }
     info.push(Node::text(TextSpec::new(
-        texts.get(Text::DesktopSignedInCookie),
+        texts.get(signed_in_how(account.browser)),
         text::BODY_SMALL,
         colors.text_secondary,
     )));

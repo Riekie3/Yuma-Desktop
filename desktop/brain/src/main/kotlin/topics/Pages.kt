@@ -49,6 +49,8 @@ import app.yumadesktop.online.valueOrNull
 import app.yumadesktop.platform.Log
 import app.yumadesktop.player.PlayerController
 import app.yumadesktop.player.QueueFiller
+import app.yumadesktop.notice.Notice
+import app.yumadesktop.notice.Notices
 import app.yumadesktop.player.Track
 import app.yumadesktop.player.toTrack
 import app.yumadesktop.search.ResultPage
@@ -150,7 +152,7 @@ internal class PageTopics(
             library.bookmarks.savedAlbumIds.onStart { emit(emptySet()) },
             library.bookmarks.subscribedArtistIds.onStart { emit(emptySet()) },
             ::Marks,
-        )
+        ).combine(library.bookmarks.savedPlaylistIds) { marks, playlists -> marks.copy(savedPlaylists = playlists) }
     }
 
     fun values(watch: PageWatch): Flow<JsonElement> {
@@ -746,6 +748,21 @@ internal class PageTopics(
             "album" -> albumTracks(read(albumPage(id)), known)
             "playlist" -> known.filter.apply(api.allSongs(read(playlistPage(id)))).map { it.toTrack() }
             "items" -> known.filter.apply(read(itemsPage(key)).items).filterIsInstance<SongItem>().map { it.toTrack() }
+            // The menus of ui/items/Menus.kt. An artist's songs are the ones the page lists first.
+            "artist" ->
+                read(artistPage(id))
+                    .sections
+                    .firstNotNullOfOrNull { section -> section.items.filterIsInstance<SongItem>().ifEmpty { null } }
+                    .orEmpty()
+                    .let(known.filter::apply)
+                    .map { it.toTrack() }
+            "library_album" -> library.browse.albumSongs(id).first().map { it.toTrack() }
+            "library_artist" -> library.browse.artistSongs(id).first().map { it.toTrack() }
+            "library_playlist" -> library.playlists.songs(id).first().map { it.song.toTrack() }
+            "spotify_song" -> {
+                val song = read(spotifyPage(id.substringBefore('/'))).first { it.id == id.substringAfter('/') }
+                listOfNotNull(app.koin.get<SpotifyMatcher>().match(song))
+            }
             else -> error("No songs there")
         }
     }
@@ -773,20 +790,36 @@ internal class PageTopics(
         }
     }
 
+    /** Saves or removes a page: from its own button, or from the menu of a card before it was ever read. */
     private fun save(key: String) {
         val id = key.substringAfter(':')
-        when (key.substringBefore(':')) {
-            "album" -> albumPage(id).state.value.valueOrNull?.let(library.bookmarks::toggleAlbum)
-            "artist" -> artistPage(id).state.value.valueOrNull?.let { library.bookmarks.toggleArtist(it.artist) }
-            "playlist" ->
-                fromPage(key, playlistPage(id)) { data ->
-                    val saved = library.playlists.savedCopy(id).first()
-                    if (saved != null) {
-                        library.playlists.removeSaved(saved.playlist)
-                    } else {
-                        library.playlists.saveOnline(data.playlist, api.allSongs(data))
+        val kind = key.substringBefore(':')
+        if (kind != "album" && kind != "artist" && kind != "playlist") return
+        if (key in busy.value) return
+        busy.update { it + key }
+        app.scope.launch {
+            try {
+                when (kind) {
+                    "album" -> library.bookmarks.toggleAlbum(read(albumPage(id)))
+                    "artist" -> library.bookmarks.toggleArtist(read(artistPage(id)).artist)
+                    else -> {
+                        val saved = library.playlists.savedCopy(id).first()
+                        if (saved != null) {
+                            library.playlists.removeSaved(saved.playlist)
+                        } else {
+                            val data = read(playlistPage(id))
+                            library.playlists.saveOnline(data.playlist, api.allSongs(data))
+                        }
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not save a page: ${e.javaClass.simpleName}")
+                app.koin.get<Notices>().show(Notice.SongsNotRead)
+            } finally {
+                busy.update { it - key }
+            }
         }
     }
 }

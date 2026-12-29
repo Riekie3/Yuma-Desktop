@@ -152,7 +152,7 @@ internal object PartExamples {
             value(
                 "accounts",
                 AccountsValue.serializer(),
-                AccountsValue("signed_in", "made-up", listOf(AccountRow("made-up", "Made-up Listener", "a@example.invalid", "@madeup", null, true, true, listOf("PLmade")))),
+                AccountsValue("signed_in", "made-up", listOf(AccountRow("made-up", "Made-up Listener", "a@example.invalid", "@madeup", null, true, true, listOf("PLmade"), true))),
             ),
             value("signin", SignInValue.serializer(), SignInValue("failed", "youtube", "NO_LOGIN_COOKIE", 0, 0)),
             value(
@@ -160,7 +160,7 @@ internal object PartExamples {
                 SyncValue.serializer(),
                 SyncValue("done", null, mapOf("LIKED_SONGS" to 3), listOf("ALBUMS"), 1, listOf(SyncPlaylistRow("PLmade", "Glass Meadow Mix"))),
             ),
-            value("spotify", SpotifyValue.serializer(), SpotifyValue("signed_in", "Made-up Listener", null)),
+            value("spotify", SpotifyValue.serializer(), SpotifyValue("signed_in", "Made-up Listener", null, true)),
             value("scrobble", ScrobbleValue.serializer(), ScrobbleValue(true, "made_up", null)),
             value(
                 "playlist_copy",

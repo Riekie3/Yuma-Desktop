@@ -12,7 +12,8 @@
             "sync": true,
             "playlists": [
                 "PLmade"
-            ]
+            ],
+            "browser": true
         }
     ]
 }

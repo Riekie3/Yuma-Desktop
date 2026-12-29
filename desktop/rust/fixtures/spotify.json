@@ -1,5 +1,6 @@
 {
     "state": "signed_in",
     "name": "Made-up Listener",
-    "picture": null
+    "picture": null,
+    "browser": true
 }

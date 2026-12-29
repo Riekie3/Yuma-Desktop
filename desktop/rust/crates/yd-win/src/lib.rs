@@ -4,6 +4,8 @@
 //! The Windows calls: clipboard, file dialogs, monitors, input method, WebView2.
 
 pub mod clipboard;
+#[doc(hidden)]
+pub mod hidden;
 pub mod ime;
 pub mod locale;
 pub mod monitors;

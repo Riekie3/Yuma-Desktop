@@ -173,9 +173,9 @@ class ServiceTopicsTest {
             val account = signedIn.text("id")
             harness.value(4) { it.text("state") == "done" }
             harness.call("""{"do":"sync_playlists","id":"$account","ids":["PLmade"]}""")
-            harness.value(2) { it.list("accounts")[0].jsonObject.list("playlists").size == 1 }
+            harness.value(2) { it.list("accounts").firstOrNull()?.jsonObject?.list("playlists")?.size == 1 }
             harness.call("""{"do":"sync_enabled","id":"$account","enabled":false}""")
-            harness.value(2) { it.list("accounts")[0].jsonObject.text("sync") == "false" }
+            harness.value(2) { it.list("accounts").firstOrNull()?.jsonObject?.text("sync") == "false" }
             harness.call("""{"do":"sync_now"}""")
             harness.call("""{"do":"sync_stop"}""")
             harness.call("""{"do":"switch_account","id":"$account"}""")

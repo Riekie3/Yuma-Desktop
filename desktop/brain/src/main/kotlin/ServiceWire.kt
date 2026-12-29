@@ -218,6 +218,8 @@ data class AccountRow(
     val active: Boolean,
     val sync: Boolean,
     val playlists: List<String>,
+    /** Signed in in the browser; otherwise with a pasted cookie. */
+    val browser: Boolean,
 )
 
 @Serializable
@@ -264,6 +266,8 @@ data class SpotifyValue(
     val state: String,
     val name: String?,
     val picture: String?,
+    /** Signed in in the browser; otherwise with a pasted cookie. */
+    val browser: Boolean,
 )
 
 @Serializable

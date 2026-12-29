@@ -97,6 +97,9 @@ const UPDATE: u32 = 18;
 /// Dynamic per-page subscriptions start here and never reuse a number (Gate A #1).
 const FIRST_PAGE_SUB: u32 = 100;
 
+/// As deep as going back goes (`Navigator.kt`).
+const MOST_PAGES: usize = 50;
+
 const TICK: u32 = 1;
 const NOTICE_END: u32 = 2;
 const TRIM: u32 = 3;
@@ -162,6 +165,8 @@ enum Link {
     None,
     Real(Bridge),
     Fake(FakeBridge),
+    #[cfg(test)]
+    Test(Rc<flow::Brain>),
 }
 
 struct App {
@@ -189,6 +194,8 @@ struct App {
     next_sub: u32,
     /// Active page subscription: `(sub, page, normalized_watch_with_sub_0)`.
     page_sub: Option<(u32, Page, messages::Watch)>,
+    /// What the state of the page is of; stays while the window is minimised and nothing is watched.
+    page_known: Option<(Page, messages::Watch)>,
     /// Secondary subscription for the live downloads queue while viewing Downloads.
     downloads_sub: Option<u32>,
     /// Live lyrics subscription `(sub, track_id)`, active only while full player is open & visible.
@@ -197,6 +204,11 @@ struct App {
     playlist_copy_sub: Option<u32>,
     page_more_asked: bool,
     focus_search_box: bool,
+    /// The dialog just opened asks for a name: the keyboard goes there once it is laid out.
+    focus_name_box: bool,
+    /// The keyboard is kept in an open menu, or in an open dialog under it.
+    menu_trap: bool,
+    dialog_trap: bool,
     next_req: u32,
     pending_all_songs: HashMap<u32, AllSongsOp>,
     pending_edit_playlist: Option<u32>,
@@ -225,10 +237,13 @@ struct App {
     held: Option<yd_ui::node::CustomId>,
     position: Option<messages::PositionValue>,
     seek_guard: SeekGuard,
+    /// Someone is signing in: a failure is told.
+    signin_asked: bool,
     open_player_menu: Option<(yd_ui::popup::PopupId, PlayerMenuKind)>,
     scroll_queue_to_current: bool,
     scroll_lyrics_to_current: bool,
-    last_lyrics_scroll: f32,
+    /// The lines of this song have been scrolled to once: from then on they glide.
+    lyrics_placed: bool,
     window: Size,
     scale: f32,
     frames: u64,
@@ -239,6 +254,90 @@ struct App {
 }
 
 impl App {
+    /// Before the window and the brain are there.
+    #[allow(clippy::too_many_arguments)] // called once, and by the tests
+    fn new(
+        toolkit: Rc<Toolkit>,
+        state: State,
+        ui: Interaction,
+        launched: Receiver<Result<Bridge, String>>,
+        wake: impl Fn() + Send + 'static,
+        data: PathBuf,
+        log: Option<fs::File>,
+        args: &Args,
+        started: Instant,
+    ) -> Self {
+        Self {
+            toolkit,
+            state,
+            hosts: Default::default(),
+            ui,
+            caret: None,
+            keys: Shortcuts::default(),
+            pictures: Pictures::new(wake).first_req(COVER_REQS),
+            backdrop: Backdrop::default(),
+            seed: Seed::default(),
+            link: Link::None,
+            launched,
+            waiting: Vec::new(),
+            pending_songs_subs: Vec::new(),
+            data,
+            log,
+            back: Vec::new(),
+            scroll_back: None,
+            next_sub: FIRST_PAGE_SUB,
+            page_sub: None,
+            page_known: None,
+            downloads_sub: None,
+            lyrics_sub: None,
+            playlist_copy_sub: None,
+            page_more_asked: false,
+            focus_search_box: false,
+            focus_name_box: false,
+            menu_trap: false,
+            dialog_trap: false,
+            next_req: 1,
+            pending_all_songs: HashMap::new(),
+            pending_edit_playlist: None,
+            pending_spotify_lists: None,
+            pending_translator_languages: None,
+            pending_lastfm_start: None,
+            pending_lastfm_finish: None,
+            pending_listenbrainz: None,
+            pending_update_check: None,
+            unattended: !args.steps.is_empty()
+                || args.play.is_some()
+                || args.fixtures.is_some()
+                || args.gallery,
+            setup_checked: false,
+            changed: [false; shell::AREAS],
+            ready: false,
+            shown_sent: false,
+            animations: true,
+            blur: true,
+            visible: true,
+            software: args.software,
+            pointer: Point { x: -1.0, y: -1.0 },
+            last_input_keyboard: false,
+            over_buttons: false,
+            held: None,
+            position: None,
+            seek_guard: SeekGuard::default(),
+            signin_asked: false,
+            open_player_menu: None,
+            scroll_queue_to_current: false,
+            scroll_lyrics_to_current: false,
+            lyrics_placed: false,
+            window: Size { width: 1200.0, height: 780.0 },
+            scale: 1.0,
+            frames: 0,
+            last_access: None,
+            play: args.play.clone(),
+            steps: args.steps.clone().into(),
+            started,
+        }
+    }
+
     fn note(&mut self, line: &str) {
         let ms = self.started.elapsed().as_millis();
         if let Some(log) = &mut self.log {
@@ -250,6 +349,8 @@ impl App {
         match &self.link {
             Link::Real(bridge) => bridge.send(&message),
             Link::Fake(fake) => fake.send(&message),
+            #[cfg(test)]
+            Link::Test(brain) => brain.send(&message),
             Link::None => self.waiting.push(message),
         }
     }
@@ -258,6 +359,8 @@ impl App {
         match &self.link {
             Link::Real(bridge) => bridge.decode_songs(sub),
             Link::Fake(fake) => fake.decode_songs(sub),
+            #[cfg(test)]
+            Link::Test(brain) => brain.decode_songs(sub),
             Link::None => self.pending_songs_subs.push(sub),
         }
     }
@@ -266,6 +369,8 @@ impl App {
         match &self.link {
             Link::Real(bridge) => bridge.forget_sub(sub),
             Link::Fake(fake) => fake.forget_sub(sub),
+            #[cfg(test)]
+            Link::Test(brain) => brain.forget_sub(sub),
             Link::None => self.pending_songs_subs.retain(|&s| s != sub),
         }
     }
@@ -306,17 +411,51 @@ impl App {
     }
 
     fn open_dialog(&mut self, dialog: DialogState) {
+        // It closes an open menu and takes the place of another dialog.
         let id = self.state.overlays.open_dialog(());
+        self.free_menu();
+        if std::mem::take(&mut self.dialog_trap) {
+            self.ui.pop_focus_trap(&mut areas(&mut self.hosts));
+        }
+        self.focus_name_box =
+            matches!(dialog, DialogState::CreatePlaylist { .. } | DialogState::RenamePlaylist { .. });
         self.state.dialog = Some((id, dialog));
         self.ui.push_focus_trap(&mut areas(&mut self.hosts), shell::POPUPS);
+        self.dialog_trap = true;
         self.watch_playlist_copy();
         self.dirty(&[shell::POPUPS]);
+    }
+
+    /// Keeps the keyboard in the menu just opened.
+    fn trap_menu(&mut self) {
+        self.free_menu();
+        self.ui.push_focus_trap(&mut areas(&mut self.hosts), shell::POPUPS);
+        self.menu_trap = true;
+        self.dirty(&[shell::POPUPS]);
+    }
+
+    /// After a menu has closed, or was replaced: the keyboard goes back to where it was.
+    fn free_menu(&mut self) {
+        if std::mem::take(&mut self.menu_trap) {
+            self.ui.pop_focus_trap(&mut areas(&mut self.hosts));
+        }
+    }
+
+    /// Escape on a dialog: like its button that changes nothing.
+    fn dismiss_dialog(&mut self, cx: &mut WindowCx) {
+        match self.state.dialog {
+            Some((_, DialogState::PlaylistCopy { .. })) => self.run(cx, Act::CopyDismissAndClose),
+            _ => self.run(cx, Act::DismissDialog),
+        }
     }
 
     fn close_dialog(&mut self) {
         if let Some((id, _)) = self.state.dialog.take() {
             self.state.overlays.close_dialog(id);
-            self.ui.pop_focus_trap(&mut areas(&mut self.hosts));
+            self.focus_name_box = false;
+            if std::mem::take(&mut self.dialog_trap) {
+                self.ui.pop_focus_trap(&mut areas(&mut self.hosts));
+            }
             self.watch_playlist_copy();
             self.dirty(&[shell::POPUPS]);
         }
@@ -328,6 +467,16 @@ impl App {
             AllSongsOp::AddToQueue => self.run(cx, Act::AddToQueue(tracks)),
             AllSongsOp::AddToPlaylist => self.run(cx, Act::OpenAddToPlaylist(tracks)),
             AllSongsOp::Download => self.run(cx, Act::DownloadTracks(tracks)),
+            AllSongsOp::RemoveDownloads => {
+                self.run(cx, Act::DownloadRemove(tracks.into_iter().map(|t| t.id).collect()));
+            }
+            AllSongsOp::Like => {
+                for song in tracks {
+                    if !self.state.marks.is_liked(&song.id) {
+                        self.run(cx, Act::ToggleLike(Box::new(song)));
+                    }
+                }
+            }
             AllSongsOp::RemoveDownloadsConfirm => {
                 let ids: Vec<String> = tracks
                     .into_iter()
@@ -716,9 +865,17 @@ impl App {
             .visible
             .then(|| self.page_watch_for(&self.state.page, 0).map(|w| (self.state.page.clone(), w)))
             .flatten();
-        if self.page_sub.as_ref().map(|(_, p, w)| (p, w)) == wanted.as_ref().map(|(p, w)| (p, w)) {
+        let same = |a: Option<&(Page, messages::Watch)>, b: Option<&(Page, messages::Watch)>| match (a, b) {
+            (Some((page, watch)), Some((other, wanted))) => page.is_same(other) && watch == wanted,
+            (None, None) => true,
+            _ => false,
+        };
+        let watched = self.page_sub.as_ref().map(|(_, page, watch)| (page.clone(), watch.clone()));
+        if same(watched.as_ref(), wanted.as_ref()) {
             return;
         }
+        // Back from minimised to the page that was there: it stays until the brain has said it again.
+        let known = wanted.is_some() && same(self.page_known.as_ref(), wanted.as_ref());
         if let Some((old_sub, _, _)) = self.page_sub.take() {
             self.forget_sub(old_sub);
             self.send(ToBrain::Unwatch(messages::Unwatch { unwatch: old_sub }));
@@ -728,6 +885,7 @@ impl App {
             return;
         };
         match &page {
+            _ if known => {}
             Page::Library => match self.state.library_prefs.tab {
                 LibraryTab::Songs => self.state.library_songs_loaded = false,
                 LibraryTab::Albums => self.state.library_albums = None,
@@ -775,6 +933,7 @@ impl App {
         ) {
             self.decode_songs(sub);
         }
+        self.page_known = Some((page.clone(), norm.clone()));
         self.page_sub = Some((sub, page, norm));
         self.page_more_asked = false;
         self.watch(watch);
@@ -827,7 +986,7 @@ impl App {
         if self.state.lyrics.as_ref().map(|l| l.id.as_str()) != Some(song.id.as_str()) {
             self.state.lyrics = None;
             self.state.lyrics_following = true;
-            self.last_lyrics_scroll = 0.0;
+            self.lyrics_placed = false;
         }
         let sub = self.fresh_sub();
         self.lyrics_sub = Some((sub, song.id.clone()));
@@ -861,6 +1020,7 @@ impl App {
         self.state.lyrics_following = true;
         self.scroll_queue_to_current = true;
         self.scroll_lyrics_to_current = true;
+        self.lyrics_placed = false;
         self.ui.push_focus_trap(&mut areas(&mut self.hosts), shell::FULL_PLAYER);
         self.watch_lyrics();
         self.dirty(&[shell::FULL_PLAYER, shell::BUTTONS, shell::POPUPS]);
@@ -898,12 +1058,15 @@ impl App {
     }
 
     fn open(&mut self, page: Page) {
-        if page == self.state.page {
+        if page.is_same(&self.state.page) {
             return;
         }
         let offset = self.scrolled();
         let old = std::mem::replace(&mut self.state.page, page);
         self.back.push((old, offset));
+        if self.back.len() >= MOST_PAGES {
+            self.back.remove(0);
+        }
         self.scroll_back = Some(0.0);
         self.page_changed();
     }
@@ -916,6 +1079,9 @@ impl App {
     }
 
     fn page_changed(&mut self) {
+        // Asked for by buttons of the page before: their answers must not open anything over this one.
+        self.pending_all_songs.retain(|_, op| *op != AllSongsOp::RemoveDownloadsConfirm);
+        self.pending_edit_playlist = None;
         if self.state.page != Page::Settings {
             self.state.settings_ui.network.wipe_password();
             self.state.settings_ui.scrobble.wipe_secrets();
@@ -979,8 +1145,7 @@ impl App {
                     .unwrap_or_else(|| Rect::new(self.pointer.x, self.pointer.y, 0.0, 0.0));
                 let id = self.state.overlays.open_menu(anchor, Side::Above { gap: 4.0 }, entries);
                 self.open_player_menu = Some((id, PlayerMenuKind::Speed));
-                self.ui.push_focus_trap(&mut areas(&mut self.hosts), shell::POPUPS);
-                self.dirty(&[shell::POPUPS]);
+                self.trap_menu();
             }
             Act::OpenSleepMenu => {
                 let sleep = self.state.player.as_ref().map(|p| &p.sleep);
@@ -990,8 +1155,7 @@ impl App {
                     .unwrap_or_else(|| Rect::new(self.pointer.x, self.pointer.y, 0.0, 0.0));
                 let id = self.state.overlays.open_menu(anchor, Side::Above { gap: 4.0 }, entries);
                 self.open_player_menu = Some((id, PlayerMenuKind::Sleep));
-                self.ui.push_focus_trap(&mut areas(&mut self.hosts), shell::POPUPS);
-                self.dirty(&[shell::POPUPS]);
+                self.trap_menu();
             }
             Act::SetSpeed(speed) => self.player(PlayerCommand::Speed { speed }),
             Act::SleepIn(minutes) => self.player(PlayerCommand::SleepIn { minutes }),
@@ -1181,8 +1345,7 @@ impl App {
                     let focused = self.ui.focused_rect(&mut areas(&mut self.hosts));
                     let (anchor, side) = menu_anchor(focused, self.pointer, self.last_input_keyboard, false);
                     self.state.overlays.open_menu(anchor, side, entries);
-                    self.ui.push_focus_trap(&mut areas(&mut self.hosts), shell::POPUPS);
-                    self.dirty(&[shell::POPUPS]);
+                    self.trap_menu();
                 }
             }
             Act::OpenAddToPlaylist(tracks) => {
@@ -1262,7 +1425,13 @@ impl App {
                     self.command(Command::Library(cmd));
                 }
             }
-            Act::DismissDialog => self.close_dialog(),
+            Act::DismissDialog => {
+                // The only alert is a sign-in that failed; the brain keeps the failure until it is read.
+                if matches!(self.state.dialog, Some((_, DialogState::Alert { .. }))) {
+                    self.command(Command::Services(services::Command::SignInCancel));
+                }
+                self.close_dialog();
+            }
             Act::AllSongs { page, op } => {
                 let req = self.fresh_req();
                 self.pending_all_songs.insert(req, op);
@@ -1394,23 +1563,21 @@ impl App {
                 let username = vals.username.trim().to_owned();
                 let custom_url = vals.custom_url.trim().to_owned();
 
-                self.command(Command::Set { key: "proxyEnabled".into(), value: json!(vals.proxy_on) });
-                self.command(Command::Set { key: "proxyType".into(), value: json!(vals.proxy_type) });
-                self.command(Command::Set { key: "proxyHost".into(), value: json!(host) });
-                self.command(Command::Set { key: "proxyPort".into(), value: port_val });
-                self.command(Command::Set { key: "proxyUsername".into(), value: json!(username) });
+                // All at once: the brain rebuilds its connection at every change of these.
+                let mut values = std::collections::BTreeMap::from([
+                    ("proxyEnabled".to_owned(), json!(vals.proxy_on)),
+                    ("proxyType".to_owned(), json!(vals.proxy_type)),
+                    ("proxyHost".to_owned(), json!(host)),
+                    ("proxyPort".to_owned(), port_val),
+                    ("proxyUsername".to_owned(), json!(username)),
+                    ("enableDnsOverHttps".to_owned(), json!(vals.dns_on)),
+                    ("dnsOverHttpsProvider".to_owned(), json!(vals.provider)),
+                    ("customDnsUrl".to_owned(), json!(custom_url)),
+                ]);
                 if let Some(password) = pw {
-                    self.command(Command::Set {
-                        key: "proxyPassword".into(),
-                        value: Value::String(password),
-                    });
+                    values.insert("proxyPassword".into(), Value::String(password));
                 }
-                self.command(Command::Set { key: "enableDnsOverHttps".into(), value: json!(vals.dns_on) });
-                self.command(Command::Set {
-                    key: "dnsOverHttpsProvider".into(),
-                    value: json!(vals.provider),
-                });
-                self.command(Command::Set { key: "customDnsUrl".into(), value: json!(custom_url) });
+                self.command(Command::SetAll { values });
                 self.dirty(&[shell::PAGE]);
             }
             Act::ConfirmClearImageCache => {
@@ -1461,8 +1628,7 @@ impl App {
                         .or(focused)
                         .unwrap_or_else(|| Rect::new(self.pointer.x, self.pointer.y, 0.0, 0.0));
                     self.state.overlays.open_menu(anchor, Side::Below { gap: 4.0 }, entries);
-                    self.ui.push_focus_trap(&mut areas(&mut self.hosts), shell::POPUPS);
-                    self.dirty(&[shell::POPUPS]);
+                    self.trap_menu();
                 }
             }
             Act::OpenSortMenu(target) => {
@@ -1472,8 +1638,7 @@ impl App {
                     let focused = self.ui.focused_rect(&mut areas(&mut self.hosts));
                     let (anchor, side) = menu_anchor(focused, self.pointer, self.last_input_keyboard, true);
                     self.state.overlays.open_menu(anchor, side, entries);
-                    self.ui.push_focus_trap(&mut areas(&mut self.hosts), shell::POPUPS);
-                    self.dirty(&[shell::POPUPS]);
+                    self.trap_menu();
                 }
             }
             Act::SaveAlbum(id) => {
@@ -1654,6 +1819,7 @@ impl App {
                 };
                 if let Some((service, cookie)) = submitted {
                     self.close_dialog();
+                    self.signin_asked = true;
                     self.command(Command::Services(services::Command::SignInCookie { service, cookie }));
                 }
             }
@@ -1875,7 +2041,7 @@ impl App {
             }
             Act::DismissMenu(id) => {
                 if self.state.overlays.close_menu(id) {
-                    self.ui.pop_focus_trap(&mut areas(&mut self.hosts));
+                    self.free_menu();
                     self.dirty(&[shell::POPUPS]);
                 }
             }
@@ -1888,9 +2054,12 @@ impl App {
             Act::EditBox(cmd) => {
                 if let Some(root_id) = self.state.overlays.menu.root_id() {
                     self.state.overlays.close_menu(root_id);
-                    self.ui.pop_focus_trap(&mut areas(&mut self.hosts));
+                    self.free_menu();
                 }
-                let _ = self.ui.command(&mut areas(&mut self.hosts), cmd);
+                let answer = self.ui.command(&mut areas(&mut self.hosts), cmd);
+                if let Some(typed) = answer.typed {
+                    self.on_typed(cx, typed);
+                }
                 self.dirty(&[shell::PAGE, shell::POPUPS]);
             }
         }
@@ -2553,12 +2722,13 @@ impl App {
             }
             SIGNIN => {
                 if let Some(value) = read::<services::SignInValue>(value) {
-                    let was_active = self.state.signin.as_ref().is_some_and(|s| s.state != "failed");
                     let now_failed = value.state == "failed";
+                    // Steps in between can be joined: two failures alike may follow each other.
+                    let asked = std::mem::replace(&mut self.signin_asked, !now_failed);
                     let problem = value.problem.clone();
                     let is_spotify = value.service == "spotify";
                     self.state.signin = Some(value);
-                    if now_failed && was_active {
+                    if now_failed && asked {
                         let title = self.state.texts.get(Text::DesktopSignInFailed).to_owned();
                         let text = self
                             .state
@@ -2646,6 +2816,8 @@ impl App {
         let messages = match &self.link {
             Link::Real(bridge) => bridge.take(),
             Link::Fake(fake) => fake.take(),
+            #[cfg(test)]
+            Link::Test(brain) => brain.take(),
             Link::None => Vec::new(),
         };
         for message in messages {
@@ -2844,13 +3016,13 @@ impl App {
                             return;
                         }
                         MenuKey::ClosedAll => {
-                            self.ui.pop_focus_trap(&mut areas(&mut self.hosts));
+                            self.free_menu();
                             self.dirty(&[shell::POPUPS]);
                             cx.invalidate();
                             return;
                         }
                         MenuKey::Chosen(act) => {
-                            self.ui.pop_focus_trap(&mut areas(&mut self.hosts));
+                            self.free_menu();
                             self.dirty(&[shell::POPUPS]);
                             self.run(cx, act);
                             cx.invalidate();
@@ -2874,15 +3046,18 @@ impl App {
             }
         }
         if let Input::Key { key: key::ESCAPE, down: true, .. } = input
+            && !self.state.overlays.menu.is_open()
+            && self.state.dialog.is_some()
+        {
+            self.dismiss_dialog(cx);
+            cx.invalidate();
+            return;
+        }
+        if let Input::Key { key: key::ESCAPE, down: true, .. } = input
             && self.state.overlays.escape()
         {
-            if let Some((id, _)) = &self.state.dialog
-                && self.state.overlays.dialog().map(|(d, _)| d) != Some(*id)
-            {
-                self.state.dialog = None;
-            }
-            if !self.state.overlays.has_modal() {
-                self.ui.pop_focus_trap(&mut areas(&mut self.hosts));
+            if !self.state.overlays.menu.is_open() {
+                self.free_menu();
             }
             self.dirty(&[shell::POPUPS]);
             cx.invalidate();
@@ -2903,6 +3078,9 @@ impl App {
             return;
         }
         if let Input::Down { button: Button::Back, .. } = input {
+            if self.state.overlays.has_modal() {
+                return; // the page under a dialog or a menu stays
+            }
             if self.state.setup_open {
                 self.run(cx, Act::SetupBack);
             } else if self.state.full_player_open {
@@ -2951,8 +3129,7 @@ impl App {
                 Act::EditBox,
             );
             self.state.overlays.open_menu(Rect::new(at.x, at.y, 0.0, 0.0), Side::Point, entries);
-            self.ui.push_focus_trap(&mut host_refs, shell::POPUPS);
-            self.dirty(&[shell::POPUPS]);
+            self.trap_menu();
             cx.invalidate();
         }
         if let Some(typed) = answer.typed {
@@ -2980,15 +3157,8 @@ impl App {
                 cx.invalidate();
             }
         }
-        // Manual scrolling inside synced lyrics pauses automatic following for 5 seconds.
-        if self.state.full_player_open
-            && self.state.lyrics_following
-            && self.state.lyrics.as_ref().is_some_and(|l| l.state == "found" && l.synced)
-            && matches!(input, Input::Wheel { .. } | Input::Move(_))
-            && let Some(offset) = self.lyrics_scroll_offset()
-            && (offset - self.last_lyrics_scroll).abs() > 1.0
-        {
-            self.last_lyrics_scroll = offset;
+        // Scrolling the lines by hand stops the following, and starts its five seconds anew each time.
+        if self.scrolls_lyrics(input) {
             self.state.lyrics_following = false;
             cx.set_timer(LYRICS_FOLLOW, FOLLOW_AGAIN_AFTER);
             self.dirty(&[shell::FULL_PLAYER]);
@@ -3008,7 +3178,7 @@ impl App {
                 )
             {
                 self.state.overlays.close_menu(root_id);
-                self.ui.pop_focus_trap(&mut areas(&mut self.hosts));
+                self.free_menu();
                 self.dirty(&[shell::POPUPS]);
             }
             self.run(cx, act);
@@ -3330,13 +3500,25 @@ impl App {
         }
     }
 
-    fn lyrics_scroll_offset(&self) -> Option<f32> {
+    /// The wheel over the lines that follow the song, or their scroll bar taken.
+    fn scrolls_lyrics(&self, input: Input) -> bool {
+        let follows = self.state.full_player_open
+            && !self.state.overlays.has_modal()
+            && self.state.lyrics.as_ref().is_some_and(|l| l.state == "found" && l.synced);
+        if !follows {
+            return false;
+        }
         let host = &self.hosts[shell::FULL_PLAYER];
-        let id = host.find(LYRICS_LIST_KEY)?;
-        Some(host.placed()?.find(id)?.scroll?.offset)
+        let Some(list) = host.find(LYRICS_LIST_KEY) else { return false };
+        match input {
+            Input::Wheel { at, .. } => {
+                host.placed().and_then(|placed| placed.find(list)).is_some_and(|list| list.rect.contains(at))
+            }
+            Input::Down { .. } => self.ui.holds_scroll_bar(shell::FULL_PLAYER, list),
+            _ => false,
+        }
     }
 
-    /// Builds and places what changed, and asks for the covers on screen.
     fn lay_out(&mut self, cx: &BuildCx) {
         let rects = shell::rects(cx.window, self.state.queue_open, cx.right_to_left);
         let toolkit = self.toolkit.clone();
@@ -3365,8 +3547,9 @@ impl App {
                 if let Some(lyrics) = &self.state.lyrics
                     && lyrics.state == "found"
                     && lyrics.synced
-                    && let Some(idx) = current_line(&lyrics.lines, self.state.elapsed_ms)
                 {
+                    // Before the first line begins the list stands at its top.
+                    let idx = current_line(&lyrics.lines, self.state.elapsed_ms).unwrap_or(0);
                     let host = &mut self.hosts[shell::FULL_PLAYER];
                     let target = (|| {
                         let list_id = host.find(LYRICS_LIST_KEY)?;
@@ -3379,8 +3562,12 @@ impl App {
                         Some((list_id, (content_y - scroll.viewport / 3.0).max(0.0)))
                     })();
                     if let Some((list_id, offset)) = target {
-                        host.scroll_to(list_id, offset);
-                        self.last_lyrics_scroll = offset;
+                        if self.lyrics_placed {
+                            self.ui.glide_to(host, shell::FULL_PLAYER, list_id, offset, Instant::now());
+                        } else {
+                            host.scroll_to(list_id, offset);
+                        }
+                        self.lyrics_placed = true;
                         host.update(
                             &shell::FullPlayerArea(&self.state),
                             cx,
@@ -3389,9 +3576,6 @@ impl App {
                         );
                     }
                 }
-            }
-            if let Some(offset) = self.lyrics_scroll_offset() {
-                self.last_lyrics_scroll = offset;
             }
             return;
         }
@@ -3578,10 +3762,15 @@ impl WindowHandler for Handler {
         };
         let moving = app.ui.step(&mut areas(&mut app.hosts), now);
         app.lay_out(&cx);
+        let moving = moving || app.ui.is_moving(); // lines that begin to glide
         app.ui.refresh(&mut areas(&mut app.hosts));
         if app.focus_search_box {
             app.focus_search_box = false;
             app.ui.focus_box(&mut areas(&mut app.hosts), SEARCH_BOX);
+        }
+        if app.focus_name_box {
+            app.focus_name_box = false;
+            app.ui.focus_box(&mut areas(&mut app.hosts), DIALOG_NAME_INPUT);
         }
         canvas.set_cursor(app.ui.cursor());
 
@@ -3771,67 +3960,8 @@ pub fn run(args: Args) -> Result<(), String> {
     let mut state = State::new(texts, colors);
     state.last = last;
 
-    let mut app = App {
-        toolkit: toolkit.clone(),
-        state,
-        hosts: Default::default(),
-        ui,
-        caret: None,
-        keys: Shortcuts::default(),
-        pictures: Pictures::new(wake.clone()).first_req(COVER_REQS),
-        backdrop: Backdrop::default(),
-        seed: Seed::default(),
-        link: Link::None,
-        launched,
-        waiting: Vec::new(),
-        pending_songs_subs: Vec::new(),
-        data: data.clone(),
-        log,
-        back: Vec::new(),
-        scroll_back: None,
-        next_sub: FIRST_PAGE_SUB,
-        page_sub: None,
-        downloads_sub: None,
-        lyrics_sub: None,
-        playlist_copy_sub: None,
-        page_more_asked: false,
-        focus_search_box: false,
-        next_req: 1,
-        pending_all_songs: HashMap::new(),
-        pending_edit_playlist: None,
-        pending_spotify_lists: None,
-        pending_translator_languages: None,
-        pending_lastfm_start: None,
-        pending_lastfm_finish: None,
-        pending_listenbrainz: None,
-        pending_update_check: None,
-        unattended: !args.steps.is_empty() || args.play.is_some() || args.fixtures.is_some() || args.gallery,
-        setup_checked: false,
-        changed: [false; shell::AREAS],
-        ready: false,
-        shown_sent: false,
-        animations: true,
-        blur: true,
-        visible: true,
-        software: args.software,
-        pointer: Point { x: -1.0, y: -1.0 },
-        last_input_keyboard: false,
-        over_buttons: false,
-        held: None,
-        position: None,
-        seek_guard: SeekGuard::default(),
-        open_player_menu: None,
-        scroll_queue_to_current: false,
-        scroll_lyrics_to_current: false,
-        last_lyrics_scroll: 0.0,
-        window: Size { width: 1200.0, height: 780.0 },
-        scale: 1.0,
-        frames: 0,
-        last_access: None,
-        play: args.play.clone(),
-        steps: args.steps.clone().into(),
-        started,
-    };
+    let mut app =
+        App::new(toolkit.clone(), state, ui, launched, wake.clone(), data.clone(), log, &args, started);
     app.start_watching();
     app.watch_page();
     let fixtures = args.fixtures.clone();
@@ -4046,6 +4176,11 @@ fn centre_of_in(hosts: &[Host<Act>; shell::AREAS], name: &str) -> Option<Point> 
     Some(Point { x: rect.x + rect.width / 2.0, y: rect.y + rect.height / 2.0 })
 }
 
+/// The program's own logic, in a window nobody sees.
+#[cfg(test)]
+#[path = "flow_tests.rs"]
+mod flow;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -4075,7 +4210,10 @@ mod tests {
                         .named("Sort")
                         .on_click(Act::OpenSortMenu(crate::pages::library::SortTarget::Songs)),
                     Node::stack(vec![]).size(400.0, 56.0).named("Row").on_click(Act::PlayRow(0)).on_menu(
-                        Act::OpenMenu(crate::pages::menus::MenuTarget::SpotifySong { id: "s1".into() }),
+                        Act::OpenMenu(crate::pages::menus::MenuTarget::SpotifySong {
+                            list: "l1".into(),
+                            id: "s1".into(),
+                        }),
                     ),
                 ])
                 .edges(300.0, 220.0, 0.0, 0.0)

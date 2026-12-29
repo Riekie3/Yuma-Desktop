@@ -220,6 +220,8 @@ pub struct AccountRow {
     pub active: bool,
     pub sync: bool,
     pub playlists: Vec<String>,
+    /// Signed in in the browser; otherwise with a pasted cookie.
+    pub browser: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -264,6 +266,8 @@ pub struct SpotifyValue {
     pub state: String,
     pub name: Option<String>,
     pub picture: Option<String>,
+    /// Signed in in the browser; otherwise with a pasted cookie.
+    pub browser: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

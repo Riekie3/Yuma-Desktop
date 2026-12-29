@@ -446,6 +446,9 @@ fn take_items_showcase(options: &Options, page: &str, file: &Path) -> Result<(),
                         saved: false,
                         downloaded: i == 2,
                         click: Click::Play { track: Box::new(t) },
+                        artists: Vec::new(),
+                        editable: false,
+                        link: None,
                     }
                 })
                 .collect();
@@ -465,6 +468,9 @@ fn take_items_showcase(options: &Options, page: &str, file: &Path) -> Result<(),
                     saved: false,
                     downloaded: false,
                     click: Click::Open { page: CardPage::Album, id: "MPRE1".into() },
+                    artists: Vec::new(),
+                    editable: false,
+                    link: None,
                 },
                 Card {
                     id: "UC1".into(),
@@ -477,6 +483,9 @@ fn take_items_showcase(options: &Options, page: &str, file: &Path) -> Result<(),
                     saved: false,
                     downloaded: false,
                     click: Click::Open { page: CardPage::Artist, id: "UC1".into() },
+                    artists: Vec::new(),
+                    editable: false,
+                    link: None,
                 },
             ];
             let tracks: Vec<Track> =
@@ -904,6 +913,9 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
                             page: yd_bridge::messages::CardPage::LibraryArtist,
                             id: "UC1".into(),
                         },
+                        artists: Vec::new(),
+                        editable: false,
+                        link: None,
                     },
                     plays: 3,
                     time: "9:00".into(),
@@ -923,6 +935,9 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
                             page: yd_bridge::messages::CardPage::LibraryArtist,
                             id: "UC2".into(),
                         },
+                        artists: Vec::new(),
+                        editable: false,
+                        link: None,
                     },
                     plays: 1,
                     time: "1:00".into(),
@@ -1753,6 +1768,7 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
                     active: page != "account-two",
                     sync: matches!(page, "account-synced" | "account-choose-playlists"),
                     playlists: vec!["PLroad".into()],
+                    browser: false,
                 };
                 let second = AccountRow {
                     id: "acc2".into(),
@@ -1763,6 +1779,7 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
                     active: true,
                     sync: false,
                     playlists: Vec::new(),
+                    browser: true,
                 };
                 state.accounts = Some(match page {
                     "account-signed-out" | "settings-po-token" => {
@@ -1822,12 +1839,18 @@ fn take_shell(options: &Options, page: &str, file: &Path) -> Result<(), String> 
                 state.settings_page = crate::settings::SettingsPage::Integrations;
                 state.show_scrobbling = false;
                 if page == "spotify-signed-out" {
-                    state.spotify = Some(SpAccount { state: "signed_out".into(), name: None, picture: None });
+                    state.spotify = Some(SpAccount {
+                        state: "signed_out".into(),
+                        name: None,
+                        picture: None,
+                        browser: false,
+                    });
                 } else {
                     state.spotify = Some(SpAccount {
                         state: "signed_in".into(),
                         name: Some("Spotify Listener".into()),
                         picture: None,
+                        browser: false,
                     });
                 }
                 match page {
