@@ -187,6 +187,21 @@ if with_files:
         f"[{m:02d}:{s:02d}.00]Invented lyrics line {m * 6 + s // 10 + 1}"
         for m in range(4) for s in range(0, 60, 10)
     )
+    if "--words" in sys.argv:
+        # Word times are read from TTML only: 60 lines of 8 words, two words a second.
+        def at(seconds):
+            return f"{int(seconds // 60):02d}:{seconds % 60:06.3f}"
+
+        lines = []
+        for i in range(60):
+            words = f"Made up words number {i + 1} for testing here".split()
+            spans = " ".join(
+                f'<span begin="{at(i * 4 + k * 0.5)}" end="{at(i * 4 + k * 0.5 + 0.45)}">{word}</span>'
+                for k, word in enumerate(words)
+            )
+            lines.append(f'<p begin="{at(i * 4)}" end="{at(i * 4 + 4)}">{spans}</p>')
+        body = "".join(lines)
+        sample_lyrics = f'<tt xmlns="http://www.w3.org/ns/ttml"><body><div>{body}</div></body></tt>'
     insert("lyrics", [
         dict(id=sid, lyrics=sample_lyrics, source="REMOTE", updatedAt=now)
         for sid in dl_ids

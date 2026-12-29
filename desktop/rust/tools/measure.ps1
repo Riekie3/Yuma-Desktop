@@ -14,6 +14,7 @@ param(
     [int] $Songs = 5000,
     [string] $Only = '',
     [switch] $Files,
+    [switch] $Words, # with -Files, on a new folder: lyrics with a time for every word
     [switch] $Visible
 )
 $ErrorActionPreference = 'Stop'
@@ -80,6 +81,7 @@ if (-not (Test-Path (Join-Path $data 'db\song.db'))) {
     if (-not $first.WaitForExit(90000)) { $first.Kill(); throw 'The first run did not close.' }
     $seedArgs = @((Join-Path $PSScriptRoot 'seed.py'), $data, $Songs)
     if ($Files) { $seedArgs += '--files' }
+    if ($Words) { $seedArgs += '--words' }
     & python @seedArgs
     if ($LASTEXITCODE) { throw 'seed.py failed' }
 }

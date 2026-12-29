@@ -3188,6 +3188,28 @@ impl App {
         cx.set_cursor(self.ui.cursor());
     }
 
+    /// Does what a screen reader asks of a control.
+    fn asked_by_reader(&mut self, cx: &mut WindowCx, action: &AccessAction) {
+        let Some(target) = self.last_access.as_ref().and_then(|tree| tree.target_of(action.node_id)) else {
+            return;
+        };
+        match action.action {
+            AkAction::Focus => {
+                if self.ui.focus_target(&mut areas(&mut self.hosts), target) {
+                    cx.invalidate();
+                }
+            }
+            AkAction::Click => {
+                // Not a click with the mouse: the control may be scrolled away or under another.
+                if let Some(act) = self.ui.click_of(&mut areas(&mut self.hosts), target) {
+                    self.act_on(cx, vec![act]);
+                }
+            }
+            _ => {}
+        }
+        self.redraw_changed(cx);
+    }
+
     /// Does what was clicked; a choice in a menu closes it first.
     fn act_on(&mut self, cx: &mut WindowCx, actions: Vec<Act>) {
         for act in actions {
@@ -3466,8 +3488,13 @@ impl App {
                 "state" => {
                     let title = self.state.track().map_or("-", |t| t.title.as_str()).to_owned();
                     let player = self.state.player.as_ref();
+                    // Never the words themselves: found or not, lines, lines with timed words.
+                    let lyrics = self.state.lyrics.as_ref().map_or("-".to_owned(), |l| {
+                        let timed = l.lines.iter().filter(|line| line.words.is_some()).count();
+                        format!("{} {}/{timed}", l.state, l.lines.len())
+                    });
                     let line = format!(
-                        "state {} {}/{} ms volume {} liked {} rows {} '{title}'",
+                        "state {} {}/{} ms volume {} liked {} rows {} lyrics {lyrics} '{title}'",
                         player.map_or("-", |p| p.status.as_str()),
                         self.state.elapsed_ms,
                         self.state.duration_ms,
@@ -3878,25 +3905,7 @@ impl WindowHandler for Handler {
     }
 
     fn access_action(&mut self, cx: &mut WindowCx, action: AccessAction) {
-        let app = &mut self.0;
-        let Some(target) = app.last_access.as_ref().and_then(|tree| tree.target_of(action.node_id)) else {
-            return;
-        };
-        match action.action {
-            AkAction::Focus => {
-                if app.ui.focus_target(&mut areas(&mut app.hosts), target) {
-                    cx.invalidate();
-                }
-            }
-            AkAction::Click => {
-                // Not a click with the mouse: the control may be scrolled away or under another.
-                if let Some(act) = app.ui.click_of(&mut areas(&mut app.hosts), target) {
-                    app.act_on(cx, vec![act]);
-                }
-            }
-            _ => {}
-        }
-        app.redraw_changed(cx);
+        self.0.asked_by_reader(cx, &action);
     }
 }
 

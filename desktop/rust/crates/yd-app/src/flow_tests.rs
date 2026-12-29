@@ -392,23 +392,25 @@ fn the_network_form_is_saved_in_one_message() {
     });
 }
 
-/// A screen reader presses what it names, not what happens to lie at that place.
+/// A screen reader presses what it names, not what happens to lie at that place: here a card of Home
+/// that is scrolled out of the window.
 #[test]
 fn a_screen_reader_presses_the_control_itself() {
     bench(|b| {
-        b.sent();
-        b.with(|app, cx| {
+        let action = b.with(|app, _| {
             let tree = build_tree("t", 1.0, &app.hosts.iter().collect::<Vec<_>>(), &app.ui);
-            let next = tree.nodes.iter().find(|n| n.name == "Shuffle" && n.clickable).expect("shuffle");
-            let target = tree.target_of(next.id).unwrap();
-            // Something else lies over the bar: a menu.
-            app.run(cx, Act::OpenSpeedMenu);
-            app.ui.pop_focus_trap(&mut areas(&mut app.hosts));
-            let act = app.ui.click_of(&mut areas(&mut app.hosts), target);
-            assert_eq!(act, Some(Act::Shuffle));
-            app.act_on(cx, vec![act.unwrap()]);
-            assert!(!app.state.overlays.menu.is_open());
+            let below = |bounds: Rect| bounds.y > app.window.height;
+            let card = tree.nodes.iter().find(|node| {
+                let act =
+                    tree.target_of(node.id).and_then(|at| app.ui.click_of(&mut areas(&mut app.hosts), at));
+                below(node.bounds) && matches!(act, Some(Act::Go(_)))
+            });
+            let node_id = card.expect("a card below the window").id;
+            app.last_access = Some(tree.clone());
+            AccessAction { node_id, action: AkAction::Click, value: None }
         });
-        assert!(b.sent().iter().any(|m| m.to_string().contains("shuffle")));
+        assert_eq!(b.with(|app, _| app.back.len()), 0);
+        b.with(move |app, cx| app.asked_by_reader(cx, &action));
+        assert_eq!(b.with(|app, _| app.back.len()), 1, "the card's page is open");
     });
 }
