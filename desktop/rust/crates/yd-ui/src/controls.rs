@@ -514,6 +514,11 @@ pub fn slider<A>(value: f32, enabled: bool, name: impl Into<Rc<str>>, colors: &C
     Node::slider(SliderSpec::new(value, colors).enabled(enabled)).named(name).fill_width()
 }
 
+/// Material's thick slider, as in the settings.
+pub fn thick_slider<A>(value: f32, enabled: bool, name: impl Into<Rc<str>>, colors: &Colors) -> Node<A> {
+    Node::slider(SliderSpec::new(value, colors).thick().enabled(enabled)).named(name).fill_width()
+}
+
 /// A compact slider for the now-playing bar (`CompactSlider`).
 pub fn compact_slider<A>(value: f32, enabled: bool, name: impl Into<Rc<str>>, colors: &Colors) -> Node<A> {
     Node::slider(SliderSpec::new(value, colors).compact().enabled(enabled)).named(name).fill_width()
@@ -582,7 +587,8 @@ pub fn chip_row<A>(
 ) -> Node<A> {
     Node::column(vec![
         setting_texts(title, description, colors),
-        Node::wrap(chips).wrap_gap(8.0, 8.0).edges(0.0, 4.0, 0.0, 0.0).fill_width(),
+        // Material gives a chip 48 dp to be pressed in: 8 above and below what is seen.
+        Node::wrap(chips).wrap_gap(8.0, 16.0).edges(0.0, 12.0, 0.0, 8.0).fill_width(),
     ])
     .fill_width()
     .padding_xy(0.0, 10.0)

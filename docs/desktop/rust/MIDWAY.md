@@ -137,6 +137,8 @@ One commit each, with a test that fails before the fix.
 | F11 | Playing was not measured. YouTube is not needed: add `-Files` to `measure.ps1` (see "Ideas for later" in `PROGRESS.md`), press the **bar's** play button, measure playing, 15 skips, minimised, paused with Home filled | `tools/measure.ps1` |
 | F12 | The 20,000-row numbers in this report are those of session 9, not measured again. Measure or mark them so | this file |
 
+**Done 2026-12-30 (Claude Sonnet 5.6, one commit each or in groups):** N1 to N6, and of N7 the chip rows (Stats, Explore, Settings) and the thick slider. Left as they are: the few pixels on the Stats cards and on the language row, and "24 dp" in Arabic (not checked against a 1.5.0 picture).
+
 ### Go or no-go
 
 **Go for session 17 when F1 to F12 are done and the owner has run the program once by hand.** Nobody has yet clicked anything in it, and no online page has been loaded from the real YouTube. The rest of this review follows; phase 5 need not wait for it, phase 7 must.

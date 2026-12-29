@@ -435,6 +435,8 @@ pub struct SliderSpec {
     pub enabled: bool,
     /// Thin track with a small round thumb (`CompactSlider`).
     pub compact: bool,
+    /// Material's slider of the settings: a thick track and an upright bar as its handle.
+    pub thick: bool,
     pub active: Color,
     pub track: Color,
     pub thumb: Color,
@@ -448,11 +450,17 @@ impl SliderSpec {
             step: 0.05,
             enabled: true,
             compact: false,
+            thick: false,
             active: colors.primary,
             track: colors.surface_container_highest,
             thumb: colors.primary,
             disabled_color: colors.on_surface.with_alpha(0.38),
         }
+    }
+
+    pub fn thick(mut self) -> Self {
+        self.thick = true;
+        self
     }
 
     pub fn compact(mut self) -> Self {
@@ -471,11 +479,11 @@ impl SliderSpec {
     }
 
     pub fn height(self) -> f32 {
-        if self.compact { 20.0 } else { 36.0 }
+        if self.thick { 44.0 } else if self.compact { 20.0 } else { 36.0 }
     }
 
     pub fn thumb_diameter(self) -> f32 {
-        if self.compact { 12.0 } else { 20.0 }
+        if self.thick { 4.0 } else if self.compact { 12.0 } else { 20.0 }
     }
 }
 

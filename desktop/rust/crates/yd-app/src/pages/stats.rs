@@ -137,6 +137,7 @@ pub fn build_stats(state: &State, page_width: f32) -> Node<Act> {
         ),
     ])
     .align_y(Align::Center)
+    .padding_xy(0.0, 6.0)
     .fill_width();
 
     let span_count = if ui.option == StatOption::Continuous {
@@ -162,6 +163,7 @@ pub fn build_stats(state: &State, page_width: f32) -> Node<Act> {
     let span_row = Node::scroll(vec![Node::row(span_chips).gap(8.0).align_y(Align::Center)])
         .sideways()
         .key("stats-spans")
+        .padding_xy(0.0, 6.0)
         .fill_width();
 
     let mut sections: Vec<Node<Act>> = vec![wide(period_row, inner_w), wide(span_row, inner_w)];

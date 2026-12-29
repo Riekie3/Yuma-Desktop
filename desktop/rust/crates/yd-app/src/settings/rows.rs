@@ -6,7 +6,7 @@
 
 use std::rc::Rc;
 
-use yd_ui::controls::{chip_row, filter_chip, picker_row, setting_texts, slider, toggle_row};
+use yd_ui::controls::{chip_row, filter_chip, picker_row, setting_texts, thick_slider, toggle_row};
 use yd_ui::node::{Align, InputSpec, Kind, Length, Node, TextSpec};
 use yd_ui::popup::MenuEntry;
 use yd_ui::theme::{Colors, text};
@@ -129,7 +129,7 @@ pub fn slider_setting(
     colors: &Colors,
 ) -> Node<Act> {
     let bar = Node::row(vec![
-        slider(fraction.clamp(0.0, 1.0), enabled, title, colors)
+        thick_slider(fraction.clamp(0.0, 1.0), enabled, title, colors)
             .key(slider_key)
             .value_text(value_label.clone())
             .width(Length::Fill(1.0)),

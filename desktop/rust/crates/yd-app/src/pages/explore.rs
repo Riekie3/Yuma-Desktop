@@ -196,7 +196,7 @@ pub fn build_new_releases(state: &State) -> Node<Act> {
             .collect(),
     )
     .gap(8.0)
-    .edges(24.0, 0.0, 16.0, 8.0)
+    .edges(24.0, 8.0, 16.0, 16.0)
     .fill_width();
 
     let cards: Vec<Node<Act>> = filtered

@@ -335,6 +335,23 @@ fn slider(canvas: &mut Canvas, rect: Rect, id: layout::Id, spec: SliderSpec, liv
     let thumb_color = if spec.enabled { spec.thumb } else { spec.disabled_color };
     let track_color = if spec.enabled { spec.track } else { spec.disabled_color.with_alpha(0.18) };
 
+    if spec.thick {
+        // Track 16 high, a gap of 6 on each side of the 4 x 44 handle (`SliderDefaults`).
+        let at = if canvas.right_to_left { 1.0 - value } else { value };
+        let centre = track_x + track_w * at;
+        let (left, right) = (centre - half - 6.0, centre + half + 6.0);
+        let colors = if canvas.right_to_left { (track_color, active_color) } else { (active_color, track_color) };
+        let y = rect.y + (rect.height - 16.0) / 2.0;
+        if left - rect.x > 0.5 {
+            canvas.fill(Rect::new(rect.x, y, left - rect.x, 16.0), 8.0, &Fill::Solid(colors.0));
+        }
+        if rect.x + rect.width - right > 0.5 {
+            canvas.fill(Rect::new(right, y, rect.x + rect.width - right, 16.0), 8.0, &Fill::Solid(colors.1));
+        }
+        canvas.fill(Rect::new(centre - half, rect.y, thumb, rect.height), 2.0, &Fill::Solid(thumb_color));
+        return;
+    }
+
     canvas.fill(Rect::new(track_x, track_y, track_w, track_h), ROUND, &Fill::Solid(track_color));
     let active_w = track_w * value;
     let active_x = if canvas.right_to_left { track_x + track_w - active_w } else { track_x };
