@@ -2158,6 +2158,7 @@ impl App {
         let texts = Texts::of(&settings.language.tag);
         self.toolkit.set_language(texts.language(), texts.region());
         self.ui.right_to_left = texts.right_to_left();
+        yd_ui::controls::spoken::set(texts.get(Text::Close), texts.get(Text::DesktopExplicit));
         self.state.texts = texts;
         self.watch_page();
         self.dirty_all();

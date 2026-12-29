@@ -9,6 +9,7 @@
 //! Every opened popup receives a unique [`PopupId`]. Closing by [`PopupId`] ignores stale closes
 //! from an earlier popup (plan 7.4 no. 3). Escape closes only the topmost layer.
 
+use crate::controls::spoken;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -254,6 +255,12 @@ fn most_height(bounds: Rect) -> f32 {
     (bounds.height - 16.0).max(MENU_ROW_HEIGHT * 3.0)
 }
 
+/// About how wide a label is: Chinese, Japanese and Korean characters are square, about twice as
+/// wide as a Latin letter.
+fn label_width(label: &str, latin: f32) -> f32 {
+    label.chars().map(|c| if c >= '\u{2E80}' { 15.0 } else { latin }).sum()
+}
+
 impl<A> OpenMenu<A> {
     /// Approximate visual size of this menu panel, for placement against window edges.
     pub fn estimated_size(&self) -> Size {
@@ -262,13 +269,13 @@ impl<A> OpenMenu<A> {
             .iter()
             .map(|entry| match entry {
                 MenuEntry::Item { label, icon, checked, submenu, .. } => {
-                    let chars = label.chars().count() as f32 * 7.8;
+                    let chars = label_width(label, 7.8);
                     let extras = 28.0
                         + if icon.is_some() { 28.0 } else { 0.0 }
                         + if *checked || !submenu.is_empty() { 26.0 } else { 0.0 };
                     chars + extras
                 }
-                MenuEntry::Title(label) => label.chars().count() as f32 * 7.0 + 28.0,
+                MenuEntry::Title(label) => label_width(label, 7.0) + 28.0,
                 MenuEntry::Separator => 0.0,
             })
             .fold(MENU_MIN_WIDTH, f32::max)
@@ -775,7 +782,7 @@ pub fn dialog_node<A>(
         .fill_width()
         .fill_height()
         .background(colors.scrim.with_alpha(0.50))
-        .named("Close")
+        .named(spoken::close())
         .on_click(on_dismiss)
         .press_scale(1.0);
     Node::stack(vec![scrim, Node::stack(vec![card]).centre().fill_width().fill_height()])

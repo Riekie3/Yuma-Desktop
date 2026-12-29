@@ -711,7 +711,7 @@ pub fn badge_dot<A>(color: Color) -> Node<A> {
 
 /// Explicit content icon badge (`16 dp`).
 pub fn explicit_badge<A>(colors: &Colors) -> Node<A> {
-    Node::icon(IconId::Explicit, 16.0, colors.text_secondary)
+    Node::icon(IconId::Explicit, 16.0, colors.text_secondary).named(spoken::explicit())
 }
 
 /// One line of text that scrolls sideways when it overflows (`MarqueeText.kt`).
@@ -1190,5 +1190,29 @@ impl StyleExt for TextStyle {
     fn with_weight(mut self, weight: u16) -> Self {
         self.weight = weight;
         self
+    }
+}
+
+/// The few names the controls say themselves to a screen reader, in the program's language. Set
+/// once by the program; English until then. For the window's thread only.
+pub mod spoken {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    thread_local! {
+        static NAMES: RefCell<(Rc<str>, Rc<str>)> = RefCell::new(("Close".into(), "Explicit".into()));
+    }
+
+    /// Sets the name of the dark area behind a dialog and that of the "explicit" badge.
+    pub fn set(close: &str, explicit: &str) {
+        NAMES.with(|names| *names.borrow_mut() = (close.into(), explicit.into()));
+    }
+
+    pub fn close() -> Rc<str> {
+        NAMES.with(|names| names.borrow().0.clone())
+    }
+
+    pub fn explicit() -> Rc<str> {
+        NAMES.with(|names| names.borrow().1.clone())
     }
 }

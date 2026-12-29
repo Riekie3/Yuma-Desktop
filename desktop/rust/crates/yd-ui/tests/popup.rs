@@ -13,7 +13,7 @@ use yd_ui::interact::{Interaction, TOOLTIP_DELAY};
 use yd_ui::layout::MeasureText;
 use yd_ui::node::{InputSpec, Kind, Node, TextSpec};
 use yd_ui::popup::{
-    MenuEntry, MenuKey, Overlays, Side, TextboxMenuLabels, confirm_dialog, notice_node, place, textbox_menu,
+    MenuEntry, MenuKey, OpenMenu, Overlays, Side, TextboxMenuLabels, confirm_dialog, notice_node, place, textbox_menu,
     tooltip_node,
 };
 use yd_ui::textbox::EditCommand;
@@ -425,4 +425,23 @@ fn menu_hover_opens_switches_and_closes_submenus() {
     assert!(overlays.hover_menu(row0, WIN, false));
     assert_eq!(overlays.menu.depth(), 1);
     assert_eq!(overlays.menu.levels()[0].highlighted, Some(0));
+}
+
+#[test]
+fn a_menu_is_wide_enough_for_chinese_and_japanese() {
+    let width = |label: &str| {
+        let item: MenuEntry<()> = MenuEntry::item(label, ());
+        OpenMenu {
+            id: yd_ui::popup::PopupId(1),
+            anchor: Rect::new(0.0, 0.0, 0.0, 0.0),
+            side: Side::Point,
+            entries: vec![item],
+            highlighted: None,
+            parent_row: None,
+        }
+        .estimated_size()
+        .width
+    };
+    assert!(width(&"添".repeat(14)) >= 14.0 * 14.0);
+    assert!(width(&"a".repeat(14)) < width(&"添".repeat(14)));
 }
