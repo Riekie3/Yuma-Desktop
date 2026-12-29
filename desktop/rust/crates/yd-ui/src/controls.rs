@@ -58,7 +58,8 @@ pub fn button<A>(
                 Some(colors.on_secondary_container.with_alpha(0.08)),
             ),
             ButtonKind::Outlined => {
-                (None, colors.primary, Some(colors.outline), Some(colors.primary.with_alpha(0.08)))
+                let fg = colors.on_surface_variant;
+                (None, fg, Some(colors.outline_variant), Some(fg.with_alpha(0.08)))
             }
             ButtonKind::Text => (None, colors.primary, None, Some(colors.primary.with_alpha(0.08))),
         }
@@ -212,6 +213,23 @@ impl<A> IconButton<A> {
         }
         node
     }
+}
+
+/// Material's `AssistChip`: a name to click, 48 high with the room around it.
+pub fn assist_chip<A>(label: impl Into<Rc<str>>, on_click: A, colors: &Colors) -> Node<A> {
+    let label: Rc<str> = label.into();
+    let chip =
+        Node::row(vec![Node::text(TextSpec::new(label.clone(), text::LABEL_LARGE, colors.on_surface))])
+            .align_y(Align::Center)
+            .padding_xy(16.0, 0.0)
+            .height(Length::Fixed(32.0))
+            .radius(8.0)
+            .border(1.0, colors.outline_variant)
+            .hover(colors.on_surface.with_alpha(0.08))
+            .named(label)
+            .role(Role::Button)
+            .on_click(on_click);
+    Node::stack(vec![chip]).padding_xy(0.0, 8.0)
 }
 
 /// A filter chip: `pill` matches `ChipsRow` (`20 dp` corners, no border), else Material's outlined

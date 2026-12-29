@@ -90,7 +90,7 @@ fn header(title: &str, subtitle: &str, colors: &Colors) -> Node<Act> {
     Node::column(vec![
         Node::text(TextSpec::new(title, text::HEADLINE_MEDIUM, colors.on_surface).weight(700).lines(0))
             .align_x(Align::Center),
-        Node::text(TextSpec::new(subtitle, text::BODY_MEDIUM, colors.text_secondary).lines(0))
+        Node::text(TextSpec::new(subtitle, text::BODY_MEDIUM, colors.text_secondary).lines(0).centred())
             .align_x(Align::Center),
     ])
     .align_x(Align::Center)
@@ -108,7 +108,8 @@ fn build_welcome(state: &State) -> Vec<Node<Act>> {
         appearance::language_setting(state),
         Node::column(vec![Node::text(
             TextSpec::new(texts.get(Text::DesktopUnofficial), text::BODY_SMALL, colors.text_secondary)
-                .lines(0),
+                .lines(0)
+                .centred(),
         )])
         .align_x(Align::Center)
         .edges(0.0, 16.0, 0.0, 0.0)

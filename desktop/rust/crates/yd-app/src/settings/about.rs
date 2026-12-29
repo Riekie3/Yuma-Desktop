@@ -10,7 +10,7 @@ use std::sync::OnceLock;
 
 use serde::Deserialize;
 use yd_ui::controls::{
-    ButtonKind, button, filter_chip, hint, settings_group, settings_group_row, settings_section,
+    ButtonKind, assist_chip, button, hint, settings_group, settings_group_row, settings_section,
 };
 use yd_ui::decode::Fit;
 use yd_ui::node::{Align, ImageSpec, Length, Node, TextSpec};
@@ -29,6 +29,11 @@ static YUMA_APP_ICON: &[u8] =
     include_bytes!("../../../../../app/src/main/composeResources/drawable/yuma_app_icon.png");
 static LICENSE_TEXT: &str = include_str!("../../../../../../LICENSE");
 static CONTRIBUTORS_JSON: &str = include_str!("../../../../../../.github/contributors.json");
+
+/// The app's icon, `side` wide and high.
+pub fn app_icon(side: f32) -> Node<Act> {
+    Node::image(ImageSpec { key: "yuma-app-icon", bytes: YUMA_APP_ICON, fit: Fit::Inside }).size(side, side)
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum UpdateCheckResult {
@@ -170,8 +175,7 @@ pub fn build_about(state: &State) -> Vec<Node<Act>> {
             colors.on_surface,
         )));
     }
-    let icon = Node::image(ImageSpec { key: "yuma-app-icon", bytes: YUMA_APP_ICON, fit: Fit::Inside })
-        .size(80.0, 80.0);
+    let icon = app_icon(80.0);
 
     let mut rows = vec![
         Node::row(vec![icon, Node::column(header_info).gap(2.0)])
@@ -245,29 +249,15 @@ pub fn build_about(state: &State) -> Vec<Node<Act>> {
 
     // YumaPlayer team
     rows.push(settings_section(texts.get(Text::DesktopTeam), colors));
-    let team_chips: Vec<Node<Act>> = YUMA_TEAM
-        .iter()
-        .map(|&(name, url)| {
-            filter_chip(name, false, None, true, true, Some(Act::OpenLink(url.into())), colors)
-        })
-        .collect();
+    let team_chips: Vec<Node<Act>> =
+        YUMA_TEAM.iter().map(|&(name, url)| assist_chip(name, Act::OpenLink(url.into()), colors)).collect();
     rows.push(Node::wrap(team_chips).gap(8.0).fill_width());
 
     // Contributors
     rows.push(settings_section(texts.get(Text::AboutContributors), colors));
     let contrib_chips: Vec<Node<Act>> = contributors()
         .iter()
-        .map(|person| {
-            filter_chip(
-                person.name.as_str(),
-                false,
-                None,
-                true,
-                true,
-                Some(Act::OpenLink(person.url.clone())),
-                colors,
-            )
-        })
+        .map(|person| assist_chip(person.name.as_str(), Act::OpenLink(person.url.clone()), colors))
         .collect();
     rows.push(Node::wrap(contrib_chips).gap(8.0).fill_width());
     rows.push(

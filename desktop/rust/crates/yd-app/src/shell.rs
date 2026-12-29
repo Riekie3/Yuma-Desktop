@@ -734,10 +734,10 @@ pub fn rects(window: Size, queue_open: bool, right_to_left: bool) -> [Rect; AREA
         Rect::new(window.width - 80.0, 18.0, 60.0, 20.0),
         Rect::new(0.0, 0.0, window.width, window.height),
     ];
-    // The buttons stay at the right, as Windows' own do in this app; full player and popups span
-    // the whole window.
+    // Full player and popups span the whole window; the window buttons go along, or they would lie
+    // on the app's name.
     if right_to_left {
-        for rect in &mut all[..FULL_PLAYER] {
+        for rect in &mut all {
             rect.x = window.width - rect.x - rect.width;
         }
     }
@@ -865,12 +865,7 @@ impl Area for Sidebar<'_> {
             let icon = if state.page == page { on } else { off };
             item(page, icon)
         };
-        // The app's icon is a picture file; a red square with its letter stands for it.
-        let mark = Node::stack(vec![label("Y", text::TITLE_MEDIUM, Color::argb(0xFFFF_FFFF))])
-            .centre()
-            .size(28.0, 28.0)
-            .radius(8.0)
-            .background(Color::argb(0xFFE5_4D5E));
+        let mark = crate::settings::about::app_icon(28.0);
         let mut brand = vec![mark];
         if !small {
             brand.push(Node::text(TextSpec::new("Yuma", text::TITLE_LARGE, colors.on_surface).weight(700)));
@@ -1265,6 +1260,11 @@ mod tests {
         assert_eq!(narrow[PAGE].x + narrow[PAGE].width + GAP, narrow[QUEUE].x);
         let mirrored = rects(Size { width: 900.0, height: 600.0 }, false, true);
         assert_eq!(mirrored[SIDEBAR].x + mirrored[SIDEBAR].width, 892.0);
+        // The window buttons are never on the sidebar, which holds the app's name.
+        for rects in [&wide, &narrow, &mirrored] {
+            let (buttons, side) = (rects[BUTTONS], rects[SIDEBAR]);
+            assert!(buttons.x >= side.x + side.width || buttons.x + buttons.width <= side.x);
+        }
     }
 
     #[test]
