@@ -37,7 +37,10 @@
                             "type": "open",
                             "page": "online_playlist",
                             "id": "c1"
-                        }
+                        },
+                        "artists": [],
+                        "editable": false,
+                        "link": null
                     },
                     {
                         "id": "c2",
@@ -62,7 +65,10 @@
                             "type": "open",
                             "page": "online_playlist",
                             "id": "c2"
-                        }
+                        },
+                        "artists": [],
+                        "editable": false,
+                        "link": null
                     }
                 ],
                 "more": null
@@ -111,7 +117,10 @@
                                 "albumName": null,
                                 "isVideo": false
                             }
-                        }
+                        },
+                        "artists": [],
+                        "editable": false,
+                        "link": null
                     },
                     {
                         "id": "c1",
@@ -147,7 +156,10 @@
                                 "albumName": null,
                                 "isVideo": false
                             }
-                        }
+                        },
+                        "artists": [],
+                        "editable": false,
+                        "link": null
                     },
                     {
                         "id": "c2",
@@ -183,7 +195,10 @@
                                 "albumName": null,
                                 "isVideo": false
                             }
-                        }
+                        },
+                        "artists": [],
+                        "editable": false,
+                        "link": null
                     },
                     {
                         "id": "c3",
@@ -219,7 +234,10 @@
                                 "albumName": null,
                                 "isVideo": false
                             }
-                        }
+                        },
+                        "artists": [],
+                        "editable": false,
+                        "link": null
                     },
                     {
                         "id": "c4",
@@ -255,7 +273,10 @@
                                 "albumName": null,
                                 "isVideo": false
                             }
-                        }
+                        },
+                        "artists": [],
+                        "editable": false,
+                        "link": null
                     }
                 ],
                 "more": null

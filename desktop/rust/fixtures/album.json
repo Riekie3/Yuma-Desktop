@@ -48,7 +48,10 @@
                         "albumName": "Blue Hours",
                         "isVideo": false
                     }
-                }
+                },
+                "artists": [],
+                "editable": false,
+                "link": null
             },
             {
                 "id": "al1",
@@ -84,7 +87,10 @@
                         "albumName": "Blue Hours",
                         "isVideo": false
                     }
-                }
+                },
+                "artists": [],
+                "editable": false,
+                "link": null
             },
             {
                 "id": "al2",
@@ -120,7 +126,10 @@
                         "albumName": "Blue Hours",
                         "isVideo": false
                     }
-                }
+                },
+                "artists": [],
+                "editable": false,
+                "link": null
             },
             {
                 "id": "al3",
@@ -156,7 +165,10 @@
                         "albumName": "Blue Hours",
                         "isVideo": false
                     }
-                }
+                },
+                "artists": [],
+                "editable": false,
+                "link": null
             },
             {
                 "id": "al4",
@@ -192,7 +204,10 @@
                         "albumName": "Blue Hours",
                         "isVideo": false
                     }
-                }
+                },
+                "artists": [],
+                "editable": false,
+                "link": null
             },
             {
                 "id": "al5",
@@ -228,7 +243,10 @@
                         "albumName": "Blue Hours",
                         "isVideo": false
                     }
-                }
+                },
+                "artists": [],
+                "editable": false,
+                "link": null
             },
             {
                 "id": "rude",
@@ -264,7 +282,10 @@
                         "albumName": "Blue Hours",
                         "isVideo": false
                     }
-                }
+                },
+                "artists": [],
+                "editable": false,
+                "link": null
             }
         ],
         "seconds": 1400,
@@ -297,7 +318,15 @@
                     "type": "open",
                     "page": "album",
                     "id": "MPREv2"
-                }
+                },
+                "artists": [
+                    {
+                        "id": "UCArtist",
+                        "name": "Artist"
+                    }
+                ],
+                "editable": false,
+                "link": "https://music.youtube.com/playlist?list=OLv2"
             }
         ],
         "saved": false,

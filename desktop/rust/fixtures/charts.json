@@ -48,7 +48,10 @@
                                 "albumName": null,
                                 "isVideo": false
                             }
-                        }
+                        },
+                        "artists": [],
+                        "editable": false,
+                        "link": null
                     },
                     {
                         "id": "t1",
@@ -84,7 +87,10 @@
                                 "albumName": null,
                                 "isVideo": false
                             }
-                        }
+                        },
+                        "artists": [],
+                        "editable": false,
+                        "link": null
                     },
                     {
                         "id": "t2",
@@ -120,7 +126,10 @@
                                 "albumName": null,
                                 "isVideo": false
                             }
-                        }
+                        },
+                        "artists": [],
+                        "editable": false,
+                        "link": null
                     },
                     {
                         "id": "t3",
@@ -156,7 +165,10 @@
                                 "albumName": null,
                                 "isVideo": false
                             }
-                        }
+                        },
+                        "artists": [],
+                        "editable": false,
+                        "link": null
                     },
                     {
                         "id": "t4",
@@ -192,7 +204,10 @@
                                 "albumName": null,
                                 "isVideo": false
                             }
-                        }
+                        },
+                        "artists": [],
+                        "editable": false,
+                        "link": null
                     },
                     {
                         "id": "t5",
@@ -228,7 +243,10 @@
                                 "albumName": null,
                                 "isVideo": false
                             }
-                        }
+                        },
+                        "artists": [],
+                        "editable": false,
+                        "link": null
                     },
                     {
                         "id": "t6",
@@ -264,7 +282,10 @@
                                 "albumName": null,
                                 "isVideo": false
                             }
-                        }
+                        },
+                        "artists": [],
+                        "editable": false,
+                        "link": null
                     },
                     {
                         "id": "t7",
@@ -300,7 +321,10 @@
                                 "albumName": null,
                                 "isVideo": false
                             }
-                        }
+                        },
+                        "artists": [],
+                        "editable": false,
+                        "link": null
                     }
                 ],
                 "more": null
@@ -350,7 +374,10 @@
                                 "albumName": null,
                                 "isVideo": false
                             }
-                        }
+                        },
+                        "artists": [],
+                        "editable": false,
+                        "link": null
                     },
                     {
                         "id": "v1",
@@ -386,7 +413,10 @@
                                 "albumName": null,
                                 "isVideo": false
                             }
-                        }
+                        },
+                        "artists": [],
+                        "editable": false,
+                        "link": null
                     },
                     {
                         "id": "v2",
@@ -422,7 +452,10 @@
                                 "albumName": null,
                                 "isVideo": false
                             }
-                        }
+                        },
+                        "artists": [],
+                        "editable": false,
+                        "link": null
                     }
                 ],
                 "more": null

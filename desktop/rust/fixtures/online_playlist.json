@@ -45,7 +45,10 @@
                         "albumName": null,
                         "isVideo": false
                     }
-                }
+                },
+                "artists": [],
+                "editable": false,
+                "link": null
             },
             {
                 "id": "p1",
@@ -81,7 +84,10 @@
                         "albumName": null,
                         "isVideo": false
                     }
-                }
+                },
+                "artists": [],
+                "editable": false,
+                "link": null
             },
             {
                 "id": "p2",
@@ -117,7 +123,10 @@
                         "albumName": null,
                         "isVideo": false
                     }
-                }
+                },
+                "artists": [],
+                "editable": false,
+                "link": null
             },
             {
                 "id": "p3",
@@ -153,7 +162,10 @@
                         "albumName": null,
                         "isVideo": false
                     }
-                }
+                },
+                "artists": [],
+                "editable": false,
+                "link": null
             },
             {
                 "id": "p4",
@@ -189,7 +201,10 @@
                         "albumName": null,
                         "isVideo": false
                     }
-                }
+                },
+                "artists": [],
+                "editable": false,
+                "link": null
             }
         ],
         "hasMore": true,

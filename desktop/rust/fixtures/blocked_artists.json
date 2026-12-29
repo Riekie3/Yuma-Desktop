@@ -22,7 +22,10 @@
                 "type": "open",
                 "page": "library_artist",
                 "id": "UCseed1"
-            }
+            },
+            "artists": [],
+            "editable": false,
+            "link": null
         }
     ]
 }

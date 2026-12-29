@@ -53,7 +53,10 @@
                     "type": "open",
                     "page": "library_artist",
                     "id": "UCseed1"
-                }
+                },
+                "artists": [],
+                "editable": false,
+                "link": null
             },
             "plays": 3,
             "time": "9:00"
@@ -83,7 +86,10 @@
                     "type": "open",
                     "page": "library_album",
                     "id": "MPREseed1"
-                }
+                },
+                "artists": [],
+                "editable": false,
+                "link": null
             },
             "plays": 3,
             "time": "9:00"

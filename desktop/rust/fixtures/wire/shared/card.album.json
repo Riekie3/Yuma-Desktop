@@ -29,5 +29,8 @@
         "type": "open",
         "page": "album",
         "id": "MPREmadeup"
-    }
+    },
+    "artists": [],
+    "editable": false,
+    "link": null
 }

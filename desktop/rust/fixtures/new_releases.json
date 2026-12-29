@@ -34,7 +34,15 @@
                         "type": "open",
                         "page": "album",
                         "id": "MPREn1"
-                    }
+                    },
+                    "artists": [
+                        {
+                            "id": "UCArtist",
+                            "name": "Artist"
+                        }
+                    ],
+                    "editable": false,
+                    "link": "https://music.youtube.com/playlist?list=OLn1"
                 }
             },
             {
@@ -67,7 +75,15 @@
                         "type": "open",
                         "page": "album",
                         "id": "MPREn2"
-                    }
+                    },
+                    "artists": [
+                        {
+                            "id": "UCArtist",
+                            "name": "Artist"
+                        }
+                    ],
+                    "editable": false,
+                    "link": "https://music.youtube.com/playlist?list=OLn2"
                 }
             },
             {
@@ -100,7 +116,15 @@
                         "type": "open",
                         "page": "album",
                         "id": "MPREn3"
-                    }
+                    },
+                    "artists": [
+                        {
+                            "id": "UCArtist",
+                            "name": "Artist"
+                        }
+                    ],
+                    "editable": false,
+                    "link": "https://music.youtube.com/playlist?list=OLn3"
                 }
             }
         ]

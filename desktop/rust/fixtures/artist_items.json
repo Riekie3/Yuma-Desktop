@@ -38,7 +38,10 @@
                         "albumName": null,
                         "isVideo": false
                     }
-                }
+                },
+                "artists": [],
+                "editable": false,
+                "link": null
             },
             {
                 "id": "all1",
@@ -74,7 +77,10 @@
                         "albumName": null,
                         "isVideo": false
                     }
-                }
+                },
+                "artists": [],
+                "editable": false,
+                "link": null
             },
             {
                 "id": "all2",
@@ -110,7 +116,10 @@
                         "albumName": null,
                         "isVideo": false
                     }
-                }
+                },
+                "artists": [],
+                "editable": false,
+                "link": null
             },
             {
                 "id": "all3",
@@ -146,7 +155,10 @@
                         "albumName": null,
                         "isVideo": false
                     }
-                }
+                },
+                "artists": [],
+                "editable": false,
+                "link": null
             },
             {
                 "id": "all4",
@@ -182,7 +194,10 @@
                         "albumName": null,
                         "isVideo": false
                     }
-                }
+                },
+                "artists": [],
+                "editable": false,
+                "link": null
             },
             {
                 "id": "all5",
@@ -218,7 +233,10 @@
                         "albumName": null,
                         "isVideo": false
                     }
-                }
+                },
+                "artists": [],
+                "editable": false,
+                "link": null
             },
             {
                 "id": "all6",
@@ -254,7 +272,10 @@
                         "albumName": null,
                         "isVideo": false
                     }
-                }
+                },
+                "artists": [],
+                "editable": false,
+                "link": null
             },
             {
                 "id": "all7",
@@ -290,7 +311,10 @@
                         "albumName": null,
                         "isVideo": false
                     }
-                }
+                },
+                "artists": [],
+                "editable": false,
+                "link": null
             },
             {
                 "id": "all8",
@@ -326,7 +350,10 @@
                         "albumName": null,
                         "isVideo": false
                     }
-                }
+                },
+                "artists": [],
+                "editable": false,
+                "link": null
             },
             {
                 "id": "all9",
@@ -362,7 +389,10 @@
                         "albumName": null,
                         "isVideo": false
                     }
-                }
+                },
+                "artists": [],
+                "editable": false,
+                "link": null
             }
         ],
         "songs": true,

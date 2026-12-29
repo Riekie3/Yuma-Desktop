@@ -40,5 +40,8 @@
             "albumName": "فرضي",
             "isVideo": false
         }
-    }
+    },
+    "artists": [],
+    "editable": false,
+    "link": null
 }

@@ -44,7 +44,10 @@
                         "albumName": null,
                         "isVideo": false
                     }
-                }
+                },
+                "artists": [],
+                "editable": false,
+                "link": null
             },
             {
                 "id": "h2",
@@ -80,7 +83,10 @@
                         "albumName": null,
                         "isVideo": false
                     }
-                }
+                },
+                "artists": [],
+                "editable": false,
+                "link": null
             },
             {
                 "id": "h3",
@@ -116,7 +122,10 @@
                         "albumName": null,
                         "isVideo": false
                     }
-                }
+                },
+                "artists": [],
+                "editable": false,
+                "link": null
             },
             {
                 "id": "h4",
@@ -152,7 +161,10 @@
                         "albumName": null,
                         "isVideo": false
                     }
-                }
+                },
+                "artists": [],
+                "editable": false,
+                "link": null
             },
             {
                 "id": "h5",
@@ -188,7 +200,10 @@
                         "albumName": null,
                         "isVideo": false
                     }
-                }
+                },
+                "artists": [],
+                "editable": false,
+                "link": null
             },
             {
                 "id": "h6",
@@ -224,7 +239,10 @@
                         "albumName": null,
                         "isVideo": false
                     }
-                }
+                },
+                "artists": [],
+                "editable": false,
+                "link": null
             }
         ],
         "keepListening": [
@@ -262,7 +280,10 @@
                         "albumName": null,
                         "isVideo": false
                     }
-                }
+                },
+                "artists": [],
+                "editable": false,
+                "link": null
             }
         ],
         "accountPlaylists": [
@@ -289,7 +310,10 @@
                     "type": "open",
                     "page": "online_playlist",
                     "id": "mine"
-                }
+                },
+                "artists": [],
+                "editable": false,
+                "link": null
             }
         ],
         "forgotten": [],
@@ -332,7 +356,15 @@
                             "type": "open",
                             "page": "album",
                             "id": "MPREone"
-                        }
+                        },
+                        "artists": [
+                            {
+                                "id": "UCArtist",
+                                "name": "Artist"
+                            }
+                        ],
+                        "editable": false,
+                        "link": "https://music.youtube.com/playlist?list=OLone"
                     },
                     {
                         "id": "MPREtwo",
@@ -362,7 +394,15 @@
                             "type": "open",
                             "page": "album",
                             "id": "MPREtwo"
-                        }
+                        },
+                        "artists": [
+                            {
+                                "id": "UCArtist",
+                                "name": "Artist"
+                            }
+                        ],
+                        "editable": false,
+                        "link": "https://music.youtube.com/playlist?list=OLtwo"
                     },
                     {
                         "id": "top0",
@@ -398,7 +438,10 @@
                                 "albumName": null,
                                 "isVideo": false
                             }
-                        }
+                        },
+                        "artists": [],
+                        "editable": false,
+                        "link": null
                     },
                     {
                         "id": "top1",
@@ -434,7 +477,10 @@
                                 "albumName": null,
                                 "isVideo": false
                             }
-                        }
+                        },
+                        "artists": [],
+                        "editable": false,
+                        "link": null
                     },
                     {
                         "id": "top2",
@@ -470,7 +516,10 @@
                                 "albumName": null,
                                 "isVideo": false
                             }
-                        }
+                        },
+                        "artists": [],
+                        "editable": false,
+                        "link": null
                     },
                     {
                         "id": "top3",
@@ -506,7 +555,10 @@
                                 "albumName": null,
                                 "isVideo": false
                             }
-                        }
+                        },
+                        "artists": [],
+                        "editable": false,
+                        "link": null
                     },
                     {
                         "id": "top4",
@@ -542,7 +594,10 @@
                                 "albumName": null,
                                 "isVideo": false
                             }
-                        }
+                        },
+                        "artists": [],
+                        "editable": false,
+                        "link": null
                     },
                     {
                         "id": "top5",
@@ -578,7 +633,10 @@
                                 "albumName": null,
                                 "isVideo": false
                             }
-                        }
+                        },
+                        "artists": [],
+                        "editable": false,
+                        "link": null
                     },
                     {
                         "id": "top6",
@@ -614,7 +672,10 @@
                                 "albumName": null,
                                 "isVideo": false
                             }
-                        }
+                        },
+                        "artists": [],
+                        "editable": false,
+                        "link": null
                     }
                 ],
                 "more": null
@@ -665,7 +726,10 @@
                                 "albumName": null,
                                 "isVideo": false
                             }
-                        }
+                        },
+                        "artists": [],
+                        "editable": false,
+                        "link": null
                     },
                     {
                         "id": "f1",
@@ -701,7 +765,10 @@
                                 "albumName": null,
                                 "isVideo": false
                             }
-                        }
+                        },
+                        "artists": [],
+                        "editable": false,
+                        "link": null
                     },
                     {
                         "id": "f2",
@@ -737,7 +804,10 @@
                                 "albumName": null,
                                 "isVideo": false
                             }
-                        }
+                        },
+                        "artists": [],
+                        "editable": false,
+                        "link": null
                     },
                     {
                         "id": "f3",
@@ -773,7 +843,10 @@
                                 "albumName": null,
                                 "isVideo": false
                             }
-                        }
+                        },
+                        "artists": [],
+                        "editable": false,
+                        "link": null
                     },
                     {
                         "id": "f4",
@@ -809,7 +882,10 @@
                                 "albumName": null,
                                 "isVideo": false
                             }
-                        }
+                        },
+                        "artists": [],
+                        "editable": false,
+                        "link": null
                     },
                     {
                         "id": "f5",
@@ -845,7 +921,10 @@
                                 "albumName": null,
                                 "isVideo": false
                             }
-                        }
+                        },
+                        "artists": [],
+                        "editable": false,
+                        "link": null
                     },
                     {
                         "id": "f6",
@@ -881,7 +960,10 @@
                                 "albumName": null,
                                 "isVideo": false
                             }
-                        }
+                        },
+                        "artists": [],
+                        "editable": false,
+                        "link": null
                     },
                     {
                         "id": "f7",
@@ -917,7 +999,10 @@
                                 "albumName": null,
                                 "isVideo": false
                             }
-                        }
+                        },
+                        "artists": [],
+                        "editable": false,
+                        "link": null
                     }
                 ],
                 "more": null
@@ -960,7 +1045,15 @@
                             "type": "open",
                             "page": "album",
                             "id": "MPREa1"
-                        }
+                        },
+                        "artists": [
+                            {
+                                "id": "UCArtist",
+                                "name": "Artist"
+                            }
+                        ],
+                        "editable": false,
+                        "link": "https://music.youtube.com/playlist?list=OLa1"
                     },
                     {
                         "id": "UCx",
@@ -976,7 +1069,10 @@
                             "type": "open",
                             "page": "artist",
                             "id": "UCx"
-                        }
+                        },
+                        "artists": [],
+                        "editable": false,
+                        "link": null
                     },
                     {
                         "id": "p1",
@@ -1001,7 +1097,10 @@
                             "type": "open",
                             "page": "online_playlist",
                             "id": "p1"
-                        }
+                        },
+                        "artists": [],
+                        "editable": false,
+                        "link": null
                     }
                 ],
                 "more": {

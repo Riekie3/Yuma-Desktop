@@ -23,7 +23,10 @@
                     "type": "open",
                     "page": "playlist",
                     "id": "LPseed1"
-                }
+                },
+                "artists": [],
+                "editable": false,
+                "link": null
             },
             "pictures": [],
             "browseId": null

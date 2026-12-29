@@ -47,7 +47,10 @@
                         "albumName": null,
                         "isVideo": false
                     }
-                }
+                },
+                "artists": [],
+                "editable": false,
+                "link": null
             },
             {
                 "id": "made up-SONGS-2",
@@ -83,7 +86,10 @@
                         "albumName": null,
                         "isVideo": false
                     }
-                }
+                },
+                "artists": [],
+                "editable": false,
+                "link": null
             },
             {
                 "id": "made up-SONGS-3",
@@ -119,7 +125,10 @@
                         "albumName": null,
                         "isVideo": false
                     }
-                }
+                },
+                "artists": [],
+                "editable": false,
+                "link": null
             },
             {
                 "id": "made up-SONGS-4",
@@ -155,7 +164,10 @@
                         "albumName": null,
                         "isVideo": false
                     }
-                }
+                },
+                "artists": [],
+                "editable": false,
+                "link": null
             }
         ],
         "moreFailed": false,
