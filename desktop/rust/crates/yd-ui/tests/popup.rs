@@ -13,8 +13,8 @@ use yd_ui::interact::{Interaction, TOOLTIP_DELAY};
 use yd_ui::layout::MeasureText;
 use yd_ui::node::{InputSpec, Kind, Node, TextSpec};
 use yd_ui::popup::{
-    MenuEntry, MenuKey, OpenMenu, Overlays, Side, TextboxMenuLabels, confirm_dialog, notice_node, place, textbox_menu,
-    tooltip_node,
+    MenuEntry, MenuKey, OpenMenu, Overlays, Side, TextboxMenuLabels, confirm_dialog, notice_node, place,
+    textbox_menu, tooltip_node,
 };
 use yd_ui::textbox::EditCommand;
 use yd_ui::theme::Colors;

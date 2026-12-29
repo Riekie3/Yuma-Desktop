@@ -458,9 +458,7 @@ impl Layouter<'_> {
             _ => unreachable!("only lists and grids come here"),
         };
         let gap = node.style.gap;
-        let Some(mut lines) = Lines::of(node, inner) else {
-            unreachable!("only lists and grids come here")
-        };
+        let Some(mut lines) = Lines::of(node, inner) else { unreachable!("only lists and grids come here") };
         if let Kind::List(spec) = &node.kind
             && let Some(which) = spec.measured.clone()
             && !spec.horizontal

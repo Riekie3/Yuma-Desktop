@@ -110,7 +110,9 @@ fn now_playing_bar_disabled_states_loading_ring_marks_and_900px_layout() {
     assert_eq!(find_named(&bar, "Download").unwrap().on.click, Some(Act::DownloadTracks(vec![a.clone()])));
 
     // Failed download button retries; done download button removes.
-    std::rc::Rc::make_mut(&mut state.marks).waiting.insert("a".into(), (yd_bridge::library::MarkState::Failed, None));
+    std::rc::Rc::make_mut(&mut state.marks)
+        .waiting
+        .insert("a".into(), (yd_bridge::library::MarkState::Failed, None));
     let failed_bar = build_player_bar(&state, 1200.0);
     assert_eq!(
         find_named(&failed_bar, "Download failed").unwrap().on.click,

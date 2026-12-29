@@ -428,27 +428,26 @@ fn build_items_page(
     if value.songs {
         let tracks = card_tracks(&value.items);
         let playing = state.track().map(|t| t.id.as_str());
-        let head =
-            Node::stack(vec![page_buttons(vec![
-                page_button(
-                    texts.get(Text::PlayAll),
-                    IconId::Play,
-                    Act::PlaySource { source: page_key.to_owned(), index: -1, shuffle: false },
-                    true,
-                    !tracks.is_empty(),
-                    colors,
-                ),
-                page_button(
-                    texts.get(Text::Shuffle),
-                    IconId::Shuffle,
-                    Act::PlaySource { source: page_key.to_owned(), index: -1, shuffle: true },
-                    false,
-                    !tracks.is_empty(),
-                    colors,
-                ),
-            ])])
-            .edges(0.0, 0.0, 0.0, 12.0)
-            .fill_width();
+        let head = Node::stack(vec![page_buttons(vec![
+            page_button(
+                texts.get(Text::PlayAll),
+                IconId::Play,
+                Act::PlaySource { source: page_key.to_owned(), index: -1, shuffle: false },
+                true,
+                !tracks.is_empty(),
+                colors,
+            ),
+            page_button(
+                texts.get(Text::Shuffle),
+                IconId::Shuffle,
+                Act::PlaySource { source: page_key.to_owned(), index: -1, shuffle: true },
+                false,
+                !tracks.is_empty(),
+                colors,
+            ),
+        ])])
+        .edges(0.0, 0.0, 0.0, 12.0)
+        .fill_width();
         let mut tail = Vec::new();
         if page.loading_more {
             tail.push(

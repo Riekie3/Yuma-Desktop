@@ -340,7 +340,8 @@ fn slider(canvas: &mut Canvas, rect: Rect, id: layout::Id, spec: SliderSpec, liv
         let at = if canvas.right_to_left { 1.0 - value } else { value };
         let centre = track_x + track_w * at;
         let (left, right) = (centre - half - 6.0, centre + half + 6.0);
-        let colors = if canvas.right_to_left { (track_color, active_color) } else { (active_color, track_color) };
+        let colors =
+            if canvas.right_to_left { (track_color, active_color) } else { (active_color, track_color) };
         let y = rect.y + (rect.height - 16.0) / 2.0;
         if left - rect.x > 0.5 {
             canvas.fill(Rect::new(rect.x, y, left - rect.x, 16.0), 8.0, &Fill::Solid(colors.0));

@@ -285,11 +285,13 @@ pub fn build_spotify_playlist(id: &str, state: &State) -> Node<Act> {
             }
             if song.duration_ms > 0 {
                 let dur = format_duration(song.duration_ms / 1000);
-                item = item
-                    .trailing(vec![Node::text(TextSpec::new(dur, text::LABEL_SMALL, c.text_secondary))]);
+                item =
+                    item.trailing(vec![Node::text(TextSpec::new(dur, text::LABEL_SMALL, c.text_secondary))]);
             }
-            item.build(&c)
-                .on_menu(Act::OpenMenu(MenuTarget::SpotifySong { list: list_id.clone(), id: song.id.clone() }))
+            item.build(&c).on_menu(Act::OpenMenu(MenuTarget::SpotifySong {
+                list: list_id.clone(),
+                id: song.id.clone(),
+            }))
         },
         vec![Node::gap_box(0.0, 24.0)],
         state,

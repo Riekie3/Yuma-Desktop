@@ -479,11 +479,23 @@ impl SliderSpec {
     }
 
     pub fn height(self) -> f32 {
-        if self.thick { 44.0 } else if self.compact { 20.0 } else { 36.0 }
+        if self.thick {
+            44.0
+        } else if self.compact {
+            20.0
+        } else {
+            36.0
+        }
     }
 
     pub fn thumb_diameter(self) -> f32 {
-        if self.thick { 4.0 } else if self.compact { 12.0 } else { 20.0 }
+        if self.thick {
+            4.0
+        } else if self.compact {
+            12.0
+        } else {
+            20.0
+        }
     }
 }
 
