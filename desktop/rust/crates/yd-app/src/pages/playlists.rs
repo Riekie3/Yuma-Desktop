@@ -18,7 +18,7 @@ use yd_ui::theme::text;
 use crate::pages::format_duration;
 use crate::pages::items::{
     TRACK_ROW_HEIGHT, TrackRowOptions, card_cover, copy_link_button, download_all_buttons, empty_list,
-    page_button, page_buttons, page_failed, page_loading, track_row,
+    page_button, page_buttons, page_failed, page_loading, row_state, song_key, song_page, track_row,
 };
 use crate::pages::library::tag_chip;
 use crate::pages::menus::{ExtraMenuAction, MenuTarget};
@@ -169,31 +169,43 @@ pub fn build_online_playlist(id: &str, state: &State) -> Node<Act> {
     .edges(16.0, 0.0, 16.0, 16.0)
     .fill_width();
 
-    let mut rows = Vec::with_capacity(tracks.len() + 3);
-    rows.push(header);
-    for (index, track) in tracks.iter().enumerate() {
-        let row = track_row(
-            track,
-            TrackRowOptions {
-                playing: playing == Some(track.id.as_str()),
-                on_click: Some(Act::PlaySource {
-                    source: page_key.clone(),
-                    index: index as i32,
-                    shuffle: false,
-                }),
-                ..TrackRowOptions::default()
-            },
-            state,
-        );
-        rows.push(Node::stack(vec![row]).padding_xy(8.0, 0.0).fill_width());
-    }
+    let mut tail = Vec::new();
     if page.loading_more {
-        rows.push(
+        tail.push(
             Node::stack(vec![circular_progress(None, 28.0, 2.5, colors)]).centre().fill_width().padding(16.0),
         );
     }
-    rows.push(Node::gap_box(0.0, 24.0));
-    Node::scroll(rows).key("page-list").scroll_bar(colors.on_surface.with_alpha(0.25)).fill_width()
+    tail.push(Node::gap_box(0.0, 24.0));
+
+    let tracks = Rc::new(tracks);
+    let keys = tracks.clone();
+    let rows = row_state(state);
+    let playing = playing.map(str::to_owned);
+    song_page(
+        header,
+        tracks.len(),
+        move |at| song_key(&keys, at),
+        move |at| {
+            let track = &tracks[at];
+            let row = track_row(
+                track,
+                TrackRowOptions {
+                    playing: playing.as_deref() == Some(track.id.as_str()),
+                    on_click: Some(Act::PlaySource {
+                        source: page_key.clone(),
+                        index: at as i32,
+                        shuffle: false,
+                    }),
+                    ..TrackRowOptions::default()
+                },
+                &rows,
+            );
+            Node::stack(vec![row]).padding_xy(8.0, 0.0).fill_width()
+        },
+        tail,
+        state,
+    )
+    .named(playlist.title.as_str())
 }
 
 /// Builds a Spotify playlist page (`SpotifyPlaylistScreen.kt`).
@@ -254,28 +266,35 @@ pub fn build_spotify_playlist(id: &str, state: &State) -> Node<Act> {
     .padding_xy(16.0, 8.0)
     .fill_width();
 
-    let mut rows = Vec::with_capacity(spotify.songs.len() + 2);
-    rows.push(header);
-    for (index, song) in spotify.songs.iter().enumerate() {
-        let thumb = card_cover(CardKind::Song, song.picture.as_deref(), 48.0, 8.0, colors);
-        let mut item = ListItem::new(song.title.as_str(), thumb)
-            .subtitle(song.artists.as_str())
-            .on_click(Act::PlaySource { source: page_key.clone(), index: index as i32, shuffle: false });
-        if song.explicit {
-            item = item.badges(vec![explicit_badge(colors)]);
-        }
-        if song.duration_ms > 0 {
-            let dur = format_duration(song.duration_ms / 1000);
-            item =
-                item.trailing(vec![Node::text(TextSpec::new(dur, text::LABEL_SMALL, colors.text_secondary))]);
-        }
-        rows.push(
-            item.build(colors)
-                .on_menu(Act::OpenMenu(MenuTarget::SpotifySong { list: id.to_owned(), id: song.id.clone() })),
-        );
-    }
-    rows.push(Node::gap_box(0.0, 24.0));
-    Node::scroll(rows).key("page-list").scroll_bar(colors.on_surface.with_alpha(0.25)).fill_width()
+    let songs = Rc::new(spotify.songs.clone());
+    let keys = songs.clone();
+    let c = *colors;
+    let list_id = id.to_owned();
+    song_page(
+        header,
+        songs.len(),
+        move |at| Key::from(format!("{at}-{}", keys[at].id)),
+        move |at| {
+            let song = &songs[at];
+            let thumb = card_cover(CardKind::Song, song.picture.as_deref(), 48.0, 8.0, &c);
+            let mut item = ListItem::new(song.title.as_str(), thumb)
+                .subtitle(song.artists.as_str())
+                .on_click(Act::PlaySource { source: page_key.clone(), index: at as i32, shuffle: false });
+            if song.explicit {
+                item = item.badges(vec![explicit_badge(&c)]);
+            }
+            if song.duration_ms > 0 {
+                let dur = format_duration(song.duration_ms / 1000);
+                item = item
+                    .trailing(vec![Node::text(TextSpec::new(dur, text::LABEL_SMALL, c.text_secondary))]);
+            }
+            item.build(&c)
+                .on_menu(Act::OpenMenu(MenuTarget::SpotifySong { list: list_id.clone(), id: song.id.clone() }))
+        },
+        vec![Node::gap_box(0.0, 24.0)],
+        state,
+    )
+    .named(texts.get(Text::Songs))
 }
 
 /// Builds an own / saved library playlist page with rename, delete/unsave, remove and drag reorder

@@ -47,6 +47,8 @@ enum Shape {
     Movable,
     Grid,
     Sideways,
+    /// The first row is a head, as high as what is in it.
+    Headed130,
 }
 
 impl Area for Page {
@@ -57,8 +59,12 @@ impl Area for Page {
         let rows = self.rows.clone();
         let key = move |at: usize| Key::Number(rows.borrow()[at]);
         let rows = self.rows.clone();
+        let shape = self.shape;
         let row = move |at: usize| {
             let id = rows.borrow()[at];
+            if shape == Shape::Headed130 && at == 0 {
+                return Node::gap_box(0.0, 130.0).fill_width();
+            }
             let words = TextSpec::new(format!("Row {id}"), text::BODY_LARGE, Colors::DARK.on_surface);
             Node::row(vec![Node::text(words)]).fill_width().on_click(Act::Play(id))
         };
@@ -70,6 +76,7 @@ impl Area for Page {
             Shape::Movable => Node::list(count, ROW, key, row).movable(),
             Shape::Sideways => Node::list(count, 100.0, key, row).sideways(),
             Shape::Plain => Node::list(count, ROW, key, row),
+            Shape::Headed130 => Node::list(count, ROW, key, row).measured(|at| at == 0),
         };
         list.key("list").fill_width().fill_height().scroll_bar(Color::argb(0xFF88_8888))
     }
@@ -213,6 +220,17 @@ fn twenty_thousand_rows_and_only_the_seen_ones_are_built() {
     assert_eq!(rig.offset(), 1_000_000.0 - HIGH);
     assert_eq!(rig.built().last(), Some(&19_999));
     assert_eq!(rig.rect(19_999).bottom(), HIGH);
+}
+
+#[test]
+fn a_head_of_its_own_height_does_not_make_a_long_list_build_every_row() {
+    let mut rig = Rig::new(20_000, Shape::Headed130);
+    assert_eq!(rig.list().scroll.expect("a scroll").content, 130.0 + 19_999.0 * ROW);
+    assert_eq!(rig.rect(0).height, 130.0);
+    assert_eq!(rig.rect(1).y, 130.0);
+    assert!(rig.built().len() < 12, "only what is seen: {:?}", rig.built());
+    rig.scroll_to(500_130.0);
+    assert_eq!(rig.rect(10_001).y, 0.0);
 }
 
 #[test]

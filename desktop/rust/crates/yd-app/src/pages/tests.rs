@@ -311,8 +311,13 @@ fn shelf_scroll_button_moves_horizontal_scroll_offset() {
 }
 
 fn find_action(node: &Node<Act>, wanted: &Act) -> bool {
-    if node.on.click.as_ref() == Some(wanted) {
+    let on = &node.on;
+    if [&on.click, &on.menu].iter().any(|a| a.as_ref() == Some(wanted)) {
         return true;
+    }
+    // A list builds its rows only when it is placed: build them here.
+    if let yd_ui::node::Kind::List(spec) = &node.kind {
+        return (0..spec.count).any(|at| find_action(&(spec.row)(at), wanted));
     }
     node.children.iter().any(|child| find_action(child, wanted))
 }

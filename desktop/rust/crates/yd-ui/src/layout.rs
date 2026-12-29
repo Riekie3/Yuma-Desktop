@@ -458,7 +458,31 @@ impl Layouter<'_> {
             _ => unreachable!("only lists and grids come here"),
         };
         let gap = node.style.gap;
-        let Some(lines) = Lines::of(node, inner) else { unreachable!("only lists and grids come here") };
+        let Some(mut lines) = Lines::of(node, inner) else {
+            unreachable!("only lists and grids come here")
+        };
+        if let Kind::List(spec) = &node.kind
+            && let Some(which) = spec.measured.clone()
+            && !spec.horizontal
+        {
+            let mut heights = Vec::new();
+            for item in (0..count).filter(|&item| which(item)) {
+                let mut built = row(item);
+                built.key = Some(key(item));
+                let id = child_ids(id, std::slice::from_ref(&built), &mut Vec::new())[0];
+                let info = self.intrinsic(&built);
+                let placed = self.lay(&mut built, &info, id, inner, None, f32::INFINITY);
+                heights.push((item, placed.rect.height));
+            }
+            let known = spec.lengths.clone();
+            let extent = spec.extent;
+            lines = Lines::uneven(count, gap, move |item| {
+                match heights.binary_search_by_key(&item, |&(at, _)| at) {
+                    Ok(at) => heights[at].1,
+                    Err(_) => known.as_ref().map_or(extent, |length| length(item)),
+                }
+            });
+        }
         let total = lines.total();
         // The length of the part that is seen. Inside a scroll there is no end to it, and every
         // row is built: a long list must not be put into one.

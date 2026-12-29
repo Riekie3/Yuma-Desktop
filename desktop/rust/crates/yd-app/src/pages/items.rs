@@ -198,6 +198,49 @@ impl Default for TrackRowOptions {
     }
 }
 
+/// A page of songs under a head: one list that builds only the rows near what is seen, so that
+/// thousands of songs cost no more than twenty. `tail` stands after the last song.
+pub fn song_page(
+    head: Node<Act>,
+    count: usize,
+    song_key: impl Fn(usize) -> Key + 'static,
+    song: impl Fn(usize) -> Node<Act> + 'static,
+    tail: Vec<Node<Act>>,
+    state: &State,
+) -> Node<Act> {
+    let total = 1 + count + tail.len();
+    let part = |at: usize| if at == 0 { "page-head".to_owned() } else { format!("page-tail-{at}") };
+    Node::list(
+        total,
+        TRACK_ROW_HEIGHT,
+        move |at| if (1..=count).contains(&at) { song_key(at - 1) } else { Key::from(part(at)) },
+        move |at| match at {
+            0 => head.clone(),
+            at if at <= count => song(at - 1),
+            at => tail[at - count - 1].clone(),
+        },
+    )
+    .measured(move |at| at == 0 || at > count)
+    .key("page-list")
+    .scroll_bar(state.colors.on_surface.with_alpha(0.25))
+    .fill_width()
+}
+
+/// What the song rows of a long list need to be built later.
+pub fn row_state(state: &State) -> State {
+    State {
+        marks: state.marks.clone(),
+        library_prefs: state.library_prefs.clone(),
+        pinned: state.pinned.clone(),
+        ..State::new(state.texts.clone(), state.colors)
+    }
+}
+
+/// The key of a song's row: its place as well, for a song can stand twice in a list.
+pub fn song_key(tracks: &[Track], at: usize) -> Key {
+    Key::from(format!("{at}-{}", tracks[at].id))
+}
+
 /// A saved or album/playlist song row (`TrackRow.kt`).
 pub fn track_row(track: &Track, opts: TrackRowOptions, state: &State) -> Node<Act> {
     let colors = &state.colors;

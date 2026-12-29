@@ -741,6 +741,7 @@ impl<A> Node<A> {
             key: Rc::new(key),
             lengths: None,
             header: None,
+            measured: None,
             horizontal: false,
             movable: false,
         }))
@@ -773,6 +774,12 @@ impl<A> Node<A> {
     /// A list whose rows differ in length.
     pub fn lengths(self, length: impl Fn(usize) -> f32 + 'static) -> Self {
         self.list_spec(|spec| spec.lengths = Some(Rc::new(length)))
+    }
+
+    /// These rows are as high as what is in them (up and down lists only). Each is built at
+    /// every layout: for a head or an end, never for all rows.
+    pub fn measured(self, which: impl Fn(usize) -> bool + 'static) -> Self {
+        self.list_spec(|spec| spec.measured = Some(Rc::new(which)))
     }
 
     /// Some rows of the list are headers that stay at the top.

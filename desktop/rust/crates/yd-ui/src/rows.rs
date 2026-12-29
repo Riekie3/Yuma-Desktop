@@ -34,6 +34,9 @@ pub struct ListSpec<A> {
     pub key: KeyFn,
     pub lengths: Option<LengthFn>,
     pub header: Option<HeaderFn>,
+    /// Rows whose height is not known beforehand: each is built and measured. Only for a few,
+    /// such as the head of a page.
+    pub measured: Option<HeaderFn>,
     pub horizontal: bool,
     /// Its rows can be picked up and put elsewhere with the mouse (the queue).
     pub movable: bool,
@@ -66,6 +69,7 @@ impl<A> Clone for ListSpec<A> {
             key: self.key.clone(),
             lengths: self.lengths.clone(),
             header: self.header.clone(),
+            measured: self.measured.clone(),
             horizontal: self.horizontal,
             movable: self.movable,
         }
@@ -80,6 +84,7 @@ impl<A> PartialEq for ListSpec<A> {
             && Rc::ptr_eq(&self.key, &other.key)
             && same(&self.lengths, &other.lengths)
             && same(&self.header, &other.header)
+            && same(&self.measured, &other.measured)
     }
 }
 

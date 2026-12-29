@@ -4,6 +4,8 @@
 
 //! Online detail pages: Album, Artist and Artist Items ("See all" songs or discography grid).
 
+use std::rc::Rc;
+
 use yd_bridge::messages::{AlbumValue, ArtistValue, Card, CardKind, Click, ItemsValue, PageValue, Track};
 use yd_ui::controls::{ButtonKind, button, circular_progress, navigation_title};
 use yd_ui::icons::IconId;
@@ -12,7 +14,7 @@ use yd_ui::theme::{dimens, text};
 
 use crate::pages::items::{
     ShelfHeader, TrackRowOptions, card_cover, copy_link_button, download_all_buttons, empty_list, item_card,
-    page_button, page_buttons, page_failed, page_loading, shelf, track_row,
+    page_button, page_buttons, page_failed, page_loading, row_state, shelf, song_key, song_page, track_row,
 };
 use crate::pages::{format_duration, format_part, target_page, text_by_name};
 use crate::shell::{Act, Page, Songs, State};
@@ -54,32 +56,8 @@ pub fn build_album(id: &str, state: &State, viewport_width: f32) -> Node<Act> {
     let tracks = card_tracks(&album.songs);
     let playing = state.track().map(|t| t.id.as_str());
 
-    let mut rows = Vec::with_capacity(album.songs.len() + 3);
-    rows.push(album_header(&page_key, album, &tracks, state));
-
-    for (index, track) in tracks.iter().enumerate() {
-        let num = Node::text(
-            TextSpec::new(format!("{}", index + 1), text::BODY_MEDIUM, colors.text_secondary).centred(),
-        )
-        .width(Length::Fixed(40.0))
-        .edges(0.0, 0.0, 12.0, 0.0);
-        let row = track_row(
-            track,
-            TrackRowOptions {
-                playing: playing == Some(track.id.as_str()),
-                artwork: false,
-                leading: Some(num),
-                on_click: Some(Act::PlaySource {
-                    source: page_key.clone(),
-                    index: index as i32,
-                    shuffle: false,
-                }),
-                ..TrackRowOptions::default()
-            },
-            state,
-        );
-        rows.push(Node::stack(vec![row]).padding_xy(8.0, 0.0).fill_width());
-    }
+    let head = album_header(&page_key, album, &tracks, state);
+    let mut tail = Vec::new();
 
     if !album.other_versions.is_empty() {
         let card_w = dimens::GRID_THUMBNAIL_HEIGHT + 16.0;
@@ -90,11 +68,47 @@ pub fn build_album(id: &str, state: &State, viewport_width: f32) -> Node<Act> {
             .iter()
             .map(|card| item_card(card, &album.other_versions, dimens::GRID_THUMBNAIL_HEIGHT, state))
             .collect();
-        rows.push(shelf("other-versions", header, cards, state));
+        tail.push(shelf("other-versions", header, cards, state));
     }
+    tail.push(Node::gap_box(0.0, 24.0));
 
-    rows.push(Node::gap_box(0.0, 24.0));
-    Node::scroll(rows).key("page-list").scroll_bar(colors.on_surface.with_alpha(0.25)).fill_width()
+    let tracks = Rc::new(tracks);
+    let keys = tracks.clone();
+    let rows = row_state(state);
+    let c = *colors;
+    let playing = playing.map(str::to_owned);
+    song_page(
+        head,
+        tracks.len(),
+        move |at| song_key(&keys, at),
+        move |at| {
+            let track = &tracks[at];
+            let num = Node::text(
+                TextSpec::new(format!("{}", at + 1), text::BODY_MEDIUM, c.text_secondary).centred(),
+            )
+            .width(Length::Fixed(40.0))
+            .edges(0.0, 0.0, 12.0, 0.0);
+            let row = track_row(
+                track,
+                TrackRowOptions {
+                    playing: playing.as_deref() == Some(track.id.as_str()),
+                    artwork: false,
+                    leading: Some(num),
+                    on_click: Some(Act::PlaySource {
+                        source: page_key.clone(),
+                        index: at as i32,
+                        shuffle: false,
+                    }),
+                    ..TrackRowOptions::default()
+                },
+                &rows,
+            );
+            Node::stack(vec![row]).padding_xy(8.0, 0.0).fill_width()
+        },
+        tail,
+        state,
+    )
+    .named(album.title.as_str())
 }
 
 fn album_header(page_key: &str, album: &AlbumValue, tracks: &[Track], state: &State) -> Node<Act> {
@@ -414,8 +428,7 @@ fn build_items_page(
     if value.songs {
         let tracks = card_tracks(&value.items);
         let playing = state.track().map(|t| t.id.as_str());
-        let mut rows = Vec::with_capacity(tracks.len() + 3);
-        rows.push(
+        let head =
             Node::stack(vec![page_buttons(vec![
                 page_button(
                     texts.get(Text::PlayAll),
@@ -435,37 +448,46 @@ fn build_items_page(
                 ),
             ])])
             .edges(0.0, 0.0, 0.0, 12.0)
-            .fill_width(),
-        );
-        for (index, track) in tracks.iter().enumerate() {
-            rows.push(track_row(
-                track,
-                TrackRowOptions {
-                    playing: playing == Some(track.id.as_str()),
-                    on_click: Some(Act::PlaySource {
-                        source: page_key.to_owned(),
-                        index: index as i32,
-                        shuffle: false,
-                    }),
-                    ..TrackRowOptions::default()
-                },
-                state,
-            ));
-        }
+            .fill_width();
+        let mut tail = Vec::new();
         if page.loading_more {
-            rows.push(
+            tail.push(
                 Node::stack(vec![circular_progress(None, 28.0, 2.5, colors)])
                     .centre()
                     .fill_width()
                     .padding(16.0),
             );
         }
-        rows.push(Node::gap_box(0.0, 24.0));
-        Node::scroll(rows)
-            .key("page-list")
-            .scroll_bar(colors.on_surface.with_alpha(0.25))
-            .padding_xy(16.0, 0.0)
-            .fill_width()
+        tail.push(Node::gap_box(0.0, 24.0));
+        let tracks = Rc::new(tracks);
+        let keys = tracks.clone();
+        let rows = row_state(state);
+        let playing = playing.map(str::to_owned);
+        let source = page_key.to_owned();
+        song_page(
+            head,
+            tracks.len(),
+            move |at| song_key(&keys, at),
+            move |at| {
+                let track = &tracks[at];
+                track_row(
+                    track,
+                    TrackRowOptions {
+                        playing: playing.as_deref() == Some(track.id.as_str()),
+                        on_click: Some(Act::PlaySource {
+                            source: source.clone(),
+                            index: at as i32,
+                            shuffle: false,
+                        }),
+                        ..TrackRowOptions::default()
+                    },
+                    &rows,
+                )
+            },
+            tail,
+            state,
+        )
+        .padding_xy(16.0, 0.0)
     } else {
         let cards: Vec<Node<Act>> = value
             .items
