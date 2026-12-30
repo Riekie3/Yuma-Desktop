@@ -4,7 +4,62 @@ Branch `rust-rebuild`. Plan: [PLAN-RUST-REBUILD.md](../PLAN-RUST-REBUILD.md). St
 
 ## Handover
 
-**Next: session 23 (R8.1 to R8.3: one small jar, Java's options, quiet).** Session 22 built the media keys, start and end, and what happens when Windows gets in the way (below); they wait for the owner's check. The Opus review part 2 notes are in [MIDWAY.md](MIDWAY.md).
+**Next: session 24 (R8.4: a small libmpv).** Session 23 made the one small jar and tuned Java and the minimised state (below). The Opus review part 2 notes are in [MIDWAY.md](MIDWAY.md).
+
+### Handover from session 23
+
+R8.1, R8.2 and R8.3 are done; **both processor targets for playing are missed** (R8.3 below). `check.ps1`: `ALL GREEN (Rust tests: 315, Kotlin tests: 474)`; it now also runs the 474 Kotlin tests a second time against the small jar.
+
+**R8.1, one small jar.** `gradlew :brain:stage` joins all jars (`joinJars` in `brain/build.gradle.kts`), lets ProGuard leave out what nothing uses (`smallJar`: no renaming, no rewriting; the old app's rules plus `brain/proguard-rules.pro`) and lays out one `lib\brain.jar`. Only the 64-bit Windows files of SQLite and JNA stay. ProGuard (`com.guardsquare:proguard-base:7.8.0`) is used for building only and is not shipped.
+
+| Bytes on disk | Before | After |
+|---|---|---|
+| `brain\lib` | 45,881,873 (75 jars) | 39,142,285 (1 jar) |
+| `brain\java` | 38,160,530 | 36,970,062 (`jvm.lib`, only for building C programs, left out) |
+| Program, brain and today's libmpv together | about 210.8 MB | about 202.9 MB (target ≤ 210 MB) |
+
+- Kotlin's own library is kept whole. Cut down, 138 of 474 tests failed: they use parts the program does not. Keeping it costs about 4 MB.
+- **Passed with the small jar:** the 474 tests (`shrunkTest`), the bridge scenarios, `browser.ps1 -Pretend` (YouTube and Spotify sign-in windows), `media.ps1`, `start_end.ps1`, a silent real start and 15 skips (`measure.ps1 -Files`), a start from a folder named `Ünï 日本`, and live: lyrics providers, translation, the stream-code (cipher) tests (`shrunkNetworkTest`).
+- **Not proven with the small jar:** streaming from YouTube (this network blocks it and WARP was left off; the SponsorBlock live test fetched its parts and then failed for that reason), a real sign-in, real sync, Last.fm, ListenBrainz or Spotify accounts.
+- **Seen once:** `ServiceTopicsTest.everyServiceTopicAnswers` timed out waiting for the empty account list after `remove_account`, and passed every time after. It looks like a timing race in the test or in sign-out followed at once by remove; not looked into.
+
+**R8.2, Java's options.** One change at a time; 5,000 made-up songs, silent local files, hidden window, the brain asking nothing of the internet (`-Dyuma.offline=true`, so these memory figures are a little lower than with a filled Home). Private working set in MB.
+
+| Tried | Start page | Playing | Minimised | Kept? |
+|---|---|---|---|---|
+| as it was (`-Xms16m -Xmx160m`, quick compiler only) | 118 | 132 | 131 | |
+| `-Xms8m` | 117 | 132 | 131 | no: no gain, 54 memory clean-ups instead of 35 |
+| `-Xmx192m` | 118 | 132 | 131 | no: no gain |
+| `-Xmx256m` | 118 | 132 | 132 | no: no gain |
+| `-XX:TieredStopAtLevel=4` | 128 | 142 | 143 | no: 10 MB more |
+| `-XX:ActiveProcessorCount=4` | 115 | 131 | 130 | no: 3 MB at the start only, and it limits work done side by side |
+| Java's quick-start file (`-Xshare:dump`) | 119 | 131 | 130 | no: logic ready 0.05 to 0.09 s sooner (0.88 s before), 12.4 MB more on disk |
+
+- **Chosen:** `-Xms16m` (smaller only cleans more often), `-Xmx160m` (costs nothing while not reached), quick compiler only (10 MB), all processor cores, `-XX:-UsePerfData` (new: 21 wake-ups a second fewer).
+- **Is 160 MB enough?** Java held at most 14 MB before a clean-up, and with `-Xmx32m` the program still listed 5,000 songs and played. A sync with a real account was **not** tested.
+- **Giving memory back** was already there: a full clean-up 3 s after a big page closes, which includes minimising. It takes 18 to 77 ms in Java and does not touch the window or the sound. The Japanese word list rule is unchanged.
+
+**R8.3, quiet.** 5 minutes per state, every thread watched (`measure.ps1 -Threads`, new). Share of one processor core.
+
+| State | Target | Measured | |
+|---|---|---|---|
+| Playing, window visible (Home) | 2.5 % | 3.81 and 3.87 % | **missed** |
+| Playing, minimised | 1.5 % | before 2.56 and 3.03 %, after 2.61 and 2.98 % | **missed** |
+| Paused | about 0 | 0.37 % (0.023 % of the PC) | met |
+
+- **Where it goes, playing and visible:** libmpv's threads about 1.6 % (the decoder alone 1.2 to 1.4 %), the window's thread 0.8 to 0.9 % (one picture a second), Java about 0.7 %, the NVIDIA driver's own thread 0.1 to 0.2 % (it wakes 98 times a second even minimised), Windows' text service 0.1 %. Minimised, libmpv alone (1.7 to 1.9 %) is already over the target. R8.4's small libmpv may or may not change that.
+- The review of the same day measured 2.1 to 2.6 % playing with 60 s holds; today's 5-minute runs were higher. The difference is not explained.
+- **Polling:** none found that runs without need. The place in the song is passed on 10 times a second while playing (skipping, crossfade and the sleep timer need it).
+- **Added:** minimised, the program asks Windows for efficiency mode (`yd_win::process::quiet`; seen on from outside while minimised, off otherwise). It made **no measurable difference** to these numbers; what it saves in battery or heat cannot be measured here. Songs still ended after exactly their length. The priority is not lowered.
+- Java's statistics sampler is off (`-XX:-UsePerfData`): 21 fewer wake-ups a second (250 to 232 in all).
+
+#### What the owner must check
+
+1. With a separate data folder, play a song, minimise, and use the PC as usual (a game or a film is a good test). The music must not stutter.
+
+```powershell
+& "D:\Rie\Claude\Yuma Desktop\desktop\rust\target\release\YumaRust.exe" --data "$env:TEMP\yuma-quiet-check"
+```
 
 ### Handover from session 22
 
@@ -383,9 +438,9 @@ Status: `todo`, `doing`, `done`, `blocked`, `needs-owner-check` (built and teste
 | 22 | R7.3 | Media keys and overlay | needs-owner-check | 2026-12-30 | The brain gets the window handle and uses the app's own media code. The cover comes from `Covers.kt` (300 px) and Windows fetches it from a small server on this PC only (`MediaCovers.kt`: Windows cannot read a cover from a file address). `tools/media.ps1` reads Windows' own entry back: title, artist, cover, Playing / Paused / next song, gone after the close (`MEDIA OK`; no key pressed, silent, window never shown). Note: Windows lists no entry for a window on a hidden desktop, so that run starts the program hidden instead. `--media` allows the controls in a `--silent` run. A second Yuma makes its own entry, as two copies of 1.5.0 do; Windows sends the keys to one of them. **Owner:** real keys (see "Handover from session 22") |
 | 22 | R7.4 | Start, second start, end | needs-owner-check | 2026-12-30 | An error window says what is wrong and has "Open folder" for the log files: data folder not writable or a full disk, Java missing, damaged, refusing to start or crashing, the logic failing to start (`start.rs`, `yd-win/src/dialog.rs`). A second start opens a second window, as 1.5.0 does; it now keeps the first one's log (`window.log.1`) and sign-in folders. Signing out of Windows (`WM_QUERYENDSESSION`, `WM_ENDSESSION`) closes like the close button. `tools/start_end.ps1` (`START AND END OK`): every case said, process gone in under 1 s, the last change of the queue saved by all four ways of ending. **Differences:** the sentences are English only (the old app has no such window or texts). **Not tried:** a really full disk, pressing "Open folder", a real sign-out. **Owner:** see "Handover from session 22" |
 | 22 | R7.5 | When Windows gets in the way | needs-owner-check | 2026-12-30 | Wake from sleep asks for the song again from the same place once there is a network; the end of a Windows session closes properly; after a screen change the graphics chip is tried again. Tried by messages: window tests (wake, screen change, contrast setting, session end, Alt+F4), `ResumeTest`, and `tools/trouble.ps1` on the real program with and without the graphics chip (`TROUBLE OK`, offline). **Not tried:** the real things. **Owner:** one line each in "Handover from session 22" |
-| 23 | R8.1 | One small jar | todo | | |
-| 23 | R8.2 | Java's options | todo | | |
-| 23 | R8.3 | Quiet | todo | | |
+| 23 | R8.1 | One small jar | done | | brain jars 45.9 MB in 75 files → one of 39.1 MB; Java 38.2 → 37.0 MB; all tests pass against it. Handover from session 23 |
+| 23 | R8.2 | Java's options | done | | only `-XX:-UsePerfData` added; table in the handover from session 23 |
+| 23 | R8.3 | Quiet | done | | paused met; playing 3.8 % and minimised 2.6 to 3.0 % of a core **miss** 2.5 and 1.5, causes named (mostly libmpv); efficiency mode while minimised |
 | 24 | R8.4 | A small libmpv | todo | | |
 | 25 | R8.5 | Installer | todo | | |
 | 25 | R8.6 | Measure | todo | | |
@@ -435,6 +490,7 @@ Left out on purpose: `theme-dark`, `theme-light`, `theme-pure-black`, `window-fr
 | 2026-12-27 | Rust, Midway check (`measure.ps1 -Files`, F11), hidden desktop, **live Home filled + local Opus files** | 127 MB | 145 MB | 149 MB | 1.70 % / 0.96 % of a core / 0.019 % of the PC (0.30 % of a core) | 0.28 s | Library 130 MB, paused 144 MB; private bytes 197 / 225 / 230 MB; 1.0 fps playing/skips, 0.0 fps else; 30 silent 4-min Ogg Opus files (no streaming or online lyrics look-ups). Details in MIDWAY.md |
 | 2026-12-28 | Rust, Phase 5 (R5.6, `measure.ps1 -Files`), hidden desktop, **local Opus files** | | 134 MB | | bar 0.401 % / lyrics 0.163 % / full player 0.203 % / minimised 0.145 % of the PC | 0.30 s | 30 s holds (50 seeded songs, 30 Opus files): bar 6.42 % core (1.0 fps), lyrics 2.60 % core (1.3 fps), full player 3.24 % core (1.1 fps), minimised 2.31 % core (0.0 fps); seeded songs have no online synced lyrics |
 | 2026-12-30 | Rust, Opus review part 2 (`measure.ps1 -Files -Hold 60`), hidden desktop, **local Opus files** | | 146 to 151 MB | | bar 2.58 / 2.58 / 2.11 %, line lyrics 2.33 %, word-timed lyrics 2.11 %, minimised 1.53 / 2.14 % of a core | | the 6.42 % of the row above was Java warming up: the same program with 60 s holds gave 2.77 to 3.01 %. Details in MIDWAY.md |
+| 2026-12-30 | Rust, session 23 (`measure.ps1 -Files -Hold 60`), before → after, hidden desktop, live Home, local Opus files | 121 → 117 MB | 136 → 133 MB | 141 → 138 MB | see R8.3 (5-minute runs) | 0.67 → 0.41 s | minimised 141 → 138 MB, private bytes 226 → 219 MB while minimised. The window-shown times differ by warm-up, not by this work |
 
 ## Deviations
 
