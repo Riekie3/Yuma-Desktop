@@ -250,6 +250,7 @@ internal class Topics(
                 app.coverColor.value = color
             }
             Command.SystemTheme -> app.lookAtSystemTheme()
+            Command.Resumed -> app.resumed()
             is Command.NoticeAction -> notices.act(command.n)
             is Command.TestNotice -> app.koin.get<Notices>().show(Notice.SongSkipped(command.title))
             is Command.TestStorm ->

@@ -80,6 +80,7 @@ class WireFixturesTest {
             Command.SetAll(mapOf("proxyEnabled" to JsonPrimitive(true), "proxyHost" to JsonPrimitive("proxy.invalid"), "proxyPort" to JsonNull)),
             Command.Seed("#FF336699"),
             Command.SystemTheme,
+            Command.Resumed,
             Command.NoticeAction(4),
             Command.TestNotice("A Made-up Song"),
         ) + playerCommands(track) + pageCommands

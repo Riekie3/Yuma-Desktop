@@ -4,7 +4,44 @@ Branch `rust-rebuild`. Plan: [PLAN-RUST-REBUILD.md](../PLAN-RUST-REBUILD.md). St
 
 ## Handover
 
-**Next: session 22 (R7.3 to R7.5: media keys, start and end, when Windows gets in the way).** Session 21 built sign-in and tokens (below); both wait for the owner's check. The Opus review part 2 notes are in [MIDWAY.md](MIDWAY.md).
+**Next: session 23 (R8.1 to R8.3: one small jar, Java's options, quiet).** Session 22 built the media keys, start and end, and what happens when Windows gets in the way (below); they wait for the owner's check. The Opus review part 2 notes are in [MIDWAY.md](MIDWAY.md).
+
+### Handover from session 22
+
+R7.3 (media keys and overlay), R7.4 (start, second start, end) and R7.5 (when Windows gets in the way) are built. `check.ps1`: `ALL GREEN (Rust tests: 314, Kotlin tests: 474)`.
+
+- **Media keys:** the app's own media code, linked. New: `brain/src/main/kotlin/MediaCovers.kt` hands Windows the cover from `Covers.kt` over 127.0.0.1. `tools/media.ps1` reads Windows' entry back.
+- **Start and end:** `yd-app/src/start.rs` (what can go wrong and the words for it), `yd-win/src/dialog.rs` (the error window), `yd-bridge/src/jvm.rs` (a damaged or cut-short Java is noticed before it can crash silently; Java's `exit` and `abort` hooks). `tools/start_end.ps1` tries every case.
+- **Windows in the way:** `yd-ui/src/window.rs` (wake from sleep, end of the Windows session, the graphics chip tried again after a screen change), `App.resumed()` in `Services.kt` (waits for the network, then asks for the song again from the same place). `tools/trouble.ps1`, also with `-Software`, plus window tests and `ResumeTest.kt`.
+- **Differences from 1.5.0:** the error window and its English sentences are new (the old app has none); after a sleep the song is asked for again (the old app waited for it to fail); Windows gets the cover from this PC instead of fetching it itself.
+- **Not tried:** real media keys, a real sleep, sign-out, screen change or remote desktop; a really full disk; the "Open folder" button. None of these can be tried without taking over the PC.
+
+#### What the owner must check
+
+All with a separate data folder, so the installed Yuma Desktop is not touched. Run in PowerShell:
+
+```powershell
+& "D:\Rie\Claude\Yuma Desktop\desktop\rust\target\release\YumaRust.exe" --data "$env:TEMP\yuma-windows-check"
+```
+
+Play a song (WARP on if the network blocks YouTube Music), then:
+
+1. **Media keys:** minimise the window; Play/Pause, Next and Previous work. A volume key shows the overlay with title, artist and cover.
+2. **Sleep:** put the PC to sleep for a minute and wake it. The song goes on, or starts again from the same place within about 10 seconds.
+3. **Graphics reset:** press Win+Ctrl+Shift+B. The window comes back as it was.
+4. **Screens:** change the scale in Settings, Display (and back); with a second screen, move the window there and unplug it. The window stays sharp and reachable.
+5. **Contrast theme:** Left Alt + Left Shift + Print Screen (the same again to turn it off). Yuma keeps its own colours, as 1.5.0 does, and stays usable.
+6. **Offline:** turn Wi-Fi off. Downloaded songs play; online pages say there is no connection.
+7. **Remote Desktop**, if you use it: the window draws and works.
+8. **End:** close with Alt+F4, start again: the queue is there at the same place. The same after signing out of Windows while a song plays.
+
+The error window (it needs no song):
+
+```powershell
+$env:JAVA_TOOL_OPTIONS = "-XX:+NoSuchOption"; & "D:\Rie\Claude\Yuma Desktop\desktop\rust\target\release\YumaRust.exe" --data "$env:TEMP\yuma-error-check"; Start-Sleep 5; $env:JAVA_TOOL_OPTIONS = $null
+```
+
+A window says Yuma's logic could not start. "Open folder" opens the log folder; Close ends the program.
 
 ### Handover from session 21
 
@@ -345,7 +382,7 @@ Status: `todo`, `doing`, `done`, `blocked`, `needs-owner-check` (built and teste
 | 21 | R7.2 | ★ Tokens | needs-owner-check | 2026-12-30 | ★ re-read. Hidden page, messages instead of made-up addresses, closed by the generator. Live once: tokens made; **song not played** (`music.youtube.com` blocked here) |
 | 22 | R7.3 | Media keys and overlay | needs-owner-check | 2026-12-30 | The brain gets the window handle and uses the app's own media code. The cover comes from `Covers.kt` (300 px) and Windows fetches it from a small server on this PC only (`MediaCovers.kt`: Windows cannot read a cover from a file address). `tools/media.ps1` reads Windows' own entry back: title, artist, cover, Playing / Paused / next song, gone after the close (`MEDIA OK`; no key pressed, silent, window never shown). Note: Windows lists no entry for a window on a hidden desktop, so that run starts the program hidden instead. `--media` allows the controls in a `--silent` run. A second Yuma makes its own entry, as two copies of 1.5.0 do; Windows sends the keys to one of them. **Owner:** real keys (see "Handover from session 22") |
 | 22 | R7.4 | Start, second start, end | needs-owner-check | 2026-12-30 | An error window says what is wrong and has "Open folder" for the log files: data folder not writable or a full disk, Java missing, damaged, refusing to start or crashing, the logic failing to start (`start.rs`, `yd-win/src/dialog.rs`). A second start opens a second window, as 1.5.0 does; it now keeps the first one's log (`window.log.1`) and sign-in folders. Signing out of Windows (`WM_QUERYENDSESSION`, `WM_ENDSESSION`) closes like the close button. `tools/start_end.ps1` (`START AND END OK`): every case said, process gone in under 1 s, the last change of the queue saved by all four ways of ending. **Differences:** the sentences are English only (the old app has no such window or texts). **Not tried:** a really full disk, pressing "Open folder", a real sign-out. **Owner:** see "Handover from session 22" |
-| 22 | R7.5 | When Windows gets in the way | todo | | |
+| 22 | R7.5 | When Windows gets in the way | needs-owner-check | 2026-12-30 | Wake from sleep asks for the song again from the same place once there is a network; the end of a Windows session closes properly; after a screen change the graphics chip is tried again. Tried by messages: window tests (wake, screen change, contrast setting, session end, Alt+F4), `ResumeTest`, and `tools/trouble.ps1` on the real program with and without the graphics chip (`TROUBLE OK`, offline). **Not tried:** the real things. **Owner:** one line each in "Handover from session 22" |
 | 23 | R8.1 | One small jar | todo | | |
 | 23 | R8.2 | Java's options | todo | | |
 | 23 | R8.3 | Quiet | todo | | |

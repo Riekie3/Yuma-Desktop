@@ -92,6 +92,11 @@ sealed interface Command {
     @SerialName("system_theme")
     data object SystemTheme : Command
 
+    /** The PC woke from sleep. */
+    @Serializable
+    @SerialName("resumed")
+    data object Resumed : Command
+
     /** The button of notice [n] was pressed. */
     @Serializable
     @SerialName("notice_action")

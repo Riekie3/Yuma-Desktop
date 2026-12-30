@@ -111,10 +111,12 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
@@ -139,6 +141,18 @@ private const val TAG = "brain"
 /** The cover in Windows' media overlay: `MediaSession.ThumbnailPx`. */
 private const val MEDIA_COVER_PX = 300
 
+/** After a sleep, this many looks for the network. */
+private const val RESUME_LOOKS = 20
+
+/** Stream addresses only work for the connection that asked: asks again, the song going on where it was. */
+private fun reconnect(
+    resolver: StreamResolver,
+    player: PlayerController,
+) {
+    resolver.clear()
+    player.reload()
+}
+
 /** How long "ready" waits for the saved queue. Only a damaged queue file takes this long. */
 private const val RESTORE_WAIT_MS = 2_000L
 
@@ -150,6 +164,9 @@ internal class Hooks(
     val streams: StreamSource? = null,
     val engine: (() -> PlayerEngine)? = null,
     val systemDark: () -> Boolean = ::windowsIsDark,
+    val connected: () -> Boolean = ::windowsIsConnected,
+    /** After a sleep: how long between two looks for the network. */
+    val resumeStepMs: Long = 3_000,
     val onlineApi: OnlineApi? = null,
     val searchSource: SearchSource? = null,
     val newsApi: NewsApi? = null,
@@ -187,6 +204,29 @@ internal class App private constructor(
 
     fun lookAtSystemTheme() {
         systemDark.value = hooks.systemDark()
+    }
+
+    private var resuming: Job? = null
+
+    /**
+     * The PC woke from sleep: the song is asked for again, from where it was. The network takes a
+     * while to come back, so it is waited for.
+     */
+    fun resumed() {
+        resuming?.cancel()
+        resuming =
+            scope.launch(Dispatchers.IO) {
+                repeat(RESUME_LOOKS) {
+                    delay(hooks.resumeStepMs)
+                    if (hooks.connected()) {
+                        Log.i("resume", "Awake again: reconnecting")
+                        reconnect(koin.get(), koin.get())
+                        return@launch
+                    }
+                }
+                // Without a network a song from this PC just goes on; only the old addresses go.
+                koin.get<StreamResolver>().clear()
+            }
     }
 
     /** Java's default language, for dates, numbers and sorting, follows the app's language. */
@@ -359,10 +399,7 @@ private fun platformModule(paths: AppPaths) =
         single {
             val resolver = get<StreamResolver>()
             val player = get<PlayerController>()
-            NetworkWatcher(get(), get()) {
-                resolver.clear() // stream addresses only work for the connection that asked
-                player.reload()
-            }
+            NetworkWatcher(get(), get()) { reconnect(resolver, player) }
         } withOptions { onClose { it?.close() } }
         single { Notices() }
     }

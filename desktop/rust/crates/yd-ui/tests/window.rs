@@ -456,6 +456,62 @@ fn the_frame_is_ours_and_windows_still_knows_its_parts() {
 }
 
 #[test]
+fn sleep_screens_and_the_end_of_the_session_are_heard() {
+    on_hidden_desktop(|| {
+        let (window, log) = open(false, false);
+        let send = |message: u32, wparam: usize| {
+            // SAFETY: our own window, on this thread; none of these messages carries a pointer.
+            unsafe { SendMessageW(hwnd(&window), message, Some(WPARAM(wparam)), Some(LPARAM(0))).0 }
+        };
+        let heard =
+            |wanted: WindowEvent| log.borrow().events.iter().filter(|event| **event == wanted).count();
+        window.run_for(Duration::from_millis(100));
+
+        // Going to sleep, woken by nobody (18), and then the person coming back (7): once.
+        for part in [4, 18, 7] {
+            send(WM_POWERBROADCAST, part);
+        }
+        assert_eq!(heard(WindowEvent::Resumed), 1);
+
+        // Another screen, or remote desktop: drawn again, though nothing else changed.
+        let drawn = window.frames();
+        send(WM_DISPLAYCHANGE, 32);
+        window.run_for(Duration::from_millis(100));
+        assert!(window.frames() > drawn);
+
+        // A contrast theme is switched on: heard as any other setting.
+        send(WM_SETTINGCHANGE, 0x43);
+        assert_eq!(heard(WindowEvent::SettingsChanged), 1);
+
+        // Windows asks whether it may sign out, then does not after all.
+        assert_eq!(send(WM_QUERYENDSESSION, 0), 1);
+        send(WM_ENDSESSION, 0);
+        assert_eq!(heard(WindowEvent::Closing), 0);
+        // SAFETY: a plain question about our own window.
+        assert!(unsafe { IsWindow(Some(hwnd(&window))) }.as_bool());
+        // It does.
+        send(WM_ENDSESSION, 1);
+        assert_eq!(heard(WindowEvent::Closing), 1);
+        // SAFETY: as above.
+        assert!(!unsafe { IsWindow(Some(hwnd(&window))) }.as_bool());
+    });
+}
+
+#[test]
+fn alt_f4_closes_the_window() {
+    on_hidden_desktop(|| {
+        let (window, log) = open(false, false);
+        window.run_for(Duration::from_millis(100));
+        // F4 with Alt held: bit 29 of the last number says so.
+        // SAFETY: our own window; no pointer in the message.
+        unsafe { PostMessageW(Some(hwnd(&window)), WM_SYSKEYDOWN, WPARAM(0x73), LPARAM(0x203E_0001)) }
+            .unwrap();
+        window.run_for(Duration::from_millis(100));
+        assert!(log.borrow().events.contains(&WindowEvent::Closing));
+    });
+}
+
+#[test]
 fn wakes_timers_and_closing_reach_the_handler() {
     on_hidden_desktop(|| {
         let (window, log) = open(false, true);

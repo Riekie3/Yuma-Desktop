@@ -3871,6 +3871,10 @@ impl WindowHandler for Handler {
                 app.ui.wheel_lines = yd_win::settings::wheel_lines();
                 app.command(Command::SystemTheme);
             }
+            WindowEvent::Resumed => {
+                app.note("resumed");
+                app.command(Command::Resumed);
+            }
             WindowEvent::DeviceLost => {
                 app.pictures.lose_device();
                 app.backdrop.lose_device();

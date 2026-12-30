@@ -81,6 +81,8 @@ pub enum Command {
     },
     /// Windows changed its light or dark setting (`WM_SETTINGCHANGE`): look again.
     SystemTheme,
+    /// The PC woke from sleep.
+    Resumed,
     /// The button of notice `n` was pressed.
     NoticeAction {
         n: u32,

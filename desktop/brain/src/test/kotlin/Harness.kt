@@ -28,6 +28,8 @@ internal class Harness(
     spotifySongs: SpotifyReader? = null,
     spotifySearch: (suspend (String) -> List<SongItem>)? = null,
     overrides: org.koin.core.module.Module? = null,
+    connected: () -> Boolean = { true },
+    resumeStepMs: Long = 3_000,
 ) : AutoCloseable {
     private val events = LinkedBlockingQueue<JsonObject>()
     val engines = CopyOnWriteArrayList<FakeEngine>()
@@ -46,6 +48,8 @@ internal class Harness(
                     streams = streams,
                     engine = { FakeEngine().also { engines.add(it) } },
                     systemDark = { systemDark },
+                    connected = connected,
+                    resumeStepMs = resumeStepMs,
                     onlineApi = onlineApi,
                     searchSource = searchSource,
                     newsApi = newsApi,

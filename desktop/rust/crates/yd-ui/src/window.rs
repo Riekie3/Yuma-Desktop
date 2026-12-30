@@ -116,6 +116,8 @@ pub enum WindowEvent {
     Input(Input),
     /// A setting of Windows changed: animations or the wheel may be different.
     SettingsChanged,
+    /// The PC woke from sleep.
+    Resumed,
     /// The graphics device is gone. Drop everything made with it; a redraw follows.
     DeviceLost,
     /// The window is about to be destroyed.
@@ -1015,7 +1017,16 @@ impl Shared {
             WM_DISPLAYCHANGE | WM_DWMCOMPOSITIONCHANGED => {
                 self.read_refresh_rate();
                 self.dirty.set(Dirty::All);
+                // Drawing without the graphics chip although nobody asked for that: it may be back.
+                if message == WM_DISPLAYCHANGE && self.software.get() && !self.software_asked {
+                    self.lose_device();
+                }
                 pass_on()
+            }
+            // Sent once after every sleep, whatever woke the PC.
+            WM_POWERBROADCAST if wparam.0 == PBT_APMRESUMEAUTOMATIC as usize => {
+                self.emit(WindowEvent::Resumed);
+                LRESULT(1)
             }
             WM_TIMER => {
                 match wparam.0 {
