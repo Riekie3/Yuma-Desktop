@@ -492,7 +492,7 @@ impl Browsers {
             .collect();
         let Ok(found) = std::fs::read_dir(&self.folder) else { return };
         for entry in found.flatten() {
-            if !in_use.contains(&&entry.path()) {
+            if !in_use.contains(&&entry.path()) && !of_another_yuma(&entry.file_name()) {
                 remove_later(entry.path());
             }
         }
@@ -502,6 +502,15 @@ impl Browsers {
         self.notes.borrow_mut().push(Note::Line(line.to_owned()));
         (self.wake)();
     }
+}
+
+/// Whether a second copy of the program, running now, made this folder: its name holds the
+/// number of the process that did (`{kind}-{process}-{count}`).
+fn of_another_yuma(name: &std::ffi::OsStr) -> bool {
+    name.to_str()
+        .and_then(|name| name.split('-').nth(1))
+        .and_then(|process| process.parse().ok())
+        .is_some_and(|process| process != std::process::id() && yd_win::process::is_running(process))
 }
 
 /// The browser can hold its files a moment longer than its process.
@@ -542,4 +551,28 @@ fn pretend_pages(folder: &Path) -> Vec<PretendPage> {
         });
     }
     pages
+}
+
+#[cfg(test)]
+mod tests {
+    use super::of_another_yuma;
+    use std::ffi::OsStr;
+    use std::process::{Command, Stdio};
+
+    #[test]
+    fn folders_of_a_second_copy_that_runs_are_left_alone() {
+        let folder = |process: u32| of_another_yuma(OsStr::new(&format!("signin-{process}-1")));
+        assert!(!folder(std::process::id()));
+        assert!(!folder(u32::MAX - 2));
+        assert!(!of_another_yuma(OsStr::new("something")));
+        // Any other program that runs stands in for a second copy.
+        let mut other = Command::new("ping")
+            .args(["-n", "60", "127.0.0.1"])
+            .stdout(Stdio::null())
+            .spawn()
+            .expect("a second program");
+        assert!(folder(other.id()));
+        let _ = other.kill();
+        let _ = other.wait();
+    }
 }

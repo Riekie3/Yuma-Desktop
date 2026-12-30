@@ -18,6 +18,7 @@ mod shell;
 mod shortcuts;
 #[cfg(any(debug_assertions, feature = "dev-tools"))]
 mod shot;
+mod start;
 // Not every text is used yet.
 #[allow(dead_code)]
 mod texts;

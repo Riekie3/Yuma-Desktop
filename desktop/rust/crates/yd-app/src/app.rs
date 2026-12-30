@@ -5,6 +5,7 @@
 //! The program's window: keeps what the brain says, draws the frame and turns clicks and keys
 //! into messages.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fs;
 use std::io::Write as _;
@@ -19,7 +20,7 @@ use yd_bridge::messages::{
     self, Ask, CardKind, Command, FromBrain, NoticeValue, PageCommand, PlayerCommand, SongsValue, ToBrain,
     Track,
 };
-use yd_bridge::{BrainFiles, Bridge, FakeBridge, StartOptions, covers, library, services};
+use yd_bridge::{BrainFiles, Bridge, FakeBridge, StartError, StartOptions, covers, library, services};
 use yd_ui::access::{AccessAction, Action as AkAction, Tree as AccessTree, build_tree};
 use yd_ui::area::{BuildCx, Host};
 use yd_ui::backdrop::{BACKDROP_PX, Backdrop};
@@ -75,6 +76,7 @@ use crate::settings::rows::picker_menu_entries;
 use crate::settings::setup::SETUP_STEPS;
 use crate::shell::{self, Act, Page, State};
 use crate::shortcuts::{self, Shortcuts};
+use crate::start::{self, Problem};
 use crate::texts::{Text, Texts};
 
 /// The topics watched, by their number (long-lived global topics).
@@ -192,7 +194,9 @@ struct App {
     /// The sign-in window and the hidden token page.
     browsers: Browsers,
     link: Link,
-    launched: Receiver<Result<Bridge, String>>,
+    launched: Receiver<Result<Bridge, StartError>>,
+    /// Why the program cannot go on: [`run`] tells the person after the window has closed.
+    problem: Rc<RefCell<Option<Problem>>>,
     /// Said before the brain was there.
     waiting: Vec<ToBrain>,
     /// Song-list subscriptions requested before Java finished launching.
@@ -271,7 +275,7 @@ impl App {
         toolkit: Rc<Toolkit>,
         state: State,
         ui: Interaction,
-        launched: Receiver<Result<Bridge, String>>,
+        launched: Receiver<Result<Bridge, StartError>>,
         wake: impl Fn() + Clone + Send + 'static,
         data: PathBuf,
         log: Option<fs::File>,
@@ -291,6 +295,7 @@ impl App {
             seed: Seed::default(),
             link: Link::None,
             launched,
+            problem: Rc::default(),
             waiting: Vec::new(),
             pending_songs_subs: Vec::new(),
             data,
@@ -2331,7 +2336,7 @@ impl App {
             }
             FromBrain::Failed(failed) => {
                 self.note(&format!("failed {}", failed.failed.code));
-                cx.close();
+                self.stop_with(cx, Problem::Brain(failed.failed.code));
             }
             FromBrain::Stopped(_) | FromBrain::Storm(_) => {}
         }
@@ -2866,6 +2871,12 @@ impl App {
         }
     }
 
+    /// Closes the window, to say afterwards why the program cannot go on.
+    fn stop_with(&mut self, cx: &mut WindowCx, problem: Problem) {
+        self.problem.borrow_mut().get_or_insert(problem);
+        cx.close();
+    }
+
     fn take(&mut self, cx: &mut WindowCx) {
         if let Ok(launched) = self.launched.try_recv() {
             match launched {
@@ -2881,7 +2892,7 @@ impl App {
                 }
                 Err(error) => {
                     self.note(&format!("java failed: {error}"));
-                    cx.close();
+                    self.stop_with(cx, Problem::Java(error));
                 }
             }
         }
@@ -4037,10 +4048,18 @@ pub fn run(args: Args) -> Result<(), String> {
     if cfg!(not(feature = "final-identity")) && is_real_data(&data, app_data.as_deref()) {
         return Err("A development build may not use the data folder of the installed app.".into());
     }
-    fs::create_dir_all(data.join("logs")).map_err(|e| format!("{}: {e}", data.display()))?;
-    // Emptied, then only added to: two places write into it.
+    // Said in Windows' language until the settings tell another.
+    let system_texts = Texts::chosen("SYSTEM_DEFAULT", &yd_win::locale::ui_language());
+    // Now rather than later: a data folder that cannot be written, or a full disk.
+    for folder in [data.clone(), data.join("logs")] {
+        start::probe(&folder).map_err(|problem| start::stop(&problem, &data, &system_texts))?;
+    }
+    // New at each start, then only added to: two places write into it. The one before is kept,
+    // also for a second copy of the program that may still be writing into it.
     let log_file = data.join("logs").join("window.log");
-    let _ = fs::remove_file(&log_file);
+    if fs::rename(&log_file, log_file.with_extension("log.1")).is_err() {
+        let _ = fs::remove_file(&log_file);
+    }
     let log = fs::OpenOptions::new().create(true).append(true).open(&log_file).ok();
     // Where the program stopped, when it does. Only the place: a message can quote data.
     let crash_file = log_file.clone();
@@ -4054,13 +4073,19 @@ pub fn run(args: Args) -> Result<(), String> {
 
     // Before anything draws a picture on this thread: see `prepare_thread`.
     yd_win::webview::prepare_thread();
-    let toolkit = Rc::new(Toolkit::new().map_err(|e| e.to_string())?);
     let (colors, language, last) = kept(&data);
-    let texts = language.map_or_else(
-        || Texts::chosen("SYSTEM_DEFAULT", &yd_win::locale::ui_language()),
-        |language| Texts::of(&language),
-    );
+    let texts = language.map_or_else(|| system_texts.clone(), |language| Texts::of(&language));
+    let no_window = |what: String| start::stop(&Problem::Window(what), &data, &system_texts);
+    let toolkit = Rc::new(Toolkit::new().map_err(|e| no_window(e.to_string()))?);
     toolkit.set_language(texts.language(), texts.region());
+    {
+        // A Java that is damaged can end the program before anything else is heard of it.
+        let (data, texts) = (data.clone(), texts.clone());
+        yd_bridge::on_java_end(Box::new(move |code| {
+            start::stop(&Problem::JavaEnded(code), &data, &texts);
+            std::process::exit(1);
+        }));
+    }
 
     let waker: Arc<OnceLock<Waker>> = Arc::default();
     let wake = {
@@ -4077,7 +4102,7 @@ pub fn run(args: Args) -> Result<(), String> {
     ui.right_to_left = texts.right_to_left();
     ui.wheel_lines = yd_win::settings::wheel_lines();
     ui.set_animations(yd_win::settings::animations());
-    let mut state = State::new(texts, colors);
+    let mut state = State::new(texts.clone(), colors);
     state.last = last;
 
     let mut app =
@@ -4102,7 +4127,8 @@ pub fn run(args: Args) -> Result<(), String> {
     let mut options = WindowOptions::main("Yuma Desktop (Rust)");
     options.software = args.software;
     options.even_unseen = args.even_unseen;
-    let window = Window::new(toolkit, options, Handler(app)).map_err(|e| e.to_string())?;
+    let problem = app.problem.clone();
+    let window = Window::new(toolkit, options, Handler(app)).map_err(|e| no_window(e.to_string()))?;
     let _ = waker.set(window.waker());
     window.show();
     let shown = started.elapsed().as_millis();
@@ -4135,8 +4161,7 @@ pub fn run(args: Args) -> Result<(), String> {
         std::thread::Builder::new()
             .name("launch".into())
             .spawn(move || {
-                let bridge = Bridge::launch(&files, &options, Box::new(wake.clone()));
-                let _ = launch.send(bridge.map_err(|error| error.to_string()));
+                let _ = launch.send(Bridge::launch(&files, &options, Box::new(wake.clone())));
                 wake();
             })
             .map_err(|e| e.to_string())?;
@@ -4144,7 +4169,11 @@ pub fn run(args: Args) -> Result<(), String> {
         wake();
     }
     window.run();
-    Ok(())
+    let problem = problem.borrow_mut().take();
+    match problem {
+        Some(problem) => Err(start::stop(&problem, &data, &texts)),
+        None => Ok(()),
+    }
 }
 
 /// Runs the controls gallery in a real window so `tools/names.ps1` can inspect it via UI

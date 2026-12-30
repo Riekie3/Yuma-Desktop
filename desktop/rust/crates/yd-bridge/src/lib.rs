@@ -74,6 +74,13 @@ impl std::fmt::Display for StartError {
 
 impl std::error::Error for StartError {}
 
+/// What to do when Java ends on its own, with its exit code (-1 for a crash). Without this the
+/// program would just be gone. Set once, before [`Bridge::launch`]; called on one of Java's
+/// threads, and the program ends when it returns.
+pub fn on_java_end(handler: Box<dyn Fn(i32) + Send + Sync>) {
+    jvm::set_ended(handler);
+}
+
 pub struct Bridge {
     sender: Sender<Vec<u8>>,
     inbox: Arc<inbox::Inbox>,

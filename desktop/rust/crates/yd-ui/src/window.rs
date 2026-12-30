@@ -1053,6 +1053,16 @@ impl Shared {
                 let _ = unsafe { DestroyWindow(window) };
                 LRESULT(0)
             }
+            // Signing out of Windows or shutting it down: yes, and then close as on a close.
+            WM_QUERYENDSESSION => LRESULT(1),
+            WM_ENDSESSION => {
+                if wparam.0 != 0 {
+                    self.emit(WindowEvent::Closing);
+                    // SAFETY: our own window; no borrow is held. Its end ends the program.
+                    let _ = unsafe { DestroyWindow(window) };
+                }
+                LRESULT(0)
+            }
             WM_DESTROY => {
                 if self.ends_the_program {
                     // SAFETY: ends the message loop of this thread.
