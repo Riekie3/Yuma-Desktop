@@ -19,7 +19,19 @@ Built by [libmpv-audio.yml](../../../.github/workflows/libmpv-audio.yml), GitHub
 **That run shows red.** The DLL built and was saved; the step after it, which plays test sounds,
 stopped on all five checks with `option load-scripts: option not found`. The test script demanded an
 option the player itself only warns about. The script is fixed; the build's three tries are used up,
-so the playing checks are run on the owner's PC instead.
+so the playing checks were run on the owner's PC instead (the owner allowed the download).
+
+## What was tried (2026-12-30, silent, `tools/libmpv_check.py`)
+
+- **All passed:** eight formats (WebM and Ogg Opus, AAC, Vorbis, MP3, FLAC, ALAC, WAV) played to the
+  end, then seek, double speed and the volume filters; two 4-minute songs (WebM/Opus, MP4/AAC) to the
+  end; skip silence (9.0 s with a 3 s gap played in 6.2 s); `http` on this PC with a request header
+  and a byte range; `https` from the internet (a 3-second test tone); a bad certificate is refused.
+- **Not tried:** YouTube (this network blocks it), a real sound device, a connection that drops.
+- The player logs three warnings at start (`load-scripts`, `ytdl`, `osc`: "option not found"): there
+  is no scripting in this library, so there is nothing for them to switch off.
+- A proxy or private DNS setting does not reach the library: the app relays the song through this PC
+  then (`network/StreamRelay.kt`), as before.
 
 ## Exact sources and licences
 
@@ -53,6 +65,34 @@ be able to get the sources: the commits above and the workflow file are public i
 **One difference from 1.5.0's file:** that one fetches web addresses with libcurl; this one with
 FFmpeg's own `http` and Windows' secure connection, as the plan says. It has not been tried against
 YouTube.
+
+## Before and after
+
+The library alone, a 4-minute song looping for 120 s, two rounds each:
+
+| | 1.5.0's | Sound only |
+|---|---|---|
+| Memory added, private working set | 6.3 to 7.4 MB | 1.6 to 2.9 MB |
+| Memory added, private bytes | 18.2 to 19.1 MB | 3.6 to 4.9 MB |
+| Processor, WebM/Opus, share of one core | 1.20 and 1.40 % | 1.49 and 1.38 % |
+| Processor, MP4/AAC | 0.94 and 0.94 % | 1.38 and 0.70 % |
+
+The whole program (`measure.ps1 -Files`, hidden window, local Opus files):
+
+| | 1.5.0's | Sound only |
+|---|---|---|
+| Memory playing, private working set | 133 to 138 MB | 128 to 132 MB |
+| Private bytes playing | 213 to 221 MB | 197 to 206 MB |
+| Memory minimised | 136 to 139 MB | 131 to 132 MB |
+| Processor playing, 5-minute runs | 1.46 and 1.87 % | 2.11 and 1.77 % |
+| Processor minimised, 5-minute runs | 1.01 % (one run) | 1.23 % (one run) |
+| Processor playing / minimised, 60 s holds | 1.97 / 1.29 % | 1.73 / 1.34 % |
+
+- **Memory:** a real saving, about 5 MB of private working set and 15 MB of private bytes.
+- **Processor:** no difference that can be told apart; runs of the same library differ by more.
+- **The processor targets (2.5 % playing, 1.5 % minimised) are not shown to be met.** Every run today
+  was under them, **also with 1.5.0's library**, while session 23 measured 3.8 % and 2.6 to 3.0 % the
+  same way with that library. Why the days differ is not explained.
 
 ## Using it
 

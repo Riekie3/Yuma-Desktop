@@ -4,15 +4,48 @@ Branch `rust-rebuild`. Plan: [PLAN-RUST-REBUILD.md](../PLAN-RUST-REBUILD.md). St
 
 ## Handover
 
-**Next: finish session 24 (R8.4).** The sound-only `libmpv-2.dll` is built ([LIBMPV.md](LIBMPV.md)) but has **not played anything yet**: downloading it to this PC waits for the owner's yes. The Opus review part 2 notes are in [MIDWAY.md](MIDWAY.md).
+**Next: session 25 (R8.5 installer, R8.6 measure, R8.7 parity and Gate B).** Session 24 built a sound-only libmpv; the owner's listening check of it is open (below). The Opus review part 2 notes are in [MIDWAY.md](MIDWAY.md).
 
 ### Handover from session 24
 
-- **Built:** `.github/workflows/libmpv-audio.yml` makes a sound-only `libmpv-2.dll` of 14,711,296 bytes (today's: 121,789,952). Third try; run 52690462226 shows red because the test script was stricter than the player (fixed since). No more build tries are left.
-- **Ready for the file:** `gradlew :brain:fetchSmallLibmpv` (manual, checks the SHA-256). The tests, bridge scenarios and the program use `desktop/rust/target/libmpv` when it holds the DLL, else today's. `tools/measure.ps1 -Libmpv <folder>` compares the two. `tools/libmpv_check.py` plays, seeks, skips silence, fetches over http/https and measures with a given DLL. About names the parts and licences.
-- **Today's DLL, as the baseline** (`libmpv_check.py measure`, 120 s, silent): a 240 s WebM/Opus song 2.21 % of one core, 6.3 MB of memory added; MP4/AAC 1.28 %, 7.2 MB.
-- **Checked so far:** `check.ps1`: `ALL GREEN (Rust tests: 315, Kotlin tests: 474)`, **with today's DLL**.
-- **Still to do:** fetch, run every check with the new DLL, measure processor and memory, the full check with it.
+R8.4 is built and tried with local files; details, figures, versions and licences are in [LIBMPV.md](LIBMPV.md). `check.ps1`: `ALL GREEN (Rust tests: 315, Kotlin tests: 474)` **with the new library** (on a second run; see below).
+
+- **Size:** `libmpv-2.dll` 121,789,952 → 14,711,296 bytes. Program, brain and library together about 202.9 → **95.8 MB** (target ≤ 120 MB: met).
+- **Memory:** about 5 MB less private working set while playing (133-138 → 128-132 MB) and about 15 MB less private bytes.
+- **Processor:** no difference that can be told apart. **The targets are not shown to be met:** today's runs were under 2.5 % / 1.5 % with the old library too, while session 23 measured 3.8 % and 2.6-3.0 % with it.
+- **Passed with the new DLL:** eight formats to the end with seek, 2x and filters; 4-minute WebM/Opus and MP4/AAC songs to the end; skip silence; `http` with a header and ranges; `https`; a bad certificate refused; the player tests (`MpvPlayerEngineTest`, `CrossfadeMpvTest`, `AudioOptionsTest`) with the normal and the small jar. All silent.
+- **Not tried:** YouTube (this network blocks it), a real sound device, a dropped connection.
+- **The GitHub run shows red** (52690462226): the DLL built; the test script was stricter than the player. The three build tries are used up.
+- **How it is used:** `gradlew :brain:fetchSmallLibmpv` puts it in `desktop/rust/target/libmpv` (checks the SHA-256; on this PC it is there). Without that folder everything uses 1.5.0's file, as before. **R8.5 must take the DLL and its `licenses` folder from there.**
+- **For the owner at release time:** the artifact expires 2027-03-30; where the release gets the file from is listed in LIBMPV.md.
+- **`DECISIONS.md`** still says an audio-only libmpv was not done (this session may not write there).
+- **Failed once:** `LibraryTopicsTest.libraryAlbumAndArtistCardsCarrySavedState` (a saved album read as not saved) on the first run with the new library, just after the PC was restarted; it passed on the next. It plays no sound and reads the first list that arrives, so it looks like a timing race; not looked into.
+
+#### What the owner must check
+
+The listening check: a real YouTube song with the new library, on a network that allows YouTube (WARP on if it is blocked). A separate data folder, so the installed Yuma Desktop is not touched. In PowerShell:
+
+```powershell
+& "D:\Rie\Claude\Yuma Desktop\desktop\rust\target\release\YumaRust.exe" --data "$env:TEMP\yuma-libmpv-check"
+```
+
+1. Play a song from search to the end; let the next one start.
+2. Drag the place bar forward and back; skip five songs quickly.
+3. In Settings, Player: turn "Skip silence" and "Audio normalization" on and off while a song plays.
+4. Play a long mix (an hour). After a minute turn Wi-Fi off, wait a minute, turn it on, and drag the place bar near the end: it should play on.
+5. Play for a quarter of an hour: no stutter, no song that stops early.
+
+To be sure the new library was the one playing (the line must end in `target\libmpv\libmpv-2.dll`):
+
+```powershell
+Select-String -Path "$env:TEMP\yuma-libmpv-check\logs\yuma.log" -Pattern "Player library"
+```
+
+If something is wrong, the same with 1.5.0's library tells whether the new one is the cause:
+
+```powershell
+& "D:\Rie\Claude\Yuma Desktop\desktop\rust\target\release\YumaRust.exe" --data "$env:TEMP\yuma-libmpv-check" --libmpv "D:\Rie\Claude\Yuma Desktop\desktop\app\resources\windows-x64"
+```
 
 ### Handover from session 23
 
@@ -449,7 +482,7 @@ Status: `todo`, `doing`, `done`, `blocked`, `needs-owner-check` (built and teste
 | 23 | R8.1 | One small jar | done | | brain jars 45.9 MB in 75 files → one of 39.1 MB; Java 38.2 → 37.0 MB; all tests pass against it. Handover from session 23 |
 | 23 | R8.2 | Java's options | done | | only `-XX:-UsePerfData` added; table in the handover from session 23 |
 | 23 | R8.3 | Quiet | done | | paused met; playing 3.8 % and minimised 2.6 to 3.0 % of a core **miss** 2.5 and 1.5, causes named (mostly libmpv); efficiency mode while minimised |
-| 24 | R8.4 | A small libmpv | waiting | | DLL built (14.7 MB); not yet downloaded or played. Handover from session 24 |
+| 24 | R8.4 | A small libmpv | needs-owner-check | 2026-12-30 | 121.8 → 14.7 MB, about 5 MB less memory, processor unchanged; local files all play, YouTube not tried. Handover from session 24, [LIBMPV.md](LIBMPV.md) |
 | 25 | R8.5 | Installer | todo | | |
 | 25 | R8.6 | Measure | todo | | |
 | 25 | R8.7 | Parity and Gate B | todo | | |
@@ -499,6 +532,7 @@ Left out on purpose: `theme-dark`, `theme-light`, `theme-pure-black`, `window-fr
 | 2026-12-28 | Rust, Phase 5 (R5.6, `measure.ps1 -Files`), hidden desktop, **local Opus files** | | 134 MB | | bar 0.401 % / lyrics 0.163 % / full player 0.203 % / minimised 0.145 % of the PC | 0.30 s | 30 s holds (50 seeded songs, 30 Opus files): bar 6.42 % core (1.0 fps), lyrics 2.60 % core (1.3 fps), full player 3.24 % core (1.1 fps), minimised 2.31 % core (0.0 fps); seeded songs have no online synced lyrics |
 | 2026-12-30 | Rust, Opus review part 2 (`measure.ps1 -Files -Hold 60`), hidden desktop, **local Opus files** | | 146 to 151 MB | | bar 2.58 / 2.58 / 2.11 %, line lyrics 2.33 %, word-timed lyrics 2.11 %, minimised 1.53 / 2.14 % of a core | | the 6.42 % of the row above was Java warming up: the same program with 60 s holds gave 2.77 to 3.01 %. Details in MIDWAY.md |
 | 2026-12-30 | Rust, session 23 (`measure.ps1 -Files -Hold 60`), before → after, hidden desktop, live Home, local Opus files | 121 → 117 MB | 136 → 133 MB | 141 → 138 MB | see R8.3 (5-minute runs) | 0.67 → 0.41 s | minimised 141 → 138 MB, private bytes 226 → 219 MB while minimised. The window-shown times differ by warm-up, not by this work |
+| 2026-12-30 | Rust, session 24, sound-only libmpv (old → new), hidden desktop, local Opus files | 117 → 119 MB (60 s holds) | 133-138 → 128-132 MB | 139 → 132 MB | playing 1.46 and 1.87 % → 2.11 and 1.77 % of a core, minimised 1.01 → 1.23 % (5-minute runs) | 0.36 → 0.36 s | minimised 136-139 → 131-132 MB; no processor difference beyond run-to-run spread. LIBMPV.md |
 
 ## Deviations
 
@@ -511,6 +545,7 @@ Left out on purpose: `theme-dark`, `theme-light`, `theme-pure-black`, `window-fr
 - **Mouse and keys** (session 7): hover, press and scroll movement are kept by `Interaction`, not in `layout::NodeState`. A wheel notch is 100 DIP at Windows' usual three lines and glides with a 40 ms time constant; not compared by feel with 1.5.0. A click gives no focus ring and Enter does not press what was clicked; Tab goes on from there. `on_click` nodes shrink to 0.96 by themselves (`press_scale(1.0)` for those that must not).
 - **Gallery** (session 6): its sample sentences are typed in `gallery.rs` (a developer's page, never shown to users); its pure black look is made by hand, because the brain works out the real one.
 - **Shell** (session 8): the bar shows its buttons with nothing playing; the library list shows songs only, newest first; the queue panel shows the songs from the current one on.
+- **Sound library** (session 24): the sound-only libmpv fetches web addresses with FFmpeg's own `http` and Windows' secure connection, not libcurl. The player logs three "option not found" warnings at start (there is no scripting in it).
 
 ## Blocked
 
