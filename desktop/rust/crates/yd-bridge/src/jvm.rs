@@ -13,9 +13,11 @@ use std::sync::{Arc, OnceLock};
 use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW, SetDllDirectoryW};
 use windows::core::{HSTRING, s};
 
-/// Java's own options (measured 2026-12-25, see the plan).
+/// Java's own options (measured 2026-12-25, see the plan; again 2026-12-30, R8.2 in PROGRESS.md).
+/// `UsePerfData` is off so that Java does not wake 20 times a second to count things for
+/// monitoring programs nobody runs here.
 const OPTIONS: &str = "-Xmx160m -Xms16m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k \
-     -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=20 -XX:ReservedCodeCacheSize=48m -Xrs";
+     -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=20 -XX:ReservedCodeCacheSize=48m -XX:-UsePerfData -Xrs";
 
 /// Set when Java is about to be created: there is one Java per program.
 static EVENTS: OnceLock<Arc<Inbox>> = OnceLock::new();
