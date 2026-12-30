@@ -135,13 +135,13 @@ jobs:
 
           meson setup mpv/build mpv --prefix=$PREFIX --libdir=lib --buildtype=release -Db_ndebug=true \
             --auto-features=disabled -Ddefault_library=shared -Dprefer_static=true \
-            -Dc_args="-ffunction-sections -fdata-sections" \
-            -Dc_link_args="-static -Wl,--gc-sections" \
+            -Dc_link_args="-static" -Dgl=disabled \
             -Dlibmpv=true -Dcplayer=false -Dbuild-date=false -Dlua=disabled -Djavascript=disabled \
             -Dwasapi=enabled -Dwin32-threads=enabled -Dzlib=enabled -Dvector=enabled
           meson compile -C mpv/build
 
       - name: Gather the DLL, versions and licences
+        id: gather
         run: |
           set -eu
           out="$(cygpath -u "$GITHUB_WORKSPACE")/out"
@@ -235,24 +235,33 @@ jobs:
       - name: Play them with the new DLL
         shell: pwsh
         run: |
-          $ErrorActionPreference = 'Stop'
-          $PSNativeCommandUseErrorActionPreference = $true
+          $ErrorActionPreference = 'Continue'
           $check = 'desktop/rust/tools/libmpv_check.py'
           $dll = 'out/libmpv-2.dll'
           $t = 'C:\m\test'
-          python $check --dll $dll play "$t\opus.webm" "$t\aac.m4a" "$t\vorbis.ogg" "$t\opus.ogg" "$t\mp3.mp3" "$t\flac.flac" "$t\alac.m4a" "$t\wav.wav"
-          python $check --dll $dll silence "$t\gap.webm" 3
-          python $check --dll $dll http "$t\opus.webm"
-          python $check --dll $dll url "https://raw.githubusercontent.com/$env:GITHUB_REPOSITORY/$env:GITHUB_SHA/desktop/app/src/test/resources/player/tone-3s.wav"
+          $script:failed = 0
+          # Every check runs, so that one log shows everything that is wrong.
+          function Test-Library {
+            python $check --dll $dll @args
+            if ($LASTEXITCODE -ne 0) { $script:failed++ }
+          }
+          Test-Library play "$t\opus.webm" "$t\aac.m4a" "$t\vorbis.ogg" "$t\opus.ogg" "$t\mp3.mp3" "$t\flac.flac" "$t\alac.m4a" "$t\wav.wav"
+          Test-Library silence "$t\gap.webm" 3
+          Test-Library http "$t\opus.webm"
+          Test-Library url "https://raw.githubusercontent.com/$env:GITHUB_REPOSITORY/$env:GITHUB_SHA/desktop/app/src/test/resources/player/tone-3s.wav"
           $server = Start-Process python -PassThru -ArgumentList "$t\tls.py"
           try {
             Start-Sleep 2
-            python $check --dll $dll refuse 'https://127.0.0.1:8443/wav.wav'
+            Test-Library refuse 'https://127.0.0.1:8443/wav.wav'
           } finally {
             Stop-Process $server.Id -ErrorAction SilentlyContinue
           }
+          if ($script:failed) { Write-Host "$script:failed check(s) failed"; exit 1 }
+          exit 0
 
+      # Also kept when a check failed (the run is red then), so that the failure can be looked into.
       - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.gather.outcome == 'success' }}
         with:
           name: libmpv-audio
           path: out/
