@@ -65,8 +65,9 @@ jobs:
           get harfbuzz https://github.com/harfbuzz/harfbuzz "$HARFBUZZ_COMMIT"
           get libass https://github.com/libass/libass "$LIBASS_COMMIT"
           get libplacebo https://github.com/haasn/libplacebo "$LIBPLACEBO_COMMIT"
+          # Vulkan-Headers: libplacebo includes them even with Vulkan switched off.
           git -C libplacebo submodule update -q --init --depth 1 \
-            3rdparty/jinja 3rdparty/markupsafe 3rdparty/glad 3rdparty/fast_float
+            3rdparty/jinja 3rdparty/markupsafe 3rdparty/glad 3rdparty/fast_float 3rdparty/Vulkan-Headers
           # mpv with its history, so that it names its version as today's does.
           git clone -q --filter=blob:none https://github.com/mpv-player/mpv mpv
           git -C mpv checkout -q "$MPV_COMMIT"
