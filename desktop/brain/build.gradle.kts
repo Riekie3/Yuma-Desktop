@@ -1,6 +1,9 @@
 // The brain of the Rust rebuild: the existing logic of Yuma Desktop, compiled without its window.
 // The Kotlin files of :app are linked, never copied; stand-ins for the few names that live in
 // window files are in src/main/kotlin/standin/. See docs/desktop/PLAN-RUST-REBUILD.md.
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 import javax.inject.Inject
 
 plugins {
@@ -66,7 +69,12 @@ tasks.processResources {
     from(layout.projectDirectory.file("../../app/src/main/assets/translator_languages.json")) { into("lyrics") }
 }
 
+/** ProGuard, only for building (R8.1). */
+val proguardTool: Configuration by configurations.creating
+
 dependencies {
+    proguardTool("com.guardsquare:proguard-base:7.8.0")
+
     implementation(libs.kotlinx.serialization.json)
     implementation(dlibs.material.color.utilities)
     implementation(dlibs.koin.core)
@@ -138,7 +146,14 @@ tasks.register<Test>("networkTest") {
     testLogging { events("passed", "failed"); showStandardStreams = true }
 }
 
-/** Makes a small Java with only the parts the brain needs (no window parts), with `jlink`. */
+/** The parts of Java the brain needs: no window parts. */
+val javaModules =
+    listOf(
+        "java.base", "java.logging", "java.management", "java.naming", "java.net.http",
+        "java.sql", "java.xml", "jdk.crypto.ec", "jdk.unsupported", "jdk.httpserver",
+    )
+
+/** Makes a small Java with only the parts the brain needs, with `jlink`. */
 abstract class JavaRuntime : DefaultTask() {
     @get:Input abstract val javaHome: Property<String>
 
@@ -171,21 +186,120 @@ val runtime =
             javaToolchains
                 .launcherFor { languageVersion = JavaLanguageVersion.of(21) }
                 .map { it.metadata.installationPath.asFile.absolutePath }
-        modules =
-            listOf(
-                "java.base", "java.logging", "java.management", "java.naming", "java.net.http",
-                "java.sql", "java.xml", "jdk.crypto.ec", "jdk.unsupported", "jdk.httpserver",
-            )
+        modules = javaModules
         output = layout.buildDirectory.dir("java")
     }
 
-tasks.register<Sync>("stage") {
-    description = "Puts the jars and the small Java into desktop/rust/target/brain/."
-    into(layout.projectDirectory.dir("../rust/target/brain"))
-    into("lib") {
-        from(tasks.jar)
-        from(configurations.runtimeClasspath)
+// ---- One small jar (step R8.1) -------------------------------------------------------------
+// All jars are joined into one (by hand, because ProGuard would keep only one of two service
+// lists of the same name), then ProGuard leaves out what nothing uses: no renaming, no rewriting.
+
+/** Joins jars: service lists are added up, parts for other computers are left out. */
+abstract class JoinJars : DefaultTask() {
+    @get:InputFiles abstract val jars: ConfigurableFileCollection
+
+    @get:OutputFile abstract val output: RegularFileProperty
+
+    @TaskAction
+    fun join() {
+        val entries = sortedMapOf<String, ByteArray>()
+        val services = sortedMapOf<String, LinkedHashSet<String>>()
+        for (jar in jars.files.sortedBy { it.name }) {
+            ZipFile(jar).use { zip ->
+                for (entry in zip.entries()) {
+                    val name = entry.name
+                    if (entry.isDirectory || isLeftOut(name)) continue
+                    val bytes = zip.getInputStream(entry).use { it.readBytes() }
+                    if (name.startsWith("META-INF/services/")) {
+                        val lines = bytes.decodeToString().lines().filter { it.isNotBlank() }
+                        services.getOrPut(name) { LinkedHashSet() }.addAll(lines)
+                    } else {
+                        entries.putIfAbsent(name, bytes) // as on a class path: the first one counts
+                    }
+                }
+            }
+        }
+        for ((name, lines) in services) entries[name] = lines.joinToString("\n", postfix = "\n").encodeToByteArray()
+        ZipOutputStream(output.get().asFile.outputStream().buffered()).use { zip ->
+            for ((name, bytes) in entries) {
+                zip.putNextEntry(ZipEntry(name).apply { time = 0 })
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+        }
     }
-    into("java") { from(runtime) }
-    duplicatesStrategy = DuplicatesStrategy.FAIL // two jars with one name would lose one of them
+
+    private fun isLeftOut(name: String): Boolean =
+        // Extra classes for newer Java releases: the plain ones beside them do the same.
+        name.startsWith("META-INF/versions/") || name == "module-info.class" || name == "META-INF/MANIFEST.MF" ||
+            name.startsWith("META-INF/maven/") || name.startsWith("META-INF/proguard/") ||
+            name.startsWith("META-INF/com.android.tools/") || name.endsWith(".SF") || name.endsWith(".RSA") ||
+            // SQLite and JNA carry a file for every kind of computer; only 64-bit Windows is ours.
+            (name.startsWith("natives/") && !name.startsWith("natives/windows_x64/")) ||
+            (name.startsWith("com/sun/jna/") && !name.startsWith("com/sun/jna/win32-x86-64/") &&
+                name.substringAfterLast('.') in setOf("dll", "so", "a", "jnilib"))
+}
+
+val joinJars =
+    tasks.register<JoinJars>("joinJars") {
+        jars.from(tasks.jar, configurations.runtimeClasspath)
+        output = layout.buildDirectory.file("onejar/joined.jar")
+    }
+
+val smallJar =
+    tasks.register<JavaExec>("smallJar") {
+        description = "Makes build/onejar/brain.jar, the one jar that ships."
+        val input = joinJars.flatMap { it.output }
+        val rules = listOf(file("proguard-rules.pro"), file("../app/proguard-rules.pro"))
+        val jar = layout.buildDirectory.file("onejar/brain.jar")
+        val jdk =
+            javaToolchains
+                .launcherFor { languageVersion = JavaLanguageVersion.of(21) }
+                .map { it.metadata.installationPath.asFile.absolutePath }
+        val modules = javaModules
+        inputs.file(input)
+        inputs.files(rules)
+        outputs.file(jar)
+        classpath = proguardTool
+        mainClass = "proguard.ProGuard"
+        maxHeapSize = "1g"
+        argumentProviders.add {
+            val library =
+                modules.flatMap {
+                    listOf("-libraryjars", "'${jdk.get()}/jmods/$it.jmod'(!**.jar;!module-info.class)")
+                }
+            listOf("-injars", "'${input.get().asFile}'", "-outjars", "'${jar.get().asFile}'") + library +
+                rules.flatMap { listOf("-include", "'$it'") }
+        }
+    }
+
+tasks.register<Sync>("stage") {
+    description = "Puts the one jar and the small Java into desktop/rust/target/brain/."
+    into(layout.projectDirectory.dir("../rust/target/brain"))
+    into("lib") { from(smallJar) }
+    into("java") {
+        from(runtime)
+        exclude("**/*.lib") // for building C programs against Java, never read at run time
+    }
+}
+
+// The logic tests once more, this time against the shrunk jar: what was cut away must not be missed.
+val testOnly = sourceSets.test.get().runtimeClasspath - sourceSets.main.get().output -
+    configurations.runtimeClasspath.get()
+tasks.register<Test>("shrunkTest") {
+    description = "Runs the logic tests against the one small jar."
+    group = "verification"
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = files(smallJar) + testOnly
+    exclude("**/*NetworkTest*")
+    systemProperty("yuma.wireFixtures", layout.buildDirectory.dir("shrunk-wire").get().asFile.absolutePath)
+    systemProperty("yuma.appSources", layout.projectDirectory.dir("../app/src/main").asFile.absolutePath)
+}
+tasks.register<Test>("shrunkNetworkTest") {
+    description = "Network tests against the small jar; name them with --tests."
+    group = "verification"
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = files(smallJar) + testOnly
+    include("**/*NetworkTest*")
+    testLogging { events("passed", "failed", "skipped"); showStandardStreams = true }
 }

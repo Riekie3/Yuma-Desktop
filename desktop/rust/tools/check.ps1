@@ -21,7 +21,7 @@ if (-not $Rust) {
     }
     $nothing = Join-Path $logs 'no-input.txt'
     Set-Content $nothing '' # Gradle must never wait for the keyboard
-    $gradle = Start-Process cmd.exe -ArgumentList '/d /c .\gradlew.bat :brain:test :brain:stage --console=plain' `
+    $gradle = Start-Process cmd.exe -ArgumentList '/d /c .\gradlew.bat :brain:test :brain:stage :brain:shrunkTest --console=plain' `
         -WorkingDirectory $desktop -NoNewWindow -PassThru -RedirectStandardInput $nothing `
         -RedirectStandardOutput "$logs\gradle.log" -RedirectStandardError "$logs\gradle-errors.log"
     $null = $gradle.Handle # without this, Windows PowerShell loses the exit code
@@ -42,12 +42,12 @@ foreach ($step in 'fmt --all --check', 'clippy --workspace --all-targets -- -D w
 Pop-Location
 
 if ($gradle) {
-    if (-not $failed) { Write-Host '== gradlew :brain:test :brain:stage' }
+    if (-not $failed) { Write-Host '== gradlew :brain:test :brain:stage :brain:shrunkTest' }
     $gradle.WaitForExit()
     if ($gradle.ExitCode -ne 0 -and -not $failed) {
         Get-Content "$logs\gradle.log", "$logs\gradle-errors.log" |
             Where-Object { $_ -notmatch '^w:' } | Select-Object -Last 40 | ForEach-Object { Write-Host $_ }
-        $failed = "gradlew :brain:test :brain:stage (whole log: $logs\gradle.log)"
+        $failed = "gradlew :brain:test :brain:stage :brain:shrunkTest (whole log: $logs\gradle.log)"
     }
 }
 
