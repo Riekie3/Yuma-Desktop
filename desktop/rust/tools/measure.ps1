@@ -9,12 +9,14 @@
 param(
     [Parameter(Mandatory)] [string] $Out,
     [string] $Exe = '',
+    [string] $Brain = '', # another brain folder than target\brain, to compare two builds
     [int] $Hold = 60,
     [string] $Query = 'Kevin MacLeod',
     [int] $Songs = 5000,
     [string] $Only = '',
     [switch] $Files,
     [switch] $Words, # with -Files, on a new folder: lyrics with a time for every word
+    [switch] $Threads, # also which threads used the processor and how often they woke, per state
     [switch] $Visible
 )
 $ErrorActionPreference = 'Stop'
@@ -61,6 +63,7 @@ public static class Unseen {
 function Start-Yuma([string] $steps) {
     Remove-Item $log -ErrorAction SilentlyContinue
     $arguments = "--data `"$data`" --silent --steps `"$steps`""
+    if ($Brain) { $arguments += " --brain `"$((Resolve-Path $Brain).Path)`"" }
     $desktop = $null
     if (-not $Visible) { $arguments += ' --even-unseen'; $desktop = "yd-measure-$PID" }
     $process = Get-Process -Id ([Unseen]::Start($Exe, $arguments, $desktop))
@@ -109,7 +112,67 @@ $times = 1..5 | ForEach-Object {
     $clock.Elapsed.TotalSeconds
     if (-not $start.WaitForExit(60000)) { $start.Kill() }
 }
-if (-not $Only) { Write-Host ('window shown after {0:N2} s (all: {1})' -f ($times | Sort-Object)[2], (($times | ForEach-Object { '{0:N2}' -f $_ }) -join ', ')) }
+Write-Host ('window shown after {0:N2} s (all: {1})' -f ($times | Sort-Object)[2], (($times | ForEach-Object { '{0:N2}' -f $_ }) -join ', '))
+
+# Per thread: processor time used and how often it was woken (context switches), with its name.
+if ($Threads) {
+    Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+public static class ThreadNames {
+    [DllImport("kernel32.dll")] static extern IntPtr OpenThread(uint access, bool inherit, int id);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
+    [DllImport("kernel32.dll")] static extern int GetThreadDescription(IntPtr thread, out IntPtr name);
+    [DllImport("kernel32.dll")] static extern IntPtr LocalFree(IntPtr memory);
+    [DllImport("ntdll.dll")] static extern int NtQueryInformationThread(IntPtr thread, int kind, out IntPtr value, int size, IntPtr used);
+    // The address the thread's own code began at: tells whose thread one without a name is.
+    public static long StartOf(int id) {
+        IntPtr thread = OpenThread(0x0040, false, id), start = IntPtr.Zero;
+        if (thread == IntPtr.Zero) return 0;
+        if (NtQueryInformationThread(thread, 9, out start, IntPtr.Size, IntPtr.Zero) != 0) start = IntPtr.Zero;
+        CloseHandle(thread);
+        return start.ToInt64();
+    }
+    public static string Of(int id) {
+        IntPtr thread = OpenThread(0x0800, false, id), text;
+        if (thread == IntPtr.Zero) return "";
+        string name = "";
+        if (GetThreadDescription(thread, out text) >= 0) { name = Marshal.PtrToStringUni(text); LocalFree(text); }
+        CloseHandle(thread);
+        return name;
+    }
+}
+'@
+}
+function Get-Threads([int] $id) {
+    $all = @{}
+    foreach ($t in Get-CimInstance Win32_PerfRawData_PerfProc_Thread -Filter "IDProcess=$id") {
+        $all[[int]$t.IDThread] = @{ Switches = [uint64]$t.ContextSwitchesPersec; Cpu = [uint64]$t.PercentProcessorTime }
+    }
+    $all
+}
+function Write-Threads($state, $before, $after, $seconds) {
+    $running = Get-Process -Id $process.Id
+    $modules = @($running.Modules)
+    # The process's first thread is the window's.
+    $first = ($running.Threads | Sort-Object StartTime | Select-Object -First 1).Id
+    $list = foreach ($id in $after.Keys) {
+        $address = [ThreadNames]::StartOf($id)
+        $module = $modules | Where-Object { $address -ge $_.BaseAddress.ToInt64() -and $address -lt $_.BaseAddress.ToInt64() + $_.ModuleMemorySize } | Select-Object -First 1
+        $from = if ($before[$id]) { $before[$id] } else { @{ Switches = 0; Cpu = 0 } }
+        [pscustomobject]@{
+            Thread    = $id
+            Name      = [ThreadNames]::Of($id)
+            Code      = if ($id -eq $first) { 'first thread (window)' } else { $module.ModuleName }
+            CoreCpu   = [math]::Round(100 * ($after[$id].Cpu - $from.Cpu) / 1e7 / $seconds, 3)
+            WakesPerS = [math]::Round(($after[$id].Switches - $from.Switches) / $seconds, 1)
+        }
+    }
+    $total = ($list | Measure-Object WakesPerS -Sum).Sum
+    Write-Host "--- threads in '$state': $($list.Count), woken $([math]::Round($total)) times a second in all"
+    $list | Sort-Object CoreCpu, WakesPerS -Descending | Select-Object -First 16 | Format-Table -AutoSize |
+        Out-String -Width 200 | Write-Host
+}
 
 $process = Start-Yuma ($steps -join ';')
 $rows = @()
@@ -126,11 +189,14 @@ while (-not $process.HasExited -and (Get-Date) -lt $deadline) {
     $seen[$name] = $true
     $process.Refresh()
     $cpu = $process.TotalProcessorTime.TotalSeconds
+    $before = if ($Threads) { Get-Threads $process.Id }
     $clock = [Diagnostics.Stopwatch]::StartNew()
-    Start-Sleep -Seconds ($Hold - 3)
+    # Reading the threads takes some seconds; the program must still run when they are read again.
+    Start-Sleep -Seconds ($Hold - $(if ($Threads) { 15 } else { 3 }))
     $process.Refresh()
     $used = $process.TotalProcessorTime.TotalSeconds - $cpu
     $seconds = $clock.Elapsed.TotalSeconds
+    if ($Threads) { Write-Threads $name $before (Get-Threads $process.Id) $seconds }
     $private = (Get-CimInstance Win32_PerfRawData_PerfProc_Process -Filter "IDProcess=$($process.Id)").WorkingSetPrivate
     $rows += [pscustomobject]@{
         State        = $name

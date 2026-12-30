@@ -3851,6 +3851,8 @@ impl WindowHandler for Handler {
             WindowEvent::Visible(visible) => {
                 app.visible = visible;
                 app.note(if visible { "visible" } else { "minimised" });
+                // R8.3: minimised, Windows may run the program on slower, thriftier cores.
+                yd_win::process::quiet(!visible);
                 if visible {
                     cx.kill_timer(TRIM);
                     app.watch_position();
