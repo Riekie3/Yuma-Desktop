@@ -1,0 +1,259 @@
+# Builds libmpv-2.dll with only what Yuma Desktop needs to play sound (Rust rebuild, step R8.4).
+# Everything is inside the one DLL; it needs nothing but Windows itself.
+# The result is an artifact: the DLL, its checksum, the exact source versions, the licences and
+# this file. Nothing is released or tagged.
+#
+# It runs only when this file changes on the branch rust-rebuild (workflow_dispatch works only
+# for files on main).
+name: libmpv (sound only)
+
+on:
+  push:
+    branches: [rust-rebuild]
+    paths: ['.github/workflows/libmpv-audio.yml']
+
+permissions:
+  contents: read
+
+env:
+  # Every source is one exact commit. mpv is the one in today's libmpv (v0.42.0-38-gbcde6b93c).
+  MPV_COMMIT: bcde6b93cca4d128d84e1a60d1a6db2cd81c889e
+  FFMPEG_COMMIT: 74e4393595cf2b5857f0da925c4e0dd74ea306e5 # FFmpeg n9.1
+  LIBPLACEBO_COMMIT: 275f7dea27924cdd34ab2e6c20e448b6bc4fab65 # v7.387.0
+  LIBASS_COMMIT: 4a05d8127f525943ebf45fdc6497c9e665947f0d # 0.17.5
+  FREETYPE_COMMIT: 37515cf56ba3349656049edbed89ffc6f6466f2d # VER-2-15-0
+  FRIBIDI_COMMIT: 15393e4937aa95bcf865d92143735746aeb654fa # v1.0.18
+  HARFBUZZ_COMMIT: ed51d202cfd0c29372d3ee056eb0dc715688a410 # 15.2.0
+  ZLIB_COMMIT: da607da739fa6047df13e66a2af6b8bec7c2a498 # v1.3.2
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          install: >-
+            git make diffutils openssl
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-nasm
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-meson
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-python
+
+      - name: Get the sources
+        run: |
+          set -eu
+          mkdir -p /c/m/src && cd /c/m/src
+          get() { # folder, address, commit
+            git init -q "$1"
+            git -C "$1" fetch -q --depth 1 "$2" "$3"
+            git -C "$1" checkout -q FETCH_HEAD
+            test "$(git -C "$1" rev-parse HEAD)" = "$3"
+          }
+          get zlib https://github.com/madler/zlib "$ZLIB_COMMIT"
+          get ffmpeg https://github.com/FFmpeg/FFmpeg "$FFMPEG_COMMIT"
+          get freetype https://github.com/freetype/freetype "$FREETYPE_COMMIT"
+          get fribidi https://github.com/fribidi/fribidi "$FRIBIDI_COMMIT"
+          get harfbuzz https://github.com/harfbuzz/harfbuzz "$HARFBUZZ_COMMIT"
+          get libass https://github.com/libass/libass "$LIBASS_COMMIT"
+          get libplacebo https://github.com/haasn/libplacebo "$LIBPLACEBO_COMMIT"
+          git -C libplacebo submodule update -q --init --depth 1 \
+            3rdparty/jinja 3rdparty/markupsafe 3rdparty/glad 3rdparty/fast_float
+          # mpv with its history, so that it names its version as today's does.
+          git clone -q --filter=blob:none https://github.com/mpv-player/mpv mpv
+          git -C mpv checkout -q "$MPV_COMMIT"
+
+      - name: Build zlib, FreeType, FriBidi, HarfBuzz, libass
+        run: |
+          set -eu
+          cd /c/m/src
+          export PREFIX=C:/m/prefix
+          export PKG_CONFIG_PATH=$PREFIX/lib/pkgconfig
+          make -C zlib -f win32/Makefile.gcc -j"$(nproc)" libz.a
+          make -C zlib -f win32/Makefile.gcc install prefix=$PREFIX \
+            BINARY_PATH=$PREFIX/bin INCLUDE_PATH=$PREFIX/include LIBRARY_PATH=$PREFIX/lib
+
+          part() { # folder, options...
+            folder=$1; shift
+            meson setup "$folder/build" "$folder" --prefix="$PREFIX" --libdir=lib \
+              --buildtype=release -Ddefault_library=static -Dprefer_static=true "$@"
+            meson install -C "$folder/build"
+          }
+          part freetype -Dzlib=internal -Dbzip2=disabled -Dbrotli=disabled -Dpng=disabled -Dharfbuzz=disabled
+          part fribidi -Ddocs=false -Dbin=false -Dtests=false
+          part harfbuzz --auto-features=disabled -Dfreetype=enabled -Draster=disabled -Dvector=disabled \
+            -Dgpu=disabled -Dsubset=disabled -Dtests=disabled -Dutilities=disabled
+          part libass --auto-features=disabled -Ddirectwrite=enabled -Dasm=enabled
+
+      - name: Build FFmpeg (sound only)
+        run: |
+          set -eu
+          cd /c/m/src/ffmpeg
+          export PKG_CONFIG_PATH=C:/m/prefix/lib/pkgconfig
+          list() { echo "$*" | tr ' ' ','; }
+          ./configure --prefix=C:/m/prefix --arch=x86_64 --target-os=mingw32 --pkg-config-flags=--static \
+            --enable-static --disable-shared --disable-programs --disable-doc --disable-debug \
+            --disable-autodetect --disable-everything --disable-avdevice \
+            --enable-w32threads --enable-network --enable-schannel --enable-zlib \
+            --extra-cflags="-IC:/m/prefix/include -ffunction-sections -fdata-sections" \
+            --extra-ldflags="-LC:/m/prefix/lib -static" \
+            --enable-decoder="$(list opus aac aac_latm vorbis mp3 mp3float flac alac \
+              pcm_u8 pcm_s16le pcm_s16be pcm_s24le pcm_s24be pcm_s32le pcm_s32be pcm_f32le pcm_f64le \
+              pcm_alaw pcm_mulaw)" \
+            --enable-demuxer="$(list matroska mov ogg mp3 flac wav aac)" \
+            --enable-parser="$(list opus aac aac_latm vorbis mpegaudio flac)" \
+            --enable-protocol="$(list file http https tcp tls httpproxy data)" \
+            --enable-filter="$(list abuffer abuffersink buffer buffersink aformat anull null aresample \
+              volume alimiter silenceremove dynaudnorm)"
+          grep -E "^#define CONFIG_.*_(DECODER|DEMUXER|PARSER|PROTOCOL|FILTER) 1" config_components.h
+          make -j"$(nproc)"
+          make install
+
+      - name: Build libplacebo and mpv
+        run: |
+          set -eu
+          cd /c/m/src
+          export PREFIX=C:/m/prefix
+          export PKG_CONFIG_PATH=$PREFIX/lib/pkgconfig
+          meson setup libplacebo/build libplacebo --prefix=$PREFIX --libdir=lib --buildtype=release \
+            -Ddefault_library=static -Dprefer_static=true -Ddemos=false -Dtests=false \
+            -Dvulkan=disabled -Dvk-proc-addr=disabled -Dopengl=disabled -Dgl-proc-addr=disabled \
+            -Dd3d11=disabled -Dglslang=disabled -Dshaderc=disabled -Dlcms=disabled \
+            -Ddovi=disabled -Dlibdovi=disabled -Dunwind=disabled -Dxxhash=disabled
+          meson install -C libplacebo/build
+          # One part of libplacebo is C++; mpv is linked as C and must be told.
+          sed -i 's/^Libs: .*/& -lstdc++ -lpthread/' $PREFIX/lib/pkgconfig/libplacebo.pc
+
+          meson setup mpv/build mpv --prefix=$PREFIX --libdir=lib --buildtype=release -Db_ndebug=true \
+            --auto-features=disabled -Ddefault_library=shared -Dprefer_static=true \
+            -Dc_args="-ffunction-sections -fdata-sections" \
+            -Dc_link_args="-static -Wl,--gc-sections" \
+            -Dlibmpv=true -Dcplayer=false -Dbuild-date=false -Dlua=disabled -Djavascript=disabled \
+            -Dwasapi=enabled -Dwin32-threads=enabled -Dzlib=enabled -Dvector=enabled
+          meson compile -C mpv/build
+
+      - name: Gather the DLL, versions and licences
+        run: |
+          set -eu
+          out="$(cygpath -u "$GITHUB_WORKSPACE")/out"
+          mkdir -p "$out/licenses"
+          cp /c/m/src/mpv/build/libmpv-2.dll "$out/"
+          strip -s "$out/libmpv-2.dll"
+          # Only Windows' own DLLs may be needed.
+          echo "Needs:"
+          bad=0
+          for dll in $(objdump -p "$out/libmpv-2.dll" | sed -n 's/.*DLL Name: //p'); do
+            echo "  $dll"
+            case "$dll" in
+              api-ms-win-*) ;;
+              *) test -f "/c/Windows/System32/$dll" || { echo "  ^ not part of Windows"; bad=1; } ;;
+            esac
+            case "$dll" in libgcc*|libstdc*|libwinpthread*|zlib*|libz*) bad=1 ;; esac
+          done
+          test "$bad" = 0
+          {
+            echo "libmpv-2.dll, sound only, built by .github/workflows/libmpv-audio.yml"
+            echo "commit of this repository: $GITHUB_SHA"
+            echo "run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo
+            echo "Sources (exact commits):"
+            echo "  mpv 0.42.0+      https://github.com/mpv-player/mpv          $MPV_COMMIT  (GPL-2.0-or-later)"
+            echo "  FFmpeg 9.1       https://github.com/FFmpeg/FFmpeg           $FFMPEG_COMMIT  (LGPL-2.1-or-later)"
+            echo "  libplacebo 7.387.0 https://github.com/haasn/libplacebo      $LIBPLACEBO_COMMIT  (LGPL-2.1-or-later)"
+            echo "  libass 0.17.5    https://github.com/libass/libass           $LIBASS_COMMIT  (ISC)"
+            echo "  FreeType 2.15.0  https://github.com/freetype/freetype       $FREETYPE_COMMIT  (FreeType License or GPL-2.0)"
+            echo "  FriBidi 1.0.18   https://github.com/fribidi/fribidi         $FRIBIDI_COMMIT  (LGPL-2.1-or-later)"
+            echo "  HarfBuzz 15.2.0  https://github.com/harfbuzz/harfbuzz       $HARFBUZZ_COMMIT  (Old MIT)"
+            echo "  zlib 1.3.2       https://github.com/madler/zlib             $ZLIB_COMMIT  (zlib)"
+            echo
+            echo "Compiler and tools (MSYS2 UCRT64), of which gcc's own runtime is inside the DLL:"
+            pacman -Q mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-gcc-libs mingw-w64-ucrt-x86_64-crt \
+              mingw-w64-ucrt-x86_64-nasm mingw-w64-ucrt-x86_64-meson 2>&1 | sed 's/^/  /' || true
+          } > "$out/SOURCES.txt"
+          cp "$(cygpath -u "$GITHUB_WORKSPACE")/.github/workflows/libmpv-audio.yml" "$out/"
+          cd /c/m/src
+          cp mpv/LICENSE.GPL "$out/licenses/mpv-GPL-2.0.txt"
+          cp mpv/Copyright "$out/licenses/mpv-Copyright.txt"
+          cp ffmpeg/COPYING.LGPLv2.1 "$out/licenses/FFmpeg-LGPL-2.1.txt"
+          cp ffmpeg/LICENSE.md "$out/licenses/FFmpeg-LICENSE.md"
+          cp libplacebo/LICENSE "$out/licenses/libplacebo.txt"
+          cp libass/COPYING "$out/licenses/libass.txt"
+          cp freetype/LICENSE.TXT "$out/licenses/FreeType.txt"
+          cp freetype/docs/FTL.TXT "$out/licenses/FreeType-FTL.txt"
+          cp fribidi/COPYING "$out/licenses/FriBidi.txt"
+          cp harfbuzz/COPYING "$out/licenses/HarfBuzz.txt"
+          cp zlib/LICENSE "$out/licenses/zlib.txt"
+          cd "$out"
+          sha256sum libmpv-2.dll | tee SHA256SUMS.txt
+          stat -c '%s bytes  %n' libmpv-2.dll
+          cat SOURCES.txt
+
+      - name: Make test sounds
+        run: |
+          set -eu
+          # Installed only now, so that the build could not pick up MSYS2's own libraries.
+          pacman -S --noconfirm --needed mingw-w64-ucrt-x86_64-ffmpeg >/dev/null
+          mkdir -p /c/m/test && cd /c/m/test
+          export MSYS2_ARG_CONV_EXCL='*' # no argument below is a path that wants translating
+          # Two tones that change every second.
+          tune() { echo "aevalsrc=0.3*sin(2*PI*t*(220+40*floor(t)))|0.3*sin(2*PI*t*(330+30*floor(t))):s=48000:d=$1"; }
+          make_one() { ffmpeg -v error -y -f lavfi -i "$(tune 6)" "$@"; }
+          make_one -c:a libopus -b:a 160k opus.webm
+          make_one -c:a libopus -b:a 128k opus.ogg
+          make_one -c:a aac -b:a 128k aac.m4a
+          make_one -c:a libvorbis vorbis.ogg
+          make_one -c:a libmp3lame -b:a 192k mp3.mp3
+          make_one -c:a flac flac.flac
+          make_one -c:a alac alac.m4a
+          make_one -c:a pcm_s16le wav.wav
+          # Three seconds of sound, three of silence, three of sound.
+          ffmpeg -v error -y -f lavfi -i "$(tune 3)" -f lavfi -i "anullsrc=r=48000:cl=stereo:d=3" \
+            -f lavfi -i "$(tune 3)" -filter_complex "[0][1][2]concat=n=3:v=0:a=1" -c:a libopus gap.webm
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=localhost" \
+            -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" -keyout key.pem -out cert.pem
+          # A server with a certificate nobody signed: the player must refuse it.
+          cat > tls.py <<'PY'
+          import http.server, os, ssl
+          os.chdir(os.path.dirname(os.path.abspath(__file__)))
+          server = http.server.ThreadingHTTPServer(("127.0.0.1", 8443), http.server.SimpleHTTPRequestHandler)
+          context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+          context.load_cert_chain("cert.pem", "key.pem")
+          server.socket = context.wrap_socket(server.socket, server_side=True)
+          server.serve_forever()
+          PY
+
+      # Windows' own Python, outside MSYS2: the DLL must stand on its own.
+      - name: Play them with the new DLL
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $check = 'desktop/rust/tools/libmpv_check.py'
+          $dll = 'out/libmpv-2.dll'
+          $t = 'C:\m\test'
+          python $check --dll $dll play "$t\opus.webm" "$t\aac.m4a" "$t\vorbis.ogg" "$t\opus.ogg" "$t\mp3.mp3" "$t\flac.flac" "$t\alac.m4a" "$t\wav.wav"
+          python $check --dll $dll silence "$t\gap.webm" 3
+          python $check --dll $dll http "$t\opus.webm"
+          python $check --dll $dll url "https://raw.githubusercontent.com/$env:GITHUB_REPOSITORY/$env:GITHUB_SHA/desktop/app/src/test/resources/player/tone-3s.wav"
+          $server = Start-Process python -PassThru -ArgumentList "$t\tls.py"
+          try {
+            Start-Sleep 2
+            python $check --dll $dll refuse 'https://127.0.0.1:8443/wav.wav'
+          } finally {
+            Stop-Process $server.Id -ErrorAction SilentlyContinue
+          }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: libmpv-audio
+          path: out/
+          retention-days: 90
+          if-no-files-found: error
