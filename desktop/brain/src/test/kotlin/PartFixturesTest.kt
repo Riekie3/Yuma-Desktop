@@ -99,7 +99,7 @@ internal object PartExamples {
 
     val commands: List<Command> =
         listOf(
-            LyricsSearchAgain(song), Translate(true), SignInCookie("youtube", "SAPISID=made-up"), SignInCancel,
+            LyricsSearchAgain(song), Translate(true), SignInCookie("youtube", "SAPISID=made-up"), SignInCancel, SignInWithBrowser("youtube"),
             SwitchAccount("made-up"), SignOut, RemoveAccount("made-up"), SpotifySignOut, SyncNow, SyncStop,
             SyncEnabled("made-up", true), SyncPlaylists("made-up", listOf("PLmade")), LastFmKeys("made-up-key", "made-up-secret"),
             LastFmSignOut, ListenBrainzSignOut, CopyStart("p1", "Road Trip", null, "local", "Road Trip"), CopyRetry,

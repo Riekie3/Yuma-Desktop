@@ -75,6 +75,7 @@ class WireFixturesTest {
             Command.TestFail,
             Command.TestGc(50),
             Command.TestNeed("please"),
+            Command.TestPoToken("a made-up search"),
             Command.Set("blurRadius", JsonPrimitive(12.5f)),
             Command.SetAll(mapOf("proxyEnabled" to JsonPrimitive(true), "proxyHost" to JsonPrimitive("proxy.invalid"), "proxyPort" to JsonNull)),
             Command.Seed("#FF336699"),
@@ -109,7 +110,7 @@ class WireFixturesTest {
         for (watch in watches) example("to-brain/watch.${name(Watch.serializer(), watch)}", Watch.serializer(), watch)
         for (ask in asks) example("to-brain/ask.${name(Ask.serializer(), ask)}", Ask.serializer(), ask)
         example("to-brain/unwatch", Unwatch.serializer(), Unwatch(3))
-        example("to-brain/start-options", StartOptions.serializer(), StartOptions("C:\\data", "C:\\libmpv", "2.0.0", 0, false, true))
+        example("to-brain/start-options", StartOptions.serializer(), StartOptions("C:\\data", "C:\\libmpv", "2.0.0", 0, false, true, true))
 
         val queue = SavedQueue(listOf(track), 0, false, RepeatMode.ALL, emptyList(), 41_000)
         example(

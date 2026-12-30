@@ -175,6 +175,8 @@ internal class ServiceTopics(
                     signIn.signInWithCookie(command.cookie)
                 }
             SignInCancel -> signIn.cancel()
+            is SignInWithBrowser ->
+                if (command.service == "spotify") signIn.signInToSpotify() else signIn.signInWithBrowser()
             is SwitchAccount -> signIn.switchAccount(command.id)
             SignOut -> signIn.signOut()
             is RemoveAccount -> signIn.removeAccount(command.id)

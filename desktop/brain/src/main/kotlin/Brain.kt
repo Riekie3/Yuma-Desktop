@@ -4,6 +4,7 @@
  */
 package app.yumadesktop.brain
 
+import app.yumadesktop.account.BrowserWindows
 import app.yumadesktop.brain.topics.Topics
 import app.yumadesktop.brain.topics.settingsValue
 import app.yumadesktop.platform.AppPaths
@@ -148,7 +149,10 @@ internal class BrainCore(
             if (options.libmpv.isNotBlank()) System.setProperty("yuma.libmpvDir", options.libmpv)
             val playerDll = MpvLibrary.folder()?.resolve(MpvLibrary.DLL_NAME)
             Log.i(TAG, "Player library: ${playerDll ?: "system search path"} (found: ${playerDll?.isFile})")
-            val started = App.start(options, paths, hooks)
+            // The sign-in browser and the token page are the window's; asked for through "need".
+            val windows =
+                BrowserWindows(options.webview2) { kind, value -> (topics ?: error("Nothing runs")).need(kind, value) }
+            val started = App.start(options, paths, hooks, windows)
             app = started
             topics = Topics(started, emit, options.dev)
             ready(started)

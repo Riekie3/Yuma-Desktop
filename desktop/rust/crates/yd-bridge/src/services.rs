@@ -78,6 +78,11 @@ pub enum Command {
     },
     #[serde(rename = "signin_cancel")]
     SignInCancel,
+    /// "Sign in": the sign-in window. `service` is "youtube" or "spotify".
+    #[serde(rename = "signin_browser")]
+    SignInBrowser {
+        service: String,
+    },
     SwitchAccount {
         id: String,
     },

@@ -4,5 +4,6 @@
     "version": "2.0.0",
     "window": 0,
     "silent": false,
-    "dev": true
+    "dev": true,
+    "webview2": true
 }

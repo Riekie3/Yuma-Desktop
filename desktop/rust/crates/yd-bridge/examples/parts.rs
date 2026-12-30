@@ -109,6 +109,7 @@ impl Session {
             window: 0,
             silent: true,
             dev: true,
+            webview2: false,
         };
         let (woken, wakes) = channel();
         let wake = move || {

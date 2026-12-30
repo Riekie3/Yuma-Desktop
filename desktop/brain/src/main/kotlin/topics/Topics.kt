@@ -35,6 +35,7 @@ import app.yumadesktop.brain.StormEvent
 import app.yumadesktop.brain.ThemeValue
 import app.yumadesktop.brain.TopicEvent
 import app.yumadesktop.brain.Watch
+import app.yumadesktop.brain.checkPoToken
 import app.yumadesktop.brain.send
 import app.yumadesktop.brain.wireJson
 import app.yumadesktop.notice.Notice
@@ -227,7 +228,7 @@ internal class Topics(
     fun command(command: Command) {
         val test =
             command is Command.TestStorm || command is Command.TestFail || command is Command.TestGc ||
-                command is Command.TestNeed || command is Command.TestNotice
+                command is Command.TestNeed || command is Command.TestNotice || command is Command.TestPoToken
         if (test && !dev) {
             Log.w(TAG, "A test command is only for development builds")
             return
@@ -256,6 +257,7 @@ internal class Topics(
                     Thread { repeat(command.count) { out.send(StormEvent.serializer(), StormEvent(Storm(thread, it))) } }.start()
                 }
             Command.TestFail -> error("Asked to fail")
+            is Command.TestPoToken -> app.scope.launch { checkPoToken(app, command.query) }
             is Command.TestGc ->
                 app.scope.launch {
                     repeat(command.times) {

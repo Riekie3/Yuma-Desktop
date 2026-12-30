@@ -37,6 +37,7 @@ use yd_ui::theme::{Color, Colors};
 use yd_ui::toolkit::Toolkit;
 use yd_ui::window::{Waker, Window, WindowCx, WindowEvent, WindowHandler, WindowOptions};
 
+use crate::browser::{Browsers, Look};
 use crate::pages::explore::ReleaseTab;
 use crate::pages::home::{QuickPicksMode, RollState, quick_picks_shelf_key};
 use crate::pages::library::{
@@ -108,6 +109,7 @@ const CARET: u32 = 5;
 const TIP: u32 = 6;
 const ROLL: u32 = 7;
 const LYRICS_FOLLOW: u32 = 8;
+const BROWSER_END: u32 = 9;
 /// Questions about covers are numbered from here on.
 const COVER_REQS: u32 = 1_000_000;
 
@@ -126,6 +128,9 @@ pub struct Args {
     pub gallery: bool,
     pub play: Option<String>,
     pub steps: Vec<String>,
+    /// For checks: the sign-in window shows the made-up pages of this folder, and nothing is asked
+    /// of the internet.
+    pub pretend_web: Option<PathBuf>,
 }
 
 impl Args {
@@ -145,6 +150,7 @@ impl Args {
                 "--brain" => args.brain = Some(full(value()?)?),
                 "--libmpv" => args.libmpv = Some(full(value()?)?),
                 "--fixtures" => args.fixtures = Some(full(value()?)?),
+                "--pretend-web" => args.pretend_web = Some(full(value()?)?),
                 "--silent" => args.silent = true,
                 "--software" => args.software = true,
                 "--even-unseen" => args.even_unseen = true,
@@ -180,6 +186,8 @@ struct App {
     pictures: Pictures,
     backdrop: Backdrop,
     seed: Seed,
+    /// The sign-in window and the hidden token page.
+    browsers: Browsers,
     link: Link,
     launched: Receiver<Result<Bridge, String>>,
     /// Said before the brain was there.
@@ -261,7 +269,7 @@ impl App {
         state: State,
         ui: Interaction,
         launched: Receiver<Result<Bridge, String>>,
-        wake: impl Fn() + Send + 'static,
+        wake: impl Fn() + Clone + Send + 'static,
         data: PathBuf,
         log: Option<fs::File>,
         args: &Args,
@@ -274,6 +282,7 @@ impl App {
             ui,
             caret: None,
             keys: Shortcuts::default(),
+            browsers: Browsers::new(&data, wake.clone(), args.pretend_web.clone()),
             pictures: Pictures::new(wake).first_req(COVER_REQS),
             backdrop: Backdrop::default(),
             seed: Seed::default(),
@@ -1779,9 +1788,7 @@ impl App {
                 self.close_dialog();
                 self.command(Command::Services(services::Command::SyncPlaylists { id: account_id, ids }));
             }
-            Act::BrowserSignIn(_service) => {
-                // Browser sign-in via WebView2 is wired in R7.1 (`RUST-BUILD.md` R6.4).
-            }
+            Act::BrowserSignIn(service) => self.sign_in_with_browser(service),
             Act::OpenPasteCookie { service } => {
                 let is_spotify = service == "spotify";
                 let title = self
@@ -2313,8 +2320,12 @@ impl App {
                     self.pictures.answered(answer.re, None);
                 }
             }
-            // Sign-in and tokens come with phase 7.
-            FromBrain::Need(need) => self.command(Command::Reply { req: need.req, v: Value::Null }),
+            // The sign-in window and the token page. The answers go out from `browsers_said`.
+            FromBrain::Need(need) => {
+                let spotify = need.v.get("spotify").and_then(Value::as_bool) == Some(true);
+                let look = self.sign_in_look(spotify);
+                self.browsers.need(&need.need, need.req, &need.v, &look);
+            }
             FromBrain::Failed(failed) => {
                 self.note(&format!("failed {}", failed.failed.code));
                 cx.close();
@@ -2797,6 +2808,61 @@ impl App {
         }
     }
 
+    /// "Sign in": the brain runs the steps and asks for the window. Without WebView2 there is
+    /// none, so: where to get it (pasting the cookie still works).
+    fn sign_in_with_browser(&mut self, service: String) {
+        if yd_win::webview::available() {
+            self.signin_asked = true;
+            self.command(Command::Services(services::Command::SignInBrowser { service }));
+        } else {
+            self.note("sign-in: no WebView2 on this PC");
+            let title = self.state.texts.get(Text::DesktopSignIn).to_owned();
+            let why = self.state.texts.get(Text::DesktopSignInBrowserFailed);
+            let text = format!("{why}\n\nhttps://developer.microsoft.com/microsoft-edge/webview2/");
+            self.open_dialog(DialogState::Alert { title, text });
+        }
+    }
+
+    fn sign_in_look(&self, spotify: bool) -> Look {
+        let texts = &self.state.texts;
+        let (title, line) = if spotify {
+            (Text::DesktopSpotifyWindowTitle, Text::DesktopSpotifyInBrowser)
+        } else {
+            (Text::DesktopSignInWindowTitle, Text::DesktopInBrowser)
+        };
+        let rgb = |c: Color| {
+            let byte = |part: f32| (part * 255.0).round() as u8;
+            (byte(c.r), byte(c.g), byte(c.b))
+        };
+        Look {
+            title: texts.get(title).to_owned(),
+            line: texts.get(line).to_owned(),
+            cancel: texts.get(Text::Cancel).to_owned(),
+            background: rgb(self.state.colors.surface),
+            text: rgb(self.state.colors.on_surface),
+            right_to_left: texts.right_to_left(),
+        }
+    }
+
+    /// Sends the browsers' answers to the brain and notes what they did.
+    fn browsers_said(&mut self, cx: &mut WindowCx) {
+        let said = self.browsers.take();
+        for line in said.notes {
+            self.note(&line);
+        }
+        for (req, v) in said.replies {
+            self.command(Command::Reply { req, v });
+        }
+        if said.cancel {
+            self.command(Command::Services(services::Command::SignInCancel));
+        }
+        if self.browsers.closing() {
+            cx.set_timer(BROWSER_END, Duration::from_secs(1));
+        } else {
+            cx.kill_timer(BROWSER_END);
+        }
+    }
+
     fn take(&mut self, cx: &mut WindowCx) {
         if let Ok(launched) = self.launched.try_recv() {
             match launched {
@@ -2826,6 +2892,7 @@ impl App {
         for message in messages {
             self.message(cx, message);
         }
+        self.browsers_said(cx);
         for (url, rgb) in self.pictures.take_colours() {
             if let Some(color) = self.seed.colour(&url, rgb) {
                 self.command(Command::Seed { color });
@@ -3474,6 +3541,11 @@ impl App {
                 // Lets the measuring script know where the run is.
                 "mark" => {}
                 "search" => self.search_and_play(value.to_owned()),
+                // The "Sign in" button of the settings, by service: "youtube" or "spotify".
+                "signin" => self.run(cx, Act::BrowserSignIn(value.to_owned())),
+                "signincancel" => self.run(cx, Act::SignInCancel),
+                // R7.2: one token and one song with it, silently (development builds).
+                "potoken" => self.command(Command::TestPoToken { query: value.to_owned() }),
                 // A press and release of the left button, through the same way as the mouse's.
                 "press" => match self.centre_of(value) {
                     Some(at) => self.click(cx, at),
@@ -3546,6 +3618,10 @@ impl App {
         if let Link::Real(bridge) = &self.link {
             let stopped = bridge.stop(Duration::from_secs(3));
             self.note(if stopped { "stopped" } else { "the brain did not stop in time" });
+        }
+        let gone = self.browsers.close_all(Duration::from_secs(3));
+        if !gone {
+            self.note("a browser did not end in time");
         }
     }
 
@@ -3712,6 +3788,10 @@ impl WindowHandler for Handler {
             WindowEvent::Input(input) => app.input(cx, input),
             WindowEvent::Timer(TICK) => app.tick(cx),
             WindowEvent::Timer(STEP) => app.step(cx),
+            WindowEvent::Timer(BROWSER_END) => {
+                app.browsers.tick();
+                app.browsers_said(cx);
+            }
             WindowEvent::Timer(NOTICE_END) => {
                 cx.kill_timer(NOTICE_END);
                 if let Some(id) = app.state.notice_id.take()
@@ -3959,7 +4039,18 @@ pub fn run(args: Args) -> Result<(), String> {
     let log_file = data.join("logs").join("window.log");
     let _ = fs::remove_file(&log_file);
     let log = fs::OpenOptions::new().create(true).append(true).open(&log_file).ok();
+    // Where the program stopped, when it does. Only the place: a message can quote data.
+    let crash_file = log_file.clone();
+    std::panic::set_hook(Box::new(move |panic| {
+        if let (Some(at), Ok(mut log)) =
+            (panic.location(), fs::OpenOptions::new().append(true).open(&crash_file))
+        {
+            let _ = writeln!(log, "stopped at {}:{}", at.file(), at.line());
+        }
+    }));
 
+    // Before anything draws a picture on this thread: see `prepare_thread`.
+    yd_win::webview::prepare_thread();
     let toolkit = Rc::new(Toolkit::new().map_err(|e| e.to_string())?);
     let (colors, language, last) = kept(&data);
     let texts = language.map_or_else(
@@ -3990,6 +4081,13 @@ pub fn run(args: Args) -> Result<(), String> {
         App::new(toolkit.clone(), state, ui, launched, wake.clone(), data.clone(), log, &args, started);
     app.start_watching();
     app.watch_page();
+    if args.pretend_web.is_some() {
+        // Made-up pages only: the app's own proxy setting points at nothing, so that no request
+        // of the app reaches the internet.
+        let values =
+            [("proxyEnabled", json!(true)), ("proxyHost", json!("127.0.0.1")), ("proxyPort", json!(9))];
+        app.command(Command::SetAll { values: values.map(|(k, v)| (k.to_owned(), v)).into() });
+    }
     let fixtures = args.fixtures.clone();
     if let Some(fixtures) = &fixtures {
         app.link = Link::Fake(FakeBridge::new(fixtures, Box::new(wake.clone())));
@@ -4017,7 +4115,10 @@ pub fn run(args: Args) -> Result<(), String> {
         let libmpv = args.libmpv.clone().unwrap_or_else(|| {
             Path::new(env!("CARGO_MANIFEST_DIR")).join(r"..\..\..\app\resources\windows-x64")
         });
-        let files = BrainFiles { brain, logs: data.join("logs"), java_options: Vec::new() };
+        // With made-up pages the brain asks nothing of the internet by itself.
+        let java_options =
+            if args.pretend_web.is_some() { vec!["-Dyuma.offline=true".to_owned()] } else { Vec::new() };
+        let files = BrainFiles { brain, logs: data.join("logs"), java_options };
         let options = StartOptions {
             data: data.display().to_string(),
             libmpv: std::path::absolute(libmpv).map_err(|e| e.to_string())?.display().to_string(),
@@ -4026,6 +4127,7 @@ pub fn run(args: Args) -> Result<(), String> {
             window: if args.silent { 0 } else { window.handle() as i64 },
             silent: args.silent,
             dev: cfg!(not(feature = "final-identity")),
+            webview2: yd_win::webview::available(),
         };
         std::thread::Builder::new()
             .name("launch".into())

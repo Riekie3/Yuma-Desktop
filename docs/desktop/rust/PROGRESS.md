@@ -4,7 +4,46 @@ Branch `rust-rebuild`. Plan: [PLAN-RUST-REBUILD.md](../PLAN-RUST-REBUILD.md). St
 
 ## Handover
 
-**Next: session 21 (R7.1–R7.2: WebView2 Sign-in and PO Tokens).** The Opus review part 2 is done (2026-12-30): go; findings, numbers and the fix list N1 to N7 ("session 20b", none of them stops session 21) are in [MIDWAY.md](MIDWAY.md). The owner should first use the program by hand once.
+**Next: session 22 (R7.3 to R7.5: media keys, start and end, when Windows gets in the way).** Session 21 built sign-in and tokens (below); both wait for the owner's check. The Opus review part 2 notes are in [MIDWAY.md](MIDWAY.md).
+
+### Handover from session 21
+
+R7.1 (sign-in) and R7.2 (tokens) are built with WebView2, the browser part of Windows. `check.ps1`: `ALL GREEN (Rust tests: 307, Kotlin tests: 470)`.
+
+- **Where it lives:** `yd-win/src/webview.rs` (the window and hidden page), `yd-app/src/browser.rs` (answers the brain's `need signin` / `need botguard`), `brain/src/main/kotlin/standin/{Browser,BotGuard}.kt` (the real stand-ins: which cookies count is still decided in Kotlin), `brain/src/main/kotlin/TokenCheck.kt` (dev builds only: `test_po_token`).
+- **Fixed on the way:** `yd-ui/src/window.rs` stopped the program when a button's work opened a new window (a list stayed borrowed while the work ran). The window thread now chooses COM's single-threaded kind before the picture decoder chooses the other one; without that no browser window could start.
+- **Proven here (hidden desktop, made-up pages in `rust/fixtures/pretend/`, no internet):** `powershell -NoProfile -ExecutionPolicy Bypass -File tools/browser.ps1 -Out <new folder> -Pretend`: YouTube and Spotify cookies and the two page settings are picked up, Cancel and the window's close button work, closing the program with a sign-in window open works, 0 browser processes and 0 data folders left. `BrowserStandinTest.kt` (8 tests): the cookie rules, a second account, sign-out, a browser that does not start, the token page's messages. A proxy that asks for a name and password: `cargo run -p yd-win --example webview -- --proxy`. Without WebView2 (tried by pointing `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER` at an empty folder): the dialog names Microsoft's page and "Paste cookie".
+- **Live, once (2026-12-30):** a player token (116 characters) and a session token (120) were made by the real BotGuard page in a hidden browser, about 1 s after the page was ready. **The song was not played**: `music.youtube.com` is blocked on this network (WARP was off and was left off), so there was no search result; the tokens were bound to made-up text.
+- **Memory (private, this PC):** program 109 to 113 MB before, 111 to 113 MB with a sign-in window (plus 6 browser processes, about 70 MB), 112 to 113 MB after. Token page: program 112 MB before, 119 to 122 MB while open (plus 6 browser processes, about 78 MB, open for 9 s), 117 to 119 MB after; no browser process left.
+- **Differences from 1.5.0:** the sign-in window uses the app's proxy (the old one did not); a SOCKS proxy with a name and password cannot work (WebView2 has no way to give it); a wrong HTTP proxy password leaves the browser's own box; cookies are looked at every second, not at each page load; without WebView2 the app says the old "sign-in browser did not start" sentence with Microsoft's address (there is no sentence of its own).
+- **Not tried by a person:** any real sign-in, sign-out or second account; Spotify; a song with the web client.
+
+#### What the owner must check
+
+Use a separate data folder, so the installed Yuma Desktop is not touched. Run in PowerShell:
+
+```powershell
+& "D:\Rie\Claude\Yuma Desktop\desktop\rust\target\release\YumaRust.exe" --data "$env:TEMP\yuma-signin-check"
+```
+
+1. Settings, Account: sign in to YouTube Music. The window closes by itself and your name shows.
+2. Add a second account, switch between the two, then sign out of one.
+3. Settings, Integrations: sign in to Spotify.
+4. Close the program. In Task Manager no "Microsoft Edge WebView2" process of Yuma stays.
+
+A song with the web client (needs `music.youtube.com`, so WARP on if the network blocks it; no sound, it closes by itself after about a minute):
+
+```powershell
+cd "D:\Rie\Claude\Yuma Desktop\desktop\rust"; cargo build --release --features dev-tools -p yd-app; .\target\release\YumaRust.exe --data "$env:TEMP\yuma-token-check" --silent --steps "wait:10;potoken:Kevin MacLeod Carefree;wait:60;close"
+```
+
+A minute later:
+
+```powershell
+Select-String -Path "$env:TEMP\yuma-token-check\logs\yuma.log" -Pattern "tokencheck"
+```
+
+Wanted: `Tokens: made for the song`, `Web client: stream ... works`, `Song: PLAYING at 8 s`. A line with `BOT_CHECK` means YouTube refused; do not repeat it at once.
 
 ### Handover from session 20
 
@@ -302,8 +341,8 @@ Status: `todo`, `doing`, `done`, `blocked`, `needs-owner-check` (built and teste
 | 20 | R6.4 | Accounts, sync, tokens. The browser download question is gone; the sign-in button works from R7.1 | done | 2026-12-28 | Built `yd-app/src/settings/account.rs` (`AccountSettings.kt`, `SyncSettings.kt`, `TokenSettings.kt`) and `DialogState::{Alert, PasteCookie, ChooseSyncPlaylists}` in `pages/menus.rs`: signed-out/signed-in/multi-account rows, Switch/Sign out/Remove account confirms, paste-cookie dialog (wipes typed cookie immediately on submit and redacts `Debug`, JCEF browser download question removed), library sync toggle/Sync now/Choose playlists dialog/progress/summary (handling uppercase `LIKED_SONGS`..`PLAYLISTS` brain keys), PO Token switches (`webClientPoTokenEnabled`, `useVisitorData`), and global `SIGNIN = 17` watch with failure alert dialog (browser sign-in button placeholder until R7.1). `compare.ps1 -Only account-signed-out,account-signed-in,account-two,account-synced,account-choose-playlists,settings-po-token` opened & inspected: all 6 match 1.5.0 closely. `settings::tests::accounts_sync_tokens_and_secret_cookie_dialog_work_without_browser_download_prompt` + `SettingsTopicTest.tokenSettingsRoundTripThroughBrain` pass. `check.ps1`: `ALL GREEN (Rust tests: 288, Kotlin tests: 458)` |
 | 20 | R6.5 | Spotify and playlist copy, Last.fm, ListenBrainz | done | 2026-12-28 | Built `yd-app/src/settings/integrations.rs` (`SpotifySettings.kt`, `ScrobbleSettings.kt`) and `DialogState::{SpotifyPlaylists, PlaylistCopy}` (`PlaylistCopyDialog.kt`) in `pages/menus.rs`: Spotify signed-out/signed-in rows, Sign out confirm, Spotify playlists modal (loading/failed+Retry/empty/list + `"Copy to a playlist"`), PlaylistCopy modal (`services::Watch::PlaylistCopy`, choose YouTube/Local destination, reading/matching/writing progress bar, completion report + up to 5 listed failures + `"Retry missing"`), Last.fm (`ScrobbleForm` wiping typed API key & secret immediately on Save or page leave, redacted `Debug`, `LastFmStart` opening `open_https` + `LastFmFinish`, `lastfmScrobblingEnable` & `lastfmUseNowPlaying`), ListenBrainz (token wiped immediately on Connect or page leave, `listenbrainz_enabled`), and Scrobble rules (`scrobbleDelayPercent`, `scrobbleMinSongDuration`, `scrobbleDelaySeconds`). `compare.ps1 -Only spotify-signed-out,spotify-signed-in,spotify-playlists,spotify-playlists-failed,playlist-copy-choose,playlist-copy-report` opened & inspected: all 6 match 1.5.0 closely. `settings::tests::spotify_playlist_copy_and_scrobbling_wipe_secrets_and_emit_expected_actions` + `SettingsTopicTest.scrobbleSettingsRoundTripThroughBrain` pass. `check.ps1`: `ALL GREEN (Rust tests: 289, Kotlin tests: 459)` |
 | 20 | R6.6 | Updates, About with credits, licences and "unofficial, not affiliated with YouTube, Google or Spotify"; first-run setup; update banner | done | 2026-12-28 | Built `yd-app/src/settings/{about,setup}.rs`, `DialogState::Licence`, `yd-ui/src/decode.rs::decode_bytes` (WIC in-memory PNG decode for `yuma_app_icon.png`), and `desktop/rust/tools/settings_keys.ps1`: Updates (`desktopUpdateCheck`, `Ask::UpdateCheck`), About (real 80×80 app icon, version, `"Unofficial, not affiliated with YouTube, Google or Spotify."`, bundled GPL-3.0 licence virtualized dialog, source code link, all 8 credits including YumaPlayer/ArchiveTune/Metrolist/SimpMusic, team, bundled `contributors.json`, and all Kotlin/Java + new Rust libraries & WebView2 with licences), top-of-page `UpdateBanner` (`UPDATE = 18` global watch, Download via `open_https` + `UpdateDismiss`), and 3-step `SetupScreen` (`onboarding_completed`, skipped for unattended `--steps`/`--fixtures`/`--play`/`--gallery`). `compare.ps1 -Only about-credits,about-licence,settings-about-900,setup-welcome,setup-theme,setup-sign-in` opened & inspected (caught & fixed PNG app icon decode and Setup footer alignment; all 6 now match 1.5.0 closely). `tools/settings_keys.ps1` + `every_kotlin_settings_key_has_a_rust_settings_row`: 64/64 Kotlin settings keys covered (0 missing). `tools/names.ps1`: `ALL UIA NAMES OK` (108 shell nodes, 0 unnamed; caught & fixed dialog scrim name and startup `SIGNIN` fixture alert). `SettingsTopicTest.updatesAndOnboardingSettingsRoundTripThroughBrain` passes. `check.ps1`: `ALL GREEN (Rust tests: 291, Kotlin tests: 460)` |
-| 21 | R7.1 | ★ Sign-in | todo | | |
-| 21 | R7.2 | ★ Tokens | todo | | |
+| 21 | R7.1 | ★ Sign-in | needs-owner-check | 2026-12-30 | ★ re-read. Cookie rules stay in Kotlin, proxy by start option and sign-in event (tried with a made-up proxy), browser processes and folders gone afterwards, dialog without WebView2 seen. Made-up pages and `BrowserStandinTest`; no real sign-in (see "Handover from session 21") |
+| 21 | R7.2 | ★ Tokens | needs-owner-check | 2026-12-30 | ★ re-read. Hidden page, messages instead of made-up addresses, closed by the generator. Live once: tokens made; **song not played** (`music.youtube.com` blocked here) |
 | 22 | R7.3 | Media keys and overlay | todo | | |
 | 22 | R7.4 | Start, second start, end | todo | | |
 | 22 | R7.5 | When Windows gets in the way | todo | | |
@@ -377,7 +416,7 @@ Left out on purpose: `theme-dark`, `theme-light`, `theme-pure-black`, `window-fr
 ## Needs the owner
 
 - Try the program on the screen with sound, and the other points of "What the owner must try" in GATE-A.md.
-- Sign in once (R2.9).
+- Sign in, second account, sign-out, Spotify, and one song with the web client (R7.1, R7.2): "What the owner must check" in the handover from session 21.
 - Later, when Search is built (R4.3): type Chinese with the input method into its box (R3.1).
 
 ## Tests left out of the brain

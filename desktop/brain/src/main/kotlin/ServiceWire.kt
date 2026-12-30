@@ -80,6 +80,11 @@ data class SignInCookie(val service: String, val cookie: String) : ServiceComman
 @SerialName("signin_cancel")
 data object SignInCancel : ServiceCommand
 
+/** "Sign in": the sign-in window. [service] is "youtube" or "spotify". */
+@Serializable
+@SerialName("signin_browser")
+data class SignInWithBrowser(val service: String) : ServiceCommand
+
 @Serializable
 @SerialName("switch_account")
 data class SwitchAccount(val id: String) : ServiceCommand

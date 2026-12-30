@@ -132,6 +132,7 @@ fn options(data: &Path, libmpv: &str) -> StartOptions {
         window: 0,
         silent: true,
         dev: true,
+        webview2: false,
     }
 }
 

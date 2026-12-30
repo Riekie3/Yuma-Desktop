@@ -27,6 +27,8 @@ pub struct StartOptions {
     pub silent: bool,
     /// A development build: the brain refuses the data folder of the installed app.
     pub dev: bool,
+    /// WebView2 is on this PC: sign-in can use a browser window, and tokens can be made.
+    pub webview2: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -100,6 +102,10 @@ pub enum Command {
     },
     TestNotice {
         title: String,
+    },
+    /// Makes one token and plays one song found for `query` with it, silently, once.
+    TestPoToken {
+        query: String,
     },
     #[serde(untagged)]
     Player(PlayerCommand),

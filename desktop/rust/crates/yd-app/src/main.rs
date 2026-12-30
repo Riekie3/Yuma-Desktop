@@ -6,6 +6,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
+mod browser;
 // The test options: in Debug builds and with `dev-tools` only.
 #[cfg(any(debug_assertions, feature = "dev-tools"))]
 mod gallery;

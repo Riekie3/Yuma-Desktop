@@ -39,6 +39,8 @@ data class StartOptions(
     val window: Long = 0,
     val silent: Boolean = false,
     val dev: Boolean = false,
+    /** WebView2 is on this PC: sign-in can use a browser window, and tokens can be made. */
+    val webview2: Boolean = false,
 )
 
 /** `{"do":"…"}`: something to do. The result shows up as a changed topic. */
@@ -138,6 +140,13 @@ sealed interface Command {
     @SerialName("test_need")
     data class TestNeed(
         val text: String,
+    ) : Command
+
+    /** Makes one token and plays one song found for [query] with it, silently, once. */
+    @Serializable
+    @SerialName("test_po_token")
+    data class TestPoToken(
+        val query: String,
     ) : Command
 }
 

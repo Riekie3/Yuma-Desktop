@@ -486,12 +486,16 @@ impl Shared {
         let mut ran = false;
         loop {
             let Ok(mut handler) = self.handler.try_borrow_mut() else { return };
-            if let Some(event) = self.queue.borrow_mut().pop_front() {
+            // Taken out first: in an `if let` the list would stay borrowed while the handler runs,
+            // and a handler that makes another window receives new events right then.
+            let event = self.queue.borrow_mut().pop_front();
+            if let Some(event) = event {
                 handler.event(&mut WindowCx { shared: self }, event);
                 ran = true;
                 continue;
             }
-            if let Some(action) = self.access_queue.borrow_mut().pop_front() {
+            let action = self.access_queue.borrow_mut().pop_front();
+            if let Some(action) = action {
                 handler.access_action(&mut WindowCx { shared: self }, action);
                 ran = true;
                 continue;

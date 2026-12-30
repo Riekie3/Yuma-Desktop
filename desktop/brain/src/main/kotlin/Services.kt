@@ -8,6 +8,7 @@ package app.yumadesktop.brain
 
 import app.yumadesktop.account.AccountStore
 import app.yumadesktop.account.BrowserRuntime
+import app.yumadesktop.account.BrowserWindows
 import app.yumadesktop.account.SignInController
 import app.yumadesktop.brain.topics.SpotifyReader
 import app.yumadesktop.brain.topics.themeValue
@@ -299,9 +300,10 @@ internal class App private constructor(
             options: StartOptions,
             paths: AppPaths,
             hooks: Hooks,
+            windows: BrowserWindows,
         ): App {
             val restoring = CompletableDeferred<SavedQueue>()
-            val koinApp = koinApplication { modules(brainModules(paths, options, hooks, restoring)) }
+            val koinApp = koinApplication { modules(brainModules(paths, options, hooks, restoring, windows)) }
             val handler =
                 CoroutineExceptionHandler { _, error -> Log.e(TAG, "A background task failed", error) }
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + handler)
@@ -326,10 +328,11 @@ private fun brainModules(
     options: StartOptions,
     hooks: Hooks,
     restoring: CompletableDeferred<SavedQueue>,
+    windows: BrowserWindows,
 ): List<Module> =
     listOf(
         platformModule(paths),
-        youTubeModule(),
+        youTubeModule(windows),
         searchModule(hooks),
         playerModule(options, hooks, restoring),
         streamModule(),
@@ -360,13 +363,14 @@ private fun platformModule(paths: AppPaths) =
         single { Notices() }
     }
 
-private fun youTubeModule() =
+private fun youTubeModule(windows: BrowserWindows) =
     module {
         // Windows' language, not the app language chosen in Settings, decides "system default".
         single { YouTubeSession(get(), AppLanguages.system, AccountStore(get<AppPaths>().accounts)) }
         single {
             val network = get<AppNetwork>()
-            BrowserRuntime(get<AppPaths>().kcef, get<AppPaths>().kcefProfile, http = { network.client })
+            val paths = get<AppPaths>()
+            BrowserRuntime(paths.kcef, paths.kcefProfile, { network.client }, windows, proxy = { network.config.proxy })
         } withOptions { onClose { it?.close() } }
         single { SyncRecordStore(File(get<AppPaths>().db, SyncRecordStore.FILE_NAME)) }
         single { RecentLikes() }
