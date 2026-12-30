@@ -1,8 +1,10 @@
 # Fills a database the brain has created with made-up songs, for checks and pictures.
-#   python seed.py <data folder> [songs] [--files]
+#   python seed.py <data folder> [songs] [--files] [--covers]
 # 5,000 songs, 500 albums, 300 artists, 40 playlists, 2 years of history. Every name is invented.
 # With --files, also creates 30 made-up downloaded 4-minute Ogg Opus files with format and lyrics rows
 # so tools/measure.ps1 -Files can measure playback and 15 skips without YouTube.
+# --covers (with --files) gives each downloaded song a plain one-colour cover, saved beside the
+# downloads under a made-up address, so it shows without the internet.
 # The brain must not be running. Never point it at the folder of the installed app.
 import os
 import random
@@ -13,10 +15,13 @@ import time
 
 args = sys.argv[1:]
 with_files = False
+with_covers = False
 positional = []
 for arg in args:
     if arg == "--files":
         with_files = True
+    elif arg == "--covers":
+        with_covers = True
     else:
         positional.append(arg)
 
@@ -206,6 +211,27 @@ if with_files:
         dict(id=sid, lyrics=sample_lyrics, source="REMOTE", updatedAt=now)
         for sid in dl_ids
     ])
+
+    if with_covers:
+        import hashlib
+        import zlib
+
+        def png(red, green, blue, side=64):
+            def chunk(kind, body):
+                return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+
+            rows = (b"\x00" + bytes((red, green, blue)) * side) * side
+            head = struct.pack(">IIBBBBB", side, side, 8, 2, 0, 0, 0)
+            return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", head) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+
+        covers = os.path.join(data, "downloads", "covers")
+        os.makedirs(covers, exist_ok=True)
+        for k, sid in enumerate(dl_ids):
+            url = f"https://covers.invalid/{sid}"
+            db.execute("UPDATE song SET thumbnailUrl = ? WHERE id = ?", (url, sid))
+            # The name `SavedCovers.nameOf` gives: nothing is resized for an address like this.
+            with open(os.path.join(covers, hashlib.sha1(url.encode()).hexdigest()), "wb") as out:
+                out.write(png(40 + k * 7, 90, 220 - k * 6))
 
 db.commit()
 db.close()

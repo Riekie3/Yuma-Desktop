@@ -121,6 +121,8 @@ pub struct Args {
     pub libmpv: Option<PathBuf>,
     pub fixtures: Option<PathBuf>,
     pub silent: bool,
+    /// For checks: Windows' media controls also in a silent run.
+    pub media: bool,
     pub software: bool,
     /// For checks on a desktop nobody sees: draw all the same.
     pub even_unseen: bool,
@@ -152,6 +154,7 @@ impl Args {
                 "--fixtures" => args.fixtures = Some(full(value()?)?),
                 "--pretend-web" => args.pretend_web = Some(full(value()?)?),
                 "--silent" => args.silent = true,
+                "--media" => args.media = true,
                 "--software" => args.software = true,
                 "--even-unseen" => args.even_unseen = true,
                 "--gallery" => args.gallery = true,
@@ -4123,8 +4126,8 @@ pub fn run(args: Args) -> Result<(), String> {
             data: data.display().to_string(),
             libmpv: std::path::absolute(libmpv).map_err(|e| e.to_string())?.display().to_string(),
             version: env!("CARGO_PKG_VERSION").to_owned(),
-            // A silent run is a check: it leaves the media keys alone.
-            window: if args.silent { 0 } else { window.handle() as i64 },
+            // A silent run is a check: it leaves the media keys alone, unless asked (`--media`).
+            window: if args.silent && !args.media { 0 } else { window.handle() as i64 },
             silent: args.silent,
             dev: cfg!(not(feature = "final-identity")),
             webview2: yd_win::webview::available(),

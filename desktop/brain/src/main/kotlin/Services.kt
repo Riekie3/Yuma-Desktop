@@ -136,6 +136,9 @@ import java.util.Locale
 
 private const val TAG = "brain"
 
+/** The cover in Windows' media overlay: `MediaSession.ThumbnailPx`. */
+private const val MEDIA_COVER_PX = 300
+
 /** How long "ready" waits for the saved queue. Only a damaged queue file takes this long. */
 private const val RESTORE_WAIT_MS = 2_000L
 
@@ -270,7 +273,8 @@ internal class App private constructor(
         if (options.window != 0L) {
             scope.launch(Dispatchers.IO) {
                 val session = media ?: return@launch
-                systemMediaControls(Pointer(options.window), session::onButton)?.let(session::attach)
+                val controls = systemMediaControls(Pointer(options.window), session::onButton) ?: return@launch
+                session.attach(CoveredControls(controls, CoverServer { url -> koin.get<Covers>().cover(url, MEDIA_COVER_PX) }))
             }
         }
     }
