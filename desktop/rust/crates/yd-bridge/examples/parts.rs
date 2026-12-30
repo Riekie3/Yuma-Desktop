@@ -95,8 +95,14 @@ struct Session {
 impl Session {
     fn start(data: &Path) -> Self {
         let brain: PathBuf = here().join(r"..\..\target\brain");
-        let libmpv =
-            std::path::absolute(here().join(r"..\..\..\app\resources\windows-x64")).expect("libmpv folder");
+        // The sound-only library if it was fetched, as the program does.
+        let small = here().join(r"..\..\target\libmpv");
+        let libmpv = if small.join("libmpv-2.dll").is_file() {
+            small
+        } else {
+            here().join(r"..\..\..\app\resources\windows-x64")
+        };
+        let libmpv = std::path::absolute(libmpv).expect("libmpv folder");
         let files = BrainFiles {
             brain: std::path::absolute(brain).expect("brain folder"),
             logs: data.join("logs"),

@@ -116,7 +116,13 @@ const YUMA_TEAM: &[(&str, &str)] = &[
 /// Every shipped third-party library and its licence, including all Rust crates added in the
 /// rebuild (`RUST-BUILD.md` Phase 6 trap).
 pub const OPEN_SOURCE_PARTS: &[(&str, &str)] = &[
-    ("mpv and FFmpeg (libmpv), the audio player", "GPL"),
+    // The sound-only libmpv of `.github/workflows/libmpv-audio.yml`: its exact sources must be named
+    // here (GPL). A new build there means new versions here; `docs/desktop/rust/LIBMPV.md` has all.
+    ("libmpv-2.dll, the audio player: mpv 0.42.0 (bcde6b93c) with FFmpeg 9.1", "GPL-2.0-or-later"),
+    (
+        "Inside libmpv-2.dll: libplacebo 7.387.0, libass 0.17.5, HarfBuzz 15.2.0, FriBidi 1.0.18, FreeType 2.15.0, zlib 1.3.2",
+        "LGPL, ISC, MIT, FreeType and zlib licences",
+    ),
     ("Eclipse Temurin Java runtime", "GPL-2.0 with Classpath Exception"),
     ("NewPipe Extractor", "GPL-3.0"),
     ("Rhino", "MPL-2.0"),

@@ -42,7 +42,13 @@ fn main() {
 fn all() {
     let here = Path::new(env!("CARGO_MANIFEST_DIR"));
     let staged = here.join(r"..\..\target\brain");
-    let libmpv = here.join(r"..\..\..\app\resources\windows-x64");
+    // The sound-only library if it was fetched, as the program does.
+    let small = here.join(r"..\..\target\libmpv");
+    let libmpv = if small.join("libmpv-2.dll").is_file() {
+        small
+    } else {
+        here.join(r"..\..\..\app\resources\windows-x64")
+    };
     assert!(staged.join(r"lib\brain.jar").is_file(), "run gradlew :brain:stage first");
 
     let temp = tempfile::tempdir().expect("a temporary folder");

@@ -4,7 +4,15 @@ Branch `rust-rebuild`. Plan: [PLAN-RUST-REBUILD.md](../PLAN-RUST-REBUILD.md). St
 
 ## Handover
 
-**Next: session 24 (R8.4: a small libmpv).** Session 23 made the one small jar and tuned Java and the minimised state (below). The Opus review part 2 notes are in [MIDWAY.md](MIDWAY.md).
+**Next: finish session 24 (R8.4).** The sound-only `libmpv-2.dll` is built ([LIBMPV.md](LIBMPV.md)) but has **not played anything yet**: downloading it to this PC waits for the owner's yes. The Opus review part 2 notes are in [MIDWAY.md](MIDWAY.md).
+
+### Handover from session 24
+
+- **Built:** `.github/workflows/libmpv-audio.yml` makes a sound-only `libmpv-2.dll` of 14,711,296 bytes (today's: 121,789,952). Third try; run 52690462226 shows red because the test script was stricter than the player (fixed since). No more build tries are left.
+- **Ready for the file:** `gradlew :brain:fetchSmallLibmpv` (manual, checks the SHA-256). The tests, bridge scenarios and the program use `desktop/rust/target/libmpv` when it holds the DLL, else today's. `tools/measure.ps1 -Libmpv <folder>` compares the two. `tools/libmpv_check.py` plays, seeks, skips silence, fetches over http/https and measures with a given DLL. About names the parts and licences.
+- **Today's DLL, as the baseline** (`libmpv_check.py measure`, 120 s, silent): a 240 s WebM/Opus song 2.21 % of one core, 6.3 MB of memory added; MP4/AAC 1.28 %, 7.2 MB.
+- **Checked so far:** `check.ps1`: `ALL GREEN (Rust tests: 315, Kotlin tests: 474)`, **with today's DLL**.
+- **Still to do:** fetch, run every check with the new DLL, measure processor and memory, the full check with it.
 
 ### Handover from session 23
 
@@ -441,7 +449,7 @@ Status: `todo`, `doing`, `done`, `blocked`, `needs-owner-check` (built and teste
 | 23 | R8.1 | One small jar | done | | brain jars 45.9 MB in 75 files → one of 39.1 MB; Java 38.2 → 37.0 MB; all tests pass against it. Handover from session 23 |
 | 23 | R8.2 | Java's options | done | | only `-XX:-UsePerfData` added; table in the handover from session 23 |
 | 23 | R8.3 | Quiet | done | | paused met; playing 3.8 % and minimised 2.6 to 3.0 % of a core **miss** 2.5 and 1.5, causes named (mostly libmpv); efficiency mode while minimised |
-| 24 | R8.4 | A small libmpv | todo | | |
+| 24 | R8.4 | A small libmpv | waiting | | DLL built (14.7 MB); not yet downloaded or played. Handover from session 24 |
 | 25 | R8.5 | Installer | todo | | |
 | 25 | R8.6 | Measure | todo | | |
 | 25 | R8.7 | Parity and Gate B | todo | | |

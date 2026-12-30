@@ -10,6 +10,7 @@ param(
     [Parameter(Mandatory)] [string] $Out,
     [string] $Exe = '',
     [string] $Brain = '', # another brain folder than target\brain, to compare two builds
+    [string] $Libmpv = '', # another folder with libmpv-2.dll, to compare two libraries
     [int] $Hold = 60,
     [string] $Query = 'Kevin MacLeod',
     [int] $Songs = 5000,
@@ -64,6 +65,7 @@ function Start-Yuma([string] $steps) {
     Remove-Item $log -ErrorAction SilentlyContinue
     $arguments = "--data `"$data`" --silent --steps `"$steps`""
     if ($Brain) { $arguments += " --brain `"$((Resolve-Path $Brain).Path)`"" }
+    if ($Libmpv) { $arguments += " --libmpv `"$((Resolve-Path $Libmpv).Path)`"" }
     $desktop = $null
     if (-not $Visible) { $arguments += ' --even-unseen'; $desktop = "yd-measure-$PID" }
     $process = Get-Process -Id ([Unseen]::Start($Exe, $arguments, $desktop))

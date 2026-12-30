@@ -1,6 +1,7 @@
 // The brain of the Rust rebuild: the existing logic of Yuma Desktop, compiled without its window.
 // The Kotlin files of :app are linked, never copied; stand-ins for the few names that live in
 // window files are in src/main/kotlin/standin/. See docs/desktop/PLAN-RUST-REBUILD.md.
+import java.security.MessageDigest
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
@@ -111,11 +112,93 @@ ksp {
 // Declared as an output, so that a build taken from Gradle's cache brings the layout back too.
 tasks.matching { it.name == "kspKotlin" }.configureEach { outputs.dir(schemas) }
 
+// ---- The sound-only libmpv (step R8.4) -----------------------------------------------------
+// Built by .github/workflows/libmpv-audio.yml and not kept in git. `gradlew :brain:fetchSmallLibmpv`
+// gets it once (it needs `gh`, signed in) and puts it, with its sources list and licences, into
+// desktop/rust/target/libmpv/. The program and these tests use it when it is there, else the old
+// app's full one. GitHub keeps the artifact 90 days; the copy in Gradle's cache stays.
+val smallLibmpvRun = "52690462226"
+val smallLibmpvSha256 = "67881d5282de32322466552b91d4b0bea242794cc05ff5c3638ec767c9c66d36"
+val smallLibmpvDir = layout.projectDirectory.dir("../rust/target/libmpv")
+
+/** Gets the DLL from the workflow run, refuses it unless the checksum is the expected one. */
+abstract class FetchSmallLibmpv : DefaultTask() {
+    @get:Input abstract val run: Property<String>
+
+    @get:Input abstract val sha256: Property<String>
+
+    @get:Internal abstract val cache: DirectoryProperty
+
+    @get:OutputDirectory abstract val output: DirectoryProperty
+
+    @get:Inject abstract val exec: ExecOperations
+
+    @get:Inject abstract val files: FileSystemOperations
+
+    @TaskAction
+    fun fetch() {
+        val kept = cache.get().dir(sha256.get()).asFile
+        if (!File(kept, "libmpv-2.dll").isFile) {
+            val download = File(temporaryDir, "artifact")
+            files.delete { delete(download) }
+            exec.exec {
+                commandLine(
+                    "gh", "run", "download", run.get(), "-R", "Riekie3/Yuma-Desktop",
+                    "-n", "libmpv-audio", "-D", download.absolutePath,
+                )
+            }
+            check(File(download, "libmpv-2.dll"))
+            files.copy {
+                from(download)
+                into(kept)
+            }
+        }
+        check(File(kept, "libmpv-2.dll"))
+        files.sync {
+            from(kept)
+            into(output)
+        }
+    }
+
+    private fun check(dll: File) {
+        val digest = MessageDigest.getInstance("SHA-256")
+        dll.inputStream().use { input ->
+            val buffer = ByteArray(1 shl 16)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        val actual = digest.digest().joinToString("") { "%02x".format(it) }
+        if (actual != sha256.get()) {
+            throw GradleException("$dll has the wrong checksum ($actual); refusing to use it")
+        }
+    }
+}
+
+tasks.register<FetchSmallLibmpv>("fetchSmallLibmpv") {
+    description = "Gets the sound-only libmpv-2.dll into desktop/rust/target/libmpv/."
+    run = smallLibmpvRun
+    sha256 = smallLibmpvSha256
+    cache = File(gradle.gradleUserHomeDir, "caches/yuma-desktop/libmpv-audio")
+    output = smallLibmpvDir
+}
+
+/** Where the tests take libmpv from. */
+val testLibmpvDir =
+    smallLibmpvDir.takeIf { it.file("libmpv-2.dll").asFile.isFile }
+        ?: layout.projectDirectory.dir("../app/resources/windows-x64")
+
 // As in :app: tests named *NetworkTest need the internet and run only with `networkTest`.
 tasks.withType<Test>().configureEach {
     useJUnit()
     dependsOn(":app:fetchLibmpv") // the player tests play silently through the real libmpv
-    systemProperty("yuma.libmpvDir", layout.projectDirectory.dir("../app/resources/windows-x64").asFile.absolutePath)
+    mustRunAfter("fetchSmallLibmpv")
+    systemProperty("yuma.libmpvDir", testLibmpvDir.asFile.absolutePath)
+    inputs.files(testLibmpvDir.file("libmpv-2.dll")) // another library, so the tests run again
+    val libmpvUsed = testLibmpvDir.asFile.absolutePath
+    doFirst { logger.lifecycle("libmpv for these tests: $libmpvUsed") }
     systemProperty("java.awt.headless", "true") // no test can open a window on the owner's screen
     systemProperty("yuma.schemas.brain", schemas.get().asFile.absolutePath)
     systemProperty("yuma.schemas.app", layout.projectDirectory.dir("../app/schemas").asFile.absolutePath)

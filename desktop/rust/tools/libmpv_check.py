@@ -74,6 +74,9 @@ class Failed(Exception):
     pass
 
 
+refused_options = set()
+
+
 class Player:
     def __init__(self, mpv):
         self.mpv = mpv
@@ -82,7 +85,12 @@ class Player:
         if not self.ctx:
             raise Failed("mpv_create")
         for name, value in OPTIONS:
-            self.ok(mpv.mpv_set_option_string(self.ctx, name.encode(), value.encode()), f"option {name}")
+            # As the engine does, a refused option is noted and the player starts all the same:
+            # a library without scripting does not know "load-scripts" and the like.
+            code = mpv.mpv_set_option_string(self.ctx, name.encode(), value.encode())
+            if code < 0 and name not in refused_options:
+                refused_options.add(name)
+                print(f"  note: this library has no option {name}={value} ({mpv.mpv_error_string(code).decode()})")
         self.ok(mpv.mpv_initialize(self.ctx), "mpv_initialize")
         mpv.mpv_request_log_messages(self.ctx, b"warn")
 

@@ -4143,12 +4143,18 @@ pub fn run(args: Args) -> Result<(), String> {
     }
 
     if fixtures.is_none() {
-        // The folders of the build: target\brain beside target\release, libmpv from the old app.
+        // The folders of the build: target\brain beside target\release. libmpv is the sound-only one in
+        // target\libmpv when it was fetched (`gradlew :brain:fetchSmallLibmpv`), else the old app's.
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
         let target = exe.parent().and_then(Path::parent).ok_or("the program has no folder")?;
         let brain = args.brain.clone().unwrap_or_else(|| target.join("brain"));
         let libmpv = args.libmpv.clone().unwrap_or_else(|| {
-            Path::new(env!("CARGO_MANIFEST_DIR")).join(r"..\..\..\app\resources\windows-x64")
+            let small = target.join("libmpv");
+            if small.join("libmpv-2.dll").is_file() {
+                small
+            } else {
+                Path::new(env!("CARGO_MANIFEST_DIR")).join(r"..\..\..\app\resources\windows-x64")
+            }
         });
         // With made-up pages the brain asks nothing of the internet by itself.
         let java_options =
