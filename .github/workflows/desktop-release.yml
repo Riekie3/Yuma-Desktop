@@ -164,6 +164,19 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Show the failed tests
+        if: failure()
+        shell: pwsh
+        run: |
+          foreach ($file in Get-ChildItem desktop/brain/build/test-results/*/*.xml -ErrorAction SilentlyContinue) {
+            foreach ($case in ([xml](Get-Content $file.FullName -Raw)).testsuite.testcase) {
+              if ($case.failure) {
+                Write-Host "== $($file.Directory.Name): $($case.classname) > $($case.name)"
+                Write-Host ((($case.failure.InnerText -split "`n") | Select-Object -First 15) -join "`n")
+              }
+            }
+          }
+
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v7
