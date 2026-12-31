@@ -4,7 +4,7 @@ Branch `rust-rebuild`. Plan: [PLAN-RUST-REBUILD.md](../PLAN-RUST-REBUILD.md). St
 
 ## Handover
 
-**Next: session 25 (R8.5 installer, R8.6 measure, R8.7 parity and Gate B).** Session 24 built a sound-only libmpv; the owner's listening check of it is open (below). The Opus review part 2 notes are in [MIDWAY.md](MIDWAY.md).
+**Next: session 25 (R8.5 installer, R8.6 measure, R8.7 parity and Gate B).** Session 24 built a sound-only libmpv; the owner listened to it on 2026-12-31 and it sounds fine. The Opus review part 2 notes are in [MIDWAY.md](MIDWAY.md).
 
 ### Handover from session 24
 
@@ -22,6 +22,8 @@ R8.4 is built and tried with local files; details, figures, versions and licence
 - **Failed once:** `LibraryTopicsTest.libraryAlbumAndArtistCardsCarrySavedState` (a saved album read as not saved) on the first run with the new library, just after the PC was restarted; it passed on the next. It plays no sound and reads the first list that arrives, so it looks like a timing race; not looked into.
 
 #### What the owner must check
+
+**Checked by the owner on 2026-12-31:** "library sounds fine". The log of that run shows the new library was loaded, one song reached the listening history and there are no errors. Which of the steps below were tried is not recorded (in particular the Wi-Fi one).
 
 The listening check: a real YouTube song with the new library, on a network that allows YouTube (WARP on if it is blocked). A separate data folder, so the installed Yuma Desktop is not touched. In PowerShell:
 
@@ -482,7 +484,7 @@ Status: `todo`, `doing`, `done`, `blocked`, `needs-owner-check` (built and teste
 | 23 | R8.1 | One small jar | done | | brain jars 45.9 MB in 75 files → one of 39.1 MB; Java 38.2 → 37.0 MB; all tests pass against it. Handover from session 23 |
 | 23 | R8.2 | Java's options | done | | only `-XX:-UsePerfData` added; table in the handover from session 23 |
 | 23 | R8.3 | Quiet | done | | paused met; playing 3.8 % and minimised 2.6 to 3.0 % of a core **miss** 2.5 and 1.5, causes named (mostly libmpv); efficiency mode while minimised |
-| 24 | R8.4 | A small libmpv | needs-owner-check | 2026-12-30 | 121.8 → 14.7 MB, about 5 MB less memory, processor unchanged; local files all play, YouTube not tried. Handover from session 24, [LIBMPV.md](LIBMPV.md) |
+| 24 | R8.4 | A small libmpv | done | 2026-12-31 | 121.8 → 14.7 MB, about 5 MB less memory, processor unchanged; local files all play; the owner: "library sounds fine" (2026-12-31). Handover from session 24, [LIBMPV.md](LIBMPV.md) |
 | 25 | R8.5 | Installer | todo | | |
 | 25 | R8.6 | Measure | todo | | |
 | 25 | R8.7 | Parity and Gate B | todo | | |
