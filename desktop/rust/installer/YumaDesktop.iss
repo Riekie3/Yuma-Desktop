@@ -1,9 +1,9 @@
-; Yuma Desktop (Rust preview) installer, Inno Setup 6.
+; Yuma Desktop installer, Inno Setup 6.
 ; GPL-3.0 License | Contributors: see git history
 ;
-; For this user only: no administrator rights. Its own name, program entry and folder, so it sits
-; beside an installed Yuma Desktop and cannot change it. The data folder is never touched: not by
-; installing, not by removing. Removing takes away only what installing put there.
+; For this user only: no administrator rights. It removes a 1.x installation first; built as the
+; preview (below) it instead has its own name and folder and sits beside it. The data folder is
+; never touched: not by installing, not by removing.
 ;
 ; Build it with  desktop\rust\tools\package.ps1  (step R8.5), which makes the folder packed here.
 
@@ -16,10 +16,10 @@
 #define AppVersion "2.0.0"
 
 ; ---- The one switch ------------------------------------------------------------------------
-; 0: the preview. 1: the final build (real name, and 1.5.0 is removed first). It stays 0 until
-; after Gate B, and only the owner or the review turns it on (plan section 11). tools\package.ps1
-; reads it too and then builds the program with the feature "final-identity".
-#define Final 0
+; 1: the released program (real name, and 1.x is removed first). 0: a preview beside it, for
+; trying changes. Released as 2.0.0 at the owner's request. tools\package.ps1 reads it too and then
+; builds the program with the feature "final-identity".
+#define Final 1
 
 #if Final
   #define AppTitle "Yuma Desktop"

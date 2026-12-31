@@ -101,10 +101,11 @@ checks the SHA-256 and puts it in `desktop/rust/target/libmpv/` (not in git). No
 by itself. Once the folder holds the DLL, the tests, the bridge scenarios and the Rust program use it
 in place of 1.5.0's; delete the folder to go back.
 
-## To decide at release time (owner)
+## Where releases get it
 
-The artifact expires on 2027-03-30, and a release or tag was not allowed here. The installer (R8.5)
-and the release workflow need a place to get the file from:
+The artifact expires on 2027-03-30. Since 2.0.0 the file is attached to the release
+(`libmpv-audio.zip`), and the release workflow takes it from there (choice 2 below). The choices
+were:
 
 1. The release workflow builds it again with this workflow and packs that result (nothing to store;
    the checksum is that build's own, and a release takes about as long again).

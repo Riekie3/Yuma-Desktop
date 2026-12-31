@@ -1,12 +1,13 @@
-# Yuma Desktop release (task 8.4): a tag like v0.4.0 builds the Windows installers and puts them
-# on a DRAFT release of this repository. Nothing is published: the owner reads the draft, writes
-# what is new, and presses "Publish release" by hand.
+# Yuma Desktop release: a tag like v2.0.0 builds the Windows installer and puts it on a DRAFT
+# release of this repository. Nothing is published: the owner reads the draft, writes what is new,
+# and publishes it.
 #
-#   1. Raise `yumaVersion` in desktop/app/build.gradle.kts and merge it.
-#   2. git tag v0.4.0 && git push origin v0.4.0
+#   1. Raise `version` in desktop/rust/Cargo.toml and `AppVersion` in
+#      desktop/rust/installer/YumaDesktop.iss (the same number), and merge.
+#   2. git tag v2.0.0 && git push origin v2.0.0
 #   3. Wait for this workflow, open the draft under Releases, edit, publish.
 #
-# The tag must be "v" + yumaVersion, or the run stops before building anything (this fork also
+# The tag must be "v" + that version, or the run stops before building anything (this fork also
 # carries the upstream Android project's old tags; none of them can make a release). A tag that
 # contains "-test" is a trial run: it skips that check and the draft is titled TEST.
 name: Desktop release
@@ -24,10 +25,17 @@ concurrency:
   group: desktop-release-${{ github.ref }}
   cancel-in-progress: false
 
+env:
+  # No daemons: a running Gradle daemon keeps cache files locked on Windows (see desktop.yml).
+  GRADLE_OPTS: '-Dorg.gradle.daemon=false -Dorg.gradle.project.kotlin.compiler.execution.strategy=in-process'
+
 jobs:
   build:
     runs-on: windows-latest
     timeout-minutes: 90
+    permissions:
+      contents: read
+      actions: read # the sound library is an artifact of another run
     outputs:
       version: ${{ steps.version.outputs.version }}
       test: ${{ steps.version.outputs.test }}
@@ -38,11 +46,13 @@ jobs:
         id: version
         shell: pwsh
         run: |
-          if ($env:GITHUB_REF_TYPE -ne 'tag') { throw "Run this workflow on a tag (v0.4.0), not on $env:GITHUB_REF." }
+          if ($env:GITHUB_REF_TYPE -ne 'tag') { throw "Run this workflow on a tag (v2.0.0), not on $env:GITHUB_REF." }
           $tag = $env:GITHUB_REF_NAME
-          $gradle = Get-Content desktop/app/build.gradle.kts -Raw
-          if ($gradle -notmatch 'val yumaVersion = "(\d+\.\d+\.\d+)"') { throw 'yumaVersion not found in desktop/app/build.gradle.kts.' }
+          if ((Get-Content desktop/rust/Cargo.toml -Raw) -notmatch '(?m)^version = "(\d+\.\d+\.\d+)"') { throw 'No version in desktop/rust/Cargo.toml.' }
           $version = $Matches[1]
+          $installer = Get-Content desktop/rust/installer/YumaDesktop.iss -Raw
+          if ($installer -notmatch '#define AppVersion "([^"]+)"' -or $Matches[1] -ne $version) { throw "The installer's AppVersion is not $version." }
+          if ($installer -notmatch '(?m)^#define Final 1\s*$') { throw 'The installer is set to build the preview (#define Final).' }
           $test = $tag -match '-test'
           if (-not $test -and $tag -ne "v$version") {
             throw "Tag $tag does not match the app's version $version (expected v$version). Nothing was built."
@@ -61,25 +71,72 @@ jobs:
             desktop/gradle/**
             gradle/libs.versions.toml
 
-      # Tests first: a release is never built from code that fails them. The packaging step
-      # fetches libmpv (checked against its SHA-256, 7-Zip is on the runner) and the installer tool.
-      # No daemons: they keep cache files locked on Windows (see desktop.yml).
-      - name: Test and build the installers
-        working-directory: desktop
-        run: .\gradlew.bat build packageReleaseMsi packageReleaseExe --console=plain --no-daemon "-Pkotlin.compiler.execution.strategy=in-process"
+      - name: Tools (Rust, Inno Setup)
+        shell: pwsh
+        run: |
+          rustup toolchain install stable --profile minimal -c rustfmt -c clippy
+          rustup default stable
+          choco install innosetup -y --no-progress
 
-      - name: Collect the installers and their checksums
+      # The sound-only libmpv. A release keeps a copy (libmpv-audio.zip); the artifact it first
+      # came from expires on 2027-03-30. Either way the DLL must have the checksum below.
+      - name: Get the sound library
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $dir = 'desktop/rust/target/libmpv'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          gh release download v2.0.0 -R $env:GITHUB_REPOSITORY -p libmpv-audio.zip -D $env:RUNNER_TEMP
+          if ($LASTEXITCODE -eq 0) {
+            Expand-Archive (Join-Path $env:RUNNER_TEMP 'libmpv-audio.zip') $dir -Force
+          } else {
+            gh run download 52690462226 -R $env:GITHUB_REPOSITORY -n libmpv-audio -D $dir
+            if ($LASTEXITCODE -ne 0) { throw 'The sound library could not be fetched.' }
+          }
+          $actual = (Get-FileHash -Algorithm SHA256 "$dir/libmpv-2.dll").Hash.ToLower()
+          if ($actual -ne '67881d5282de32322466552b91d4b0bea242794cc05ff5c3638ec767c9c66d36') { throw "libmpv-2.dll has the wrong checksum ($actual)." }
+
+      # Tests first: a release is never built from code that fails them.
+      - name: Test
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File desktop\rust\tools\check.ps1
+
+      - name: Build the installer
+        shell: powershell
+        run: |
+          $iscc = Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup*\ISCC.exe", "$env:ProgramFiles\Inno Setup*\ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $iscc) { throw 'Inno Setup was not found.' }
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\rust\tools\package.ps1 -Iscc $iscc.FullName
+          if ($LASTEXITCODE) { throw 'Packaging failed.' }
+
+      # The packed program must start and reach "ready" with a new, empty data folder.
+      - name: Start the packed program once
+        shell: pwsh
+        run: |
+          $data = Join-Path $env:RUNNER_TEMP 'start-check'
+          $program = Start-Process desktop/rust/target/package/folder/YumaRust.exe -ArgumentList '--data', $data -PassThru
+          $log = Join-Path $data 'logs/window.log'
+          $ready = $false
+          for ($i = 0; $i -lt 120 -and -not $ready -and -not $program.HasExited; $i++) {
+            Start-Sleep -Milliseconds 500
+            if (Test-Path $log) { $ready = [bool](Select-String -Path $log -Pattern '\bready\b' -Quiet) }
+          }
+          if (-not $program.HasExited) { Stop-Process -Id $program.Id -Force }
+          if (-not $ready) {
+            Get-ChildItem (Join-Path $data 'logs') -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_.FullName }
+            throw 'The packed program did not get ready.'
+          }
+          Get-Content $log
+
+      - name: Collect the files and their checksums
         shell: pwsh
         run: |
           $out = 'release-files'
           New-Item -ItemType Directory -Force $out | Out-Null
-          $msi = Get-ChildItem desktop/app/build/compose/binaries/main-release/msi -Filter *.msi
-          $exe = Get-ChildItem desktop/app/build/compose/binaries/main-release/exe -Filter *.exe
-          if ($msi.Count -ne 1 -or $exe.Count -ne 1) { throw "Expected one .msi and one .exe, found $($msi.Count) and $($exe.Count)." }
-          # Names without spaces, so the download links are plain.
           $version = '${{ steps.version.outputs.version }}'
-          Copy-Item $msi.FullName "$out/YumaDesktop-$version-windows-x64.msi"
-          Copy-Item $exe.FullName "$out/YumaDesktop-$version-windows-x64.exe"
+          Copy-Item "desktop/rust/target/package/YumaDesktop-$version-windows-x64.exe" $out
+          Compress-Archive -Path desktop/rust/target/libmpv/* -DestinationPath "$out/libmpv-audio.zip"
           # Plain line endings (LF), so `sha256sum -c` works on any system.
           $sums = Get-ChildItem $out | ForEach-Object {
             $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
@@ -101,7 +158,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: test-reports
-          path: desktop/**/build/reports/
+          path: |
+            desktop/**/build/reports/
+            desktop/rust/target/check/
           if-no-files-found: ignore
 
   draft:
