@@ -764,6 +764,7 @@ dependencies = [
  "roxmltree",
  "serde",
  "serde_json",
+ "tempfile",
  "yd-bridge",
  "yd-ui",
  "yd-win",

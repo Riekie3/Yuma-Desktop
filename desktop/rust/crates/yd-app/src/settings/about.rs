@@ -137,9 +137,12 @@ pub const OPEN_SOURCE_PARTS: &[(&str, &str)] = &[
     ("MaterialKolor, jsoup, SLF4J", "MIT"),
     ("Protocol Buffers, RE2/J", "BSD-3-Clause"),
     ("SQLite", "Public domain"),
+    ("Kuromoji with the IPADIC dictionary (Japanese lyrics)", "Apache-2.0 and the IPADIC licence"),
+    ("nanojson, Brotli decoder", "MIT or Apache-2.0"),
     ("Poppins font", "SIL Open Font License 1.1"),
     ("Material Icons", "Apache-2.0"),
     ("Microsoft Edge WebView2 (Windows component for sign-in and tokens)", "Microsoft WebView2 license"),
+    ("Microsoft Visual C++ runtime (vcruntime140.dll)", "Microsoft Visual C++ Redistributable terms"),
 ];
 
 #[derive(Deserialize)]

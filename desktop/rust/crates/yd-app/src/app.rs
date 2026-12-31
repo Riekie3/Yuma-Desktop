@@ -4010,6 +4010,26 @@ impl WindowHandler for Handler {
     }
 }
 
+/// The brain's folder and libmpv's, found from the folder the program is in.
+///
+/// Installed (`tools/package.ps1`): `brain` and `libmpv` lie beside the program. In a build tree:
+/// `target\brain` beside `target\release`, and libmpv is the sound-only one in `target\libmpv`
+/// when it was fetched (`gradlew :brain:fetchSmallLibmpv`), else the old app's.
+fn beside(folder: &Path) -> Result<(PathBuf, PathBuf), String> {
+    let installed = folder.join("brain");
+    if installed.is_dir() {
+        return Ok((installed, folder.join("libmpv")));
+    }
+    let target = folder.parent().ok_or("the program has no folder")?;
+    let small = target.join("libmpv");
+    let libmpv = if small.join("libmpv-2.dll").is_file() {
+        small
+    } else {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join(r"..\..\..\app\resources\windows-x64")
+    };
+    Ok((target.join("brain"), libmpv))
+}
+
 /// Where the data of a build that is not the installed app lies.
 fn default_data() -> PathBuf {
     let base = std::env::var_os("LOCALAPPDATA").map_or_else(std::env::temp_dir, PathBuf::from);
@@ -4143,19 +4163,11 @@ pub fn run(args: Args) -> Result<(), String> {
     }
 
     if fixtures.is_none() {
-        // The folders of the build: target\brain beside target\release. libmpv is the sound-only one in
-        // target\libmpv when it was fetched (`gradlew :brain:fetchSmallLibmpv`), else the old app's.
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-        let target = exe.parent().and_then(Path::parent).ok_or("the program has no folder")?;
-        let brain = args.brain.clone().unwrap_or_else(|| target.join("brain"));
-        let libmpv = args.libmpv.clone().unwrap_or_else(|| {
-            let small = target.join("libmpv");
-            if small.join("libmpv-2.dll").is_file() {
-                small
-            } else {
-                Path::new(env!("CARGO_MANIFEST_DIR")).join(r"..\..\..\app\resources\windows-x64")
-            }
-        });
+        let folder = exe.parent().ok_or("the program has no folder")?;
+        let (found_brain, found_libmpv) = beside(folder)?;
+        let brain = args.brain.clone().unwrap_or(found_brain);
+        let libmpv = args.libmpv.clone().unwrap_or(found_libmpv);
         // With made-up pages the brain asks nothing of the internet by itself.
         let java_options =
             if args.pretend_web.is_some() { vec!["-Dyuma.offline=true".to_owned()] } else { Vec::new() };
@@ -4356,6 +4368,20 @@ mod flow;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_program_finds_its_files_beside_itself_or_in_the_build_tree() {
+        let root = tempfile::tempdir().unwrap();
+        let installed = root.path().join("installed");
+        fs::create_dir_all(installed.join("brain")).unwrap();
+        assert_eq!(beside(&installed).unwrap(), (installed.join("brain"), installed.join("libmpv")));
+
+        let release = root.path().join(r"target\release");
+        fs::create_dir_all(&release).unwrap();
+        let (brain, libmpv) = beside(&release).unwrap();
+        assert_eq!(brain, root.path().join(r"target\brain"));
+        assert!(libmpv.ends_with(r"app\resources\windows-x64"));
+    }
 
     #[test]
     fn the_installed_apps_data_is_refused() {
