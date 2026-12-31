@@ -17,8 +17,8 @@
 
 ; ---- The one switch ------------------------------------------------------------------------
 ; 0: the preview. 1: the final build (real name, and 1.5.0 is removed first). It stays 0 until
-; after Gate B, and only the owner or the review turns it on (plan section 11). The program
-; packed with it must then be built with the feature "final-identity" too.
+; after Gate B, and only the owner or the review turns it on (plan section 11). tools\package.ps1
+; reads it too and then builds the program with the feature "final-identity".
 #define Final 0
 
 #if Final

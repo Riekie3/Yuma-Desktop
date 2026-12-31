@@ -452,7 +452,7 @@ impl SliderSpec {
             compact: false,
             thick: false,
             active: colors.primary,
-            track: colors.surface_container_highest,
+            track: colors.secondary_container,
             thumb: colors.primary,
             disabled_color: colors.on_surface.with_alpha(0.38),
         }

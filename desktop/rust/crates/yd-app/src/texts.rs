@@ -7,6 +7,7 @@
 mod plural;
 
 pub use plural::{Category, category};
+use yd_ui::popup::TextboxMenuLabels;
 
 include!(concat!(env!("OUT_DIR"), "/texts.rs"));
 
@@ -68,6 +69,39 @@ pub const CHOICES: [(&str, &str); 30] = [
     ("zh-TW", "繁體中文"),
 ];
 
+/// Cut, copy, paste, select all. `strings.xml` has no such texts: in the old window they come with
+/// Compose (foundation 1.12.2, Apache-2.0), and these are the same words. A language that is not
+/// here has English there too.
+const EDIT_MENU: &[(&str, &str, &str, &str, &str)] = &[
+    ("id", "Potong", "Salin", "Tempel", "Pilih semua"),
+    ("ms", "Potong", "Salin", "Tampal", "Pilih semua"),
+    ("de", "Ausschneiden", "Kopieren", "Einfügen", "Alles auswählen"),
+    ("et", "Lõika", "Kopeeri", "Kleebi", "Vali kõik"),
+    ("es", "Cortar", "Copiar", "Pegar", "Seleccionar todo"),
+    ("fr", "Couper", "Copier", "Coller", "Tout sélectionner"),
+    ("it", "Taglia", "Copia", "Incolla", "Seleziona tutto"),
+    ("nl", "Knippen", "Kopiëren", "Plakken", "Alles selecteren"),
+    ("pl", "Wytnij", "Kopiuj", "Wklej", "Zaznacz wszystko"),
+    ("pt", "Recortar", "Copiar", "Colar", "Selecionar tudo"),
+    ("ro", "Decupează", "Copiază", "Inserează", "Selectează tot"),
+    ("sk", "Vystrihnúť", "Skopírovať", "Prilepiť", "Vybrať všetko"),
+    ("vi", "Cắt", "Sao chép", "Dán", "Chọn tất cả"),
+    ("tr", "Kes", "Kopyala", "Yapıştır", "Tümünü seç"),
+    ("ru", "Вырезать", "Копировать", "Вставить", "Выбрать все"),
+    ("uk", "Вирізати", "Копіювати", "Вставити", "Вибрати все"),
+    ("he", "חיתוך", "העתקה", "הדבקה", "בחירת הכול"),
+    ("ur", "کاٹیں", "کاپی کریں", "پیسٹ کریں", "سبھی کو منتخب کریں"),
+    ("ar", "قص", "نسخ", "لصق", "تحديد الكل"),
+    ("hi", "काटें", "कॉपी करें", "चिपकाएं", "पूरा टेक्स्ट चुनें"),
+    ("ta", "வெட்டு", "நகலெடு", "ஒட்டு", "அனைத்தையும் தேர்ந்தெடு"),
+    ("ml", "മുറിക്കുക", "പകര്‍ത്തുക", "ഒട്ടിക്കുക", "എല്ലാം തിരഞ്ഞെടുക്കുക"),
+    ("th", "ตัด", "คัดลอก", "วาง", "เลือกทั้งหมด"),
+    ("ko", "잘라내기", "복사", "붙여넣기", "모두 선택"),
+    ("ja", "切り取り", "コピー", "貼り付け", "すべて選択"),
+    ("zh-CN", "剪切", "复制", "粘贴", "全选"),
+    ("zh-TW", "剪下", "複製", "貼上", "全部選取"),
+];
+
 /// The texts of one language.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Texts {
@@ -121,6 +155,16 @@ impl Texts {
     pub fn get(&self, text: Text) -> &'static str {
         // English has every text: the enum is made from it.
         self.tables().find_map(|table| table.get(text)).unwrap_or_default()
+    }
+
+    /// The words of a text box's right-click menu.
+    pub fn edit_menu(&self) -> TextboxMenuLabels<'static> {
+        let regional = format!("{}-{}", self.language, self.region);
+        EDIT_MENU
+            .iter()
+            .find(|row| row.0 == regional || row.0 == self.language)
+            .map(|&(_, cut, copy, paste, select_all)| TextboxMenuLabels { cut, copy, paste, select_all })
+            .unwrap_or_default()
     }
 
     /// The text with `%1$s`, `%2$d` and so on replaced by the values.

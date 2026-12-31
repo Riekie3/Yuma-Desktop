@@ -768,7 +768,7 @@ pub fn dialog_node<A>(
         .gap(16.0)
         .padding(24.0)
         .min_width(312.0)
-        .max_width(520.0)
+        .max_width(560.0)
         .background(colors.surface_container_high)
         .border(1.0, colors.outline_variant)
         .radius(28.0)

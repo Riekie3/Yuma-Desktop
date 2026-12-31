@@ -399,3 +399,10 @@ fn animated_controls_paint_and_respect_disable_animations() {
     assert!(!moved_when_off, "no control should keep animating when animations are disabled");
     let _ = Rc::new(());
 }
+
+#[test]
+fn the_unfilled_part_of_a_slider_is_material_secondary_container() {
+    for colors in [Colors::DARK, Colors::LIGHT] {
+        assert_eq!(yd_ui::node::SliderSpec::new(0.5, &colors).track, colors.secondary_container);
+    }
+}

@@ -1,4 +1,51 @@
-# Gate B: the whole rebuild, before the review
+# Gate B: the whole rebuild
+
+## The review (Claude Opus 5.6, 2026-12-31)
+
+**Advice: go on to the owner's own checks. Not a release yet:** no person has used the program with
+a real account, and the installer has never been run.
+
+Checked: the changed files (only the allowed folders), the eight bridge rules, every stand-in
+against the file it replaces (same steps and limits), the traps of plan section 7, all 67 pairs of
+pictures, and the measurements again. What was found, all fixed on the branch:
+
+| Found | Fix |
+|---|---|
+| A graphics reset (Win+Ctrl+Shift+B) or another helper of the browser ending closed a sign-in half-way | only the page's or the whole browser's end counts |
+| The final build would have kept the preview's title and its **empty** data folder: every 1.5.0 user would have started without library and sign-in | the `final-identity` build uses `Yuma Desktop` and `%APPDATA%\YumaDesktop`, and stops with an error rather than use another folder |
+| Cut, Copy, Paste, Select all were English in every language | 27 languages, the words 1.5.0 shows |
+| Sliders: wrong colour for the unfilled part (settings, song position, volume); the settings one had round inner ends and no end dot | as 1.5.0 |
+| Dialogs were 520 wide at most, 560 in 1.5.0; the empty queue's text was too small | as 1.5.0 |
+| A blur value outside 4 to 40, edited by hand, was used as it was | kept within 4 to 40, as 1.5.0 |
+
+**Final settings:** `Final` in `installer/YumaDesktop.iss` and the program's feature
+`final-identity` were two switches, and `tools/package.ps1` never set the second one. The script now
+reads `Final` and sets the feature with it, so it is one switch again (still off; a final package was
+not built). A final program opens the real library: try it with `--data <new folder>`.
+
+**Measured again** with the fixed program (`measure.ps1 -Files`, 60 s per state, hidden, silent,
+local files):
+
+| Measure | Working set (private bytes) | Processor, of a core | Target | Met? |
+|---|---|---|---|---|
+| Start page | 132 MB (201) | 0.22 % | ≤ 130 MB | **no, by 2 MB** (126 before) |
+| Playing | 138 MB (209) | 1.53 % | ≤ 170 MB, ≤ 2.5 % | yes |
+| Paused | 138 MB (209) | 0.25 % | about 0 | yes |
+| After 15 skips, playing | 143 MB (213) | 2.03 % | ≤ 190 MB, ≤ 2.5 % | yes |
+| Playing, minimised | 143 MB (213) | 1.12 % | ≤ 1.5 % | yes |
+| Window shown (middle of 5) | 0.35 s | | ≤ 0.7 s | yes |
+
+Both the memory on the start page and the processor move a little from run to run, around their
+targets. There was no "Audio device underrun" in this run.
+
+`check.ps1` after the fixes: `ALL GREEN (Rust tests: 320, Kotlin tests: 474)`. Packed again: unpacked
+95.4 MB, installer 66.6 MB (targets 120 and 90).
+
+**Not checked by the review:** the one-hour run was not repeated; Home's first scroll needs the
+screen; nothing was streamed from YouTube; no real account; the installer was built, not run. The
+parity lines marked only `test` rest on made-up data.
+
+The rest of this file is session 25's report; where it differs, this section is right.
 
 Written 2026-12-31 in session 25. Branch `rust-rebuild`. Nothing is released, `main` is untouched,
 nothing was installed. All checks of this session ran hidden and silent.

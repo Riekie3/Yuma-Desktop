@@ -32,7 +32,7 @@ use yd_ui::layout::Placed;
 use yd_ui::node::{Key, Node};
 use yd_ui::paint::{covers_ahead, covers_on_screen};
 use yd_ui::pictures::{Out, Pictures, TRIM_AFTER, Want};
-use yd_ui::popup::{MenuKey, NOTICE_ACTION_DURATION, NOTICE_DURATION, Side, TextboxMenuLabels, textbox_menu};
+use yd_ui::popup::{MenuKey, NOTICE_ACTION_DURATION, NOTICE_DURATION, Side, textbox_menu};
 use yd_ui::text::Measurer;
 use yd_ui::theme::{Color, Colors};
 use yd_ui::toolkit::Toolkit;
@@ -2160,11 +2160,12 @@ impl App {
         self.animations = !off("disableAnimations");
         self.ui.set_animations(self.animations && yd_win::settings::animations());
         self.blur = !off("disableBlur");
-        self.state.blur_radius = settings
-            .values
-            .get("blurRadius")
-            .and_then(Value::as_f64)
-            .map_or(yd_ui::theme::dimens::BLUR_RADIUS_DEFAULT, |v| (v as f32).clamp(1.0, 120.0));
+        self.state.blur_radius = settings.values.get("blurRadius").and_then(Value::as_f64).map_or(
+            yd_ui::theme::dimens::BLUR_RADIUS_DEFAULT,
+            |v| {
+                (v as f32).clamp(yd_ui::theme::dimens::BLUR_RADIUS_MIN, yd_ui::theme::dimens::BLUR_RADIUS_MAX)
+            },
+        );
         self.state.karaoke_strip =
             settings.values.get("karaokeStrip").and_then(Value::as_bool).unwrap_or(true);
         let mode = settings.values.get("quickPicksDisplayMode").and_then(Value::as_str).unwrap_or("HERO");
@@ -3211,7 +3212,7 @@ impl App {
             let mut host_refs = areas(&mut self.hosts);
             let entries = textbox_menu(
                 |cmd| self.ui.can(&mut host_refs, cmd),
-                TextboxMenuLabels::default(),
+                self.state.texts.edit_menu(),
                 Act::EditBox,
             );
             self.state.overlays.open_menu(Rect::new(at.x, at.y, 0.0, 0.0), Side::Point, entries);
@@ -4000,7 +4001,7 @@ impl WindowHandler for Handler {
             .enumerate()
             .map(|(i, h)| if app.state.full_screen_covered() && i < shell::FULL_PLAYER { &empty } else { h })
             .collect();
-        let tree = build_tree("Yuma Desktop (Rust)", app.scale, &host_refs, &app.ui);
+        let tree = build_tree(start::TITLE, app.scale, &host_refs, &app.ui);
         app.last_access = Some(tree.clone());
         Some(tree)
     }
@@ -4030,10 +4031,21 @@ fn beside(folder: &Path) -> Result<(PathBuf, PathBuf), String> {
     Ok((target.join("brain"), libmpv))
 }
 
-/// Where the data of a build that is not the installed app lies.
-fn default_data() -> PathBuf {
-    let base = std::env::var_os("LOCALAPPDATA").map_or_else(std::env::temp_dir, PathBuf::from);
-    base.join("YumaDesktop-RustDev")
+/// Where the data lies when nothing else is asked for.
+fn default_data() -> Result<PathBuf, String> {
+    let folder = |name| std::env::var_os(name).map(PathBuf::from);
+    data_folder(cfg!(feature = "final-identity"), folder("APPDATA"), folder("LOCALAPPDATA"))
+        .ok_or_else(|| "Windows does not say where programs keep their data (APPDATA).".into())
+}
+
+/// The final build goes on with the data of 1.5.0 (`AppPaths.kt`); any other build has a folder of
+/// its own. The final build never falls back to another folder: it would look like lost data.
+fn data_folder(last: bool, app_data: Option<PathBuf>, local: Option<PathBuf>) -> Option<PathBuf> {
+    if last {
+        app_data.map(|base| base.join("YumaDesktop"))
+    } else {
+        Some(local.unwrap_or_else(std::env::temp_dir).join("YumaDesktop-RustDev"))
+    }
 }
 
 /// True for the data folder of the installed app and anything in it. The brain refuses it too, but
@@ -4069,7 +4081,7 @@ pub fn run(args: Args) -> Result<(), String> {
         return run_gallery(args);
     }
     let started = Instant::now();
-    let data = args.data.clone().unwrap_or_else(default_data);
+    let data = args.data.clone().map_or_else(default_data, Ok)?;
     let app_data = std::env::var_os("APPDATA").map(PathBuf::from);
     if cfg!(not(feature = "final-identity")) && is_real_data(&data, app_data.as_deref()) {
         return Err("A development build may not use the data folder of the installed app.".into());
@@ -4150,7 +4162,7 @@ pub fn run(args: Args) -> Result<(), String> {
         }
     }
 
-    let mut options = WindowOptions::main("Yuma Desktop (Rust)");
+    let mut options = WindowOptions::main(start::TITLE);
     options.software = args.software;
     options.even_unseen = args.even_unseen;
     let problem = app.problem.clone();
@@ -4381,6 +4393,16 @@ mod tests {
         let (brain, libmpv) = beside(&release).unwrap();
         assert_eq!(brain, root.path().join(r"target\brain"));
         assert!(libmpv.ends_with(r"app\resources\windows-x64"));
+    }
+
+    #[test]
+    fn only_the_final_build_uses_the_installed_apps_folder() {
+        let (roaming, local) = (PathBuf::from(r"C:\u\Roaming"), PathBuf::from(r"C:\u\Local"));
+        let folder = |last| data_folder(last, Some(roaming.clone()), Some(local.clone())).unwrap();
+        assert_eq!(folder(true), roaming.join("YumaDesktop"));
+        assert_eq!(folder(false), local.join("YumaDesktop-RustDev"));
+        assert_eq!(data_folder(true, None, Some(local.clone())), None, "never a new, empty folder");
+        assert_eq!(start::TITLE.ends_with("(Rust)"), cfg!(not(feature = "final-identity")));
     }
 
     #[test]

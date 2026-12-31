@@ -12,8 +12,8 @@ use yd_bridge::StartError;
 
 use crate::texts::{Text, Texts};
 
-/// The title of the program's windows.
-pub const TITLE: &str = "Yuma Desktop (Rust)";
+/// The title of the program's windows. The real name only in the final build (plan 5.2).
+pub const TITLE: &str = if cfg!(feature = "final-identity") { "Yuma Desktop" } else { "Yuma Desktop (Rust)" };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Problem {

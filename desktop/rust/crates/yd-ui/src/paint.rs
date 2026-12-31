@@ -322,6 +322,16 @@ fn image(canvas: &mut Canvas, rect: Rect, paint: &Paint, spec: &ImageSpec, live:
     canvas.bitmap_in(&bitmap, place, rect, paint.radius, 1.0);
 }
 
+/// One side of the thick slider: round at its outer end, nearly square (2) beside the handle.
+fn slider_part(canvas: &mut Canvas, rect: Rect, outer_left: bool, color: Color) {
+    canvas.push_clip(rect);
+    // Longer than the part: the round end that sticks out is cut off by the clip.
+    let long = rect.width + 16.0;
+    let x = if outer_left { rect.x } else { rect.x - 16.0 };
+    canvas.fill(Rect::new(x, rect.y, long, rect.height), rect.height / 2.0, &Fill::Solid(color));
+    canvas.pop_clip();
+}
+
 fn slider(canvas: &mut Canvas, rect: Rect, id: layout::Id, spec: SliderSpec, live: &Live) {
     let value =
         live.marks.and_then(|marks| marks.sliders.get(&id).copied()).unwrap_or(spec.value).clamp(0.0, 1.0);
@@ -343,11 +353,21 @@ fn slider(canvas: &mut Canvas, rect: Rect, id: layout::Id, spec: SliderSpec, liv
         let colors =
             if canvas.right_to_left { (track_color, active_color) } else { (active_color, track_color) };
         let y = rect.y + (rect.height - 16.0) / 2.0;
+        let end = rect.x + rect.width;
         if left - rect.x > 0.5 {
-            canvas.fill(Rect::new(rect.x, y, left - rect.x, 16.0), 8.0, &Fill::Solid(colors.0));
+            slider_part(canvas, Rect::new(rect.x, y, left - rect.x, 16.0), true, colors.0);
         }
-        if rect.x + rect.width - right > 0.5 {
-            canvas.fill(Rect::new(right, y, rect.x + rect.width - right, 16.0), 8.0, &Fill::Solid(colors.1));
+        if end - right > 0.5 {
+            slider_part(canvas, Rect::new(right, y, end - right, 16.0), false, colors.1);
+        }
+        // The dot at the far end of the part still to fill, when there is room for it.
+        let (room, dot_x) = if canvas.right_to_left {
+            (left - rect.x, rect.x + 8.0 - 2.0)
+        } else {
+            (end - right, end - 8.0 - 2.0)
+        };
+        if room > 16.0 {
+            canvas.fill(Rect::new(dot_x, y + 6.0, 4.0, 4.0), ROUND, &Fill::Solid(active_color));
         }
         canvas.fill(Rect::new(centre - half, rect.y, thumb, rect.height), 2.0, &Fill::Solid(thumb_color));
         return;

@@ -209,3 +209,16 @@ fn plural_rules_match_those_of_the_old_library() {
         assert!(listed, "{choice} is not compared");
     }
 }
+
+#[test]
+fn the_edit_menu_speaks_the_programs_language() {
+    let copy = |tag: &str| Texts::of(tag).edit_menu().copy;
+    assert_eq!(copy("ms"), "Salin");
+    assert_eq!(copy("pt-BR"), "Copiar");
+    assert_eq!((copy("zh-CN"), copy("zh-Hans-CN"), copy("zh-TW")), ("复制", "复制", "複製"));
+    // As in the old window: Compose has no words for these.
+    assert_eq!((copy("en"), copy("jv"), copy("arz")), ("Copy", "Copy", "Copy"));
+    let missing: Vec<_> =
+        CHOICES.iter().filter(|(tag, _)| copy(tag) == "Copy").map(|(tag, _)| *tag).collect();
+    assert_eq!(missing, ["en", "jv", "arz"]);
+}

@@ -93,7 +93,7 @@ pub enum Event {
     Failed(String),
     /// A page made by the program sent `window.chrome.webview.postMessage(text)`.
     Message(String),
-    /// The process of the page stopped.
+    /// The process of the page, or the whole browser, stopped.
     Crashed,
 }
 
@@ -506,8 +506,15 @@ fn with_controller(
         Ok(())
     }));
     let weak = Rc::downgrade(shared);
-    let failed = ProcessFailedEventHandler::create(Box::new(move |_, _| {
-        if let Some(shared) = weak.upgrade() {
+    let failed = ProcessFailedEventHandler::create(Box::new(move |_, arguments| {
+        let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND_UNKNOWN_PROCESS_EXITED;
+        if let Some(arguments) = arguments {
+            // SAFETY: the arguments are alive during the call; the pointer is to a local.
+            unsafe { arguments.ProcessFailedKind(&mut kind)? };
+        }
+        if ends_the_page(kind)
+            && let Some(shared) = weak.upgrade()
+        {
             shared.emit(Event::Crashed);
         }
         Ok(())
@@ -922,9 +929,33 @@ unsafe extern "system" fn procedure(window: HWND, message: u32, wparam: WPARAM, 
     }
 }
 
+/// The page is lost only with its own process or the whole browser. The helpers (graphics, network,
+/// sound, a frame) WebView2 starts again by itself, and a page that is slow to answer may still do
+/// so: a graphics driver that restarts must not end a sign-in.
+fn ends_the_page(kind: COREWEBVIEW2_PROCESS_FAILED_KIND) -> bool {
+    kind == COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED
+        || kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED
+}
+
 #[cfg(test)]
 mod tests {
     use super::{host_of, origin_of};
+
+    #[test]
+    fn only_the_page_or_the_browser_going_ends_the_page() {
+        use super::*;
+        assert!(ends_the_page(COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED));
+        assert!(ends_the_page(COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED));
+        for kind in [
+            COREWEBVIEW2_PROCESS_FAILED_KIND_GPU_PROCESS_EXITED,
+            COREWEBVIEW2_PROCESS_FAILED_KIND_UTILITY_PROCESS_EXITED,
+            COREWEBVIEW2_PROCESS_FAILED_KIND_FRAME_RENDER_PROCESS_EXITED,
+            COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE,
+            COREWEBVIEW2_PROCESS_FAILED_KIND_UNKNOWN_PROCESS_EXITED,
+        ] {
+            assert!(!ends_the_page(kind), "{kind:?}");
+        }
+    }
 
     #[test]
     fn host_only() {

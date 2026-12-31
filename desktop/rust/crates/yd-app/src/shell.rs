@@ -1113,7 +1113,7 @@ pub fn draw_custom(canvas: &mut Canvas, id: CustomId, rect: Rect, state: &State,
         let enabled = if id == SEEK { state.seek_enabled() } else { true };
         let part = if id == SEEK { state.seek_part() } else { state.volume() };
         let track_color =
-            if enabled { colors.primary.with_alpha(0.3) } else { colors.on_surface.with_alpha(0.12) };
+            if enabled { colors.secondary_container } else { colors.on_surface.with_alpha(0.12) };
         let fill_color = if enabled { colors.primary } else { colors.on_surface.with_alpha(0.38) };
         let line =
             Rect::new(rect.x + 6.0, rect.y + rect.height / 2.0 - 2.0, (rect.width - 12.0).max(0.0), 4.0);

@@ -36,8 +36,12 @@ try {
 } finally { Pop-Location }
 Push-Location $rust
 try {
-    # No features: neither the test options nor the final names.
-    & cargo build --release -p yd-app
+    # Never the test options. The final names only together with the installer's own switch, so
+    # that a final installer cannot pack a preview program, or the other way round.
+    $switch = Select-String -Path (Join-Path $rust 'installer\YumaDesktop.iss') -Pattern '^#define Final ([01])\s*$'
+    if (@($switch).Count -ne 1) { throw 'No single "#define Final 0" or "1" in installer\YumaDesktop.iss.' }
+    $features = if ($switch.Matches[0].Groups[1].Value -eq '1') { @('--features', 'final-identity') } else { @() }
+    & cargo build --release -p yd-app @features
     if ($LASTEXITCODE) { throw 'The program did not build.' }
 } finally { Pop-Location }
 

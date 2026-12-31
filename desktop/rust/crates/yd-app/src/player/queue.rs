@@ -118,7 +118,7 @@ pub fn build_queue_list(state: &State, colors: &Colors) -> Node<Act> {
 
 fn empty_queue(state: &State, colors: &Colors) -> Node<Act> {
     let mut text_spec =
-        TextSpec::new(state.texts.get(Text::DesktopQueueEmpty), text::BODY_MEDIUM, colors.text_secondary)
+        TextSpec::new(state.texts.get(Text::DesktopQueueEmpty), text::BODY_LARGE, colors.text_secondary)
             .lines(0);
     text_spec.align = Align::Center;
     Node::stack(vec![Node::text(text_spec).fill_width()]).centre().padding(24.0).fill_width()

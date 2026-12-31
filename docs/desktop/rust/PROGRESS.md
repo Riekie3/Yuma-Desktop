@@ -4,7 +4,7 @@ Branch `rust-rebuild`. Plan: [PLAN-RUST-REBUILD.md](../PLAN-RUST-REBUILD.md). St
 
 ## Handover
 
-**Next: Gate B, the Opus review.** Sessions 1 to 25 are done. The report is [GATE-B.md](GATE-B.md). No release without the owner's word.
+**Next: the owner's checks** (last part of [GATE-B.md](GATE-B.md)). Sessions 1 to 25 and the Opus Gate B review (2026-12-31) are done; what the review found and fixed is at the top of that file. No release without the owner's word. `tools/package.ps1` now sets the `final-identity` feature whenever `Final` in the installer script is on.
 
 ### Handover from session 25
 
