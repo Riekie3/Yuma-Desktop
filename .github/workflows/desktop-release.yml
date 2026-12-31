@@ -71,11 +71,13 @@ jobs:
             desktop/gradle/**
             gradle/libs.versions.toml
 
+      # The Rust version the code was tested with: a newer one brings new lint rules, which the
+      # checks treat as failures.
       - name: Tools (Rust, Inno Setup)
         shell: pwsh
         run: |
-          rustup toolchain install stable --profile minimal -c rustfmt -c clippy
-          rustup default stable
+          rustup toolchain install 1.100.1 --profile minimal -c rustfmt -c clippy
+          rustup default 1.100.1
           choco install innosetup -y --no-progress
 
       # The sound-only libmpv. A release keeps a copy (libmpv-audio.zip); the artifact it first
