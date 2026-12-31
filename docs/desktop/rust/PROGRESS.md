@@ -4,7 +4,16 @@ Branch `rust-rebuild`. Plan: [PLAN-RUST-REBUILD.md](../PLAN-RUST-REBUILD.md). St
 
 ## Handover
 
-**Next: session 25 (R8.5 installer, R8.6 measure, R8.7 parity and Gate B).** Session 24 built a sound-only libmpv; the owner listened to it on 2026-12-31 and it sounds fine. The Opus review part 2 notes are in [MIDWAY.md](MIDWAY.md).
+**Next: Gate B, the Opus review.** Sessions 1 to 25 are done. The report is [GATE-B.md](GATE-B.md). No release without the owner's word.
+
+### Handover from session 25
+
+R8.5, R8.6 and R8.7 are done. Results, numbers, parity list, differences, risks and the owner's checks are all in [GATE-B.md](GATE-B.md). `check.ps1`: `ALL GREEN (Rust tests: 316, Kotlin tests: 474)`.
+
+- **R8.5:** `installer/YumaDesktop.iss` (switch `Final`, off) and `tools/package.ps1` (output in `target/package`). The program now looks for `brain` and `libmpv` beside itself first. Not installed.
+- **R8.6:** all targets met except processor while playing (2.52 % of a core against 2.5); Home's first scroll needs the screen.
+- **R8.7:** nothing missing in the parity list; much of it is proven by tests with made-up data only, so read the `needs-owner-check` lines.
+- A stopped Gradle daemon matters: one left running keeps the output of `check.ps1` from ending.
 
 ### Handover from session 24
 
@@ -485,9 +494,9 @@ Status: `todo`, `doing`, `done`, `blocked`, `needs-owner-check` (built and teste
 | 23 | R8.2 | Java's options | done | | only `-XX:-UsePerfData` added; table in the handover from session 23 |
 | 23 | R8.3 | Quiet | done | | paused met; playing 3.8 % and minimised 2.6 to 3.0 % of a core **miss** 2.5 and 1.5, causes named (mostly libmpv); efficiency mode while minimised |
 | 24 | R8.4 | A small libmpv | done | 2026-12-31 | 121.8 → 14.7 MB, about 5 MB less memory, processor unchanged; local files all play; the owner: "library sounds fine" (2026-12-31). Handover from session 24, [LIBMPV.md](LIBMPV.md) |
-| 25 | R8.5 | Installer | todo | | |
-| 25 | R8.6 | Measure | todo | | |
-| 25 | R8.7 | Parity and Gate B | todo | | |
+| 25 | R8.5 | Installer | done | 2026-12-31 | built, 95.4 MB unpacked, 66.6 MB installer; installing is needs-owner-check |
+| 25 | R8.6 | Measure | done | 2026-12-31 | playing 2.52 % misses 2.5; first scroll of Home not measured (needs the screen) |
+| 25 | R8.7 | Parity and Gate B | done | 2026-12-31 | [GATE-B.md](GATE-B.md); 1.5.0 → new → 1.5.0 data check passed |
 | | **Gate B** | Opus review | todo | | |
 
 ## Reference pictures
@@ -535,6 +544,8 @@ Left out on purpose: `theme-dark`, `theme-light`, `theme-pure-black`, `window-fr
 | 2026-12-30 | Rust, Opus review part 2 (`measure.ps1 -Files -Hold 60`), hidden desktop, **local Opus files** | | 146 to 151 MB | | bar 2.58 / 2.58 / 2.11 %, line lyrics 2.33 %, word-timed lyrics 2.11 %, minimised 1.53 / 2.14 % of a core | | the 6.42 % of the row above was Java warming up: the same program with 60 s holds gave 2.77 to 3.01 %. Details in MIDWAY.md |
 | 2026-12-30 | Rust, session 23 (`measure.ps1 -Files -Hold 60`), before → after, hidden desktop, live Home, local Opus files | 121 → 117 MB | 136 → 133 MB | 141 → 138 MB | see R8.3 (5-minute runs) | 0.67 → 0.41 s | minimised 141 → 138 MB, private bytes 226 → 219 MB while minimised. The window-shown times differ by warm-up, not by this work |
 | 2026-12-30 | Rust, session 24, sound-only libmpv (old → new), hidden desktop, local Opus files | 117 → 119 MB (60 s holds) | 133-138 → 128-132 MB | 139 → 132 MB | playing 1.46 and 1.87 % → 2.11 and 1.77 % of a core, minimised 1.01 → 1.23 % (5-minute runs) | 0.36 → 0.36 s | minimised 136-139 → 131-132 MB; no processor difference beyond run-to-run spread. LIBMPV.md |
+| 2026-12-31 | **1.5.0**, session 25, hidden desktop, local Opus files | 253 MB | 279 MB | 282 MB | 3.75 % / 2.28 % of a core / 0.016 % of the PC | 2.08 s | 120 s holds, 5,000 made-up songs; GATE-B.md |
+| 2026-12-31 | **Rust**, session 25 (`measure.ps1 -Files -Hold 120`), same day and songs | 126 MB | 141 MB | 145 MB | 2.52 % / 1.22 % of a core / 0.018 % of the PC | 0.54 s | one hour of playing: growth 4 MB of private bytes (1.5.0: 5 MB) |
 
 ## Deviations
 
@@ -553,6 +564,7 @@ Left out on purpose: `theme-dark`, `theme-light`, `theme-pure-black`, `window-fr
 
 ## Needs the owner
 
+- **Gate B:** "What the owner checks" in [GATE-B.md](GATE-B.md), and where a release gets `libmpv-2.dll`.
 - Try the program on the screen with sound, and the other points of "What the owner must try" in GATE-A.md.
 - Sign in, second account, sign-out, Spotify, and one song with the web client (R7.1, R7.2): "What the owner must check" in the handover from session 21.
 - Later, when Search is built (R4.3): type Chinese with the input method into its box (R3.1).
