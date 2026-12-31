@@ -99,6 +99,15 @@ jobs:
           $actual = (Get-FileHash -Algorithm SHA256 "$dir/libmpv-2.dll").Hash.ToLower()
           if ($actual -ne '67881d5282de32322466552b91d4b0bea242794cc05ff5c3638ec767c9c66d36') { throw "libmpv-2.dll has the wrong checksum ($actual)." }
 
+      # The build machine's screen is small, and Windows then caps window sizes: the window tests
+      # need the room a usual PC has.
+      - name: A larger screen for the window tests
+        shell: powershell
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          Add-Type -AssemblyName System.Windows.Forms
+          Write-Host ([System.Windows.Forms.Screen]::PrimaryScreen.Bounds)
+
       # Tests first: a release is never built from code that fails them.
       - name: Test
         shell: powershell
