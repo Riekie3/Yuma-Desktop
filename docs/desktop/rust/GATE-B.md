@@ -210,6 +210,8 @@ Nothing in the list is `missing`.
 
 ## Differences from 1.5.0
 
+- The Spotify copy also looks among YouTube Music's videos for a song it does not find among the
+  songs (added after the review, at the owner's request; tested with made-up results only).
 - The lyrics panel lights word by word when the song has word times; 1.5.0 lights whole lines.
 - At the smallest window (900 px) the player bar cuts the song title very short ("Song...").
 - A new error window, with English sentences only.

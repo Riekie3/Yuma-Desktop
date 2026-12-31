@@ -558,7 +558,17 @@ private fun onlineModule(hooks: Hooks) =
         // Copying a Spotify playlist. Nothing is read until someone asks for a copy.
         single {
             val spotify = get<SpotifySession>()
-            val matcher = get<SpotifyMatcher>()
+            val youTube = get<YouTubeSession>()
+            val matcher =
+                SongOrVideoMatcher(get(), get()) { query ->
+                    if (hooks.spotifySearch != null) return@SongOrVideoMatcher emptyList() // tests stay offline
+                    youTube.prepare()
+                    YouTube
+                        .search(query, SearchFilter.FILTER_VIDEO)
+                        .getOrThrow()
+                        .items
+                        .filterIsInstance<SongItem>()
+                }
             PlaylistCopyController(
                 PlaylistCopier(
                     reader = { id -> spotify.playlistTracks(id).getOrThrow() },
